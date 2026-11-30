@@ -168,7 +168,7 @@ async function bulkResolveFields(canvas,raw,bars){
  const generalCP=parsed.cp;
  let targeted='';
  try{targeted=await bulkReadCPHeader(canvas)}catch(e){bulkLog('cp-ocr-error',{error:e.message})}
- // Dedicated consensus wins only if general OCR agrees or has no reading.
+ // Retain provisional CP and preserve every validation warning for review.
  parsed.cp=targeted||generalCP||'';
  parsed.validation=targeted&&generalCP&&targeted===generalCP?'CP readings agree':'CP requires review';
  if(generalCP&&targeted&&generalCP!==targeted){parsed.validation='Conflicting CP readings: '+targeted+' / '+generalCP;bulkLog('cp-conflict',{generalCP,targeted});}
@@ -176,8 +176,8 @@ async function bulkResolveFields(canvas,raw,bars){
   try{
    const check=calculateIVMatches({...parsed,...bars,currentHP:hp.maxHP});
    if(!check.error&&Array.isArray(check.matches)&&!check.matches.length){
-    bulkLog('stat-conflict',{parsed,bars});parsed.validation='Stats conflict: check CP, form, HP and IVs';
-   }else if(check.error){parsed.validation=check.error}else if(check.matches?.length){parsed.validation+='; stats match level '+check.matches.join(', ')}
+    bulkLog('stat-conflict',{parsed,bars});parsed.validation+='; stats conflict: check CP, form, HP and IVs';
+   }else if(check.error){parsed.validation+='; '+check.error}else if(check.matches?.length){parsed.validation+='; stats match level '+check.matches.join(', ')}
   }catch(e){bulkLog('validation-unavailable',{error:e.message})}
  }
  return parsed;
@@ -192,6 +192,7 @@ function bulkMergeFrame(previous,row,t){
  const ivMatch=['atk','def','hp'].every(same);
  if(!(same('cp')&&(same('maxHP')||same('currentHP')||ivMatch)||ivMatch&&(same('maxHP')||same('currentHP'))))return false;
  for(const k of fields)if(!known(previous[k])&&known(row[k]))previous[k]=row[k];
+ if(row.validation&&row.validation!==previous.validation)previous.validation=[...new Set([previous.validation,row.validation].filter(Boolean))].join(' | ');
  previous.lastSeen=t;previous.observations=(previous.observations||1)+1;
  return true;
 }
