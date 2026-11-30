@@ -104,43 +104,55 @@ function bulkParseText(raw){
 }
 async function bulkOCRRegions(canvas){
  let w=canvas.width,h=canvas.height,regions=[['full',0,0,w,h],['header',0,Math.round(h*.035),w,Math.round(h*.27)],['appraisal',0,Math.round(h*.48),w,Math.round(h*.45)]],out=[];
- for(let [label,x,y,cw,ch] of regions){let c=document.createElement('canvas');c.width=Math.min(1200,Math.round(cw*1.5));c.height=Math.round(ch*c.width/cw);let ctx=c.getContext('2d');ctx.fillStyle='#fff';ctx.fillRect(0,0,c.width,c.height);ctx.drawImage(canvas,x,y,cw,ch,0,0,c.width,c.height);try{let result=await Tesseract.recognize(c,'eng');out.push({region:label,text:result.data.text||'',confidence:result.data.confidence})}catch(e){out.push({region:label,error:e.message})}}
+ for(let [label,x,y,cw,ch] of regions){let c=document.createElement('canvas');c.width=Math.min(1200,Math.round(cw*1.5));c.height=Math.round(ch*c.width/cw);let ctx=c.getContext('2d');ctx.fillStyle='#fff';ctx.fillRect(0,0,c.width,c.height);ctx.drawImage(canvas,x,y,cw,ch,0,0,c.width,c.height);try{let result=await bulkRecognize(c);out.push({region:label,text:result.data.text||'',confidence:result.data.confidence})}catch(e){out.push({region:label,error:e.message})}}
  return out
 }
-async function bulkReadCPHeader(canvas){
- const w=canvas.width,h=canvas.height;
- // Try narrow and wide top-centre crops. The CP label is small in portrait video.
- const crops=[[.26,.025,.48,.105],[.13,.015,.74,.17],[.34,.04,.32,.09]];
+// Hybrid OCR: dedicated single-line CP recognition and reusable worker.
+// Approach informed by nneonneo/pogo-iv-reader and Keremunce/pogo-inventory-ai.
+let bulkWorkerPromise=null;
+async function bulkRecognize(canvas,whitelist='',psm='6'){
+ if(!bulkWorkerPromise)bulkWorkerPromise=Tesseract.createWorker('eng',1).catch(e=>{bulkWorkerPromise=null;throw e});
+ const worker=await bulkWorkerPromise;
+ await worker.setParameters({tessedit_char_whitelist:whitelist,tessedit_pageseg_mode:psm});
+ return worker.recognize(canvas);
+}
+function bulkParseCPLine(raw){
+ const m=String(raw||'').trim().match(/^C\s*P\s*[:.]?\s*([0-9][0-9,]*)\s*$/i);
+ if(!m)return '';
+ const n=Number(m[1].replace(/,/g,''));
+ return Number.isInteger(n)&&n>=10&&n<=99999?String(n):'';
+}
+function bulkChooseCP(samples){
  const votes=new Map();
- for(const [rx,ry,rw,rh] of crops){
-  const c=document.createElement('canvas');
-  const cw=Math.round(w*rw),ch=Math.round(h*rh);
+ for(const s of samples){if(!s.cp||s.confidence<45)continue;let v=votes.get(s.cp)||{count:0,score:0};v.count++;v.score+=s.confidence;votes.set(s.cp,v)}
+ const ranked=[...votes].sort((a,b)=>b[1].count-a[1].count||b[1].score-a[1].score);
+ if(!ranked.length||ranked[0][1].count<2)return '';
+ if(ranked[1]&&ranked[0][1].count<=ranked[1][1].count)return '';
+ return ranked[0][0];
+}
+async function bulkReadCPHeader(canvas){
+ const w=canvas.width,h=canvas.height,samples=[];
+ for(const [rx,ry,rw,rh] of [[.20,.025,.60,.105],[.10,.015,.80,.145]]){
+  const c=document.createElement('canvas'),cw=Math.round(w*rw),ch=Math.round(h*rh);
   c.width=cw*3;c.height=ch*3;
   const ctx=c.getContext('2d',{willReadFrequently:true});
   ctx.drawImage(canvas,Math.round(w*rx),Math.round(h*ry),cw,ch,0,0,c.width,c.height);
   const original=ctx.getImageData(0,0,c.width,c.height);
-  for(const mode of ['original','contrast']){
+  for(const threshold of [null,175,220]){
    ctx.putImageData(original,0,0);
-   if(mode==='contrast'){
+   if(threshold!==null){
     const image=ctx.getImageData(0,0,c.width,c.height);
     for(let i=0;i<image.data.length;i+=4){
-     const grey=.299*image.data[i]+.587*image.data[i+1]+.114*image.data[i+2];
-     const v=grey>145?255:0;
-     image.data[i]=image.data[i+1]=image.data[i+2]=v;
+     const g=.299*image.data[i]+.587*image.data[i+1]+.114*image.data[i+2];
+     image.data[i]=image.data[i+1]=image.data[i+2]=g>=threshold?0:255;
     }
     ctx.putImageData(image,0,0);
    }
-   const result=await Tesseract.recognize(c,'eng',{tessedit_pageseg_mode:'6'});
-   const raw=result.data.text||'';
-   const match=raw.match(/C\s*P[\s:.,-]*([1-9][\d,]{2,5})/i);
-   if(match){
-    const cp=match[1].replace(/,/g,'');
-    if(+cp>=10&&+cp<=99999)votes.set(cp,(votes.get(cp)||0)+2);
-   }
+   const {data}=await bulkRecognize(c,'CP0123456789,','7');
+   samples.push({cp:bulkParseCPLine(data.text),confidence:data.confidence||0});
   }
  }
- const ranked=[...votes.entries()].sort((a,b)=>b[1]-a[1]);
- return ranked.length===1||ranked[0]?.[1]>ranked[1]?.[1]?ranked[0]?.[0]||'':'';
+ return bulkChooseCP(samples);
 }
 function bulkKey(row){return [String(row.name||'').toLowerCase(),row.cp].join('|')}
 function bulkFileFromCanvas(canvas){return new Promise((resolve,reject)=>canvas.toBlob(blob=>blob?resolve(blob):reject(Error('Could not capture frame')),'image/jpeg',.86))}
