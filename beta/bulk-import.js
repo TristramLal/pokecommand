@@ -200,12 +200,18 @@ function bulkMergeFrame(previous,row,t){
  const known=v=>v!==''&&v!=null;
  const same=k=>known(previous[k])&&known(row[k])&&String(previous[k])===String(row[k]);
  const fields=['cp','currentHP','maxHP','atk','def','hp'];
- if(fields.some(k=>known(previous[k])&&known(row[k])&&!same(k)))return false;
- // Require independent matching attributes, not just species or CP.
  const ivMatch=['atk','def','hp'].every(same);
- if(!(same('cp')&&(same('maxHP')||same('currentHP')||ivMatch)||ivMatch&&(same('maxHP')||same('currentHP'))))return false;
- for(const k of fields)if(!known(previous[k])&&known(row[k]))previous[k]=row[k];
- if(row.validation&&row.validation!==previous.validation)previous.validation=[...new Set([previous.validation,row.validation].filter(Boolean))].join(' | ');
+ const hpMatch=same('maxHP')||same('currentHP');
+ if(!ivMatch||!hpMatch)return false;
+ if(['currentHP','maxHP'].some(k=>known(previous[k])&&known(row[k])&&!same(k)))return false;
+ const supported=x=>String(x.validation||'').startsWith('OCR supported');
+ if(known(previous.cp)&&known(row.cp)&&!same('cp')){
+  if(supported(previous)&&supported(row))return false;
+  if(supported(row)){previous.cp=row.cp;previous.validation=row.validation;previous.blob=row.blob}
+  else if(!supported(previous)){previous.cp='';previous.validation='Conflicting CP observations; review required'}
+ }
+ for(const k of fields)if(!known(previous[k])&&known(row[k])&&!(k==='cp'&&previous.validation==='Conflicting CP observations; review required'))previous[k]=row[k];
+ if(supported(row)&&same('cp')){previous.validation=row.validation;previous.blob=row.blob}
  previous.lastSeen=t;previous.observations=(previous.observations||1)+1;
  return true;
 }
@@ -251,10 +257,9 @@ async function bulkAnalyse(){
    try{const result=AppraisalScanner.scan(canvas);if(result.reason)barError=result.reason+' '+JSON.stringify(result.diagnostic);else bars={atk:result.atk,def:result.def,hp:result.hp}}catch(e){barError=e.message}
    const signature=barError?'':[bars.atk,bars.def,bars.hp].join('/');
    barStable=signature&&signature===previousBars?barStable+1:0;
-   const changed=signature!==previousBars;
    previousBars=signature;
    if(!signature||barStable<2){skippedMotion++;continue}
-   if(t-lastOCR<2.2&&barStable!==2)continue;
+   if(t-lastOCR<2.2&&barStable!==2&&!(state.rows.at(-1)&&!state.rows.at(-1).cp&&t-lastOCR>=.8))continue;
    lastOCR=t;ocrAttempts++;
    let blob=await bulkFileFromCanvas(canvas);
    let raw='',regions=[];
