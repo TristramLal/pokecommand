@@ -18,3 +18,9 @@ prev=make('391','OCR supported by HP and IVs');assert.equal(ctx.bulkMergeFrame(p
 prev=make('','CP unresolved');assert.equal(ctx.bulkMergeFrame(prev,make('415','OCR supported by HP and IVs'),2),true);assert.equal(prev.cp,'415');
 prev=make('391','CP inferred');assert.equal(ctx.bulkMergeFrame(prev,{...make('415','OCR supported'),atk:6},2),false);
 console.log('Stable observation merge tests passed');
+
+vm.runInContext(s.slice(s.indexOf('function bulkBarStability('),s.indexOf('async function bulkAnalyse(){')),ctx);
+let signature='',count=0;const accepted=[];
+for(const next of ['4/5/10','4/11/10','4/14/10','4/14/10','4/14/10','','6/11/11','13/11/11','13/11/11','13/11/11']){count=ctx.bulkBarStability(signature,count,next);signature=next;if(count===2)accepted.push(next)}
+assert.deepEqual(accepted,['4/14/10','13/11/11']);
+console.log('Animated appraisal stability regression passed');
