@@ -1,7 +1,7 @@
 /* PokéCommand local video appraisal importer — v0.10.0 */
 let bulkState={file:null,rows:[],busy:false,cancel:false,videoUrl:null,logs:[]};
 function bulkLog(stage,details={}){bulkState.logs.push({time:new Date().toISOString(),stage,...details});if(bulkState.logs.length>1200)bulkState.logs.shift()}
-function bulkDownloadLogs(){let payload={app:'PokéCommand',version:'0.13.0-beta.4',created:new Date().toISOString(),file:{name:bulkState.file?.name,size:bulkState.file?.size},events:bulkState.logs};let blob=new Blob([JSON.stringify(payload,null,2)],{type:'application/json'}),url=URL.createObjectURL(blob),a=document.createElement('a');a.href=url;a.download='pokecommand-ocr-debug-'+Date.now()+'.json';document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),15000)}
+function bulkDownloadLogs(){let payload={app:'PokéCommand',version:'0.13.0-beta.5',created:new Date().toISOString(),file:{name:bulkState.file?.name,size:bulkState.file?.size},events:bulkState.logs};let blob=new Blob([JSON.stringify(payload,null,2)],{type:'application/json'}),url=URL.createObjectURL(blob),a=document.createElement('a');a.href=url;a.download='pokecommand-ocr-debug-'+Date.now()+'.json';document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),15000)}
 function bulkLogButton(){return '<button type="button" class="secondary" onclick="bulkDownloadLogs()">⬇ Export OCR diagnostic logs</button>'}
 const BULK_DIAG_ENDPOINT='https://pokecommand-diagnostics.tristram-b30.workers.dev/';
 const BULK_TURNSTILE_SITE_KEY='0x4AAAAAAGIMd12eVBssR0IZ';
@@ -30,7 +30,7 @@ async function bulkAutoReport(){
  try{
   let token=await bulkTurnstileToken();
   let events=bulkState.logs.filter(e=>e.stage==='frame'||e.stage==='image-frame'||e.stage==='scan-error'||e.stage==='scan-finished'||e.stage==='video-metadata'||e.stage==='scan-summary').slice(0,120).map(e=>({time:e.time,stage:e.stage,frame:e.frame,seconds:e.seconds,error:e.error||e.barError||(e.stage==='scan-summary'?'Candidates: '+e.candidates+'; OCR attempts: '+e.ocrAttempts:e.stage==='frame'||e.stage==='image-frame'?'IVs: '+[e.bars?.atk,e.bars?.def,e.bars?.hp].join('/')+'; '+(e.parsed?.validation||'') :undefined),parsed:e.parsed?{...e.parsed,atk:e.bars?.atk,def:e.bars?.def,hp:e.bars?.hp}:undefined,accepted:e.accepted,bars:e.bars,summary:e.stage==='scan-summary'?{samples:e.samples,ocrAttempts:e.ocrAttempts,skippedMotion:e.skippedMotion,candidates:e.candidates}:undefined,regions:e.regions?.map(r=>({region:r.region,confidence:r.confidence,error:r.error}))}));
-  let response=await fetch(BULK_DIAG_ENDPOINT,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({version:'0.13.0-beta.4',turnstileToken:token,events})});
+  let response=await fetch(BULK_DIAG_ENDPOINT,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({version:'0.13.0-beta.5',turnstileToken:token,events})});
   if(!response.ok)throw Error('Server returned '+response.status);
   if(indicator)indicator.textContent='Diagnostic report sent securely.';else bulkStatus('Diagnostic report sent securely.');
  }catch(e){if(indicator)indicator.textContent='Automatic diagnostics not sent: '+e.message+'. Your scan results remain on this device.';else bulkStatus('Automatic diagnostics not sent: '+e.message)}
@@ -230,7 +230,7 @@ async function bulkAnalyse(){
   let scale=Math.min(1,1080/w,1920/h);canvas.width=Math.round(w*scale);canvas.height=Math.round(h*scale);
   let probe=document.createElement('canvas');probe.width=32;probe.height=56;
   let probeCtx=probe.getContext('2d',{willReadFrequently:true});
-  let previousPixels=null,stableFrames=0,lastOCR=-10,lastKey='',lastAt=-10,ocrAttempts=0,skippedMotion=0;
+  let previousPixels=null,stableFrames=0,previousBars='',barStable=0,lastOCR=-10,lastKey='',lastAt=-10,ocrAttempts=0,skippedMotion=0;
   for(let i=0;i<count;i++){
    if(state.cancel)throw Error('Analysis cancelled');
    let t=Math.min(video.duration-.05,i*interval+.1);
@@ -245,18 +245,23 @@ async function bulkAnalyse(){
    stableFrames=still?stableFrames+1:0;
    previousPixels=new Uint8ClampedArray(pixels);
    bulkStatus('Checking video '+Math.round(t)+'s / '+Math.round(Math.min(video.duration,360))+'s · '+state.rows.length+' recognised · '+ocrAttempts+' OCR checks');
-   if(stableFrames<1){skippedMotion++;continue}
-   // Check shortly after a stable screen appears; retry periodically if it stays visible.
-   if(t-lastOCR<2.2)continue;
-   lastOCR=t;ocrAttempts++;
-   let blob=await bulkFileFromCanvas(canvas);
+   if(stableFrames<1){previousBars='';barStable=0;skippedMotion++;continue}
+   // Check the appraisal rails on every sampled frame, not just OCR frames.
    let bars={atk:'',def:'',hp:''},barError='';
    try{const result=AppraisalScanner.scan(canvas);if(result.reason)barError=result.reason+' '+JSON.stringify(result.diagnostic);else bars={atk:result.atk,def:result.def,hp:result.hp}}catch(e){barError=e.message}
+   const signature=barError?'':[bars.atk,bars.def,bars.hp].join('/');
+   barStable=signature&&signature===previousBars?barStable+1:0;
+   const changed=signature!==previousBars;
+   previousBars=signature;
+   if(!signature||barStable<2){skippedMotion++;continue}
+   if(t-lastOCR<2.2&&barStable!==2)continue;
+   lastOCR=t;ocrAttempts++;
+   let blob=await bulkFileFromCanvas(canvas);
    let raw='',regions=[];
    try{regions=await bulkOCRRegions(canvas);raw=regions.map(x=>x.text||'').join('\n')}catch(e){bulkLog('ocr-error',{frame:i,seconds:t,error:e.message});continue}
    let parsed=await bulkResolveFields(canvas,raw,bars);
    let validBars=['atk','def','hp'].filter(k=>bars[k]!==''&&bars[k]!==null&&bars[k]!==undefined).length;
-   let confident=!!parsed.name||validBars===3;
+   let confident=!!parsed.name&&validBars===3;
    bulkLog('frame',{frame:i,seconds:t,stable:true,change:+change.toFixed(2),accepted:confident,barError,bars,parsed,regions:regions.map(x=>({region:x.region,confidence:x.confidence,error:x.error,text:(x.text||'').slice(0,1400)}))});
    if(!confident)continue;
    let row={...parsed,...bars,time:t,blob,raw,include:false};
