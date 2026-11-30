@@ -217,6 +217,7 @@ function bulkMergeFrame(previous,row,t){
 }
 function bulkKey(row){return [String(row.name||'').toLowerCase(),row.cp].join('|')}
 function bulkFileFromCanvas(canvas){return new Promise((resolve,reject)=>canvas.toBlob(blob=>blob?resolve(blob):reject(Error('Could not capture frame')),'image/jpeg',.86))}
+function bulkBarStability(previous,count,current){return current&&current===previous?count+1:0}
 async function bulkAnalyse(){
  if(bulkState.busy||!bulkState.file)return;
  let state=bulkState;state.busy=true;state.cancel=false;state.rows=[];bulkLog('scan-start',{filename:state.file.name});
@@ -256,7 +257,7 @@ async function bulkAnalyse(){
    let bars={atk:'',def:'',hp:''},barError='';
    try{const result=AppraisalScanner.scan(canvas);if(result.reason)barError=result.reason+' '+JSON.stringify(result.diagnostic);else bars={atk:result.atk,def:result.def,hp:result.hp}}catch(e){barError=e.message}
    const signature=barError?'':[bars.atk,bars.def,bars.hp].join('/');
-   barStable=signature&&signature===previousBars?barStable+1:0;
+   barStable=bulkBarStability(previousBars,barStable,signature);
    previousBars=signature;
    if(!signature||barStable<2){skippedMotion++;continue}
    if(t-lastOCR<2.2&&barStable!==2&&!(state.rows.at(-1)&&!state.rows.at(-1).cp&&t-lastOCR>=.8))continue;
