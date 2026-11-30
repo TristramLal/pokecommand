@@ -15,3 +15,12 @@ vm.runInContext(source.slice(hpStart,hpEnd),ctx);
 assert.equal(ctx.bulkParseHP('65 / 90 HP').maxHP,'90');
 assert.equal(ctx.bulkParseHP('65 / 90 HP').currentHP,'65');
 assert.equal(ctx.bulkParseHP('95 / 90 HP').maxHP,'');
+
+vm.runInContext(source.slice(source.indexOf('function bulkMergeFrame('),source.indexOf('function bulkKey(')),ctx);
+const a={name:'Munna',cp:'186',currentHP:'65',maxHP:'65',atk:4,def:2,hp:5,lastSeen:1};
+assert.equal(ctx.bulkMergeFrame(a,{...a,cp:''},3),true);
+assert.equal(a.observations,2);
+assert.equal(ctx.bulkMergeFrame(a,{...a,cp:'329'},4),false);
+assert.equal(ctx.bulkMergeFrame(a,{...a,def:0},4),false);
+assert.equal(ctx.bulkMergeFrame(a,{name:'Munna',cp:'186'},4),false);
+assert.equal(ctx.bulkMergeFrame(a,{...a},9),false);
