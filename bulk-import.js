@@ -88,12 +88,15 @@ function bulkKnownSpecies(raw){
  for(let p of data.pokemon){if(p.name)names.set(p.name.toLowerCase(),p.name);if(p.nickname&&p.name)names.set(p.nickname.toLowerCase(),p.name)}
  for(let r of baseStatsDB?.records||[])if(r.name)names.set(r.name.toLowerCase(),r.name);
  for(let name of Object.keys(dexMap))names.set(name.toLowerCase(),name);
- let hits=[];
+ let hits=[],caught=[];
  for(let line of lines){
   let normalized=line.toLowerCase().replace(/\s+/g,' ');
+  const match=normalized.match(/^this (.+?) was caught\b/);
+  if(match&&names.has(match[1]))caught.push(names.get(match[1]));
   if(names.has(normalized))hits.push(names.get(normalized));for(let [key,species] of names){if(key.length>=4&&(normalized.includes('your '+key)||normalized.includes('the '+key)||normalized===' '+key))hits.push(species)}
   // Some screenshots contain nickname on top and species near the appraisal text.
  }
+ if(caught.length)return new Set(caught).size===1?caught[0]:'';
  return [...new Set(hits)].length===1?hits[0]:''
 }
 function bulkParseText(raw){
@@ -166,14 +169,15 @@ async function bulkResolveFields(canvas,raw,bars){
  let targeted='';
  try{targeted=await bulkReadCPHeader(canvas)}catch(e){bulkLog('cp-ocr-error',{error:e.message})}
  // Dedicated consensus wins only if general OCR agrees or has no reading.
- parsed.cp=targeted&&(!generalCP||targeted===generalCP)?targeted:'';
- if(generalCP&&targeted&&generalCP!==targeted)bulkLog('cp-conflict',{generalCP,targeted});
+ parsed.cp=targeted||generalCP||'';
+ parsed.validation=targeted&&generalCP&&targeted===generalCP?'CP readings agree':'CP requires review';
+ if(generalCP&&targeted&&generalCP!==targeted){parsed.validation='Conflicting CP readings: '+targeted+' / '+generalCP;bulkLog('cp-conflict',{generalCP,targeted});}
  if(parsed.name&&parsed.cp&&hp.maxHP&&['atk','def','hp'].every(k=>bars[k]!==''&&bars[k]!=null)){
   try{
    const check=calculateIVMatches({...parsed,...bars,currentHP:hp.maxHP});
    if(!check.error&&Array.isArray(check.matches)&&!check.matches.length){
     bulkLog('stat-conflict',{parsed,bars});parsed.validation='Stats conflict: check CP, form, HP and IVs';
-   }else if(check.error){parsed.validation=check.error}else if(check.matches?.length){parsed.validation='Stats match level '+check.matches.join(', ')}
+   }else if(check.error){parsed.validation=check.error}else if(check.matches?.length){parsed.validation+='; stats match level '+check.matches.join(', ')}
   }catch(e){bulkLog('validation-unavailable',{error:e.message})}
  }
  return parsed;
