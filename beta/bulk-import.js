@@ -1,7 +1,7 @@
 /* PokéCommand local video appraisal importer — v0.10.0 */
 let bulkState={file:null,rows:[],busy:false,cancel:false,videoUrl:null,logs:[]};
 function bulkLog(stage,details={}){bulkState.logs.push({time:new Date().toISOString(),stage,...details});if(bulkState.logs.length>1200)bulkState.logs.shift()}
-function bulkDownloadLogs(){let payload={app:'PokéCommand',version:'0.13.0-beta.8',created:new Date().toISOString(),file:{name:bulkState.file?.name,size:bulkState.file?.size},events:bulkState.logs};let blob=new Blob([JSON.stringify(payload,null,2)],{type:'application/json'}),url=URL.createObjectURL(blob),a=document.createElement('a');a.href=url;a.download='pokecommand-ocr-debug-'+Date.now()+'.json';document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),15000)}
+function bulkDownloadLogs(){let payload={app:'PokéCommand',version:'0.13.0-beta.9',created:new Date().toISOString(),file:{name:bulkState.file?.name,size:bulkState.file?.size},events:bulkState.logs};let blob=new Blob([JSON.stringify(payload,null,2)],{type:'application/json'}),url=URL.createObjectURL(blob),a=document.createElement('a');a.href=url;a.download='pokecommand-ocr-debug-'+Date.now()+'.json';document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),15000)}
 function bulkLogButton(){return '<button type="button" class="secondary" onclick="bulkDownloadLogs()">⬇ Export OCR diagnostic logs</button>'}
 const BULK_DIAG_ENDPOINT='https://pokecommand-diagnostics.tristram-b30.workers.dev/';
 const BULK_TURNSTILE_SITE_KEY='0x4AAAAAAGIMd12eVBssR0IZ';
@@ -30,7 +30,7 @@ async function bulkAutoReport(){
  try{
   let token=await bulkTurnstileToken();
   let events=bulkState.logs.filter(e=>e.stage==='frame'||e.stage==='image-frame'||e.stage==='scan-error'||e.stage==='scan-finished'||e.stage==='video-metadata'||e.stage==='scan-summary').slice(0,120).map(e=>({time:e.time,stage:e.stage,frame:e.frame,seconds:e.seconds,error:e.error||e.barError||(e.stage==='scan-summary'?'Candidates: '+e.candidates+'; OCR attempts: '+e.ocrAttempts:e.stage==='frame'||e.stage==='image-frame'?'IVs: '+[e.bars?.atk,e.bars?.def,e.bars?.hp].join('/')+'; '+(e.parsed?.validation||'')+(e.parsed?.cp?'':'; maxHP='+String(e.parsed?.maxHP||'missing')+'; possible='+JSON.stringify(e.parsed?.possibleCP??null)+'; readings='+JSON.stringify(e.parsed?.cpReadings||[])+'; fallback='+String(e.parsed?.fallbackTrace||'not run')) :undefined),parsed:e.parsed?{...e.parsed,atk:e.bars?.atk,def:e.bars?.def,hp:e.bars?.hp}:undefined,accepted:e.accepted,bars:e.bars,summary:e.stage==='scan-summary'?{samples:e.samples,ocrAttempts:e.ocrAttempts,skippedMotion:e.skippedMotion,candidates:e.candidates}:undefined,regions:e.regions?.map(r=>({region:r.region,confidence:r.confidence,error:r.error}))}));
-  let response=await fetch(BULK_DIAG_ENDPOINT,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({version:'0.13.0-beta.8',turnstileToken:token,events})});
+  let response=await fetch(BULK_DIAG_ENDPOINT,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({version:'0.13.0-beta.9',turnstileToken:token,events})});
   if(!response.ok)throw Error('Server returned '+response.status);
   if(indicator)indicator.textContent='Diagnostic report sent securely.';else bulkStatus('Diagnostic report sent securely.');
  }catch(e){if(indicator)indicator.textContent='Automatic diagnostics not sent: '+e.message+'. Your scan results remain on this device.';else bulkStatus('Automatic diagnostics not sent: '+e.message)}
@@ -157,7 +157,11 @@ async function bulkReadCPHeader(canvas){
  return bulkChooseCP(samples);
 }
 // Fallback accepts only exact numeric readings consistent with reference stats.
-function bulkChooseFallback(samples,possible){
+function bulkChooseFallback(samples,possible,allowUnanimous=false){
+ if(allowUnanimous&&samples.length===3&&new Set(samples.map(s=>s.crop)).size===3){
+  const values=samples.map(s=>String(s.text||'').trim().match(/^(?:C\s*P\s*)?([0-9]{2,5})$/i)?.[1]);
+  if(values[0]&&values.every(v=>v===values[0])&&possible.includes(values[0]))return values[0];
+ }
  const votes=new Map();
  for(const sample of samples){
   const m=String(sample.text||'').trim().match(/^(?:C\s*P\s*)?([0-9]{2,5})$/i);
@@ -204,7 +208,7 @@ async function bulkReadCPTight(canvas,possible,trace=[]){
   const {data}=await bulkRecognize(c,'CP0123456789','7');
   samples.push({text:String(data.text||'').trim().replace(/^[CP]{1,2}(?=\d)/i,''),confidence:data.confidence||0,crop:i});
  }
- trace.push(...samples.map(x=>String(x.text||'').replace(/[^0-9CP]/gi,'').slice(0,8)+':'+Math.round(x.confidence)));return bulkChooseFallback(samples,possible);
+ trace.push(...samples.map(x=>String(x.text||'').replace(/[^0-9CP]/gi,'').slice(0,8)+':'+Math.round(x.confidence)));return bulkChooseFallback(samples,possible,true);
 }
 // HP is a pair: never use current HP as maximum HP for a damaged Pokémon.
 function bulkParseHP(raw){
