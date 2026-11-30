@@ -24,3 +24,24 @@ assert.equal(ctx.bulkMergeFrame(a,{...a,cp:'329'},4),false);
 assert.equal(ctx.bulkMergeFrame(a,{...a,def:0},4),false);
 assert.equal(ctx.bulkMergeFrame(a,{name:'Munna',cp:'186'},4),false);
 assert.equal(ctx.bulkMergeFrame(a,{...a},9),false);
+
+const scanner=vm.createContext({});
+vm.runInContext(fs.readFileSync(require('node:path').join(__dirname,'../appraisal-scanner.js'),'utf8')+'\nthis.scan=AppraisalScanner.scan;',scanner);
+function fixture(ivs,dim=1){
+ const width=500,height=1100,p=new Uint8ClampedArray(width*height*4);
+ function pixel(x,y,c){let i=(y*width+x)*4;p[i]=c[0]*dim;p[i+1]=c[1]*dim;p[i+2]=c[2]*dim;p[i+3]=255}
+ for(let y=0;y<height;y++)for(let x=0;x<width;x++)pixel(x,y,[250,250,250]);
+ if(ivs)for(let k=0;k<3;k++){
+ const y=Math.round(height*[.776,.818,.86][k]),x0=Math.round(width*.118),x1=Math.round(width*.465);
+ for(let yy=y-3;yy<=y+3;yy++)for(let x=x0;x<x1;x++)pixel(x,yy,x-x0<Math.round((x1-x0)*ivs[k]/15)?[232,169,90]:[205,205,205]);
+ }
+ return {width,height,getContext:()=>({getImageData:()=>({data:p})})};
+}
+for(const dim of [1,.65])for(const ivs of [[7,0,8],[15,15,15],[1,14,5]]){
+ const result=scanner.scan(fixture(ivs,dim));
+ assert.equal(result.reason,'');
+ assert.deepEqual([result.atk,result.def,result.hp],ivs);
+}
+assert.notEqual(scanner.scan(fixture(null)).reason,'');
+assert.notEqual(scanner.scan(fixture([0,0,0])).reason,'');
+console.log('Synthetic appraisal rail tests passed');
