@@ -1,0 +1,11 @@
+const fs=require('node:fs'),vm=require('node:vm'),assert=require('node:assert/strict');
+const source=fs.readFileSync(require('node:path').join(__dirname,'../bulk-import.js'),'utf8');
+const start=source.indexOf('function bulkParseCPLine('),end=source.indexOf('async function bulkReadCPHeader(',start);
+const ctx=vm.createContext({});vm.runInContext(source.slice(start,end),ctx);
+assert.equal(ctx.bulkParseCPLine('CP 239'),'239');
+assert.equal(ctx.bulkParseCPLine('CP 39'),'39');
+assert.equal(ctx.bulkParseCPLine('HP 90'),'');
+assert.equal(ctx.bulkParseCPLine('CP 9'),'');
+assert.equal(ctx.bulkChooseCP([{cp:'239',confidence:90},{cp:'239',confidence:80},{cp:'39',confidence:95}]),'239');
+assert.equal(ctx.bulkChooseCP([{cp:'239',confidence:90},{cp:'39',confidence:95}]),'');
+console.log('Hybrid OCR parser and consensus tests passed');
