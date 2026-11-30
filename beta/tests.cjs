@@ -41,3 +41,5 @@ assert.equal(ctx.bulkChooseFallback(ralts,['411','414','417']),'');
 assert.equal(ctx.bulkChooseFallback([zero('414',0),zero('414',1),zero('417',2)],['414','417'],true),'');
 assert.equal(ctx.bulkChooseFallback([zero('414',0),zero('414',1)],['414','417'],true),'');
 assert.equal(ctx.bulkChooseFallback([zero('400',0),zero('400',1),zero('400',2)],['400','403','407'],true),'400');
+
+prev=make('391','CP inferred');assert.equal(ctx.bulkMergeFrame(prev,make('415','CP inferred'),2),true);assert.equal(prev.cp,'');assert.equal(ctx.bulkMergeFrame(prev,make('415','OCR supported by HP and IVs'),3),true);assert.equal(prev.cp,'415');assert.match(prev.validation,/^OCR supported/);
