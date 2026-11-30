@@ -57,7 +57,7 @@ async function bulkAnalyseImages(){
  if(bulkState.busy||!bulkState.imageFiles?.length)return;
  bulkState.busy=true;bulkState.cancel=false;bulkState.rows=[];bulkLog('image-scan-start',{count:bulkState.imageFiles.length});
  try{
-  await bulkLoadOCR();
+  await bulkLoadOCR();try{await ensureCPM()}catch(e){bulkLog('validation-unavailable',{error:e.message})}
   for(let i=0;i<bulkState.imageFiles.length;i++){
    if(bulkState.cancel)break;
    const file=bulkState.imageFiles[i],bitmap=await createImageBitmap(file);
@@ -66,8 +66,7 @@ async function bulkAnalyseImages(){
    const result=AppraisalScanner.scan(canvas);
    const regions=await bulkOCRRegions(canvas);
    const raw=regions.map(q=>q.text||'').join('\n');
-   const parsed=bulkParseText(raw);
-   if(!parsed.cp)try{parsed.cp=await bulkReadCPHeader(canvas)}catch(e){}
+   const parsed=await bulkResolveFields(canvas,raw,result);
    const row={...parsed,atk:result.atk,def:result.def,hp:result.hp,time:i,blob:file,raw,include:false};
    bulkState.rows.push(row);
    bulkLog('image-frame',{index:i,parsed,barError:result.reason,diagnostic:result.diagnostic,bars:{atk:result.atk,def:result.def,hp:result.hp}});
@@ -154,6 +153,31 @@ async function bulkReadCPHeader(canvas){
  }
  return bulkChooseCP(samples);
 }
+// HP is a pair: never use current HP as maximum HP for a damaged Pokémon.
+function bulkParseHP(raw){
+ const m=String(raw||'').match(/\b(\d{1,4})\s*\/\s*(\d{1,4})\s*HP\b/i);
+ if(!m||+m[1]>+m[2]||+m[2]<10)return {currentHP:'',maxHP:''};
+ return {currentHP:m[1],maxHP:m[2]};
+}
+async function bulkResolveFields(canvas,raw,bars){
+ const parsed=bulkParseText(raw),hp=bulkParseHP(raw);
+ Object.assign(parsed,hp);
+ const generalCP=parsed.cp;
+ let targeted='';
+ try{targeted=await bulkReadCPHeader(canvas)}catch(e){bulkLog('cp-ocr-error',{error:e.message})}
+ // Dedicated consensus wins only if general OCR agrees or has no reading.
+ parsed.cp=targeted&&(!generalCP||targeted===generalCP)?targeted:'';
+ if(generalCP&&targeted&&generalCP!==targeted)bulkLog('cp-conflict',{generalCP,targeted});
+ if(parsed.name&&parsed.cp&&hp.maxHP&&['atk','def','hp'].every(k=>bars[k]!==''&&bars[k]!=null)){
+  try{
+   const check=calculateIVMatches({...parsed,...bars,currentHP:hp.maxHP});
+   if(!check.error&&Array.isArray(check.matches)&&!check.matches.length){
+    bulkLog('stat-conflict',{parsed,bars});parsed.cp='';
+   }
+  }catch(e){bulkLog('validation-unavailable',{error:e.message})}
+ }
+ return parsed;
+}
 function bulkKey(row){return [String(row.name||'').toLowerCase(),row.cp].join('|')}
 function bulkFileFromCanvas(canvas){return new Promise((resolve,reject)=>canvas.toBlob(blob=>blob?resolve(blob):reject(Error('Could not capture frame')),'image/jpeg',.86))}
 async function bulkAnalyse(){
@@ -199,8 +223,7 @@ async function bulkAnalyse(){
    try{const result=AppraisalScanner.scan(canvas);if(result.reason)barError=result.reason+' '+JSON.stringify(result.diagnostic);else bars={atk:result.atk,def:result.def,hp:result.hp}}catch(e){barError=e.message}
    let raw='',regions=[];
    try{regions=await bulkOCRRegions(canvas);raw=regions.map(x=>x.text||'').join('\n')}catch(e){bulkLog('ocr-error',{frame:i,seconds:t,error:e.message});continue}
-   let parsed=bulkParseText(raw);
-   if(!parsed.cp){try{parsed.cp=await bulkReadCPHeader(canvas)}catch(e){bulkLog('cp-ocr-error',{frame:i,error:e.message})}}
+   let parsed=await bulkResolveFields(canvas,raw,bars);
    let validBars=['atk','def','hp'].filter(k=>bars[k]!==''&&bars[k]!==null&&bars[k]!==undefined).length;
    let confident=!!parsed.name||validBars===3;
    bulkLog('frame',{frame:i,seconds:t,stable:true,change:+change.toFixed(2),accepted:confident,barError,bars,parsed,regions:regions.map(x=>({region:x.region,confidence:x.confidence,error:x.error,text:(x.text||'').slice(0,1400)}))});
