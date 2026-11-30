@@ -24,3 +24,11 @@ let signature='',count=0;const accepted=[];
 for(const next of ['4/5/10','4/11/10','4/14/10','4/14/10','4/14/10','','6/11/11','13/11/11','13/11/11','13/11/11']){count=ctx.bulkBarStability(signature,count,next);signature=next;if(count===2)accepted.push(next)}
 assert.deepEqual(accepted,['4/14/10','13/11/11']);
 console.log('Animated appraisal stability regression passed');
+
+vm.runInContext(s.slice(s.indexOf('function bulkChooseFallback('),s.indexOf('async function bulkReadCPFallback(')),ctx);
+const sample=(text,crop)=>({text,crop,confidence:80});
+assert.equal(ctx.bulkChooseFallback([sample('400',0),sample('400',1)],['400','410']),'400');
+assert.equal(ctx.bulkChooseFallback([sample('400',0),sample('400',0)],['400','410']),'');
+assert.equal(ctx.bulkChooseFallback([sample('400',0),sample('410',1)],['400','410']),'');
+assert.equal(ctx.bulkChooseFallback([sample('999',0),sample('999',1)],['400','410']),'');
+console.log('Constrained CP fallback checks passed');
