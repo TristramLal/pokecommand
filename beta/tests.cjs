@@ -10,3 +10,11 @@ ctx.bulkParseText=()=>({name:'Test',cp:''});ctx.bulkReadCPHeader=async()=>'';p=a
 ctx.bulkPossibleCP=()=>['400','401'];p=await ctx.bulkResolveFields(null,'',{});assert.equal(p.cp,'');
 console.log('Beta CP decision tests passed');
 })().catch(e=>{console.error(e);process.exitCode=1});
+
+vm.runInContext(s.slice(s.indexOf('function bulkMergeFrame('),s.indexOf('function bulkKey(')),ctx);
+const make=(cp,validation)=>({name:'greavard',cp,currentHP:'76',maxHP:'76',atk:13,def:11,hp:11,lastSeen:1,validation});
+let prev=make('391','CP inferred');assert.equal(ctx.bulkMergeFrame(prev,make('415','OCR supported by HP and IVs'),2),true);assert.equal(prev.cp,'415');
+prev=make('391','OCR supported by HP and IVs');assert.equal(ctx.bulkMergeFrame(prev,make('415','OCR supported by HP and IVs'),2),false);
+prev=make('','CP unresolved');assert.equal(ctx.bulkMergeFrame(prev,make('415','OCR supported by HP and IVs'),2),true);assert.equal(prev.cp,'415');
+prev=make('391','CP inferred');assert.equal(ctx.bulkMergeFrame(prev,{...make('415','OCR supported'),atk:6},2),false);
+console.log('Stable observation merge tests passed');
