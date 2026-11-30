@@ -1,7 +1,7 @@
 /* PokéCommand local video appraisal importer — v0.10.0 */
 let bulkState={file:null,rows:[],busy:false,cancel:false,videoUrl:null,logs:[]};
 function bulkLog(stage,details={}){bulkState.logs.push({time:new Date().toISOString(),stage,...details});if(bulkState.logs.length>1200)bulkState.logs.shift()}
-function bulkDownloadLogs(){let payload={app:'PokéCommand',version:'0.13.0-beta.7',created:new Date().toISOString(),file:{name:bulkState.file?.name,size:bulkState.file?.size},events:bulkState.logs};let blob=new Blob([JSON.stringify(payload,null,2)],{type:'application/json'}),url=URL.createObjectURL(blob),a=document.createElement('a');a.href=url;a.download='pokecommand-ocr-debug-'+Date.now()+'.json';document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),15000)}
+function bulkDownloadLogs(){let payload={app:'PokéCommand',version:'0.13.0-beta.8',created:new Date().toISOString(),file:{name:bulkState.file?.name,size:bulkState.file?.size},events:bulkState.logs};let blob=new Blob([JSON.stringify(payload,null,2)],{type:'application/json'}),url=URL.createObjectURL(blob),a=document.createElement('a');a.href=url;a.download='pokecommand-ocr-debug-'+Date.now()+'.json';document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),15000)}
 function bulkLogButton(){return '<button type="button" class="secondary" onclick="bulkDownloadLogs()">⬇ Export OCR diagnostic logs</button>'}
 const BULK_DIAG_ENDPOINT='https://pokecommand-diagnostics.tristram-b30.workers.dev/';
 const BULK_TURNSTILE_SITE_KEY='0x4AAAAAAGIMd12eVBssR0IZ';
@@ -29,8 +29,8 @@ async function bulkAutoReport(){
  if(indicator)indicator.textContent='Sending anonymised diagnostic report…';else bulkStatus('Sending anonymised diagnostic report…');
  try{
   let token=await bulkTurnstileToken();
-  let events=bulkState.logs.filter(e=>e.stage==='frame'||e.stage==='image-frame'||e.stage==='scan-error'||e.stage==='scan-finished'||e.stage==='video-metadata'||e.stage==='scan-summary').slice(0,120).map(e=>({time:e.time,stage:e.stage,frame:e.frame,seconds:e.seconds,error:e.error||e.barError||(e.stage==='scan-summary'?'Candidates: '+e.candidates+'; OCR attempts: '+e.ocrAttempts:e.stage==='frame'||e.stage==='image-frame'?'IVs: '+[e.bars?.atk,e.bars?.def,e.bars?.hp].join('/')+'; '+(e.parsed?.validation||'') :undefined),parsed:e.parsed?{...e.parsed,atk:e.bars?.atk,def:e.bars?.def,hp:e.bars?.hp}:undefined,accepted:e.accepted,bars:e.bars,summary:e.stage==='scan-summary'?{samples:e.samples,ocrAttempts:e.ocrAttempts,skippedMotion:e.skippedMotion,candidates:e.candidates}:undefined,regions:e.regions?.map(r=>({region:r.region,confidence:r.confidence,error:r.error}))}));
-  let response=await fetch(BULK_DIAG_ENDPOINT,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({version:'0.13.0-beta.7',turnstileToken:token,events})});
+  let events=bulkState.logs.filter(e=>e.stage==='frame'||e.stage==='image-frame'||e.stage==='scan-error'||e.stage==='scan-finished'||e.stage==='video-metadata'||e.stage==='scan-summary').slice(0,120).map(e=>({time:e.time,stage:e.stage,frame:e.frame,seconds:e.seconds,error:e.error||e.barError||(e.stage==='scan-summary'?'Candidates: '+e.candidates+'; OCR attempts: '+e.ocrAttempts:e.stage==='frame'||e.stage==='image-frame'?'IVs: '+[e.bars?.atk,e.bars?.def,e.bars?.hp].join('/')+'; '+(e.parsed?.validation||'')+(e.parsed?.cp?'':'; maxHP='+String(e.parsed?.maxHP||'missing')+'; possible='+JSON.stringify(e.parsed?.possibleCP??null)+'; readings='+JSON.stringify(e.parsed?.cpReadings||[])+'; fallback='+String(e.parsed?.fallbackTrace||'not run')) :undefined),parsed:e.parsed?{...e.parsed,atk:e.bars?.atk,def:e.bars?.def,hp:e.bars?.hp}:undefined,accepted:e.accepted,bars:e.bars,summary:e.stage==='scan-summary'?{samples:e.samples,ocrAttempts:e.ocrAttempts,skippedMotion:e.skippedMotion,candidates:e.candidates}:undefined,regions:e.regions?.map(r=>({region:r.region,confidence:r.confidence,error:r.error}))}));
+  let response=await fetch(BULK_DIAG_ENDPOINT,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({version:'0.13.0-beta.8',turnstileToken:token,events})});
   if(!response.ok)throw Error('Server returned '+response.status);
   if(indicator)indicator.textContent='Diagnostic report sent securely.';else bulkStatus('Diagnostic report sent securely.');
  }catch(e){if(indicator)indicator.textContent='Automatic diagnostics not sent: '+e.message+'. Your scan results remain on this device.';else bulkStatus('Automatic diagnostics not sent: '+e.message)}
@@ -168,7 +168,7 @@ function bulkChooseFallback(samples,possible){
  if(votes.size!==1)return '';
  const [cp,crops]=[...votes][0];return crops.size>=2?cp:'';
 }
-async function bulkReadCPFallback(canvas,possible){
+async function bulkReadCPFallback(canvas,possible,trace=[]){
  const samples=[],w=canvas.width,h=canvas.height;
  for(const [i,rect] of [[0,[.28,.025,.44,.10]],[1,[.20,.035,.60,.085]],[2,[.32,.045,.36,.065]]]){
   const [x,y,rw,rh]=rect,c=document.createElement('canvas');
@@ -185,9 +185,9 @@ async function bulkReadCPFallback(canvas,possible){
    samples.push({text:data.text,confidence:data.confidence||0,crop:i});
   }
  }
- return bulkChooseFallback(samples,possible);
+ trace.push(...samples.map(x=>String(x.text||'').replace(/[^0-9CP]/gi,'').slice(0,8)+':'+Math.round(x.confidence)));return bulkChooseFallback(samples,possible);
 }
-async function bulkReadCPTight(canvas,possible){
+async function bulkReadCPTight(canvas,possible,trace=[]){
  const samples=[],w=canvas.width,h=canvas.height;
  for(const [i,rect] of [[0,[.35,.057,.24,.033]],[1,[.34,.056,.25,.035]],[2,[.36,.058,.23,.032]]]){
   const [x,y,rw,rh]=rect,c=document.createElement('canvas');
@@ -204,7 +204,7 @@ async function bulkReadCPTight(canvas,possible){
   const {data}=await bulkRecognize(c,'CP0123456789','7');
   samples.push({text:String(data.text||'').trim().replace(/^[CP]{1,2}(?=\d)/i,''),confidence:data.confidence||0,crop:i});
  }
- return bulkChooseFallback(samples,possible);
+ trace.push(...samples.map(x=>String(x.text||'').replace(/[^0-9CP]/gi,'').slice(0,8)+':'+Math.round(x.confidence)));return bulkChooseFallback(samples,possible);
 }
 // HP is a pair: never use current HP as maximum HP for a damaged Pokémon.
 function bulkParseHP(raw){
@@ -237,7 +237,7 @@ async function bulkResolveFields(canvas,raw,bars){
  const readings=[...new Set([targeted,general].filter(Boolean))];
  let possible=null;try{possible=bulkPossibleCP(parsed,bars)}catch(e){bulkLog('validation-unavailable',{error:e.message})}
  const supported=possible?readings.filter(v=>possible.includes(v)):[];
- if(!supported.length&&possible?.length>1){try{const fallback=await bulkReadCPTight(canvas,possible)||await bulkReadCPFallback(canvas,possible);if(fallback){supported.push(fallback);readings.push(fallback)}}catch(e){bulkLog('cp-fallback-error',{error:e.message})}}
+ if(!supported.length&&possible?.length>1){try{const trace=[];const fallback=await bulkReadCPTight(canvas,possible,trace)||await bulkReadCPFallback(canvas,possible,trace);parsed.fallbackTrace=trace.join('|').slice(0,220);if(fallback){supported.push(fallback);readings.push(fallback)}}catch(e){bulkLog('cp-fallback-error',{error:e.message})}}
  parsed.cp='';parsed.validation='CP unresolved';
  if(supported.length===1){parsed.cp=supported[0];parsed.validation='OCR supported by HP and IVs'}
  else if(!readings.length&&possible?.length===1){parsed.cp=possible[0];parsed.validation='CP inferred; verify screenshot'}
