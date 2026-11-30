@@ -178,6 +178,19 @@ async function bulkResolveFields(canvas,raw,bars){
  }
  return parsed;
 }
+function bulkMergeFrame(previous,row,t){
+ if(!previous||!row.name||previous.name!==row.name||t-previous.lastSeen>=4)return false;
+ const known=v=>v!==''&&v!=null;
+ const same=k=>known(previous[k])&&known(row[k])&&String(previous[k])===String(row[k]);
+ const fields=['cp','currentHP','maxHP','atk','def','hp'];
+ if(fields.some(k=>known(previous[k])&&known(row[k])&&!same(k)))return false;
+ // Require independent matching attributes, not just species or CP.
+ const ivMatch=['atk','def','hp'].every(same);
+ if(!(same('cp')&&(same('maxHP')||same('currentHP')||ivMatch)||ivMatch&&(same('maxHP')||same('currentHP'))))return false;
+ for(const k of fields)if(!known(previous[k])&&known(row[k]))previous[k]=row[k];
+ previous.lastSeen=t;previous.observations=(previous.observations||1)+1;
+ return true;
+}
 function bulkKey(row){return [String(row.name||'').toLowerCase(),row.cp].join('|')}
 function bulkFileFromCanvas(canvas){return new Promise((resolve,reject)=>canvas.toBlob(blob=>blob?resolve(blob):reject(Error('Could not capture frame')),'image/jpeg',.86))}
 async function bulkAnalyse(){
@@ -229,20 +242,12 @@ async function bulkAnalyse(){
    bulkLog('frame',{frame:i,seconds:t,stable:true,change:+change.toFixed(2),accepted:confident,barError,bars,parsed,regions:regions.map(x=>({region:x.region,confidence:x.confidence,error:x.error,text:(x.text||'').slice(0,1400)}))});
    if(!confident)continue;
    let row={...parsed,...bars,time:t,blob,raw,include:false};
-   let key=bulkKey(row);
    let previous=state.rows[state.rows.length-1];
-   const known=v=>v!==''&&v!=null;
-   const fields=['cp','currentHP','atk','def','hp'];
-   const conflict=previous&&fields.some(k=>known(previous[k])&&known(row[k])&&String(previous[k])!==String(row[k]));
-   const identity=previous&&((known(previous.cp)&&known(row.cp)&&String(previous.cp)===String(row.cp))||
-    (known(previous.currentHP)&&known(row.currentHP)&&String(previous.currentHP)===String(row.currentHP)&&['atk','def','hp'].every(k=>known(previous[k])&&known(row[k])&&String(previous[k])===String(row[k]))));
-   if(previous&&row.name&&previous.name===row.name&&t-previous.lastSeen<4&&!conflict&&identity){
-    for(const k of fields)if(!known(previous[k])&&known(row[k]))previous[k]=row[k];
-    previous.lastSeen=t;
-    if(['atk','def','hp'].every(k=>known(row[k])))previous.blob=row.blob;
-    bulkLog('frame-merged',{seconds:t,cpRecovered:!!row.cp});
+   if(bulkMergeFrame(previous,row,t)){
+    bulkLog('frame-merged',{seconds:t,observations:previous.observations,cpRecovered:!!row.cp});
     continue;
    }
+   row.observations=1;
    row.lastSeen=t;
    state.rows.push(row);bulkLog('candidate-kept',{frame:i,seconds:t,name:row.name,cp:row.cp,ivs:[row.atk,row.def,row.hp]});
    if(state.rows.length>=100)break
