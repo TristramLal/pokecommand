@@ -9,3 +9,9 @@ assert.equal(ctx.bulkParseCPLine('CP 9'),'');
 assert.equal(ctx.bulkChooseCP([{cp:'239',confidence:90},{cp:'239',confidence:80},{cp:'39',confidence:95}]),'239');
 assert.equal(ctx.bulkChooseCP([{cp:'239',confidence:90},{cp:'39',confidence:95}]),'');
 console.log('Hybrid OCR parser and consensus tests passed');
+
+const hpStart=source.indexOf('function bulkParseHP('),hpEnd=source.indexOf('async function bulkResolveFields(',hpStart);
+vm.runInContext(source.slice(hpStart,hpEnd),ctx);
+assert.equal(ctx.bulkParseHP('65 / 90 HP').maxHP,'90');
+assert.equal(ctx.bulkParseHP('65 / 90 HP').currentHP,'65');
+assert.equal(ctx.bulkParseHP('95 / 90 HP').maxHP,'');
