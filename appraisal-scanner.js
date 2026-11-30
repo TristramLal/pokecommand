@@ -19,7 +19,10 @@ const AppraisalScanner={
     for(let yy=y-half;yy<=y+half;yy++){
      const i=(yy*w+x)*4,r=p[i],g=p[i+1],b=p[i+2];
      const filled=r-g>25&&r-b>30;
-     const grey=Math.max(r,g,b)-Math.min(r,g,b)<18&&r>130&&r<245;
+     const above=(Math.max(0,yy-Math.round(h*.009))*w+x)*4;
+     const below=(Math.min(h-1,yy+Math.round(h*.009))*w+x)*4;
+     const background=(p[above]+p[above+1]+p[above+2]+p[below]+p[below+1]+p[below+2])/6;
+     const grey=Math.max(r,g,b)-Math.min(r,g,b)<26&&r>45&&r<245&&background-(r+g+b)/3>7;
      if(filled)warm++;
      if(filled||grey)valid++;
      total++;
@@ -28,11 +31,12 @@ const AppraisalScanner={
    }
    const coverage=valid/total,ratio=last<0?0:(last-x0+1)/span;
    diagnostic.rails.push({y,coverage,ratio});
-   if(coverage<.90)return fail('Appraisal rail coverage too low');
+   if(coverage<.78)diagnostic.lowCoverage=true;
    if(last>=0&&warmColumns/(last-x0+1)<.78)return fail('Discontinuous fill');
    values.push(Math.max(0,Math.min(15,Math.round(ratio*15))));
   }
   // All-empty frames can be an animation before the bars fill; leave for review.
+  if(diagnostic.lowCoverage)return fail('Appraisal rail coverage too low');
   if(values.every(v=>v===0))return fail('All-zero or transitional appraisal');
   return {atk:values[0],def:values[1],hp:values[2],diagnostic,reason:''};
  },
