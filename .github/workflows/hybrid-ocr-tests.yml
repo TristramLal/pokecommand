@@ -1,0 +1,17 @@
+name: Hybrid OCR regression tests
+on:
+  push:
+    branches: [hybrid-ocr-v013]
+  pull_request:
+  workflow_dispatch:
+jobs:
+  regression:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: node --check bulk-import.js
+      - run: node --check appraisal-scanner.js
+      - run: node tests/hybrid-ocr.test.cjs
