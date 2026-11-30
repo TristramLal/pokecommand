@@ -4,66 +4,37 @@ const AppraisalScanner={
  scan(canvas){
   const w=canvas.width,h=canvas.height,ctx=canvas.getContext('2d',{willReadFrequently:true});
   const p=ctx.getImageData(0,0,w,h).data;
-  function pixel(x,y){const i=(y*w+x)*4;return [p[i],p[i+1],p[i+2]]}
-  function cls(x,y){
-   const [r,g,b]=pixel(x,y);
-   if(r>180&&g>120&&g<205&&b>65&&b<175&&r-g>35&&r-b>35)return 'orange';
-   if(r>175&&g>90&&g<175&&b>90&&b<175&&r-g>48&&r-b>35)return 'pink';
-   if(r>195&&g>195&&b>195&&Math.max(r,g,b)-Math.min(r,g,b)<18&&r<245)return 'grey';
-   return '';
-  }
-  const scanRows=[];
-  for(let y=Math.floor(h*.68);y<Math.floor(h*.94);y+=2){
-   const samples=[];
-   for(let x=Math.floor(w*.07);x<Math.floor(w*.65);x+=2){let c=cls(x,y);if(c)samples.push({x,c})}
-   if(samples.length<Math.round(w*.08))continue;
-   const warm=samples.filter(s=>s.c!=='grey');
-   if(warm.length<Math.round(w*.045))continue;
-   // Find contiguous colour+grey rail, allowing the thin white segment dividers.
-   let best=null,run=[];
-   for(let i=0;i<samples.length;i++){
-    if(run.length&&samples[i].x-run[run.length-1].x>Math.max(12,w*.016)){
-     const a=run[0],z=run[run.length-1],coloured=run.filter(q=>q.c!=='grey');
-     if(z.x-a.x>w*.25&&z.x-a.x<w*.46&&coloured.length>w*.045&&(!best||z.x-a.x>best.width))
-      best={y,left:a.x,right:z.x,width:z.x-a.x,fillEnd:coloured[coloured.length-1].x,kind:coloured.filter(q=>q.c==='pink').length>coloured.length*.6?'pink':'orange'};
-     run=[];
+  // Calibrated against 512x1112 iPhone video and full-size portrait screenshots.
+  // Relative channel differences survive the recording's dimmed colour palette.
+  const x0=Math.round(w*.118),x1=Math.round(w*.465),span=x1-x0;
+  const diagnostic={width:w,height:h,rails:[]};
+  const fail=reason=>({atk:'',def:'',hp:'',diagnostic,reason});
+  if(w/h<.40||w/h>.52||span<60)return fail('Unsupported appraisal aspect ratio');
+  const values=[];
+  for(const position of [.776,.818,.86]){
+   const y=Math.round(h*position),half=Math.max(1,Math.round(h*.0018));
+   let valid=0,total=0,last=-1,warmColumns=0;
+   for(let x=x0;x<x1;x++){
+    let warm=0;
+    for(let yy=y-half;yy<=y+half;yy++){
+     const i=(yy*w+x)*4,r=p[i],g=p[i+1],b=p[i+2];
+     const filled=r-g>25&&r-b>30;
+     const grey=Math.max(r,g,b)-Math.min(r,g,b)<18&&r>130&&r<245;
+     if(filled)warm++;
+     if(filled||grey)valid++;
+     total++;
     }
-    run.push(samples[i]);
+    if(warm/(2*half+1)>.6){last=x;warmColumns++}
    }
-   if(run.length){
-    const a=run[0],z=run[run.length-1],coloured=run.filter(q=>q.c!=='grey');
-    if(z.x-a.x>w*.25&&z.x-a.x<w*.46&&coloured.length>w*.045&&(!best||z.x-a.x>best.width))
-     best={y,left:a.x,right:z.x,width:z.x-a.x,fillEnd:coloured[coloured.length-1].x,kind:coloured.filter(q=>q.c==='pink').length>coloured.length*.6?'pink':'orange'};
-   }
-   if(best&&best.left<w*.25)scanRows.push(best);
+   const coverage=valid/total,ratio=last<0?0:(last-x0+1)/span;
+   diagnostic.rails.push({y,coverage,ratio});
+   if(coverage<.90)return fail('Appraisal rail coverage too low');
+   if(last>=0&&warmColumns/(last-x0+1)<.78)return fail('Discontinuous fill');
+   values.push(Math.max(0,Math.min(15,Math.round(ratio*15))));
   }
-  const groups=[];
-  for(const row of scanRows){
-   let g=groups[groups.length-1];
-   if(!g||row.y-g.end>8){g={end:row.y,rows:[]};groups.push(g)}
-   g.end=row.y;g.rows.push(row);
-  }
-  const candidates=groups.filter(g=>g.rows.length>=2).map(g=>g.rows[Math.floor(g.rows.length/2)]);
-  let best=null;
-  for(let i=0;i<candidates.length;i++)for(let j=i+1;j<candidates.length;j++)for(let k=j+1;k<candidates.length;k++){
-   const a=[candidates[i],candidates[j],candidates[k]],d1=a[1].y-a[0].y,d2=a[2].y-a[1].y;
-   if(d1<h*.023||d1>h*.065||Math.abs(d1-d2)>h*.015)continue;
-   if(Math.max(...a.map(q=>q.left))-Math.min(...a.map(q=>q.left))>w*.035)continue;
-   if(Math.max(...a.map(q=>q.right))-Math.min(...a.map(q=>q.right))>w*.035)continue;
-   if(!best||a.reduce((n,q)=>n+q.width,0)>best.reduce((n,q)=>n+q.width,0))best=a;
-  }
-  const diagnostic={rows:scanRows.length,candidates:candidates.map(q=>Math.round(q.y/h*100)),width:w,height:h};
-  if(!best)return {atk:'',def:'',hp:'',diagnostic,reason:'No three aligned appraisal rails'};
-  const ivs=[];
-  for(const rail of best){
-   const ratio=(rail.fillEnd-rail.left)/rail.width;
-   const iv=Math.max(0,Math.min(15,Math.round(ratio*15)));
-   if(ratio<.03||ratio>1.025||Math.abs(ratio-iv/15)>.042)
-    return {atk:'',def:'',hp:'',diagnostic,reason:'Ambiguous fill length'};
-   ivs.push(iv);
-  }
-  diagnostic.rails=best.map(q=>({y:Math.round(q.y/h*1000)/10,start:Math.round(q.left/w*1000)/10,end:Math.round(q.right/w*1000)/10,fill:Math.round(q.fillEnd/w*1000)/10}));
-  return {atk:ivs[0],def:ivs[1],hp:ivs[2],diagnostic,reason:''};
+  // All-empty frames can be an animation before the bars fill; leave for review.
+  if(values.every(v=>v===0))return fail('All-zero or transitional appraisal');
+  return {atk:values[0],def:values[1],hp:values[2],diagnostic,reason:''};
  },
  async fromBlob(blob){
   const image=await createImageBitmap(blob);
