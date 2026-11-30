@@ -32,3 +32,12 @@ assert.equal(ctx.bulkChooseFallback([sample('400',0),sample('400',0)],['400','41
 assert.equal(ctx.bulkChooseFallback([sample('400',0),sample('410',1)],['400','410']),'');
 assert.equal(ctx.bulkChooseFallback([sample('999',0),sample('999',1)],['400','410']),'');
 console.log('Constrained CP fallback checks passed');
+
+const zero=(text,crop)=>({text,crop,confidence:0});
+const ralts=[zero('414',0),zero('414',1),zero('414',2)];
+assert.equal(ctx.bulkChooseFallback(ralts,['411','414','417'],true),'414');
+assert.equal(ctx.bulkChooseFallback(ralts,['411','417'],true),'');
+assert.equal(ctx.bulkChooseFallback(ralts,['411','414','417']),'');
+assert.equal(ctx.bulkChooseFallback([zero('414',0),zero('414',1),zero('417',2)],['414','417'],true),'');
+assert.equal(ctx.bulkChooseFallback([zero('414',0),zero('414',1)],['414','417'],true),'');
+assert.equal(ctx.bulkChooseFallback([zero('400',0),zero('400',1),zero('400',2)],['400','403','407'],true),'400');
