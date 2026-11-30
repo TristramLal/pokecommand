@@ -172,8 +172,8 @@ async function bulkResolveFields(canvas,raw,bars){
   try{
    const check=calculateIVMatches({...parsed,...bars,currentHP:hp.maxHP});
    if(!check.error&&Array.isArray(check.matches)&&!check.matches.length){
-    bulkLog('stat-conflict',{parsed,bars});parsed.cp='';
-   }
+    bulkLog('stat-conflict',{parsed,bars});parsed.validation='Stats conflict: check CP, form, HP and IVs';
+   }else if(check.error){parsed.validation=check.error}else if(check.matches?.length){parsed.validation='Stats match level '+check.matches.join(', ')}
   }catch(e){bulkLog('validation-unavailable',{error:e.message})}
  }
  return parsed;
@@ -266,8 +266,8 @@ function bulkReview(){
  let rows=bulkState.rows;
  if(!rows.length){root.innerHTML='<p class="notice">No Pokémon names or appraisal bars were recognised. Try a clearer recording.</p>';return}
  root.innerHTML='<h3>Review '+rows.length+' candidates</h3><p class="notice">Recognition is experimental. Names, CP and IVs may be incorrect or blank. All entries are unchecked until you review them. Review each frame before importing. No existing Pokémon will be overwritten.</p>'+
- rows.map((p,i)=>'<div class="bulk-row"><label><input type="checkbox" data-bulk-include="'+i+'" '+(p.include?'checked':'')+'> Import this Pokémon</label><small>Frame at '+p.time.toFixed(1)+'s</small><div class="bulk-grid">'+
- [['name','Species','text'],['cp','CP','number'],['currentHP','HP','number'],['atk','Attack IV','number'],['def','Defence IV','number'],['hp','HP IV','number']].map(([key,label,type])=>'<label>'+label+'<input data-bulk-row="'+i+'" data-bulk-field="'+key+'" type="'+type+'" '+(key==='atk'||key==='def'||key==='hp'?'min="0" max="15"':'')+' value="'+esc(p[key]??'')+'"></label>').join('')+'</div><button class="secondary" type="button" onclick="bulkFramePreview('+i+')">View captured frame</button></div>').join('')+
+ rows.map((p,i)=>'<div class="bulk-row"><label><input type="checkbox" data-bulk-include="'+i+'" '+(p.include?'checked':'')+'> Import this Pokémon</label><small>Frame at '+p.time.toFixed(1)+'s · '+(p.observations||1)+' observation(s)</small><p>'+esc(p.validation||'Not mathematically verified')+'</p><div class="bulk-grid">'+
+ [['name','Species','text'],['cp','CP','number'],['currentHP','Current HP','number'],['maxHP','Maximum HP','number'],['atk','Attack IV','number'],['def','Defence IV','number'],['hp','HP IV','number']].map(([key,label,type])=>'<label>'+label+'<input data-bulk-row="'+i+'" data-bulk-field="'+key+'" type="'+type+'" '+(key==='atk'||key==='def'||key==='hp'?'min="0" max="15"':'')+' value="'+esc(p[key]??'')+'"></label>').join('')+'</div><button class="secondary" type="button" onclick="bulkFramePreview('+i+')">View captured frame</button></div>').join('')+
  '<div class="row"><button type="button" onclick="bulkCommit()">Import selected Pokémon</button><button type="button" class="secondary" onclick="bulkStop()">Cancel</button></div>'
 }
 function bulkFramePreview(i){let p=bulkState.rows[i];if(!p)return;let row=document.querySelector('[data-bulk-include="'+i+'"]')?.closest('.bulk-row');if(!row)return;let old=row.querySelector('.bulk-frame');if(old){old.remove();return}let img=document.createElement('img');img.className='bulk-frame';img.alt='Captured Pokémon appraisal frame';img.style.cssText='width:100%;max-height:550px;object-fit:contain;margin-top:10px;border-radius:10px';let url=URL.createObjectURL(p.blob);img.src=url;img.onload=()=>URL.revokeObjectURL(url);row.appendChild(img)}
