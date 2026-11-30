@@ -1,7 +1,7 @@
 /* PokéCommand local video appraisal importer — v0.10.0 */
 let bulkState={file:null,rows:[],busy:false,cancel:false,videoUrl:null,logs:[]};
 function bulkLog(stage,details={}){bulkState.logs.push({time:new Date().toISOString(),stage,...details});if(bulkState.logs.length>1200)bulkState.logs.shift()}
-function bulkDownloadLogs(){let payload={app:'PokéCommand',version:'0.13.0-beta.2',created:new Date().toISOString(),file:{name:bulkState.file?.name,size:bulkState.file?.size},events:bulkState.logs};let blob=new Blob([JSON.stringify(payload,null,2)],{type:'application/json'}),url=URL.createObjectURL(blob),a=document.createElement('a');a.href=url;a.download='pokecommand-ocr-debug-'+Date.now()+'.json';document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),15000)}
+function bulkDownloadLogs(){let payload={app:'PokéCommand',version:'0.13.0-beta.3',created:new Date().toISOString(),file:{name:bulkState.file?.name,size:bulkState.file?.size},events:bulkState.logs};let blob=new Blob([JSON.stringify(payload,null,2)],{type:'application/json'}),url=URL.createObjectURL(blob),a=document.createElement('a');a.href=url;a.download='pokecommand-ocr-debug-'+Date.now()+'.json';document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),15000)}
 function bulkLogButton(){return '<button type="button" class="secondary" onclick="bulkDownloadLogs()">⬇ Export OCR diagnostic logs</button>'}
 const BULK_DIAG_ENDPOINT='https://pokecommand-diagnostics.tristram-b30.workers.dev/';
 const BULK_TURNSTILE_SITE_KEY='0x4AAAAAAGIMd12eVBssR0IZ';
@@ -30,7 +30,7 @@ async function bulkAutoReport(){
  try{
   let token=await bulkTurnstileToken();
   let events=bulkState.logs.filter(e=>e.stage==='frame'||e.stage==='image-frame'||e.stage==='scan-error'||e.stage==='scan-finished'||e.stage==='video-metadata'||e.stage==='scan-summary').slice(0,120).map(e=>({time:e.time,stage:e.stage,frame:e.frame,seconds:e.seconds,error:e.error||e.barError,parsed:e.parsed?{...e.parsed,atk:e.bars?.atk,def:e.bars?.def,hp:e.bars?.hp}:undefined,accepted:e.accepted,bars:e.bars,summary:e.stage==='scan-summary'?{samples:e.samples,ocrAttempts:e.ocrAttempts,skippedMotion:e.skippedMotion,candidates:e.candidates}:undefined,regions:e.regions?.map(r=>({region:r.region,confidence:r.confidence,error:r.error}))}));
-  let response=await fetch(BULK_DIAG_ENDPOINT,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({version:'0.13.0-beta.2',turnstileToken:token,events})});
+  let response=await fetch(BULK_DIAG_ENDPOINT,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({version:'0.13.0-beta.3',turnstileToken:token,events})});
   if(!response.ok)throw Error('Server returned '+response.status);
   if(indicator)indicator.textContent='Diagnostic report sent securely.';else bulkStatus('Diagnostic report sent securely.');
  }catch(e){if(indicator)indicator.textContent='Automatic diagnostics not sent: '+e.message+'. Your scan results remain on this device.';else bulkStatus('Automatic diagnostics not sent: '+e.message)}
@@ -57,7 +57,7 @@ async function bulkAnalyseImages(){
  if(bulkState.busy||!bulkState.imageFiles?.length)return;
  bulkState.busy=true;bulkState.cancel=false;bulkState.rows=[];bulkLog('image-scan-start',{count:bulkState.imageFiles.length});
  try{
-  await bulkLoadOCR();try{await ensureCPM()}catch(e){bulkLog('validation-unavailable',{error:e.message})}
+  await bulkLoadOCR();await bulkEnsureReferences();
   for(let i=0;i<bulkState.imageFiles.length;i++){
    if(bulkState.cancel)break;
    const file=bulkState.imageFiles[i],bitmap=await createImageBitmap(file);
@@ -162,6 +162,17 @@ function bulkParseHP(raw){
  if(!m||+m[1]>+m[2]||+m[2]<10)return {currentHP:'',maxHP:''};
  return {currentHP:m[1],maxHP:m[2]};
 }
+async function bulkEnsureReferences(){
+ try{await ensureCPM()}catch(e){bulkLog('validation-unavailable',{error:e.message})}
+ if(!baseStatsDB?.records?.length)try{
+ const response=await fetch('https://pogoapi.net/api/v1/pokemon_stats.json');
+ if(!response.ok)throw Error('Base stats HTTP '+response.status);
+ const raw=await response.json();
+ const records=raw.filter(x=>typeof (x.pokemon_name??x.name)==='string'&&[x.base_attack,x.base_defense,x.base_stamina].every(v=>Number.isInteger(Number(v))&&Number(v)>0&&Number(v)<1000)).map(x=>({name:x.pokemon_name??x.name,form:String(x.form??''),attack:Number(x.base_attack),defense:Number(x.base_defense),stamina:Number(x.base_stamina)}));
+ if(records.length<500)throw Error('Incomplete base stats');
+ baseStatsDB={records,fetchedAt:new Date().toISOString(),source:'PoGoAPI pokemon_stats.json'};
+ }catch(e){bulkLog('validation-unavailable',{error:e.message})}
+}
 async function bulkResolveFields(canvas,raw,bars){
  const parsed=bulkParseText(raw),hp=bulkParseHP(raw);
  Object.assign(parsed,hp);
@@ -208,7 +219,7 @@ async function bulkAnalyse(){
  let video=document.createElement('video');video.preload='auto';video.muted=true;video.playsInline=true;
  let url=URL.createObjectURL(state.file);state.videoUrl=url;
  try{
-  bulkStatus('Loading OCR engine…');await bulkLoadOCR();
+  bulkStatus('Loading OCR engine…');await bulkLoadOCR();await bulkEnsureReferences();
   let ready=bulkVideoReady(video,'loadedmetadata');video.src=url;video.load();await ready;
   if(!Number.isFinite(video.duration)||video.duration<=0)throw Error('Video duration unavailable');bulkLog('video-metadata',{duration:video.duration,width:video.videoWidth,height:video.videoHeight});
   // Examine the video densely, but run expensive OCR only when the picture settles.
