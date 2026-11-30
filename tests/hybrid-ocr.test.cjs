@@ -52,3 +52,25 @@ assert.equal(ctx.bulkKnownSpecies('Tristram\nThis Salamence was caught on 7/22/2
 assert.equal(ctx.bulkKnownSpecies('Munna\nThis Salamence was caught on 7/22/2025'),'Salamence');
 assert.equal(ctx.bulkKnownSpecies('Munna\nSalamence'),'');
 assert.equal(ctx.bulkParseText('Munna\nCP 186\n65 / 65 HP').cp,'186');
+
+async function testResolver(){
+ ctx.bulkReadCPHeader=async()=> '239';
+ ctx.bulkLog=()=>{};
+ ctx.calculateIVMatches=()=>({matches:[12]});
+ vm.runInContext(source.slice(source.indexOf('async function bulkResolveFields('),source.indexOf('function bulkMergeFrame(')),ctx);
+ const bars={atk:7,def:0,hp:8};
+ let p=await ctx.bulkResolveFields(null,'Munna\nCP 39\n65 / 90 HP',bars);
+ assert.equal(p.cp,'239');
+ assert.equal(p.maxHP,'90');
+ assert.match(p.validation,/Conflicting CP readings/);
+ assert.match(p.validation,/stats match level 12/);
+ ctx.calculateIVMatches=()=>({matches:[]});
+ p=await ctx.bulkResolveFields(null,'Munna\nCP 39\n65 / 90 HP',bars);
+ assert.match(p.validation,/Conflicting CP readings/);
+ assert.match(p.validation,/stats conflict/);
+ ctx.bulkReadCPHeader=async()=>{throw Error('OCR unavailable')};
+ p=await ctx.bulkResolveFields(null,'Munna\nCP 186\n65 / 90 HP',bars);
+ assert.equal(p.cp,'186');
+ assert.match(p.validation,/requires review/);
+}
+testResolver().then(()=>console.log('Field resolver integration tests passed')).catch(e=>{console.error(e);process.exitCode=1});
