@@ -45,3 +45,10 @@ for(const dim of [1,.65])for(const ivs of [[7,0,8],[15,15,15],[1,14,5]]){
 assert.notEqual(scanner.scan(fixture(null)).reason,'');
 assert.notEqual(scanner.scan(fixture([0,0,0])).reason,'');
 console.log('Synthetic appraisal rail tests passed');
+
+ctx.data={pokemon:[{name:'Salamence',nickname:'Tristram'}]};ctx.baseStatsDB={records:[]};ctx.dexMap={Salamence:373,Munna:517};
+vm.runInContext(source.slice(source.indexOf('function bulkKnownSpecies('),source.indexOf('async function bulkOCRRegions(')),ctx);
+assert.equal(ctx.bulkKnownSpecies('Tristram\nThis Salamence was caught on 7/22/2025'),'Salamence');
+assert.equal(ctx.bulkKnownSpecies('Munna\nThis Salamence was caught on 7/22/2025'),'Salamence');
+assert.equal(ctx.bulkKnownSpecies('Munna\nSalamence'),'');
+assert.equal(ctx.bulkParseText('Munna\nCP 186\n65 / 65 HP').cp,'186');
