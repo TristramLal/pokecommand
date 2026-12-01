@@ -74,3 +74,7 @@ assert.equal(ctx.bulkMatchDetail(d,{...d,cp:'462'},12),false);
 assert.equal(ctx.bulkMatchDetail(d,{...d,maxHP:'72'},12),false);
 assert.equal(ctx.bulkMatchDetail(d,d,19),false);
 assert.equal(ctx.bulkMatchDetail(d,{...d,cp:''},12),false);
+
+let conflict={...make('','CP conflict'),cpReadings:['3937']};
+assert.equal(ctx.bulkMergeFrame(conflict,{...make('3047','CP inferred'),cpReadings:[]},2),true);assert.equal(conflict.cp,'');assert.equal(conflict.cpReadings[0],'3937');
+assert.equal(ctx.bulkMergeFrame(conflict,{...make('3937','OCR supported'),cpReadings:['3937']},3),true);assert.equal(conflict.cp,'3937');
