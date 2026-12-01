@@ -148,3 +148,15 @@ for(const [raw,expected] of [
 ])assert.equal(generalCtx.bulkParseText(raw).cp,expected,'General OCR: '+raw);
 assert.equal(generalCtx.bulkParseText('CP 415\n76 / 76 HP').currentHP,'76');
 console.log('General OCR CP ambiguity regression passed');
+
+const voteCtx=vm.createContext({});
+vm.runInContext(s.slice(s.indexOf('function bulkChooseCP('),s.indexOf('async function bulkReadCPHeader(')),voteCtx);
+const vote=(crop,cp,confidence=85)=>({crop,cp,confidence});
+assert.equal(voteCtx.bulkChooseCP([vote(0,'415'),vote(0,'415'),vote(0,'415')]),'');
+assert.equal(voteCtx.bulkChooseCP([vote(0,'415'),vote(1,'415')]),'415');
+assert.equal(voteCtx.bulkChooseCP([vote(0,'415'),vote(0,'416'),vote(1,'415')]),'');
+assert.equal(voteCtx.bulkChooseCP([vote(0,'415'),vote(1,'415'),vote(2,'416')]),'415');
+assert.equal(voteCtx.bulkChooseCP([vote(0,'415'),vote(1,'416')]),'');
+assert.equal(voteCtx.bulkChooseCP([vote(0,'415',44),vote(1,'415')]),'');
+assert.equal(voteCtx.bulkChooseCP([vote(0,'415'),vote(1,'415'),vote(2,'416'),vote(2,'416')]),'415');
+console.log('Independent crop OCR voting regression passed');
