@@ -56,3 +56,9 @@ vm.runInContext(s.slice(s.indexOf('function bulkAttributeSuggestions('),s.indexO
 assert.equal(ctx.bulkAttributeSuggestions('Lucky Pokémon\nPURIFY'),'Lucky, Shadow');
 assert.equal(ctx.bulkAttributeSuggestions('Caught Shiny\nShadow Tornadus\nLucky tag'),'');
 assert.equal(ctx.bulkAttributeSuggestions('Dynamax\nGigantamax'),'Gigantamax');
+
+let attr= {...make('415','OCR supported'),flags:'Shadow'};
+assert.equal(ctx.bulkMergeFrame(attr,{...make('415','OCR supported'),flags:'Lucky'},2),true);assert.equal(attr.flags,'Shadow, Lucky');
+assert.equal(ctx.bulkMergeFrame(attr,{...make('415','OCR supported'),flags:''},3),true);assert.equal(attr.flags,'Shadow, Lucky');
+assert.equal(ctx.bulkMergeFrame(attr,{...make('415','OCR supported'),atk:6,flags:'Shiny'},3.5),false);assert.equal(attr.flags,'Shadow, Lucky');
+let maxAttr={...make('415','OCR supported'),flags:'Dynamax'};assert.equal(ctx.bulkMergeFrame(maxAttr,{...make('415','OCR supported'),flags:'Gigantamax'},2),true);assert.equal(maxAttr.flags,'Gigantamax');
