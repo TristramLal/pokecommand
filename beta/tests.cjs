@@ -83,3 +83,8 @@ const formsFixture=vm.createContext({resolvedBaseStats:()=>({source:'reference',
 vm.runInContext(s.slice(s.indexOf('function bulkPossibleCP('),s.indexOf('function bulkAttributeSuggestions(')),formsFixture);
 const multi={name:'Example',maxHP:'120'};assert.equal(formsFixture.bulkPossibleCP(multi,{atk:0,def:0,hp:0}).length,2);assert.ok(Object.values(multi.formCandidates).some(f=>f.includes('Alternate')));
 assert.equal(formsFixture.bulkPossibleCP({...multi,form:'Normal'},{atk:0,def:0,hp:0}).length,1);
+
+assert.equal(ctx.bulkShouldReadFrame(2,1,7,{cp:'3047',maxHP:'189',validation:'CP inferred'}),true);
+assert.equal(ctx.bulkShouldReadFrame(2,1,7,{cp:'3047',maxHP:'189',validation:'OCR supported'}),false);
+assert.equal(ctx.bulkShouldReadFrame(2,1,5,{cp:''}),false);
+assert.equal(ctx.bulkShouldReadFrame(2,1.9,6,null),true);
