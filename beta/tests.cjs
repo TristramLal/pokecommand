@@ -315,3 +315,50 @@ console.log('Partial import recovery regression passed');
  assert.equal((await second).data.text,'recovered','Failure must not poison queued OCR scans');
  console.log('OCR queue failure recovery regression passed');
 })().catch(e=>{console.error(e);process.exitCode=1});
+
+(async()=>{
+ const loaderSource=s.slice(s.indexOf('let bulkOCRLibraryPromise=null;'),s.indexOf('function bulkVideoReady('));
+ const scripts=[];
+ const win={};
+ const fixture=vm.createContext({
+  window:win,
+  document:{
+   createElement:()=>({remove(){this.removed=true}}),
+   head:{appendChild:script=>{scripts.push(script)}}
+  }
+ });
+ vm.runInContext(loaderSource,fixture);
+ const one=fixture.bulkLoadOCR(),two=fixture.bulkLoadOCR();
+ assert.equal(one,two,'Simultaneous imports must share one library load');
+ assert.equal(scripts.length,1,'Only one OCR script can be inserted');
+ scripts[0].onerror();
+ await assert.rejects(one,/could not load/);
+ await assert.rejects(two,/could not load/);
+ assert.equal(scripts[0].removed,true,'Failed script must be removed');
+ const retry=fixture.bulkLoadOCR();
+ assert.equal(scripts.length,2,'A failed OCR load must be retryable');
+ win.Tesseract={createWorker:()=>{}};
+ scripts[1].onload();
+ await retry;
+ await fixture.bulkLoadOCR();
+ assert.equal(scripts.length,2,'Loaded OCR engine must not be downloaded again');
+
+ const brokenScripts=[];
+ const missingFixture=vm.createContext({
+  window:{},
+  document:{
+   createElement:()=>({remove(){this.removed=true}}),
+   head:{appendChild:x=>brokenScripts.push(x)}
+  }
+ });
+ vm.runInContext(loaderSource,missingFixture);
+ const missing=missingFixture.bulkLoadOCR();
+ brokenScripts[0].onload();
+ await assert.rejects(missing,/without a recognizer/);
+ assert.equal(brokenScripts[0].removed,true);
+ const another=missingFixture.bulkLoadOCR();
+ assert.equal(brokenScripts.length,2);
+ brokenScripts[1].onerror();
+ await assert.rejects(another,/could not load/);
+ console.log('OCR library load concurrency and retry regression passed');
+})().catch(e=>{console.error(e);process.exitCode=1});
