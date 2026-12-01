@@ -47,3 +47,7 @@ prev=make('391','CP inferred');assert.equal(ctx.bulkMergeFrame(prev,make('415','
 const formCtx=vm.createContext({resolvedBaseStats:()=>({source:'ambiguous form'}),baseStatsDB:{records:[{name:'Tornadus',form:'Incarnate',attack:266,defense:164,stamina:188},{name:'Tornadus',form:'Therian',attack:238,defense:189,stamina:188}]},cpmDB:{records:[{multiplier:0.59740001}]}});
 vm.runInContext(s.slice(s.indexOf('function bulkPossibleCP('),s.indexOf('async function bulkResolveFields(')),formCtx);
 const tornado={name:'tornadus',maxHP:'120'};const candidates=formCtx.bulkPossibleCP(tornado,{atk:15,def:6,hp:13});assert.ok(candidates.includes('1853'));assert.deepEqual(Array.from(tornado.formCandidates['1853']),['Incarnate']);assert.equal(tornado.form,undefined);
+
+const shadowFrame={name:'tornadus',cp:'',currentHP:'116',maxHP:'116',atk:13,def:10,hp:7,lastSeen:32.9,validation:'CP unresolved'};
+assert.equal(ctx.bulkMergeFrame(shadowFrame,{...shadowFrame,cp:'1834',validation:'OCR supported by HP and IVs; Compatible form: Incarnate',formCandidates:{1834:['Incarnate']}},34.9),true);
+assert.equal(shadowFrame.cp,'1834');assert.equal(shadowFrame.formCandidates['1834'][0],'Incarnate');
