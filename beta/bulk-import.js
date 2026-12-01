@@ -1,7 +1,7 @@
 /* PokéCommand local video appraisal importer — v0.10.0 */
 let bulkState={file:null,rows:[],busy:false,cancel:false,videoUrl:null,logs:[]};
 function bulkLog(stage,details={}){bulkState.logs.push({time:new Date().toISOString(),stage,...details});if(bulkState.logs.length>1200)bulkState.logs.shift()}
-function bulkDownloadLogs(){let payload={app:'PokéCommand',version:'0.13.0-beta.31',created:new Date().toISOString(),file:{name:bulkState.file?.name,size:bulkState.file?.size},events:bulkState.logs};let blob=new Blob([JSON.stringify(payload,null,2)],{type:'application/json'}),url=URL.createObjectURL(blob),a=document.createElement('a');a.href=url;a.download='pokecommand-ocr-debug-'+Date.now()+'.json';document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),15000)}
+function bulkDownloadLogs(){let payload={app:'PokéCommand',version:'0.13.0-beta.32',created:new Date().toISOString(),file:{name:bulkState.file?.name,size:bulkState.file?.size},events:bulkState.logs};let blob=new Blob([JSON.stringify(payload,null,2)],{type:'application/json'}),url=URL.createObjectURL(blob),a=document.createElement('a');a.href=url;a.download='pokecommand-ocr-debug-'+Date.now()+'.json';document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),15000)}
 function bulkLogButton(){return '<button type="button" class="secondary" onclick="bulkDownloadLogs()">⬇ Export OCR diagnostic logs</button>'}
 const BULK_DIAG_ENDPOINT='https://pokecommand-diagnostics.tristram-b30.workers.dev/';
 const BULK_TURNSTILE_SITE_KEY='0x4AAAAAAGIMd12eVBssR0IZ';
@@ -30,7 +30,7 @@ async function bulkAutoReport(){
  try{
   let token=await bulkTurnstileToken();
   let events=bulkState.logs.filter(e=>e.stage==='frame'||e.stage==='image-frame'||e.stage==='scan-error'||e.stage==='scan-finished'||e.stage==='video-metadata'||e.stage==='scan-summary'||e.stage==='detail-result'||e.stage==='detail-matched'||e.stage==='detail-provisional').sort((a,b)=>Number(b.stage==='scan-summary')-Number(a.stage==='scan-summary')).slice(0,120).map(e=>({time:e.time,stage:e.stage,frame:e.frame,seconds:e.seconds,error:e.error||e.barError||(e.stage==='scan-summary'?'Candidates: '+e.candidates+'; OCR attempts: '+e.ocrAttempts+'; Detail checks: '+(e.detailAttempts||0)+'; Attribute candidates: '+(e.attributeSummary||'none'):e.stage==='frame'||e.stage==='image-frame'?'IVs: '+[e.bars?.atk,e.bars?.def,e.bars?.hp].join('/')+'; '+(e.parsed?.validation||'')+'; Suggested flags: '+(e.parsed?.flags||'none')+(e.parsed?.cp?'':'; maxHP='+String(e.parsed?.maxHP||'missing')+'; possible='+JSON.stringify(e.parsed?.possibleCP??null)+'; readings='+JSON.stringify(e.parsed?.cpReadings||[])+'; fallback='+String(e.parsed?.fallbackTrace||'not run')) :undefined),parsed:e.parsed?{...e.parsed,atk:e.bars?.atk,def:e.bars?.def,hp:e.bars?.hp}:undefined,accepted:e.accepted,bars:e.bars,summary:e.stage==='scan-summary'?{samples:e.samples,ocrAttempts:e.ocrAttempts,skippedMotion:e.skippedMotion,candidates:e.candidates}:undefined,regions:e.regions?.map(r=>({region:r.region,confidence:r.confidence,error:r.error}))}));
-  let response=await fetch(BULK_DIAG_ENDPOINT,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({version:'0.13.0-beta.31',turnstileToken:token,events})});
+  let response=await fetch(BULK_DIAG_ENDPOINT,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({version:'0.13.0-beta.32',turnstileToken:token,events})});
   if(!response.ok)throw Error('Server returned '+response.status);
   if(indicator)indicator.textContent='Diagnostic report sent securely.';else bulkStatus('Diagnostic report sent securely.');
  }catch(e){if(indicator)indicator.textContent='Automatic diagnostics not sent: '+e.message+'. Your scan results remain on this device.';else bulkStatus('Automatic diagnostics not sent: '+e.message)}
@@ -444,6 +444,18 @@ function bulkDuplicateKey(p){
  if(!p.name||!p.cp||['atk','def','hp'].some(k=>norm(p[k])===''))return '';
  return ['name','form','cp','atk','def','hp'].map(k=>norm(p[k])).join('|');
 }
+function bulkDuplicateSummary(selected,collection){
+ const existing=new Set(collection.map(bulkDuplicateKey).filter(Boolean)),seen=new Set();
+ let existingMatches=0,batchMatches=0;
+ for(const p of selected){
+  const key=bulkDuplicateKey(p);
+  if(!key)continue;
+  if(existing.has(key))existingMatches++;
+  if(seen.has(key))batchMatches++;
+  seen.add(key);
+ }
+ return {existingMatches,batchMatches,total:existingMatches+batchMatches};
+}
 async function bulkCommit(){
  let root=document.getElementById('bulkResults');if(!root||bulkState.busy)return;
  let rows=[],errors=[];
@@ -458,10 +470,10 @@ async function bulkCommit(){
  }
  if(errors.length){alert(errors.join('\n'));return}
  if(!rows.length){alert('Select at least one complete Pokémon.');return}
- const existing=new Set(data.pokemon.map(bulkDuplicateKey).filter(Boolean)),seen=new Set();
- let possibleDuplicates=0;
- for(const {p} of rows){const key=bulkDuplicateKey(p);if(key&&(existing.has(key)||seen.has(key)))possibleDuplicates++;if(key)seen.add(key)}
- if(!confirm('Add '+rows.length+' Pokémon to your collection? Existing entries will remain unchanged.'+(possibleDuplicates?'\n\n'+possibleDuplicates+' selected entries have matching species, form, CP and IVs in your collection or this batch. Identical Pokémon can be legitimate; nothing will be automatically removed. Continue importing all selected entries?':'')))return;bulkLog('import-confirmed',{count:rows.length});
+ const duplicates=bulkDuplicateSummary(rows.map(row=>row.p),data.pokemon);
+ const duplicateMessage=duplicates.total?'\n\nPossible matching Pokémon: '+duplicates.existingMatches+' already in your collection; '+duplicates.batchMatches+' repeated within this batch. Matching stats do not prove two Pokémon are the same. No entries will be automatically removed.':'';
+ if(!confirm('Add '+rows.length+' Pokémon to your collection? Existing entries will remain unchanged.'+duplicateMessage))return;
+ bulkLog('import-confirmed',{count:rows.length});
  bulkState.busy=true;let added=[];
  try{
   for(let {p,frame} of rows){
