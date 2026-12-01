@@ -115,3 +115,16 @@ assert.equal(warnings.batchMatches,1);
 assert.equal(warnings.total,3);
 assert.equal(selected.length,4);
 console.log('Non-destructive duplicate warning checks passed');
+
+const cpCtx=vm.createContext({});
+vm.runInContext(
+ s.slice(s.indexOf('function bulkParseCPLine('),s.indexOf('function bulkChooseCP(')),
+ cpCtx
+);
+for(const [input,expected] of [
+ ['CP 415','415'],['C P 3,937','3937'],['CP 10000','10000'],
+ ['CP 1,234','1234'],['CP 1,23',''],['CP 3,93,7',''],
+ ['CP 123,',''],['CP ,415',''],['CP 9',''],['CP 999999',''],
+ ['CP 0',''],['CP 123abc',''],['CP 1,234,567','']
+])assert.equal(cpCtx.bulkParseCPLine(input),expected,'CP parser: '+input);
+console.log('Strict CP OCR parsing checks passed');
