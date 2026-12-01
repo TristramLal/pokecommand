@@ -51,3 +51,8 @@ const tornado={name:'tornadus',maxHP:'120'};const candidates=formCtx.bulkPossibl
 const shadowFrame={name:'tornadus',cp:'',currentHP:'116',maxHP:'116',atk:13,def:10,hp:7,lastSeen:32.9,validation:'CP unresolved'};
 assert.equal(ctx.bulkMergeFrame(shadowFrame,{...shadowFrame,cp:'1834',validation:'OCR supported by HP and IVs; Compatible form: Incarnate',formCandidates:{1834:['Incarnate']}},34.9),true);
 assert.equal(shadowFrame.cp,'1834');assert.equal(shadowFrame.formCandidates['1834'][0],'Incarnate');
+
+vm.runInContext(s.slice(s.indexOf('function bulkAttributeSuggestions('),s.indexOf('async function bulkResolveFields(')),ctx);
+assert.equal(ctx.bulkAttributeSuggestions('Lucky Pokémon\nPURIFY'),'Lucky, Shadow');
+assert.equal(ctx.bulkAttributeSuggestions('Caught Shiny\nShadow Tornadus\nLucky tag'),'');
+assert.equal(ctx.bulkAttributeSuggestions('Dynamax\nGigantamax'),'Gigantamax');
