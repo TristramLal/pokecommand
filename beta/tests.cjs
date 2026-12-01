@@ -67,3 +67,10 @@ const starCanvas=(rgb)=>({width:512,height:1112,getContext:()=>({getImageData:()
 assert.equal(ctx.bulkFavourite(starCanvas([183,147,17])),true);
 assert.equal(ctx.bulkFavourite(starCanvas([188,188,188])),false);
 assert.equal(ctx.bulkFavourite(null),false);
+
+const d={name:'mankey',cp:'461',maxHP:'71',time:10};
+assert.equal(ctx.bulkMatchDetail(d,d,12),true);
+assert.equal(ctx.bulkMatchDetail(d,{...d,cp:'462'},12),false);
+assert.equal(ctx.bulkMatchDetail(d,{...d,maxHP:'72'},12),false);
+assert.equal(ctx.bulkMatchDetail(d,d,19),false);
+assert.equal(ctx.bulkMatchDetail(d,{...d,cp:''},12),false);
