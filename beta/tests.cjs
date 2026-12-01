@@ -128,3 +128,23 @@ for(const [input,expected] of [
  ['CP 0',''],['CP 123abc',''],['CP 1,234,567','']
 ])assert.equal(cpCtx.bulkParseCPLine(input),expected,'CP parser: '+input);
 console.log('Strict CP OCR parsing checks passed');
+
+const generalCtx=vm.createContext({bulkKnownSpecies:()=> 'Example'});
+vm.runInContext(
+ s.slice(s.indexOf('function bulkParseText('),s.indexOf('async function bulkOCRRegions('))+
+ '\n'+s.slice(s.indexOf('function bulkParseCPLine('),s.indexOf('function bulkChooseCP(')),
+ generalCtx
+);
+for(const [raw,expected] of [
+ ['CP 415\n76 / 76 HP','415'],
+ ['C P 3,937\nAppraise','3937'],
+ ['CP 415\nCP 415','415'],
+ ['CP 415\nCP 416',''],
+ ['CP 3,93,7',''],
+ ['CP 999999',''],
+ ['Nice CP 415',''],
+ ['CP 415 extra',''],
+ ['CP 415\n76 / 76 HP\nCP 416','']
+])assert.equal(generalCtx.bulkParseText(raw).cp,expected,'General OCR: '+raw);
+assert.equal(generalCtx.bulkParseText('CP 415\n76 / 76 HP').currentHP,'76');
+console.log('General OCR CP ambiguity regression passed');
