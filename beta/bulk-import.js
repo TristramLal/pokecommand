@@ -1,7 +1,7 @@
 /* PokéCommand local video appraisal importer — v0.10.0 */
 let bulkState={file:null,rows:[],busy:false,cancel:false,videoUrl:null,logs:[]};
 function bulkLog(stage,details={}){bulkState.logs.push({time:new Date().toISOString(),stage,...details});if(bulkState.logs.length>1200)bulkState.logs.shift()}
-function bulkDownloadLogs(){let payload={app:'PokéCommand',version:'0.13.0-beta.32',created:new Date().toISOString(),file:{name:bulkState.file?.name,size:bulkState.file?.size},events:bulkState.logs};let blob=new Blob([JSON.stringify(payload,null,2)],{type:'application/json'}),url=URL.createObjectURL(blob),a=document.createElement('a');a.href=url;a.download='pokecommand-ocr-debug-'+Date.now()+'.json';document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),15000)}
+function bulkDownloadLogs(){let payload={app:'PokéCommand',version:'0.13.0-beta.33',created:new Date().toISOString(),file:{name:bulkState.file?.name,size:bulkState.file?.size},events:bulkState.logs};let blob=new Blob([JSON.stringify(payload,null,2)],{type:'application/json'}),url=URL.createObjectURL(blob),a=document.createElement('a');a.href=url;a.download='pokecommand-ocr-debug-'+Date.now()+'.json';document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),15000)}
 function bulkLogButton(){return '<button type="button" class="secondary" onclick="bulkDownloadLogs()">⬇ Export OCR diagnostic logs</button>'}
 const BULK_DIAG_ENDPOINT='https://pokecommand-diagnostics.tristram-b30.workers.dev/';
 const BULK_TURNSTILE_SITE_KEY='0x4AAAAAAGIMd12eVBssR0IZ';
@@ -30,7 +30,7 @@ async function bulkAutoReport(){
  try{
   let token=await bulkTurnstileToken();
   let events=bulkState.logs.filter(e=>e.stage==='frame'||e.stage==='image-frame'||e.stage==='scan-error'||e.stage==='scan-finished'||e.stage==='video-metadata'||e.stage==='scan-summary'||e.stage==='detail-result'||e.stage==='detail-matched'||e.stage==='detail-provisional').sort((a,b)=>Number(b.stage==='scan-summary')-Number(a.stage==='scan-summary')).slice(0,120).map(e=>({time:e.time,stage:e.stage,frame:e.frame,seconds:e.seconds,error:e.error||e.barError||(e.stage==='scan-summary'?'Candidates: '+e.candidates+'; OCR attempts: '+e.ocrAttempts+'; Detail checks: '+(e.detailAttempts||0)+'; Attribute candidates: '+(e.attributeSummary||'none'):e.stage==='frame'||e.stage==='image-frame'?'IVs: '+[e.bars?.atk,e.bars?.def,e.bars?.hp].join('/')+'; '+(e.parsed?.validation||'')+'; Suggested flags: '+(e.parsed?.flags||'none')+(e.parsed?.cp?'':'; maxHP='+String(e.parsed?.maxHP||'missing')+'; possible='+JSON.stringify(e.parsed?.possibleCP??null)+'; readings='+JSON.stringify(e.parsed?.cpReadings||[])+'; fallback='+String(e.parsed?.fallbackTrace||'not run')) :undefined),parsed:e.parsed?{...e.parsed,atk:e.bars?.atk,def:e.bars?.def,hp:e.bars?.hp}:undefined,accepted:e.accepted,bars:e.bars,summary:e.stage==='scan-summary'?{samples:e.samples,ocrAttempts:e.ocrAttempts,skippedMotion:e.skippedMotion,candidates:e.candidates}:undefined,regions:e.regions?.map(r=>({region:r.region,confidence:r.confidence,error:r.error}))}));
-  let response=await fetch(BULK_DIAG_ENDPOINT,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({version:'0.13.0-beta.32',turnstileToken:token,events})});
+  let response=await fetch(BULK_DIAG_ENDPOINT,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({version:'0.13.0-beta.33',turnstileToken:token,events})});
   if(!response.ok)throw Error('Server returned '+response.status);
   if(indicator)indicator.textContent='Diagnostic report sent securely.';else bulkStatus('Diagnostic report sent securely.');
  }catch(e){if(indicator)indicator.textContent='Automatic diagnostics not sent: '+e.message+'. Your scan results remain on this device.';else bulkStatus('Automatic diagnostics not sent: '+e.message)}
@@ -55,26 +55,55 @@ function bulkChooseImages(input){
 }
 async function bulkAnalyseImages(){
  if(bulkState.busy||!bulkState.imageFiles?.length)return;
- bulkState.busy=true;bulkState.cancel=false;bulkState.rows=[];bulkLog('image-scan-start',{count:bulkState.imageFiles.length});
+ const files=[...bulkState.imageFiles],state=bulkState;
+ state.busy=true;state.cancel=false;state.rows=[];
+ bulkLog('image-scan-start',{count:files.length});
+ let failures=0;
+ const scanButton=document.getElementById('bulkAnalyseImages');
+ if(scanButton)scanButton.disabled=true;
  try{
   await bulkLoadOCR();await bulkEnsureReferences();
-  for(let i=0;i<bulkState.imageFiles.length;i++){
-   if(bulkState.cancel)break;
-   const file=bulkState.imageFiles[i],bitmap=await createImageBitmap(file);
-   const canvas=document.createElement('canvas');canvas.width=bitmap.width;canvas.height=bitmap.height;
-   canvas.getContext('2d').drawImage(bitmap,0,0);bitmap.close();
-   const result=AppraisalScanner.scan(canvas);
-   const regions=await bulkOCRRegions(canvas);
-   const raw=regions.map(q=>q.text||'').join('\n');
-   const parsed=await bulkResolveFields(canvas,raw,result);
-   const row={...parsed,atk:result.atk,def:result.def,hp:result.hp,time:i,blob:file,raw,include:false};
-   bulkState.rows.push(row);
-   bulkLog('image-frame',{index:i,parsed,barError:result.reason,diagnostic:result.diagnostic,bars:{atk:result.atk,def:result.def,hp:result.hp}});
-   bulkStatus('Analysed '+(i+1)+' / '+bulkState.imageFiles.length+' screenshots');
+  for(let i=0;i<files.length;i++){
+   if(state.cancel)break;
+   const file=files[i];
+   let bitmap=null;
+   try{
+    bitmap=await createImageBitmap(file);
+    if(state.cancel)break;
+    const canvas=document.createElement('canvas');canvas.width=bitmap.width;canvas.height=bitmap.height;
+    const context=canvas.getContext('2d',{willReadFrequently:true});
+    if(!context)throw Error('Canvas unavailable');
+    context.drawImage(bitmap,0,0);
+    bitmap.close();bitmap=null;
+    const result=AppraisalScanner.scan(canvas);
+    const regions=await bulkOCRRegions(canvas);
+    if(state.cancel)break;
+    const raw=regions.map(q=>q.text||'').join('\n');
+    const parsed=await bulkResolveFields(canvas,raw,result);
+    if(state.cancel)break;
+    state.rows.push({...parsed,atk:result.atk,def:result.def,hp:result.hp,time:i,blob:file,raw,include:false});
+    bulkLog('image-frame',{index:i,parsed,barError:result.reason,diagnostic:result.diagnostic,bars:{atk:result.atk,def:result.def,hp:result.hp}});
+   }catch(e){
+    if(state.cancel)break;
+    failures++;
+    bulkLog('image-error',{index:i,error:String(e?.message||e)});
+   }finally{
+    if(bitmap)bitmap.close();
+   }
+   bulkStatus('Analysed '+(i+1)+' / '+files.length+' screenshots'+(failures?' · '+failures+' unreadable':''));
   }
-  bulkReview();void bulkAutoReport();
- }catch(e){bulkStatus('Screenshot analysis failed: '+e.message);bulkLog('image-error',{error:e.message})}
- finally{bulkState.busy=false}
+  if(state.cancel){bulkLog('image-scan-cancelled',{recognised:state.rows.length,failures});return}
+  bulkLog('image-scan-summary',{count:files.length,candidates:state.rows.length,failures});
+  bulkReview();
+  if(failures)bulkStatus('Finished with '+failures+' unreadable screenshot(s). Review '+state.rows.length+' results; no Pokémon have been imported.');
+  else bulkStatus('Screenshot scan finished. Review '+state.rows.length+' results before importing.');
+  void bulkAutoReport();
+ }catch(e){
+  if(!state.cancel){bulkStatus('Screenshot analysis failed: '+e.message);bulkLog('image-error',{error:e.message})}
+ }finally{
+  state.busy=false;
+  if(scanButton)scanButton.disabled=false;
+ }
 }
 function bulkStop(){bulkLog('user-closed');bulkState.cancel=true;let d=document.getElementById('modal');if(d.open)d.close()}
 async function bulkLoadOCR(){
