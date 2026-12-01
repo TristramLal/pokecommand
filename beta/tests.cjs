@@ -62,3 +62,8 @@ assert.equal(ctx.bulkMergeFrame(attr,{...make('415','OCR supported'),flags:'Luck
 assert.equal(ctx.bulkMergeFrame(attr,{...make('415','OCR supported'),flags:''},3),true);assert.equal(attr.flags,'Shadow, Lucky');
 assert.equal(ctx.bulkMergeFrame(attr,{...make('415','OCR supported'),atk:6,flags:'Shiny'},3.5),false);assert.equal(attr.flags,'Shadow, Lucky');
 let maxAttr={...make('415','OCR supported'),flags:'Dynamax'};assert.equal(ctx.bulkMergeFrame(maxAttr,{...make('415','OCR supported'),flags:'Gigantamax'},2),true);assert.equal(maxAttr.flags,'Gigantamax');
+
+const starCanvas=(rgb)=>({width:512,height:1112,getContext:()=>({getImageData:()=>({data:Uint8ClampedArray.from([...rgb,255])})})});
+assert.equal(ctx.bulkFavourite(starCanvas([183,147,17])),true);
+assert.equal(ctx.bulkFavourite(starCanvas([188,188,188])),false);
+assert.equal(ctx.bulkFavourite(null),false);
