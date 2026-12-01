@@ -1,7 +1,7 @@
 /* PokéCommand local video appraisal importer — v0.10.0 */
 let bulkState={file:null,rows:[],busy:false,cancel:false,videoUrl:null,logs:[]};
 function bulkLog(stage,details={}){bulkState.logs.push({time:new Date().toISOString(),stage,...details});if(bulkState.logs.length>1200)bulkState.logs.shift()}
-function bulkDownloadLogs(){let payload={app:'PokéCommand',version:'0.13.0-beta.17',created:new Date().toISOString(),file:{name:bulkState.file?.name,size:bulkState.file?.size},events:bulkState.logs};let blob=new Blob([JSON.stringify(payload,null,2)],{type:'application/json'}),url=URL.createObjectURL(blob),a=document.createElement('a');a.href=url;a.download='pokecommand-ocr-debug-'+Date.now()+'.json';document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),15000)}
+function bulkDownloadLogs(){let payload={app:'PokéCommand',version:'0.13.0-beta.18',created:new Date().toISOString(),file:{name:bulkState.file?.name,size:bulkState.file?.size},events:bulkState.logs};let blob=new Blob([JSON.stringify(payload,null,2)],{type:'application/json'}),url=URL.createObjectURL(blob),a=document.createElement('a');a.href=url;a.download='pokecommand-ocr-debug-'+Date.now()+'.json';document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),15000)}
 function bulkLogButton(){return '<button type="button" class="secondary" onclick="bulkDownloadLogs()">⬇ Export OCR diagnostic logs</button>'}
 const BULK_DIAG_ENDPOINT='https://pokecommand-diagnostics.tristram-b30.workers.dev/';
 const BULK_TURNSTILE_SITE_KEY='0x4AAAAAAGIMd12eVBssR0IZ';
@@ -29,8 +29,8 @@ async function bulkAutoReport(){
  if(indicator)indicator.textContent='Sending anonymised diagnostic report…';else bulkStatus('Sending anonymised diagnostic report…');
  try{
   let token=await bulkTurnstileToken();
-  let events=bulkState.logs.filter(e=>e.stage==='frame'||e.stage==='image-frame'||e.stage==='scan-error'||e.stage==='scan-finished'||e.stage==='video-metadata'||e.stage==='scan-summary').slice(0,120).map(e=>({time:e.time,stage:e.stage,frame:e.frame,seconds:e.seconds,error:e.error||e.barError||(e.stage==='scan-summary'?'Candidates: '+e.candidates+'; OCR attempts: '+e.ocrAttempts+'; Attribute candidates: '+(e.attributeSummary||'none'):e.stage==='frame'||e.stage==='image-frame'?'IVs: '+[e.bars?.atk,e.bars?.def,e.bars?.hp].join('/')+'; '+(e.parsed?.validation||'')+'; Suggested flags: '+(e.parsed?.flags||'none')+(e.parsed?.cp?'':'; maxHP='+String(e.parsed?.maxHP||'missing')+'; possible='+JSON.stringify(e.parsed?.possibleCP??null)+'; readings='+JSON.stringify(e.parsed?.cpReadings||[])+'; fallback='+String(e.parsed?.fallbackTrace||'not run')) :undefined),parsed:e.parsed?{...e.parsed,atk:e.bars?.atk,def:e.bars?.def,hp:e.bars?.hp}:undefined,accepted:e.accepted,bars:e.bars,summary:e.stage==='scan-summary'?{samples:e.samples,ocrAttempts:e.ocrAttempts,skippedMotion:e.skippedMotion,candidates:e.candidates}:undefined,regions:e.regions?.map(r=>({region:r.region,confidence:r.confidence,error:r.error}))}));
-  let response=await fetch(BULK_DIAG_ENDPOINT,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({version:'0.13.0-beta.17',turnstileToken:token,events})});
+  let events=bulkState.logs.filter(e=>e.stage==='frame'||e.stage==='image-frame'||e.stage==='scan-error'||e.stage==='scan-finished'||e.stage==='video-metadata'||e.stage==='scan-summary').slice(0,120).map(e=>({time:e.time,stage:e.stage,frame:e.frame,seconds:e.seconds,error:e.error||e.barError||(e.stage==='scan-summary'?'Candidates: '+e.candidates+'; OCR attempts: '+e.ocrAttempts+'; Detail checks: '+(e.detailAttempts||0)+'; Attribute candidates: '+(e.attributeSummary||'none'):e.stage==='frame'||e.stage==='image-frame'?'IVs: '+[e.bars?.atk,e.bars?.def,e.bars?.hp].join('/')+'; '+(e.parsed?.validation||'')+'; Suggested flags: '+(e.parsed?.flags||'none')+(e.parsed?.cp?'':'; maxHP='+String(e.parsed?.maxHP||'missing')+'; possible='+JSON.stringify(e.parsed?.possibleCP??null)+'; readings='+JSON.stringify(e.parsed?.cpReadings||[])+'; fallback='+String(e.parsed?.fallbackTrace||'not run')) :undefined),parsed:e.parsed?{...e.parsed,atk:e.bars?.atk,def:e.bars?.def,hp:e.bars?.hp}:undefined,accepted:e.accepted,bars:e.bars,summary:e.stage==='scan-summary'?{samples:e.samples,ocrAttempts:e.ocrAttempts,skippedMotion:e.skippedMotion,candidates:e.candidates}:undefined,regions:e.regions?.map(r=>({region:r.region,confidence:r.confidence,error:r.error}))}));
+  let response=await fetch(BULK_DIAG_ENDPOINT,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({version:'0.13.0-beta.18',turnstileToken:token,events})});
   if(!response.ok)throw Error('Server returned '+response.status);
   if(indicator)indicator.textContent='Diagnostic report sent securely.';else bulkStatus('Diagnostic report sent securely.');
  }catch(e){if(indicator)indicator.textContent='Automatic diagnostics not sent: '+e.message+'. Your scan results remain on this device.';else bulkStatus('Automatic diagnostics not sent: '+e.message)}
@@ -305,6 +305,9 @@ function bulkMergeFrame(previous,row,t){
 function bulkKey(row){return [String(row.name||'').toLowerCase(),row.cp].join('|')}
 function bulkFileFromCanvas(canvas){return new Promise((resolve,reject)=>canvas.toBlob(blob=>blob?resolve(blob):reject(Error('Could not capture frame')),'image/jpeg',.86))}
 function bulkBarStability(previous,count,current){return current&&current===previous?count+1:0}
+function bulkMatchDetail(detail,row,t){
+ return !!(detail&&row&&t>=detail.time&&t-detail.time<=8&&detail.name&&detail.name===row.name&&detail.cp&&row.cp&&String(detail.cp)===String(row.cp)&&detail.maxHP&&row.maxHP&&String(detail.maxHP)===String(row.maxHP));
+}
 async function bulkAnalyse(){
  if(bulkState.busy||!bulkState.file)return;
  let state=bulkState;state.busy=true;state.cancel=false;state.rows=[];bulkLog('scan-start',{filename:state.file.name});
@@ -324,7 +327,7 @@ async function bulkAnalyse(){
   let scale=Math.min(1,1080/w,1920/h);canvas.width=Math.round(w*scale);canvas.height=Math.round(h*scale);
   let probe=document.createElement('canvas');probe.width=32;probe.height=56;
   let probeCtx=probe.getContext('2d',{willReadFrequently:true});
-  let previousPixels=null,stableFrames=0,previousBars='',barStable=0,lastOCR=-10,lastKey='',lastAt=-10,ocrAttempts=0,skippedMotion=0;
+  let previousPixels=null,stableFrames=0,previousBars='',barStable=0,lastOCR=-10,lastKey='',lastAt=-10,ocrAttempts=0,skippedMotion=0,lastDetailOCR=-10,detail=null,detailAttempts=0;
   for(let i=0;i<count;i++){
    if(state.cancel)throw Error('Analysis cancelled');
    let t=Math.min(video.duration-.05,i*interval+.1);
@@ -346,7 +349,22 @@ async function bulkAnalyse(){
    const signature=barError?'':[bars.atk,bars.def,bars.hp].join('/');
    barStable=bulkBarStability(previousBars,barStable,signature);
    previousBars=signature;
-   if(!signature||barStable<2){skippedMotion++;continue}
+   if(!signature){
+    if(t-lastDetailOCR>=3&&stableFrames>=2){
+     lastDetailOCR=t;detailAttempts++;
+     try{
+      const {data}=await bulkRecognize(canvas);
+      const raw=String(data.text||'');
+      if(/\b(?:POWER\s+UP|EVOLVE|PURIFY|NEW\s+ATTACK)\b/i.test(raw)&&!/\bwas caught\b/i.test(raw)){
+       const p=bulkParseText(raw);Object.assign(p,bulkParseHP(raw));
+       if(p.name&&p.cp&&p.maxHP){p.time=t;p.flags=bulkAttributeSuggestions(raw);if(bulkFavourite(canvas))p.flags=[p.flags,'Favourite'].filter(Boolean).join(', ');detail=p}
+       else detail=null;
+      }else detail=null;
+     }catch(e){detail=null;bulkLog('detail-ocr-error',{error:e.message})}
+    }
+    skippedMotion++;continue;
+   }
+   if(barStable<2){skippedMotion++;continue}
    if(t-lastOCR<2.2&&barStable!==2&&!(state.rows.at(-1)&&!state.rows.at(-1).cp&&t-lastOCR>=.8))continue;
    lastOCR=t;ocrAttempts++;
    let blob=await bulkFileFromCanvas(canvas);
@@ -358,6 +376,10 @@ async function bulkAnalyse(){
    bulkLog('frame',{frame:i,seconds:t,stable:true,change:+change.toFixed(2),accepted:confident,barError,bars,parsed,regions:regions.map(x=>({region:x.region,confidence:x.confidence,error:x.error,text:(x.text||'').slice(0,1400)}))});
    if(!confident)continue;
    let row={...parsed,...bars,time:t,blob,raw,include:false};
+   if(bulkMatchDetail(detail,row,t)){
+    row.flags=[...new Set([row.flags,detail.flags].flatMap(v=>String(v||'').split(',').map(x=>x.trim()).filter(Boolean)))].join(', ');
+    bulkLog('detail-matched',{seconds:t});detail=null;
+   }
    let previous=state.rows[state.rows.length-1];
    if(bulkMergeFrame(previous,row,t)){
     bulkLog('frame-merged',{seconds:t,observations:previous.observations,cpRecovered:!!row.cp});
@@ -368,7 +390,7 @@ async function bulkAnalyse(){
    state.rows.push(row);bulkLog('candidate-kept',{frame:i,seconds:t,name:row.name,cp:row.cp,ivs:[row.atk,row.def,row.hp]});
    if(state.rows.length>=100)break
   }
-  bulkLog('scan-summary',{samples:count,ocrAttempts,skippedMotion,candidates:state.rows.length,attributeSummary:state.rows.map((p,i)=>(i+1)+':'+(p.flags||'none')).join('|')});
+  bulkLog('scan-summary',{samples:count,ocrAttempts,skippedMotion,candidates:state.rows.length,detailAttempts,attributeSummary:state.rows.map((p,i)=>(i+1)+':'+(p.flags||'none')).join('|')});
   if(state.cancel)throw Error('Analysis cancelled');
   bulkLog('scan-finished',{frames:count,candidates:state.rows.length});bulkStatus('Scan finished: '+state.rows.length+' possible Pokémon. Select and correct entries before importing.');
   bulkReview();void bulkAutoReport()
