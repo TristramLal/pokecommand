@@ -177,3 +177,19 @@ for(const invalid of [
  {atk:10,def:10},{atk:10,def:10,hp:Infinity}
 ])assert.equal(barCtx.bulkValidAppraisalBars(invalid),false,'Reject invalid IV bars: '+JSON.stringify(invalid));
 console.log('Appraisal IV validation regression passed');
+
+const screenshotCtx=vm.createContext({});
+vm.runInContext(s.slice(s.indexOf('function bulkValidAppraisalBars('),s.indexOf('function bulkBarStability(')),screenshotCtx);
+assert.equal(JSON.stringify(screenshotCtx.bulkScreenshotBars({atk:0,def:15,hp:8})),JSON.stringify({atk:0,def:15,hp:8,needsReview:false}));
+assert.equal(screenshotCtx.bulkScreenshotBars({atk:'7',def:'8',hp:'9'}).needsReview,false);
+for(const sample of [
+ {atk:'',def:10,hp:10},{atk:16,def:10,hp:10},
+ {atk:10,def:-1,hp:10},{atk:10,def:10,hp:'?'},
+ {atk:10,def:10,hp:10,reason:'Bar detection uncertain'},
+ null
+]){
+ const result=screenshotCtx.bulkScreenshotBars(sample);
+ assert.equal(result.needsReview,true,'Screenshot must require review: '+JSON.stringify(sample));
+ assert.equal(result.atk,'');assert.equal(result.def,'');assert.equal(result.hp,'');
+}
+console.log('Screenshot appraisal uncertainty regression passed');
