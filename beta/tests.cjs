@@ -88,3 +88,14 @@ assert.equal(ctx.bulkShouldReadFrame(2,1,7,{cp:'3047',maxHP:'189',validation:'CP
 assert.equal(ctx.bulkShouldReadFrame(2,1,7,{cp:'3047',maxHP:'189',validation:'OCR supported'}),false);
 assert.equal(ctx.bulkShouldReadFrame(2,1,5,{cp:''}),false);
 assert.equal(ctx.bulkShouldReadFrame(2,1.9,6,null),true);
+
+// Preview selection must preserve the best capture and its timestamp.
+let preview={...make('415','OCR supported'),blob:'clear',time:1,frameQuality:4};
+assert.equal(ctx.bulkMergeFrame(preview,{...make('415','OCR supported'),blob:'moving',time:2,frameQuality:1},2),true);
+assert.equal(preview.blob,'clear');assert.equal(preview.time,1);
+assert.equal(ctx.bulkMergeFrame(preview,{...make('415','OCR supported'),blob:'equal',time:3,frameQuality:4},3),true);
+assert.equal(preview.blob,'clear');
+let weak={...make('415','CP inferred'),blob:'weak',time:1,frameQuality:4};
+assert.equal(ctx.bulkMergeFrame(weak,{...make('415','OCR supported'),blob:'verified',time:2,frameQuality:1,detailAttributeSuggestion:'Gigantamax'},2),true);
+assert.equal(weak.blob,'verified');assert.equal(weak.time,2);assert.equal(weak.detailAttributeSuggestion,'Gigantamax');assert.ok(!weak.flags);
+console.log('Preview ranking and provisional attribute regression passed');
