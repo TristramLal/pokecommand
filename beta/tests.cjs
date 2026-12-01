@@ -78,3 +78,8 @@ assert.equal(ctx.bulkMatchDetail(d,{...d,cp:''},12),false);
 let conflict={...make('','CP conflict'),cpReadings:['3937']};
 assert.equal(ctx.bulkMergeFrame(conflict,{...make('3047','CP inferred'),cpReadings:[]},2),true);assert.equal(conflict.cp,'');assert.equal(conflict.cpReadings[0],'3937');
 assert.equal(ctx.bulkMergeFrame(conflict,{...make('3937','OCR supported'),cpReadings:['3937']},3),true);assert.equal(conflict.cp,'3937');
+
+const formsFixture=vm.createContext({resolvedBaseStats:()=>({source:'reference',name:'Example',form:'Normal',attack:200,defense:150,stamina:200}),baseStatsDB:{records:[{name:'Example',form:'Normal',attack:200,defense:150,stamina:200},{name:'Example',form:'Alternate',attack:300,defense:150,stamina:200}]},cpmDB:{records:[{multiplier:.6}]}});
+vm.runInContext(s.slice(s.indexOf('function bulkPossibleCP('),s.indexOf('function bulkAttributeSuggestions(')),formsFixture);
+const multi={name:'Example',maxHP:'120'};assert.equal(formsFixture.bulkPossibleCP(multi,{atk:0,def:0,hp:0}).length,2);assert.ok(Object.values(multi.formCandidates).some(f=>f.includes('Alternate')));
+assert.equal(formsFixture.bulkPossibleCP({...multi,form:'Normal'},{atk:0,def:0,hp:0}).length,1);
