@@ -99,3 +99,19 @@ let weak={...make('415','CP inferred'),blob:'weak',time:1,frameQuality:4};
 assert.equal(ctx.bulkMergeFrame(weak,{...make('415','OCR supported'),blob:'verified',time:2,frameQuality:1,detailAttributeSuggestion:'Gigantamax'},2),true);
 assert.equal(weak.blob,'verified');assert.equal(weak.time,2);assert.equal(weak.detailAttributeSuggestion,'Gigantamax');assert.ok(!weak.flags);
 console.log('Preview ranking and provisional attribute regression passed');
+
+const duplicateCtx=vm.createContext({});
+vm.runInContext(s.slice(s.indexOf('function bulkDuplicateKey('),s.indexOf('async function bulkCommit(')),duplicateCtx);
+const original=[{name:'Tornadus',form:'Incarnate',cp:'1853',atk:15,def:6,hp:13}];
+const selected=[
+ {...original[0]},
+ {...original[0]},
+ {name:'Tornadus',form:'Therian',cp:'1853',atk:15,def:6,hp:13},
+ {name:'Tornadus',form:'Incarnate',cp:'',atk:15,def:6,hp:13}
+];
+const warnings=duplicateCtx.bulkDuplicateSummary(selected,original);
+assert.equal(warnings.existingMatches,2);
+assert.equal(warnings.batchMatches,1);
+assert.equal(warnings.total,3);
+assert.equal(selected.length,4);
+console.log('Non-destructive duplicate warning checks passed');
