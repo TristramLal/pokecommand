@@ -165,3 +165,15 @@ assert.equal(voteCtx.bulkChooseCP([vote(0,'415'),vote(1,'415'),vote(2,'415')]),'
 assert.equal(voteCtx.bulkChooseCP([vote(0,'415'),vote(0,'416'),vote(1,'415'),vote(2,'415')]),'');
 assert.equal(voteCtx.bulkChooseCP([vote(0,'415'),vote(1,'415',44),vote(2,'415')]),'415');
 console.log('Conservative contradictory-crop OCR regression passed');
+
+const barCtx=vm.createContext({});
+vm.runInContext(s.slice(s.indexOf('function bulkValidAppraisalBars('),s.indexOf('function bulkBarStability(')),barCtx);
+assert.equal(barCtx.bulkValidAppraisalBars({atk:0,def:15,hp:8}),true);
+assert.equal(barCtx.bulkValidAppraisalBars({atk:'0',def:'15',hp:'8'}),true);
+for(const invalid of [
+ {atk:'',def:10,hp:10},{atk:null,def:10,hp:10},
+ {atk:-1,def:10,hp:10},{atk:16,def:10,hp:10},
+ {atk:10.5,def:10,hp:10},{atk:'NaN',def:10,hp:10},
+ {atk:10,def:10},{atk:10,def:10,hp:Infinity}
+])assert.equal(barCtx.bulkValidAppraisalBars(invalid),false,'Reject invalid IV bars: '+JSON.stringify(invalid));
+console.log('Appraisal IV validation regression passed');
