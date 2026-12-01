@@ -193,3 +193,27 @@ for(const sample of [
  assert.equal(result.atk,'');assert.equal(result.def,'');assert.equal(result.hp,'');
 }
 console.log('Screenshot appraisal uncertainty regression passed');
+
+const sizeCtx=vm.createContext({});
+vm.runInContext(s.slice(s.indexOf('function bulkScanCanvasSize('),s.indexOf('function bulkChooseImages(')),sizeCtx);
+function sized(w,h){const d=sizeCtx.bulkScanCanvasSize(w,h);return d?JSON.parse(JSON.stringify(d)):null}
+assert.deepEqual(sized(1080,1920),{width:1080,height:1920});
+assert.deepEqual(sized(2160,3840),{width:1080,height:1920});
+assert.deepEqual(sized(4000,3000),{width:1080,height:810});
+assert.deepEqual(sized(640,480),{width:640,height:480});
+assert.deepEqual(sized(1,1),{width:1,height:1});
+assert.equal(sized(0,100),null);
+assert.equal(sized(100,Infinity),null);
+assert.equal(sized(NaN,100),null);
+console.log('Screenshot memory bounds regression passed');
+
+const sourceIndex=s.indexOf("async function bulkAnalyse(){");
+const videoEnd=s.indexOf('function bulkReview(){',sourceIndex);
+const videoScannerSource=s.slice(sourceIndex,videoEnd);
+assert.match(videoScannerSource,/state\.rows\.length&&!state\.cancel/);
+assert.match(videoScannerSource,/bulkReview\(\);bulkStatus\('Video scan stopped/);
+assert.match(videoScannerSource,/no Pokémon were imported/);
+const screenshotScannerSource=s.slice(s.indexOf('async function bulkAnalyseImages(){'),s.indexOf('function bulkStop(){'));
+assert.match(screenshotScannerSource,/if\(state\.rows\.length\)\{bulkReview\(\)/);
+assert.match(screenshotScannerSource,/context\.drawImage\(bitmap,0,0,canvas\.width,canvas\.height\)/);
+console.log('Partial import recovery regression passed');
