@@ -1,7 +1,7 @@
 /* PokéCommand local video appraisal importer — v0.10.0 */
 let bulkState={file:null,rows:[],busy:false,cancel:false,videoUrl:null,logs:[]};
 function bulkLog(stage,details={}){bulkState.logs.push({time:new Date().toISOString(),stage,...details});if(bulkState.logs.length>1200)bulkState.logs.shift()}
-function bulkDownloadLogs(){let payload={app:'PokéCommand',version:'0.13.0-beta.28',created:new Date().toISOString(),file:{name:bulkState.file?.name,size:bulkState.file?.size},events:bulkState.logs};let blob=new Blob([JSON.stringify(payload,null,2)],{type:'application/json'}),url=URL.createObjectURL(blob),a=document.createElement('a');a.href=url;a.download='pokecommand-ocr-debug-'+Date.now()+'.json';document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),15000)}
+function bulkDownloadLogs(){let payload={app:'PokéCommand',version:'0.13.0-beta.29',created:new Date().toISOString(),file:{name:bulkState.file?.name,size:bulkState.file?.size},events:bulkState.logs};let blob=new Blob([JSON.stringify(payload,null,2)],{type:'application/json'}),url=URL.createObjectURL(blob),a=document.createElement('a');a.href=url;a.download='pokecommand-ocr-debug-'+Date.now()+'.json';document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),15000)}
 function bulkLogButton(){return '<button type="button" class="secondary" onclick="bulkDownloadLogs()">⬇ Export OCR diagnostic logs</button>'}
 const BULK_DIAG_ENDPOINT='https://pokecommand-diagnostics.tristram-b30.workers.dev/';
 const BULK_TURNSTILE_SITE_KEY='0x4AAAAAAGIMd12eVBssR0IZ';
@@ -30,7 +30,7 @@ async function bulkAutoReport(){
  try{
   let token=await bulkTurnstileToken();
   let events=bulkState.logs.filter(e=>e.stage==='frame'||e.stage==='image-frame'||e.stage==='scan-error'||e.stage==='scan-finished'||e.stage==='video-metadata'||e.stage==='scan-summary'||e.stage==='detail-result'||e.stage==='detail-matched'||e.stage==='detail-provisional').sort((a,b)=>Number(b.stage==='scan-summary')-Number(a.stage==='scan-summary')).slice(0,120).map(e=>({time:e.time,stage:e.stage,frame:e.frame,seconds:e.seconds,error:e.error||e.barError||(e.stage==='scan-summary'?'Candidates: '+e.candidates+'; OCR attempts: '+e.ocrAttempts+'; Detail checks: '+(e.detailAttempts||0)+'; Attribute candidates: '+(e.attributeSummary||'none'):e.stage==='frame'||e.stage==='image-frame'?'IVs: '+[e.bars?.atk,e.bars?.def,e.bars?.hp].join('/')+'; '+(e.parsed?.validation||'')+'; Suggested flags: '+(e.parsed?.flags||'none')+(e.parsed?.cp?'':'; maxHP='+String(e.parsed?.maxHP||'missing')+'; possible='+JSON.stringify(e.parsed?.possibleCP??null)+'; readings='+JSON.stringify(e.parsed?.cpReadings||[])+'; fallback='+String(e.parsed?.fallbackTrace||'not run')) :undefined),parsed:e.parsed?{...e.parsed,atk:e.bars?.atk,def:e.bars?.def,hp:e.bars?.hp}:undefined,accepted:e.accepted,bars:e.bars,summary:e.stage==='scan-summary'?{samples:e.samples,ocrAttempts:e.ocrAttempts,skippedMotion:e.skippedMotion,candidates:e.candidates}:undefined,regions:e.regions?.map(r=>({region:r.region,confidence:r.confidence,error:r.error}))}));
-  let response=await fetch(BULK_DIAG_ENDPOINT,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({version:'0.13.0-beta.28',turnstileToken:token,events})});
+  let response=await fetch(BULK_DIAG_ENDPOINT,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({version:'0.13.0-beta.29',turnstileToken:token,events})});
   if(!response.ok)throw Error('Server returned '+response.status);
   if(indicator)indicator.textContent='Diagnostic report sent securely.';else bulkStatus('Diagnostic report sent securely.');
  }catch(e){if(indicator)indicator.textContent='Automatic diagnostics not sent: '+e.message+'. Your scan results remain on this device.';else bulkStatus('Automatic diagnostics not sent: '+e.message)}
@@ -305,6 +305,7 @@ function bulkMergeFrame(previous,row,t){
   if(flags.has('Gigantamax'))flags.delete('Dynamax');
   previous.flags=[...flags].join(', ');
  }
+ if(row.detailAttributeSuggestion)previous.detailAttributeSuggestion=[...new Set([previous.detailAttributeSuggestion,row.detailAttributeSuggestion].filter(Boolean))].join(', ');
  previous.lastSeen=t;previous.observations=(previous.observations||1)+1;
  return true;
 }
@@ -430,7 +431,7 @@ function bulkReview(){
  let rows=bulkState.rows;
  if(!rows.length){root.innerHTML='<p class="notice">No Pokémon names or appraisal bars were recognised. Try a clearer recording.</p>';return}
  root.innerHTML='<h3>Review '+rows.length+' candidates</h3><p class="notice">Recognition is experimental. Names, CP and IVs may be incorrect or blank. All entries are unchecked until you review them. Review each frame before importing. Confirm the form and every suggested flag visually. Text-based suggestions are experimental; add missing Shadow, Shiny, Purified or other flags manually. No existing Pokémon will be overwritten.</p>'+
- rows.map((p,i)=>'<div class="bulk-row"><label><input type="checkbox" data-bulk-include="'+i+'" '+(p.include?'checked':'')+'> Import this Pokémon</label><small>Frame at '+p.time.toFixed(1)+'s · '+(p.observations||1)+' observation(s)</small><p>'+esc((p.validation||'Not mathematically verified')+(p.cpReadings?.length?' · Observed CP: '+p.cpReadings.join(' / '):''))+'</p><div class="bulk-grid">'+
+ rows.map((p,i)=>'<div class="bulk-row"><label><input type="checkbox" data-bulk-include="'+i+'" '+(p.include?'checked':'')+'> Import this Pokémon</label><small>Frame at '+p.time.toFixed(1)+'s · '+(p.observations||1)+' observation(s)</small><p>'+esc((p.validation||'Not mathematically verified')+(p.cpReadings?.length?' · Observed CP: '+p.cpReadings.join(' / '):''))+'</p>'+(p.detailAttributeSuggestion?'<p class="notice">Unconfirmed normal-screen suggestion: '+esc(p.detailAttributeSuggestion)+'. Verify visually before entering flags.</p>':'')+'<div class="bulk-grid">'+
  [['name','Species','text'],['form','Form (confirm visually)','text'],['flags','Flags (e.g. Shadow, Shiny)','text'],['cp','CP','number'],['currentHP','Current HP','number'],['maxHP','Maximum HP','number'],['atk','Attack IV','number'],['def','Defence IV','number'],['hp','HP IV','number']].map(([key,label,type])=>'<label>'+label+'<input data-bulk-row="'+i+'" data-bulk-field="'+key+'" type="'+type+'" '+(key==='atk'||key==='def'||key==='hp'?'min="0" max="15"':'')+' value="'+esc(p[key]??(key==='form'&&p.formCandidates?.[p.cp]?.length===1?p.formCandidates[p.cp][0]:''))+'"></label>').join('')+'</div><button class="secondary" type="button" onclick="bulkFramePreview('+i+')">View captured frame</button></div>').join('')+
  '<div class="row"><button type="button" onclick="bulkCommit()">Import selected Pokémon</button><button type="button" class="secondary" onclick="bulkStop()">Cancel</button></div>'
 }
