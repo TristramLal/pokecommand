@@ -217,3 +217,49 @@ const screenshotScannerSource=s.slice(s.indexOf('async function bulkAnalyseImage
 assert.match(screenshotScannerSource,/if\(state\.rows\.length\)\{bulkReview\(\)/);
 assert.match(screenshotScannerSource,/context\.drawImage\(bitmap,0,0,canvas\.width,canvas\.height\)/);
 console.log('Partial import recovery regression passed');
+
+(async()=>{
+ const workerSource=s.slice(s.indexOf('let bulkWorkerPromise=null;'),s.indexOf('function bulkParseCPLine('));
+ const events=[];
+ let creates=0,terminates=0,logs=[];
+ const fixture=vm.createContext({
+  Tesseract:{createWorker:async()=>{
+   creates++;
+   const id=creates;
+   return {setParameters:async()=>{},recognize:async()=>{events.push('recognize-'+id);if(id===1)throw Error('OCR engine stopped');return {data:{text:'CP 415'}}},terminate:async()=>{terminates++}};
+  }},
+  bulkLog:(stage,info)=>logs.push({stage,info})
+ });
+ vm.runInContext(workerSource,fixture);
+ const recovered=await fixture.bulkRecognize({},'CP0123456789','7');
+ assert.equal(recovered.data.text,'CP 415');
+ assert.equal(creates,2);
+ assert.equal(terminates,1);
+ assert.equal(logs.length,1);
+ await fixture.bulkRecognize({});
+ assert.equal(creates,2,'Healthy OCR worker is reused after recovery');
+ assert.equal(events.at(-1),'recognize-2');
+
+ let created=0;
+ const startupFixture=vm.createContext({
+  Tesseract:{createWorker:async()=>{
+   created++;
+   if(created===1)throw Error('Startup failed');
+   return {setParameters:async()=>{},recognize:async()=>({data:{text:'ready'}}),terminate:async()=>{}};
+  }},
+  bulkLog:()=>{}
+ });
+ vm.runInContext(workerSource,startupFixture);
+ assert.equal((await startupFixture.bulkRecognize({})).data.text,'ready');
+ assert.equal(created,2);
+
+ let exhausted=0;
+ const failingFixture=vm.createContext({
+  Tesseract:{createWorker:async()=>{exhausted++;return {setParameters:async()=>{},recognize:async()=>{throw Error('OCR unavailable')},terminate:async()=>{}}}},
+  bulkLog:()=>{}
+ });
+ vm.runInContext(workerSource,failingFixture);
+ await assert.rejects(failingFixture.bulkRecognize({}),/OCR unavailable/);
+ assert.equal(exhausted,2,'Recovery is bounded to one retry');
+ console.log('OCR worker restart and bounded recovery regression passed');
+})().catch(e=>{console.error(e);process.exitCode=1});
