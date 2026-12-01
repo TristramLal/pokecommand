@@ -263,3 +263,55 @@ console.log('Partial import recovery regression passed');
  assert.equal(exhausted,2,'Recovery is bounded to one retry');
  console.log('OCR worker restart and bounded recovery regression passed');
 })().catch(e=>{console.error(e);process.exitCode=1});
+
+(async()=>{
+ const workerSource=s.slice(s.indexOf('let bulkWorkerPromise=null;'),s.indexOf('function bulkParseCPLine('));
+ const timeline=[];
+ let configured='',active=0,maxActive=0,created=0;
+ const fixture=vm.createContext({
+  Tesseract:{createWorker:async()=>{
+   created++;
+   return {
+    setParameters:async params=>{configured=params.tessedit_char_whitelist;},
+    recognize:async canvas=>{
+     active++;maxActive=Math.max(maxActive,active);
+     timeline.push('start:'+canvas.id+':'+configured);
+     await new Promise(resolve=>setImmediate(resolve));
+     const observed=configured;
+     timeline.push('end:'+canvas.id+':'+observed);
+     active--;
+     return {data:{text:observed}};
+    },
+    terminate:async()=>{}
+   };
+  }},
+  bulkLog:()=>{},setImmediate
+ });
+ vm.runInContext(workerSource,fixture);
+ const requests=[
+  fixture.bulkRecognize({id:1},'CP0123456789','7'),
+  fixture.bulkRecognize({id:2},'ABCDEFGHI','6'),
+  fixture.bulkRecognize({id:3},'0123456789','7')
+ ];
+ const responses=await Promise.all(requests);
+ assert.deepEqual(responses.map(x=>x.data.text),['CP0123456789','ABCDEFGHI','0123456789']);
+ assert.equal(maxActive,1,'Only one OCR call can use the mutable worker at a time');
+ assert.equal(created,1,'Concurrent requests reuse the same worker');
+ assert.deepEqual(timeline,['start:1:CP0123456789','end:1:CP0123456789','start:2:ABCDEFGHI','end:2:ABCDEFGHI','start:3:0123456789','end:3:0123456789']);
+ console.log('Concurrent OCR parameter isolation regression passed');
+
+ let calls=0;
+ const recoverFixture=vm.createContext({
+  Tesseract:{createWorker:async()=>({
+   setParameters:async()=>{},
+   recognize:async()=>{calls++;if(calls<=2)throw Error('Temporary OCR failure');return {data:{text:'recovered'}};},
+   terminate:async()=>{}
+  })},bulkLog:()=>{}
+ });
+ vm.runInContext(workerSource,recoverFixture);
+ const first=recoverFixture.bulkRecognize({});
+ const second=recoverFixture.bulkRecognize({});
+ await assert.rejects(first,/Temporary OCR failure/);
+ assert.equal((await second).data.text,'recovered','Failure must not poison queued OCR scans');
+ console.log('OCR queue failure recovery regression passed');
+})().catch(e=>{console.error(e);process.exitCode=1});
