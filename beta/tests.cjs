@@ -514,7 +514,7 @@ console.log('Strict bulk import numeric regression passed');
  }
  const fallback=fallbackContext('reject');
  const pending=fallback.sandbox.bulkDecodeScreenshot({name:'test.HEIC'});
- await Promise.resolve();await Promise.resolve();
+ await new Promise(resolve=>setImmediate(resolve));
  assert.equal(fallback.images.length,1,'Failed bitmap decoding must try browser image');
  fallback.images[0].onload();
  const image=await pending;
@@ -531,7 +531,7 @@ console.log('Strict bulk import numeric regression passed');
 
  const broken=fallbackContext('reject');
  const failure=broken.sandbox.bulkDecodeScreenshot({name:'broken.png'});
- await Promise.resolve();await Promise.resolve();
+ await new Promise(resolve=>setImmediate(resolve));
  broken.images[0].onerror();
  await assert.rejects(failure,/Cannot decode screenshot/);
  assert.deepEqual(broken.urls.map(x=>x[0]),['create','revoke']);
