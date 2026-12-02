@@ -362,3 +362,59 @@ console.log('Partial import recovery regression passed');
  await assert.rejects(another,/could not load/);
  console.log('OCR library load concurrency and retry regression passed');
 })().catch(e=>{console.error(e);process.exitCode=1});
+
+(async()=>{
+ const html=fs.readFileSync(__dirname+'/index.html','utf8');
+ assert.match(html,/function save\(\)\{let persisted=true;/);
+ assert.match(html,/render\(\);return persisted\}/);
+ const importSource=s.slice(s.indexOf('async function bulkCommit(){'));
+ const alerts=[];
+ const root={
+  querySelectorAll(selector){
+   if(selector==='[data-bulk-include]:checked')return [{dataset:{bulkInclude:'0'}}];
+   if(selector==='[data-bulk-row="0"]')return [
+    ['name','Testmon'],['cp','415'],['atk','15'],['def','14'],['hp','13'],
+    ['currentHP','70'],['maxHP','70'],['form',''],['flags','']
+   ].map(([field,value])=>({dataset:{bulkField:field},value}));
+   return [];
+  }
+ };
+ function fixture(persisted,photosFail=false){
+  const existing={id:'original',name:'Existing Pokémon'};
+  const model={pokemon:[existing]};
+  const messages=[],logs=[];let photos=0,renders=0,closed=0;
+  const sandbox=vm.createContext({
+   document:{getElementById:id=>id==='bulkResults'?root:{close:()=>{closed++}}},
+   bulkState:{busy:false,rows:[{blob:{name:'appraisal.png'}}]},
+   bulkDuplicateSummary:()=>({total:0}),data:model,
+   confirm:()=>true,alert:m=>messages.push(m),bulkLog:(type,details)=>logs.push({type,details}),
+   uid:()=> 'new-1',dexMap:{testmon:123},save:()=>persisted,
+   render:()=>{renders++},savePokemonPhoto:async()=>{photos++;if(photosFail)throw Error('Quota exceeded')},
+   console:{warn:()=>{}}
+  });
+  vm.runInContext(importSource,sandbox);
+  return {sandbox,model,messages,logs,get photos(){return photos},get renders(){return renders},get closed(){return closed}};
+ }
+ const failed=fixture(false);
+ await failed.sandbox.bulkCommit();
+ assert.equal(failed.model.pokemon.length,1,'Failed storage must not leave unsaved Pokémon in memory');
+ assert.equal(failed.model.pokemon[0].id,'original');
+ assert.equal(failed.photos,0,'Do not store orphan photos when collection persistence fails');
+ assert.equal(failed.closed,0,'Keep review open so the user can retry');
+ assert.equal(failed.sandbox.bulkState.busy,false);
+ assert.ok(failed.logs.some(x=>x.type==='import-rolled-back'));
+ assert.match(failed.messages.join(' '),/collection is unchanged/);
+ const ok=fixture(true);
+ await ok.sandbox.bulkCommit();
+ assert.equal(ok.model.pokemon.length,2);
+ assert.equal(ok.photos,1);
+ assert.equal(ok.closed,1);
+ assert.equal(ok.sandbox.bulkState.busy,false);
+ assert.match(ok.messages.join(' '),/Imported 1 Pokémon/);
+ const photoError=fixture(true,true);
+ await photoError.sandbox.bulkCommit();
+ assert.equal(photoError.model.pokemon.length,2,'Photo storage failures must not undo a persisted Pokémon');
+ assert.equal(photoError.closed,1);
+ assert.match(photoError.messages.join(' '),/image\(s\) could not be saved/);
+ console.log('Atomic collection import and photo failure regression passed');
+})().catch(e=>{console.error(e);process.exitCode=1});
