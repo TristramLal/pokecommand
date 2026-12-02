@@ -565,7 +565,7 @@ function bulkDuplicateSummary(selected,collection){
 }
 function bulkValidImportInteger(value,min,max){
  const raw=String(value??'');
- if(!/^\\d+$/.test(raw))return false;
+ if(!/^\d+$/.test(raw))return false;
  const n=Number(raw);
  return Number.isSafeInteger(n)&&n>=min&&n<=max;
 }
