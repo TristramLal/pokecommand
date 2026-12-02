@@ -464,3 +464,80 @@ console.log('Strict bulk import numeric regression passed');
  }
  console.log('Invalid imports cannot modify collection regression passed');
 })().catch(e=>{console.error(e);process.exitCode=1});
+
+(async()=>{
+ const decoderSource=s.slice(s.indexOf('function bulkIsScreenshotFile('),s.indexOf('async function bulkAnalyseImages('));
+ const mimeCtx=vm.createContext({bulkState:{},bulkStatus:()=>{}});
+ vm.runInContext(decoderSource,mimeCtx);
+ const accepted=[
+  {name:'scan.png',type:'image/png'}, {name:'photo.HEIC',type:''},
+  {name:'photo.heif',type:''}, {name:'scan.avif',type:''},
+  {name:'scan.jpeg',type:''}
+ ];
+ const rejected=[
+  {name:'recording.mp4',type:'video/mp4'}, {name:'scan.png',type:'video/mp4'},
+  {name:'notes.txt',type:''},{name:'recording.mov',type:''},null
+ ];
+ for(const file of accepted)assert.equal(mimeCtx.bulkIsScreenshotFile(file),true,'Accept '+file.name);
+ for(const file of rejected)assert.equal(mimeCtx.bulkIsScreenshotFile(file),false,'Reject '+file?.name);
+ mimeCtx.bulkChooseImages({files:[...accepted,...rejected]});
+ assert.equal(mimeCtx.bulkState.imageFiles.length,accepted.length);
+ console.log('MIME-less screenshot selection regression passed');
+
+ let decoded=0;
+ const fast=vm.createContext({
+  createImageBitmap:async()=>{decoded++;return {width:1080,height:1920,close(){}}},
+  bulkLog:()=>{}
+ });
+ vm.runInContext(decoderSource,fast);
+ const direct=await fast.bulkDecodeScreenshot({name:'a.png'});
+ assert.equal(direct.width,1080);assert.equal(decoded,1);
+
+ function fallbackContext(bitmapBehavior){
+  const urls=[],images=[],logs=[];
+  let id=0;
+  const context={
+   URL:{createObjectURL:()=>{const url='blob:sample-'+(++id);urls.push(['create',url]);return url},
+        revokeObjectURL:url=>urls.push(['revoke',url])},
+   Image:function(){
+    const image={width:500,height:900};
+    Object.defineProperty(image,'src',{set(value){image.url=value;images.push(image)}});
+    return image;
+   },
+   bulkLog:(name,payload)=>logs.push({name,payload})
+  };
+  if(bitmapBehavior==='reject')context.createImageBitmap=async()=>{throw Error('Unsupported decoder')};
+  else if(bitmapBehavior==='accept')context.createImageBitmap=async()=>({width:100,height:200});
+  const sandbox=vm.createContext(context);
+  vm.runInContext(decoderSource,sandbox);
+  return {sandbox,urls,images,logs};
+ }
+ const fallback=fallbackContext('reject');
+ const pending=fallback.sandbox.bulkDecodeScreenshot({name:'test.HEIC'});
+ await Promise.resolve();await Promise.resolve();
+ assert.equal(fallback.images.length,1,'Failed bitmap decoding must try browser image');
+ fallback.images[0].onload();
+ const image=await pending;
+ assert.equal(image.height,900);
+ assert.equal(fallback.logs[0].name,'image-decoder-fallback');
+ assert.deepEqual(fallback.urls.map(x=>x[0]),['create','revoke']);
+
+ const noBitmap=fallbackContext('absent');
+ const noBitmapPromise=noBitmap.sandbox.bulkDecodeScreenshot({name:'test.png'});
+ assert.equal(noBitmap.images.length,1);
+ noBitmap.images[0].onload();
+ await noBitmapPromise;
+ assert.deepEqual(noBitmap.urls.map(x=>x[0]),['create','revoke']);
+
+ const broken=fallbackContext('reject');
+ const failure=broken.sandbox.bulkDecodeScreenshot({name:'broken.png'});
+ await Promise.resolve();await Promise.resolve();
+ broken.images[0].onerror();
+ await assert.rejects(failure,/Cannot decode screenshot/);
+ assert.deepEqual(broken.urls.map(x=>x[0]),['create','revoke']);
+
+ const imageScannerSource=s.slice(s.indexOf('async function bulkAnalyseImages('),s.indexOf('function bulkStop()'));
+ assert.match(imageScannerSource,/bitmap=await bulkDecodeScreenshot\(file\)/);
+ assert.match(imageScannerSource,/typeof bitmap\.close==='function'/);
+ console.log('Screenshot decoder fallback and cleanup regression passed');
+})().catch(e=>{console.error(e);process.exitCode=1});
