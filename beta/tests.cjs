@@ -899,3 +899,51 @@ console.log('Strict bulk import numeric regression passed');
  }
  console.log('Consistent detail-screen HP readings and conflict rejection regression passed');
 }
+
+{
+ const selectSource=s.slice(s.indexOf('function bulkIsVideoFile('),s.indexOf('function bulkScanCanvasSize('))+
+  '\n'+s.slice(s.indexOf('function bulkIsScreenshotFile('),s.indexOf('async function bulkDecodeBitmapWithTimeout('))+
+  '\n'+s.slice(s.indexOf('function bulkChooseImages('),s.indexOf('async function bulkAnalyseImages('));
+ const videoButton={disabled:true},imageButton={disabled:true},results={innerHTML:'old'};
+ const status=[];
+ const state={file:null,imageFiles:[],rows:[],busy:false,cancel:false};
+ const ctx=vm.createContext({
+  bulkState:state,
+  bulkStatus:value=>status.push(value),
+  bulkLog:()=>{},
+  document:{getElementById:id=>({bulkAnalyse:videoButton,bulkAnalyseImages:imageButton,bulkResults:results}[id]||null)}
+ });
+ vm.runInContext(selectSource,ctx);
+ const video={name:'recording.MOV',type:'video/quicktime',size:1048576};
+ const photo={name:'appraisal.png',type:'image/png',size:1024};
+ ctx.bulkChoose({files:[video]});
+ assert.equal(state.file,video);
+ assert.equal(videoButton.disabled,false);
+ ctx.bulkChooseImages({files:[photo]});
+ assert.equal(state.file,null,'Switching to screenshots must discard previous video');
+ assert.equal(videoButton.disabled,true,'Previous video analyse control must disable');
+ assert.equal(state.imageFiles.length,1);
+ assert.equal(imageButton.disabled,false);
+ ctx.bulkChoose({files:[video]});
+ assert.equal(state.imageFiles.length,0,'Switching to video must discard screenshot batch');
+ assert.equal(imageButton.disabled,true,'Previous screenshot analyse control must disable');
+ assert.equal(videoButton.disabled,false);
+ ctx.bulkChoose({files:[{name:'bad.pdf',type:'application/pdf'}]});
+ assert.equal(state.imageFiles.length,0);
+ assert.equal(state.file,null);
+ assert.equal(videoButton.disabled,true,'Invalid video cannot revive old video');
+ ctx.bulkChooseImages({files:[photo]});
+ state.busy=true;
+ ctx.bulkChoose({files:[video]});
+ assert.equal(state.imageFiles.length,1,'Busy scanner must retain active screenshot batch');
+ assert.equal(imageButton.disabled,false,'Busy selection must not disable active mode');
+ assert.equal(state.file,null);
+ state.busy=false;
+ ctx.bulkChoose({files:[video]});
+ state.busy=true;
+ ctx.bulkChooseImages({files:[photo]});
+ assert.equal(state.file,video,'Busy scanner must retain active video');
+ assert.equal(videoButton.disabled,false,'Busy selection must not disable active video mode');
+ assert.equal(state.imageFiles.length,0);
+ console.log('Cross-mode importer stale selection and active scan regression passed');
+}
