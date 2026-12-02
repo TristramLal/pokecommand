@@ -848,3 +848,30 @@ console.log('Strict bulk import numeric regression passed');
  assert.equal(emptyCalls,3);
  console.log('OCR crop preparation isolation and incomplete payload regression passed');
 })().catch(e=>{console.error(e);process.exitCode=1});
+
+(async()=>{
+ const src=s.slice(s.indexOf('async function bulkSampleVideoFrame('),s.indexOf('function bulkKnownSpecies('));
+ let seeks=[],frames=[],draws=[],shouldReject=false;
+ const pixels=new Uint8ClampedArray([20,30,40,255]);
+ const ctx={drawImage:(...args)=>{draws.push(args);if(shouldReject===true)throw Error('Video draw failed')}};
+ const probeCtx={drawImage:(...args)=>frames.push(args),getImageData:()=>({data:pixels})};
+ const canvas={width:1080,height:1920},probe={width:32,height:56},video={};
+ const sandbox=vm.createContext({
+  bulkSeekFrame:async(v,target)=>{seeks.push(target);if(target===2)throw Error('Seek failed')}
+ });
+ vm.runInContext(src,sandbox);
+ const result=await sandbox.bulkSampleVideoFrame(video,canvas,ctx,probe,probeCtx,1);
+ assert.equal(result,pixels,'Successful frame sampling must return motion pixels');
+ assert.deepEqual(seeks,[1]);
+ assert.equal(draws.length,1);
+ assert.equal(frames.length,1);
+ await assert.rejects(sandbox.bulkSampleVideoFrame(video,canvas,ctx,probe,probeCtx,2),/Seek failed/);
+ assert.equal(draws.length,1,'Failed seeks must not draw stale video frames');
+ shouldReject=true;
+ await assert.rejects(sandbox.bulkSampleVideoFrame(video,canvas,ctx,probe,probeCtx,3),/Video draw failed/);
+ assert.equal(frames.length,1,'Failed video draw must not use a stale motion probe');
+ const body=s.slice(s.indexOf('async function bulkAnalyse(){'),s.indexOf('function bulkReview(){'));
+ assert.match(body,/catch\(e\)\{\s*bulkLog\('video-frame-error'[\s\S]*?previousPixels=null;stableFrames=0;previousBars='';barStable=0;\s*continue;/);
+ assert.match(body,/if\(!probeCtx\)throw Error\('Video motion canvas unavailable'\)/);
+ console.log('Per-frame video seek/draw recovery and stability reset regression passed');
+})().catch(e=>{console.error(e);process.exitCode=1});
