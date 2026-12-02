@@ -467,7 +467,7 @@ console.log('Strict bulk import numeric regression passed');
 
 (async()=>{
  const decoderSource=s.slice(s.indexOf('function bulkIsScreenshotFile('),s.indexOf('async function bulkAnalyseImages('));
- const mimeCtx=vm.createContext({bulkState:{},bulkStatus:()=>{}});
+ const mimeCtx=vm.createContext({bulkState:{},bulkStatus:()=>{},bulkLog:()=>{},document:{getElementById:()=>null}});
  vm.runInContext(decoderSource,mimeCtx);
  const accepted=[
   {name:'scan.png',type:'image/png'}, {name:'photo.HEIC',type:''},
@@ -656,4 +656,45 @@ console.log('Strict bulk import numeric regression passed');
  assert.equal(scanButton.disabled,true);
  assert.ok(events.some(e=>e.type==='video-selection-rejected'));
  console.log('Video file selection and stale-input regression passed');
+}
+
+{
+ const chooser=s.slice(s.indexOf('function bulkIsScreenshotFile('),s.indexOf('async function bulkDecodeScreenshot('))+
+               s.slice(s.indexOf('function bulkChooseImages('),s.indexOf('async function bulkAnalyseImages('));
+ const button={disabled:true},results={innerHTML:'old review'};
+ const statuses=[],logs=[];
+ const state={busy:false,cancel:true,imageFiles:[{name:'old.png',type:'image/png'}],rows:[{name:'Old Pokémon'}]};
+ const ctx=vm.createContext({
+  bulkState:state,
+  document:{getElementById:id=>id==='bulkAnalyseImages'?button:id==='bulkResults'?results:null},
+  bulkStatus:v=>statuses.push(v),bulkLog:(stage,details)=>logs.push({stage,details})
+ });
+ vm.runInContext(chooser,ctx);
+ const screenshot={name:'new.HEIC',type:''},invalid={name:'recording.mov',type:'video/quicktime'};
+ ctx.bulkChooseImages({files:[screenshot,invalid]});
+ assert.equal(state.imageFiles.length,1);
+ assert.equal(state.imageFiles[0],screenshot);
+ assert.equal(state.rows.length,0,'New batch must clear prior candidate review');
+ assert.equal(state.cancel,false);
+ assert.equal(results.innerHTML,'','New batch must clear stale preview');
+ assert.equal(button.disabled,false);
+ assert.match(statuses.at(-1),/unsupported file\(s\) skipped/);
+ assert.equal(logs.at(-1).details.rejected,1);
+ state.busy=true;
+ const activeRows=[{name:'During scan'}],activeImages=state.imageFiles;
+ state.rows=activeRows;
+ ctx.bulkChooseImages({files:[{name:'wrong.png',type:'image/png'}]});
+ assert.equal(state.imageFiles,activeImages,'Busy scanner must keep its image batch');
+ assert.equal(state.rows,activeRows,'Busy scanner must preserve active candidates');
+ assert.match(statuses.at(-1),/scan is running/);
+ state.busy=false;
+ ctx.bulkChooseImages({files:[invalid]});
+ assert.equal(state.imageFiles.length,0);
+ assert.equal(button.disabled,true,'Unsupported selection cannot start stale batch');
+ assert.equal(state.rows.length,0);
+ assert.match(statuses.at(-1),/No supported screenshots selected/);
+ ctx.bulkChooseImages({files:[]});
+ assert.equal(button.disabled,true,'Cancel file selection cannot reuse prior screenshots');
+ assert.equal(state.imageFiles.length,0);
+ console.log('Screenshot batch selection safety regression passed');
 }
