@@ -500,6 +500,7 @@ console.log('Strict bulk import numeric regression passed');
  let decoded=0;
  const fast=vm.createContext({
   createImageBitmap:async()=>{decoded++;return {width:1080,height:1920,close(){}}},
+  setTimeout,clearTimeout,
   bulkLog:()=>{}
  });
  vm.runInContext(decoderSource,fast);
@@ -570,6 +571,30 @@ console.log('Strict bulk import numeric regression passed');
  vm.runInContext(decoderSource,throwing);
  await assert.rejects(throwing.bulkDecodeScreenshot({name:'broken.png'}),/Cannot create image/);
  assert.equal(throwing.revoked,'blob:bad','Image construction error must revoke URL');
+
+
+ const delayed=fallbackContext('absent');
+ let completeBitmap,lateClosed=0;
+ delayed.sandbox.createImageBitmap=()=>new Promise(resolve=>{completeBitmap=resolve});
+ const timed=delayed.sandbox.bulkDecodeScreenshot({name:'timeout.png'});
+ await new Promise(resolve=>setImmediate(resolve));
+ assert.equal(delayed.timers.length,1,'Bitmap decoder must have its own timeout');
+ delayed.timers[0]();
+ await new Promise(resolve=>setImmediate(resolve));
+ assert.equal(delayed.images.length,1,'Bitmap timeout must switch to browser image fallback');
+ assert.match(delayed.logs[0].error,/Bitmap decoding timed out/);
+ delayed.images[0].onload();
+ const recovered=await timed;
+ assert.equal(recovered.width,500);
+ completeBitmap({close(){lateClosed++}});
+ await new Promise(resolve=>setImmediate(resolve));
+ assert.equal(lateClosed,1,'Late bitmap must be closed after fallback');
+ assert.deepEqual(delayed.urls.map(x=>x[0]),['create','revoke']);
+
+ const early=fallbackContext('accept');
+ const earlyImage=await early.sandbox.bulkDecodeScreenshot({name:'fast.png'});
+ assert.equal(earlyImage.width,100);
+ assert.equal(early.images.length,0,'Fast bitmap path must not activate fallback');
 
  const imageScannerSource=s.slice(s.indexOf('async function bulkAnalyseImages('),s.indexOf('function bulkStop()'));
  assert.match(imageScannerSource,/bitmap=await bulkDecodeScreenshot\(file\)/);
