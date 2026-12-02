@@ -418,3 +418,49 @@ console.log('Partial import recovery regression passed');
  assert.match(photoError.messages.join(' '),/image\(s\) could not be saved/);
  console.log('Atomic collection import and photo failure regression passed');
 })().catch(e=>{console.error(e);process.exitCode=1});
+
+const importNumberCtx=vm.createContext({});
+vm.runInContext(s.slice(s.indexOf('function bulkValidImportInteger('),s.indexOf('async function bulkCommit(){')),importNumberCtx);
+for(const [value,min,max] of [['415',10,99999],['000415',10,99999],['0',0,15],['15',0,15],['9999',0,9999]])
+ assert.equal(importNumberCtx.bulkValidImportInteger(value,min,max),true,'Should accept '+value);
+for(const [value,min,max] of [['1e3',10,99999],['0x10',10,99999],['+415',10,99999],['15.0',0,15],['-1',0,15],['',0,15],[' 15',0,15],['15 ',0,15],['Infinity',0,9999],['1,000',10,99999],['9',10,99999],['100000',10,99999],['16',0,15],['9007199254740992',0,9999999999999999]])
+ assert.equal(importNumberCtx.bulkValidImportInteger(value,min,max),false,'Should reject '+value);
+console.log('Strict bulk import numeric regression passed');
+
+(async()=>{
+ const source=s.slice(s.indexOf('function bulkValidImportInteger('));
+ const cases=[
+  {field:'cp',value:'1e3',expected:'valid name and CP'},
+  {field:'cp',value:'0x20',expected:'valid name and CP'},
+  {field:'atk',value:'1e1',expected:'all three IVs'},
+  {field:'def',value:'16',expected:'all three IVs'},
+  {field:'currentHP',value:'1e2',expected:'invalid current HP'},
+  {field:'maxHP',value:'10000',expected:'invalid maximum HP'},
+  {field:'currentHP',value:'99',expected:'invalid maximum HP'}
+ ];
+ for(const check of cases){
+  const fields={name:'Testmon',cp:'415',atk:'10',def:'10',hp:'10',currentHP:'70',maxHP:'70',form:'',flags:''};
+  fields[check.field]=check.value;
+  let saves=0,confirmations=0;
+  const root={querySelectorAll(selector){
+   if(selector==='[data-bulk-include]:checked')return [{dataset:{bulkInclude:'0'}}];
+   if(selector==='[data-bulk-row="0"]')return Object.entries(fields).map(([key,value])=>({dataset:{bulkField:key},value}));
+   return [];
+  }};
+  const messages=[],model={pokemon:[{id:'existing'}]};
+  const sandbox=vm.createContext({
+   document:{getElementById:id=>id==='bulkResults'?root:{close:()=>{}}},
+   bulkState:{busy:false,rows:[{blob:{}}]},bulkDuplicateSummary:()=>({total:0}),data:model,
+   confirm:()=>{confirmations++;return true},alert:m=>messages.push(m),
+   bulkLog:()=>{},uid:()=> 'new',dexMap:{testmon:1},save:()=>{saves++;return true},
+   render:()=>{},savePokemonPhoto:async()=>{}
+  });
+  vm.runInContext(source,sandbox);
+  await sandbox.bulkCommit();
+  assert.equal(confirmations,0,'Invalid '+check.field+' must not prompt to import');
+  assert.equal(saves,0,'Invalid '+check.field+' must not reach persistent storage');
+  assert.equal(model.pokemon.length,1,'Invalid '+check.field+' must not modify collection');
+  assert.match(messages.join(' '),new RegExp(check.expected));
+ }
+ console.log('Invalid imports cannot modify collection regression passed');
+})().catch(e=>{console.error(e);process.exitCode=1});
