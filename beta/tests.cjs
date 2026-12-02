@@ -494,7 +494,7 @@ console.log('Strict bulk import numeric regression passed');
  assert.equal(direct.width,1080);assert.equal(decoded,1);
 
  function fallbackContext(bitmapBehavior){
-  const urls=[],images=[],logs=[];
+  const urls=[],images=[],logs=[],timers=[];
   let id=0;
   const context={
    URL:{createObjectURL:()=>{const url='blob:sample-'+(++id);urls.push(['create',url]);return url},
@@ -504,13 +504,15 @@ console.log('Strict bulk import numeric regression passed');
     Object.defineProperty(image,'src',{set(value){image.url=value;images.push(image)}});
     return image;
    },
-   bulkLog:(name,payload)=>logs.push({name,payload})
+   bulkLog:(name,payload)=>logs.push({name,payload}),
+   setTimeout:fn=>{timers.push(fn);return timers.length},
+   clearTimeout:()=>{}
   };
   if(bitmapBehavior==='reject')context.createImageBitmap=async()=>{throw Error('Unsupported decoder')};
   else if(bitmapBehavior==='accept')context.createImageBitmap=async()=>({width:100,height:200});
   const sandbox=vm.createContext(context);
   vm.runInContext(decoderSource,sandbox);
-  return {sandbox,urls,images,logs};
+  return {sandbox,urls,images,logs,timers};
  }
  const fallback=fallbackContext('reject');
  const pending=fallback.sandbox.bulkDecodeScreenshot({name:'test.HEIC'});
@@ -535,6 +537,26 @@ console.log('Strict bulk import numeric regression passed');
  broken.images[0].onerror();
  await assert.rejects(failure,/Cannot decode screenshot/);
  assert.deepEqual(broken.urls.map(x=>x[0]),['create','revoke']);
+
+ const stalled=fallbackContext('absent');
+ const stalledPromise=stalled.sandbox.bulkDecodeScreenshot({name:'stuck.png'});
+ assert.equal(stalled.timers.length,1,'Fallback must register a decode timeout');
+ stalled.timers[0]();
+ await assert.rejects(stalledPromise,/Screenshot decoding timed out/);
+ assert.equal(stalled.images[0].onload,null,'Timeout must remove image callbacks');
+ assert.equal(stalled.images[0].onerror,null,'Timeout must remove error callbacks');
+ assert.deepEqual(stalled.urls.map(x=>x[0]),['create','revoke'],'Timeout must release image URL');
+ const lateCallback=stalled.images[0].onload;
+ assert.equal(lateCallback,null,'Late decode event cannot re-resolve a timed-out image');
+
+ const throwing=vm.createContext({
+  URL:{createObjectURL:()=> 'blob:bad',revokeObjectURL:url=>{throwing.revoked=url}},
+  Image:function(){throw Error('Cannot create image')},
+  setTimeout:()=>1,clearTimeout:()=>{},bulkLog:()=>{}
+ });
+ vm.runInContext(decoderSource,throwing);
+ await assert.rejects(throwing.bulkDecodeScreenshot({name:'broken.png'}),/Cannot create image/);
+ assert.equal(throwing.revoked,'blob:bad','Image construction error must revoke URL');
 
  const imageScannerSource=s.slice(s.indexOf('async function bulkAnalyseImages('),s.indexOf('function bulkStop()'));
  assert.match(imageScannerSource,/bitmap=await bulkDecodeScreenshot\(file\)/);
