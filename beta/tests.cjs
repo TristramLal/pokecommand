@@ -698,3 +698,32 @@ console.log('Strict bulk import numeric regression passed');
  assert.equal(state.imageFiles.length,0);
  console.log('Screenshot batch selection safety regression passed');
 }
+
+(async()=>{
+ const source=s.slice(s.indexOf('function bulkFileFromCanvas('),s.indexOf('function bulkValidAppraisalBars('));
+ const events=[];
+ const ctx=vm.createContext({
+  Promise,Error,
+  bulkLog:(name,details)=>events.push({name,details})
+ });
+ vm.runInContext(source,ctx);
+ const canvas={
+  toBlob:(callback,type,quality)=>{assert.equal(type,'image/jpeg');assert.equal(quality,.86);callback({size:1200})}
+ };
+ const good=await ctx.bulkTryCaptureFrame(canvas,4,1.5);
+ assert.equal(good.size,1200);
+ assert.equal(events.length,0);
+ const missing=await ctx.bulkTryCaptureFrame({toBlob:callback=>callback(null)},5,2.5);
+ assert.equal(missing,null,'Missing frame JPEG must not abort video scan');
+ assert.equal(events[0].name,'frame-capture-error');
+ assert.equal(events[0].details.frame,5);
+ assert.equal(events[0].details.seconds,2.5);
+ const thrown=await ctx.bulkTryCaptureFrame({toBlob:()=>{throw Error('Canvas blocked')}},6,3);
+ assert.equal(thrown,null,'Synchronous canvas failure must be isolated');
+ assert.match(events[1].details.error,/Canvas blocked/);
+ const body=s.slice(s.indexOf('async function bulkAnalyse(){'),s.indexOf('function bulkReview(){'));
+ assert.match(body,/if\(!confident\)continue;[\s\S]*?let blob=await bulkTryCaptureFrame\(canvas,i,t\);[\s\S]*?if\(!blob\)continue;/);
+ assert.doesNotMatch(body,/let blob=await bulkFileFromCanvas\(canvas\)/);
+ assert.ok(body.indexOf('let blob=await bulkTryCaptureFrame(canvas,i,t)')>body.indexOf('if(!confident)continue'));
+ console.log('Deferred video frame capture and per-frame error recovery regression passed');
+})().catch(e=>{console.error(e);process.exitCode=1});
