@@ -541,3 +541,45 @@ console.log('Strict bulk import numeric regression passed');
  assert.match(imageScannerSource,/typeof bitmap\.close==='function'/);
  console.log('Screenshot decoder fallback and cleanup regression passed');
 })().catch(e=>{console.error(e);process.exitCode=1});
+
+(async()=>{
+ const seekCode=s.slice(s.indexOf('function bulkSeekFrame('),s.indexOf('function bulkKnownSpecies('));
+ function mockVideo(current=0,ready=2,throwOnSeek=false){
+  const listeners=new Map();
+  const video={readyState:ready,currentTime:current,
+   addEventListener:(event,callback)=>{listeners.set(event,callback)},
+   removeEventListener:(event,callback)=>{if(listeners.get(event)===callback)listeners.delete(event)}
+  };
+  let seeks=0;
+  Object.defineProperty(video,'currentTime',{
+   get(){return current},
+   set(value){seeks++;if(throwOnSeek)throw Error('Seek rejected');current=value}
+  });
+  return {video,listeners,get seeks(){return seeks},emit:event=>listeners.get(event)?.()};
+ }
+ const context=vm.createContext({setTimeout,clearTimeout,Error,Promise,Math});
+ vm.runInContext(seekCode,context);
+ const already=mockVideo(0.1,2);
+ await context.bulkSeekFrame(already.video,0.1);
+ assert.equal(already.seeks,0,'Already decoded frames must not seek again');
+ assert.equal(already.listeners.size,0,'No listeners needed for an already-ready frame');
+ const moving=mockVideo(0,2);
+ const pending=context.bulkSeekFrame(moving.video,0.2);
+ assert.equal(moving.seeks,1);
+ assert.equal(moving.listeners.has('seeked'),true);
+ moving.emit('seeked');
+ await pending;
+ assert.equal(moving.listeners.size,0,'Successful seek must clean listeners');
+ const denied=mockVideo(0,2,true);
+ await assert.rejects(context.bulkSeekFrame(denied.video,0.4),/Seek rejected/);
+ assert.equal(denied.listeners.size,0,'Synchronous seek errors must clean listeners');
+ const broken=mockVideo(0,2);
+ const brokenPromise=context.bulkSeekFrame(broken.video,0.3);
+ broken.emit('error');
+ await assert.rejects(brokenPromise,/Unable to seek video frame/);
+ assert.equal(broken.listeners.size,0,'Video errors must clean listeners');
+ const videoBody=s.slice(s.indexOf('async function bulkAnalyse(){'),s.indexOf('function bulkReview(){'));
+ assert.match(videoBody,/await bulkSeekFrame\(video,t\)/);
+ assert.doesNotMatch(videoBody,/let seek=bulkVideoReady\(video,'seeked'\)/);
+ console.log('Video seek event cleanup and identical-frame regression passed');
+})().catch(e=>{console.error(e);process.exitCode=1});
