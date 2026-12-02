@@ -876,3 +876,26 @@ console.log('Strict bulk import numeric regression passed');
  assert.match(body,/if\(!probeCtx\)throw Error\('Video motion canvas unavailable'\)/);
  console.log('Per-frame video seek/draw recovery and stability reset regression passed');
 })().catch(e=>{console.error(e);process.exitCode=1});
+
+{
+ const source=s.slice(s.indexOf('function bulkParseHP('),s.indexOf('async function bulkEnsureReferences('));
+ const hp=vm.createContext({});
+ vm.runInContext(source,hp);
+ for(const [input,current,max] of [
+  ['76 / 76 HP','76','76'],
+  ['076 / 076 HP\n76 / 76 HP','76','76'],
+  ['0076 / 0077 HP\n76 / 77 HP','76','77'],
+  ['0 / 76 HP','0','76'],
+  ['76 / 76 HP\n75 / 76 HP','',''],
+  ['76 / 76 HP\n76 / 77 HP','',''],
+  ['76 / 76 HP\n90 / 80 HP','',''],
+  ['90 / 80 HP','',''],
+  ['76 / 0 HP','',''],
+  ['No HP reading','','']
+ ]) {
+  const result=hp.bulkParseHP(input);
+  assert.equal(result.currentHP,current,'Detail-screen current HP: '+input);
+  assert.equal(result.maxHP,max,'Detail-screen maximum HP: '+input);
+ }
+ console.log('Consistent detail-screen HP readings and conflict rejection regression passed');
+}
