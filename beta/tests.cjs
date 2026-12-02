@@ -605,3 +605,55 @@ console.log('Strict bulk import numeric regression passed');
  assert.doesNotMatch(videoBody,/let seek=bulkVideoReady\(video,'seeked'\)/);
  console.log('Video seek event cleanup and identical-frame regression passed');
 })().catch(e=>{console.error(e);process.exitCode=1});
+
+{
+ const source=s.slice(s.indexOf('function bulkIsVideoFile('),s.indexOf('function bulkScanCanvasSize('));
+ let status='',events=[];
+ const scanButton={disabled:true};
+ const results={innerHTML:'previous review'};
+ const context=vm.createContext({
+  bulkState:{file:null,rows:[],busy:false,cancel:false},
+  bulkLog:(type,details)=>events.push({type,details}),
+  bulkStatus:value=>{status=value},
+  document:{getElementById:id=>id==='bulkAnalyse'?scanButton:results}
+ });
+ vm.runInContext(source,context);
+ const valid=[
+  {name:'recording.MOV',type:'',size:1024},
+  {name:'capture.mp4',type:'video/mp4',size:2048},
+  {name:'clip.mov',type:'video/quicktime',size:4096},
+  {name:'capture.webm',type:'',size:8192}
+ ];
+ const invalid=[
+  {name:'photo.png',type:'image/png',size:100},
+  {name:'fake.mp4',type:'application/pdf',size:100},
+  {name:'notes.txt',type:'',size:100},
+  null
+ ];
+ for(const f of valid)assert.equal(context.bulkIsVideoFile(f),true,'Accept '+f.name);
+ for(const f of invalid)assert.equal(context.bulkIsVideoFile(f),false,'Reject '+f?.name);
+ context.bulkChoose({files:[valid[0]]});
+ assert.equal(context.bulkState.file.name,'recording.MOV');
+ assert.equal(scanButton.disabled,false);
+ assert.match(status,/Ready:/);
+ context.bulkState.rows=[{name:'old candidate'}];
+ results.innerHTML='previous review';
+ context.bulkChoose({files:[invalid[0]]});
+ assert.equal(context.bulkState.file,null,'Invalid replacement must clear old recording');
+ assert.equal(context.bulkState.rows.length,0,'Invalid selection must clear old scan rows');
+ assert.equal(scanButton.disabled,true,'Invalid selection must disable analysis');
+ assert.equal(results.innerHTML,'','Invalid selection must clear old review');
+ assert.match(status,/Choose an MP4/);
+ context.bulkChoose({files:[valid[1]]});
+ assert.equal(scanButton.disabled,false);
+ context.bulkState.busy=true;
+ context.bulkChoose({files:[valid[2]]});
+ assert.equal(context.bulkState.file.name,'capture.mp4','Do not replace active recording mid-scan');
+ assert.match(status,/scan is running/);
+ context.bulkState.busy=false;
+ context.bulkChoose({files:[]});
+ assert.equal(context.bulkState.file,null,'Empty selection must never reuse an old recording');
+ assert.equal(scanButton.disabled,true);
+ assert.ok(events.some(e=>e.type==='video-selection-rejected'));
+ console.log('Video file selection and stale-input regression passed');
+}
