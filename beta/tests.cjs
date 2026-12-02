@@ -703,7 +703,7 @@ console.log('Strict bulk import numeric regression passed');
  const source=s.slice(s.indexOf('function bulkFileFromCanvas('),s.indexOf('function bulkValidAppraisalBars('));
  const events=[];
  const ctx=vm.createContext({
-  Promise,Error,
+  Promise,Error,setTimeout,clearTimeout,
   bulkLog:(name,details)=>events.push({name,details})
  });
  vm.runInContext(source,ctx);
@@ -726,4 +726,41 @@ console.log('Strict bulk import numeric regression passed');
  assert.doesNotMatch(body,/let blob=await bulkFileFromCanvas\(canvas\)/);
  assert.ok(body.indexOf('let blob=await bulkTryCaptureFrame(canvas,i,t)')>body.indexOf('if(!confident)continue'));
  console.log('Deferred video frame capture and per-frame error recovery regression passed');
+})().catch(e=>{console.error(e);process.exitCode=1});
+
+(async()=>{
+ const source=s.slice(s.indexOf('function bulkFileFromCanvas('),s.indexOf('function bulkValidAppraisalBars('));
+ const timers=new Map();
+ let nextId=0;
+ const events=[];
+ const ctx=vm.createContext({
+  Promise,Error,
+  setTimeout:(fn,delay)=>{assert.equal(delay,10000);const id=++nextId;timers.set(id,fn);return id},
+  clearTimeout:id=>timers.delete(id),
+  bulkLog:(stage,details)=>events.push({stage,details})
+ });
+ vm.runInContext(source,ctx);
+ let lateCallback;
+ const stalled=ctx.bulkTryCaptureFrame({toBlob:cb=>{lateCallback=cb}},7,2.8);
+ assert.equal(timers.size,1,'Stalled JPEG encoding must have a timeout');
+ const timeout=[...timers.values()][0];
+ timeout();
+ assert.equal(await stalled,null,'Timed-out frame must be skipped');
+ assert.equal(timers.size,0,'Timeout must clean timer state');
+ assert.equal(events.length,1);
+ assert.equal(events[0].stage,'frame-capture-error');
+ assert.match(events[0].details.error,/Frame capture timed out/);
+ lateCallback({size:42});
+ assert.equal(events.length,1,'Late callback must not produce a second outcome');
+ const immediate=await ctx.bulkTryCaptureFrame({toBlob:cb=>cb({size:100})},8,3);
+ assert.equal(immediate.size,100,'Normal frame capture must still work');
+ assert.equal(timers.size,0,'Successful callback must cancel timeout');
+ const rejected=await ctx.bulkTryCaptureFrame({toBlob:cb=>cb(null)},9,4);
+ assert.equal(rejected,null);
+ assert.equal(timers.size,0,'Null frame callback must cancel timeout');
+ const throwing=await ctx.bulkTryCaptureFrame({toBlob:()=>{throw Error('Canvas denied')}},10,5);
+ assert.equal(throwing,null);
+ assert.equal(timers.size,0,'Synchronous exceptions must cancel timeout');
+ assert.equal(events.length,3,'Every failed capture must produce one diagnostic');
+ console.log('Bounded video JPEG capture and late-callback regression passed');
 })().catch(e=>{console.error(e);process.exitCode=1});
