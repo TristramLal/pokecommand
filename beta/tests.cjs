@@ -367,7 +367,7 @@ console.log('Partial import recovery regression passed');
  const html=fs.readFileSync(__dirname+'/index.html','utf8');
  assert.match(html,/function save\(\)\{let persisted=true;/);
  assert.match(html,/render\(\);return persisted\}/);
- const importSource=s.slice(s.indexOf('async function bulkCommit(){'));
+ const importSource=s.slice(s.indexOf('function bulkValidImportInteger('));
  const alerts=[];
  const root={
   querySelectorAll(selector){
