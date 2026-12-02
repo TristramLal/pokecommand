@@ -777,3 +777,41 @@ console.log('Strict bulk import numeric regression passed');
  assert.equal(events.length,3,'Every failed capture must produce one diagnostic');
  console.log('Bounded video JPEG capture and late-callback regression passed');
 })().catch(e=>{console.error(e);process.exitCode=1});
+
+(async()=>{
+ const source=s.slice(s.indexOf('async function bulkOCRRegions('),s.indexOf('// Hybrid OCR: dedicated single-line CP recognition'));
+ let attempts=0,recognised=0;
+ const context=vm.createContext({
+  document:{createElement:()=>{
+   attempts++;
+   const index=attempts;
+   return {getContext:()=>{
+    if(index===1)return null;
+    return {fillStyle:'',fillRect(){},drawImage(){if(index===2)throw Error('Crop image failed')}};
+   }};
+  }},
+  bulkRecognize:async()=>{recognised++;return {data:{text:'CP 415',confidence:95}}}
+ });
+ vm.runInContext(source,context);
+ const rows=await context.bulkOCRRegions({width:1080,height:1920});
+ assert.equal(rows.length,3,'All OCR regions must report an outcome');
+ assert.equal(rows[0].region,'full');
+ assert.match(rows[0].error,/canvas unavailable/);
+ assert.equal(rows[1].region,'header');
+ assert.match(rows[1].error,/Crop image failed/);
+ assert.equal(rows[2].region,'appraisal');
+ assert.equal(rows[2].text,'CP 415');
+ assert.equal(rows[2].confidence,95);
+ assert.equal(recognised,1,'Unaffected OCR crop must still be recognised');
+ let emptyCalls=0;
+ const noText=vm.createContext({
+  document:{createElement:()=>({getContext:()=>({fillRect(){},drawImage(){}})})},
+  bulkRecognize:async()=>{emptyCalls++;return null}
+ });
+ vm.runInContext(source,noText);
+ const unreadable=await noText.bulkOCRRegions({width:1080,height:1920});
+ assert.equal(unreadable.length,3);
+ assert.ok(unreadable.every(x=>x.text===''),'Missing OCR payload should remain blank for manual review');
+ assert.equal(emptyCalls,3);
+ console.log('OCR crop preparation isolation and incomplete payload regression passed');
+})().catch(e=>{console.error(e);process.exitCode=1});
