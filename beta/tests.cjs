@@ -149,6 +149,19 @@ for(const [raw,expected] of [
 assert.equal(generalCtx.bulkParseText('CP 415\n76 / 76 HP').currentHP,'76');
 console.log('General OCR CP ambiguity regression passed');
 
+for(const [raw,expected] of [
+ ['76 / 76 HP','76'],
+ ['76 / 76 HP\n76 / 76 HP','76'],
+ ['076 / 076 HP','76'],
+ ['76 / 76 HP\n75 / 76 HP',''],
+ ['76 / 76 HP\n76 / 77 HP',''],
+ ['90 / 80 HP',''],
+ ['76 / 0 HP',''],
+ ['76 / 76 HP\nHP unreadable','76'],
+ ['No HP reading','']
+])assert.equal(generalCtx.bulkParseText(raw).currentHP,expected,'Conflicting HP OCR: '+raw);
+
+
 const voteCtx=vm.createContext({});
 vm.runInContext(s.slice(s.indexOf('function bulkChooseCP('),s.indexOf('async function bulkReadCPHeader(')),voteCtx);
 const vote=(crop,cp,confidence=85)=>({crop,cp,confidence});
