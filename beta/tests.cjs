@@ -708,12 +708,22 @@ console.log('Strict bulk import numeric regression passed');
   {name:'recording.MOV',type:'',size:1024},
   {name:'capture.mp4',type:'video/mp4',size:2048},
   {name:'clip.mov',type:'video/quicktime',size:4096},
-  {name:'capture.webm',type:'',size:8192}
+  {name:'capture.webm',type:'',size:8192},
+  {name:'clip.m4v',type:'video/x-m4v',size:512},
+  {name:'clip.webm',type:'video/webm',size:1024},
+  {name:'clip.mov',type:'video/mov',size:2048},
+  {name:'clip.m4v',type:'',size:512}
  ];
  const invalid=[
   {name:'photo.png',type:'image/png',size:100},
   {name:'fake.mp4',type:'application/pdf',size:100},
   {name:'notes.txt',type:'',size:100},
+  {name:'capture.avi',type:'video/x-msvideo',size:100},
+  {name:'capture.mkv',type:'video/x-matroska',size:100},
+  {name:'capture.3gp',type:'video/3gpp',size:100},
+  {name:'fake.mp4',type:'video/x-msvideo',size:100},
+  {name:'capture.webm',type:'image/png',size:100},
+  {name:'capture.avi',type:'',size:100},
   null
  ];
  for(const f of valid)assert.equal(context.bulkIsVideoFile(f),true,'Accept '+f.name);
@@ -1428,4 +1438,21 @@ console.log('Strict bulk import numeric regression passed');
  }
  assert.equal(sandbox.bulkIsScreenshotFile({name:'animated.gif',type:''}),false);
  console.log('Screenshot MIME allowlist and safe extension fallback regression passed');
+}
+
+{
+ const source=s.slice(s.indexOf('function bulkIsVideoFile('),s.indexOf('function bulkChoose('));
+ const ctx=vm.createContext({});
+ vm.runInContext(source,ctx);
+ for(const type of ['video/mp4','video/quicktime','video/mov','video/m4v','video/x-m4v','video/webm']){
+  assert.equal(ctx.bulkIsVideoFile({name:'capture',type}),true,'Allow advertised recording MIME '+type);
+ }
+ for(const type of ['video/x-msvideo','video/x-matroska','video/3gpp','video/ogg','image/png','application/octet-stream']){
+  assert.equal(ctx.bulkIsVideoFile({name:'capture.mp4',type}),false,'Do not trust extension with unsupported MIME '+type);
+ }
+ for(const name of ['screen.MOV','capture.mp4','capture.M4V','capture.webm']){
+  assert.equal(ctx.bulkIsVideoFile({name,type:''}),true,'Support MIME-less iOS recording '+name);
+ }
+ assert.equal(ctx.bulkIsVideoFile({name:'capture.avi',type:''}),false);
+ console.log('Video MIME allowlist and supported extension fallback regression passed');
 }
