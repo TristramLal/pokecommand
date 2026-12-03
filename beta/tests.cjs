@@ -1456,3 +1456,26 @@ console.log('Strict bulk import numeric regression passed');
  assert.equal(ctx.bulkIsVideoFile({name:'capture.avi',type:''}),false);
  console.log('Video MIME allowlist and supported extension fallback regression passed');
 }
+
+{
+ const dimensionSource=s.slice(s.indexOf('function bulkScanCanvasSize('),s.indexOf('function bulkIsScreenshotFile('));
+ const ctx=vm.createContext({});
+ vm.runInContext(dimensionSource,ctx);
+ for(const [width,height] of [[0,1920],[-1,100],[NaN,1080],[Infinity,1920],[1080,Infinity],['garbled',1920]]){
+  assert.equal(ctx.bulkScanCanvasSize(width,height),null,'Reject malformed video dimensions before canvas allocation');
+ }
+ const normal=ctx.bulkScanCanvasSize(1920,1080);
+ assert.equal(normal.width,1080);
+ assert.equal(normal.height,608);
+ const vertical=ctx.bulkScanCanvasSize(1080,2400);
+ assert.equal(vertical.width,864);
+ assert.equal(vertical.height,1920);
+ const tiny=ctx.bulkScanCanvasSize(1,1);
+ assert.equal(tiny.width,1);
+ assert.equal(tiny.height,1);
+ const videoCode=s.slice(s.indexOf('async function bulkAnalyse(){'),s.indexOf('function bulkReview(){'));
+ assert.match(videoCode,/bulkScanCanvasSize\(video\.videoWidth,video\.videoHeight\)/,'Video scan must use validated dimensions');
+ assert.match(videoCode,/if\(!videoDimensions\)throw Error\('Could not read valid video dimensions'\)/);
+ assert.match(videoCode,/canvas\.width=videoDimensions\.width;canvas\.height=videoDimensions\.height/);
+ console.log('Video frame canvas metadata and bounded dimensions regression passed');
+}
