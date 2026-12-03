@@ -980,3 +980,58 @@ console.log('Strict bulk import numeric regression passed');
  }
  console.log('Missing HP maximum and stale import review rows cannot mutate collection regression passed');
 })().catch(e=>{console.error(e);process.exitCode=1});
+
+{
+ const source=s.slice(s.indexOf('function bulkFramePreview('),s.indexOf('function bulkDuplicateKey('));
+ function fixture({failUrl=false,failSrc=false,missingFrame=false}={}){
+  const calls=[],container={preview:null};
+  const row={
+   querySelector:selector=>selector==='.bulk-frame'?container.preview:null,
+   appendChild:img=>{container.preview=img;calls.push('append')}
+  };
+  const sandbox=vm.createContext({
+   bulkState:{rows:[missingFrame?{}:{blob:{name:'frame.png'}}]},
+   document:{
+    querySelector:()=>({closest:()=>row}),
+    createElement:()=>{const img={style:{},remove(){if(container.preview===img)container.preview=null;calls.push('remove')}};
+     Object.defineProperty(img,'src',{set(){if(failSrc)throw Error('Image source refused')}});
+     return img;
+    }
+   },
+   URL:{createObjectURL:()=>{calls.push('create');if(failUrl)throw Error('URL refused');return 'blob:frame'},
+        revokeObjectURL:()=>calls.push('revoke')},
+   bulkLog:(stage)=>calls.push(stage)
+  });
+  vm.runInContext(source,sandbox);
+  return {sandbox,calls,container};
+ }
+ const success=fixture();
+ success.sandbox.bulkFramePreview(0);
+ const loaded=success.container.preview;
+ assert.ok(loaded);
+ loaded.onload();
+ assert.deepEqual(success.calls,['create','append','revoke']);
+ success.sandbox.bulkFramePreview(0);
+ assert.deepEqual(success.calls,['create','append','revoke','remove'],'Closing preview must not revoke twice');
+ const early=fixture();
+ early.sandbox.bulkFramePreview(0);
+ const stale=early.container.preview;
+ early.sandbox.bulkFramePreview(0);
+ assert.deepEqual(early.calls,['create','append','revoke','remove'],'Early dismissal must revoke pending URL');
+ assert.equal(stale.onload,null);
+ assert.equal(stale.onerror,null);
+ const badImage=fixture();
+ badImage.sandbox.bulkFramePreview(0);
+ badImage.container.preview.onerror();
+ assert.deepEqual(badImage.calls,['create','append','revoke','remove','frame-preview-error'],'Decode error must release URL and remove preview');
+ const badUrl=fixture({failUrl:true});
+ badUrl.sandbox.bulkFramePreview(0);
+ assert.deepEqual(badUrl.calls,['create','frame-preview-error'],'URL creation failure must not append image');
+ const badSrc=fixture({failSrc:true});
+ badSrc.sandbox.bulkFramePreview(0);
+ assert.deepEqual(badSrc.calls,['create','append','revoke','remove','frame-preview-error'],'Source assignment failure must release URL');
+ const missing=fixture({missingFrame:true});
+ missing.sandbox.bulkFramePreview(0);
+ assert.equal(missing.calls.length,0);
+ console.log('Captured frame preview object URL lifecycle regression passed');
+}
