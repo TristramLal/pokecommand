@@ -1238,3 +1238,42 @@ console.log('Strict bulk import numeric regression passed');
  assert.equal(allGood.logs.length,0);
  console.log('Targeted CP OCR threshold failure isolation and conflict safety regression passed');
 })().catch(e=>{console.error(e);process.exitCode=1});
+
+(async()=>{
+ const commitSource=s.slice(s.indexOf('async function bulkCommit(){'));
+ const fields={name:'Testmon',cp:'415',atk:'10',def:'11',hp:'12',currentHP:'70',maxHP:'90',form:'',flags:''};
+ async function scenario(selected){
+  let saves=0,confirms=0,photos=0,closed=0;
+  const messages=[],pokemon=[{id:'existing'}];
+  const root={querySelectorAll:selector=>{
+   if(selector==='[data-bulk-include]:checked')return selected.map(i=>({dataset:{bulkInclude:String(i)}}));
+   const match=selector.match(/^\[data-bulk-row="(\d+)"\]$/);
+   return match&&+match[1]<2?Object.entries(fields).map(([k,value])=>({dataset:{bulkField:k},value})):[];
+  }};
+  const ctx=vm.createContext({
+   document:{getElementById:id=>id==='bulkResults'?root:{close:()=>closed++}},
+   bulkState:{busy:false,rows:[{blob:{name:'a'}},{blob:{name:'b'}}]},
+   bulkValidImportInteger:(v,min,max)=>/^\d+$/.test(String(v))&&+v>=min&&+v<=max,
+   bulkDuplicateSummary:()=>({total:0}),
+   data:{pokemon},confirm:()=>{confirms++;return true},
+   alert:value=>messages.push(value),bulkLog:()=>{},uid:()=>String(pokemon.length+1),dexMap:{testmon:1},
+   save:()=>{saves++;return true},render:()=>{},savePokemonPhoto:async()=>{photos++}
+  });
+  vm.runInContext(commitSource,ctx);
+  await ctx.bulkCommit();
+  return {saves,confirms,photos,closed,messages,pokemon,busy:ctx.bulkState.busy};
+ }
+ const duplicate=await scenario([0,0]);
+ assert.equal(duplicate.saves,0,'A repeated source row must never be persisted');
+ assert.equal(duplicate.photos,0,'Repeated source selections must not create photos');
+ assert.equal(duplicate.confirms,0,'Invalid selection must stop before confirmation');
+ assert.equal(duplicate.pokemon.length,1,'Existing collection must remain unchanged');
+ assert.match(duplicate.messages.join(' '),/review selection is duplicated/);
+ const distinct=await scenario([0,1]);
+ assert.equal(distinct.saves,1,'Distinct candidates still persist in one transaction');
+ assert.equal(distinct.photos,2,'Distinct candidates still retain both appraisal images');
+ assert.equal(distinct.pokemon.length,3,'Same-stat legitimate candidates must not be silently removed');
+ assert.equal(distinct.closed,1);
+ assert.equal(distinct.busy,false);
+ console.log('Bulk import repeated review source protection and legitimate distinct rows regression passed');
+})().catch(e=>{console.error(e);process.exitCode=1});
