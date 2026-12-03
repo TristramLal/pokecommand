@@ -1479,3 +1479,24 @@ console.log('Strict bulk import numeric regression passed');
  assert.match(videoCode,/canvas\.width=videoDimensions\.width;canvas\.height=videoDimensions\.height/);
  console.log('Video frame canvas metadata and bounded dimensions regression passed');
 }
+
+{
+ const code=s.slice(s.indexOf('function bulkReleaseDecodedBitmap('),s.indexOf('async function bulkAnalyseImages(){'));
+ const messages=[],sandbox=vm.createContext({bulkLog:(type,data)=>messages.push({type,data})});
+ vm.runInContext(code,sandbox);
+ let closed=0;
+ sandbox.bulkReleaseDecodedBitmap({close(){closed++}},0);
+ assert.equal(closed,1,'Successful image bitmap release should still occur');
+ sandbox.bulkReleaseDecodedBitmap({close(){throw Error('Canvas resource already released')}},1);
+ assert.equal(messages.length,1,'A failed close must be recorded once');
+ assert.equal(messages[0].type,'image-bitmap-release-error');
+ assert.equal(messages[0].data.index,1);
+ assert.match(messages[0].data.error,/already released/);
+ sandbox.bulkReleaseDecodedBitmap(null,2);
+ sandbox.bulkReleaseDecodedBitmap({},3);
+ assert.equal(messages.length,1,'Missing cleanup functions must be harmless');
+ const scan=s.slice(s.indexOf('async function bulkAnalyseImages(){'),s.indexOf('function bulkStop(){'));
+ assert.match(scan,/bulkReleaseDecodedBitmap\(bitmap,i\);bitmap=null/,'Successful screenshot decoding must release image data safely');
+ assert.match(scan,/finally\{\s*bulkReleaseDecodedBitmap\(bitmap,i\)/,'Failed screenshot decoding must also release image data safely');
+ console.log('Screenshot bitmap cleanup isolation regression passed');
+}
