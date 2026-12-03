@@ -645,7 +645,7 @@ console.log('Strict bulk import numeric regression passed');
 
  const imageScannerSource=s.slice(s.indexOf('async function bulkAnalyseImages('),s.indexOf('function bulkStop()'));
  assert.match(imageScannerSource,/bitmap=await bulkDecodeScreenshot\(file\)/);
- assert.match(imageScannerSource,/typeof bitmap\.close==='function'/);
+ assert.match(imageScannerSource,/bulkReleaseDecodedBitmap\(bitmap,i\)/,'Screenshot scanner must release bitmaps through guarded cleanup');
  console.log('Screenshot decoder fallback and cleanup regression passed');
 })().catch(e=>{console.error(e);process.exitCode=1});
 
