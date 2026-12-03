@@ -341,7 +341,7 @@ console.log('Partial import recovery regression passed');
  const scripts=[];
  const win={};
  const fixture=vm.createContext({
-  window:win,
+  window:win,setTimeout,clearTimeout,
   document:{
    createElement:()=>({remove(){this.removed=true}}),
    head:{appendChild:script=>{scripts.push(script)}}
@@ -365,7 +365,7 @@ console.log('Partial import recovery regression passed');
 
  const brokenScripts=[];
  const missingFixture=vm.createContext({
-  window:{},
+  window:{},setTimeout,clearTimeout,
   document:{
    createElement:()=>({remove(){this.removed=true}}),
    head:{appendChild:x=>brokenScripts.push(x)}
@@ -380,6 +380,37 @@ console.log('Partial import recovery regression passed');
  assert.equal(brokenScripts.length,2);
  brokenScripts[1].onerror();
  await assert.rejects(another,/could not load/);
+
+ const timedScripts=[],timers=new Map(),cleared=[];
+ let nextTimer=0;
+ const timedFixture=vm.createContext({
+  window:{},
+  setTimeout:fn=>{const id=++nextTimer;timers.set(id,fn);return id},
+  clearTimeout:id=>{cleared.push(id);timers.delete(id)},
+  document:{
+   createElement:()=>({remove(){this.removed=true}}),
+   head:{appendChild:script=>timedScripts.push(script)}
+  }
+ });
+ vm.runInContext(loaderSource,timedFixture);
+ const stalled=timedFixture.bulkLoadOCR();
+ const sameStalled=timedFixture.bulkLoadOCR();
+ assert.equal(stalled,sameStalled,'Stalled OCR download should remain single-flight');
+ assert.equal(timedScripts.length,1);
+ assert.equal(timers.size,1,'OCR load must have a timeout');
+ const lateLoad=timedScripts[0].onload,lateError=timedScripts[0].onerror;
+ [...timers.values()][0]();
+ await assert.rejects(stalled,/download timed out/);
+ assert.equal(timedScripts[0].removed,true,'Timed-out script must be removed');
+ assert.equal(timedScripts[0].onload,null,'Timed-out script must detach load callback');
+ assert.equal(timedScripts[0].onerror,null,'Timed-out script must detach error callback');
+ assert.equal(timers.size,0,'Timeout must be cleared after settlement');
+ lateLoad();lateError();
+ const afterTimeout=timedFixture.bulkLoadOCR();
+ assert.equal(timedScripts.length,2,'Timeout must allow an OCR library retry');
+ timedScripts[1].onerror();
+ await assert.rejects(afterTimeout,/could not load/);
+ assert.equal(timers.size,0,'Failed retry must clear timeout');
  console.log('OCR library load concurrency and retry regression passed');
 })().catch(e=>{console.error(e);process.exitCode=1});
 
