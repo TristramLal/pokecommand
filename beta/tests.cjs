@@ -1319,3 +1319,40 @@ console.log('Strict bulk import numeric regression passed');
  assert.equal(valid.pokemon.length,2);
  console.log('Bulk import complete unique review field validation and collection protection regression passed');
 })().catch(e=>{console.error(e);process.exitCode=1});
+
+(async()=>{
+ const source=s.slice(s.indexOf('function bulkChooseFallback('),s.indexOf('// HP is a pair'));
+ async function fixture(failures=[],conflict=[]){
+  const logs=[],trace=[],attempts=[];
+  let current=-1;
+  const sandbox=vm.createContext({
+   document:{createElement:()=>{current++;const crop=current;return {
+    width:0,height:0,
+    getContext:()=>({
+     drawImage(){if(failures.includes(crop))throw Error('Unreadable CP crop')},
+     getImageData:()=>({data:new Uint8ClampedArray(4)}),
+     putImageData(){}
+    })
+   }}},
+   bulkRecognize:async()=>{attempts.push(current);return {data:{text:conflict.includes(current)?'999':'415',confidence:90}}},
+   bulkLog:(event,details)=>logs.push({event,crop:details.crop})
+  });
+  vm.runInContext(source,sandbox);
+  return {cp:await sandbox.bulkReadCPTight({width:1080,height:1920},['415','999'],trace),logs,trace,attempts};
+ }
+ const partial=await fixture([0]);
+ assert.equal(partial.cp,'415','Two intact tight crops should still verify the same possible CP');
+ assert.deepEqual(partial.attempts,[1,2],'Failed first crop must not stop subsequent OCR');
+ assert.equal(partial.logs.length,1);
+ assert.equal(partial.logs[0].event,'cp-tight-crop-error');
+ assert.equal(partial.logs[0].crop,0);
+ const one=await fixture([0,1]);
+ assert.equal(one.cp,'','One crop cannot independently verify a CP');
+ const conflicting=await fixture([0],[2]);
+ assert.equal(conflicting.cp,'','Conflicting surviving tight crops must not produce a CP');
+ const healthy=await fixture();
+ assert.equal(healthy.cp,'415');
+ assert.equal(healthy.logs.length,0);
+ assert.equal(healthy.trace.length,3);
+ console.log('Tight CP crop recovery and consensus regression passed');
+})().catch(e=>{console.error(e);process.exitCode=1});
