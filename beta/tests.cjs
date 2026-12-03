@@ -1081,3 +1081,44 @@ console.log('Strict bulk import numeric regression passed');
  assert.equal(closes,1);
  console.log('Pending frame previews released on review reset, file change and cancellation regression passed');
 }
+
+{
+ const source=s.slice(s.indexOf('function bulkCleanupVideo('),s.indexOf('async function bulkAnalyse(){'));
+ function run(fail=[]){
+  const calls=[],state={busy:true,videoUrl:'blob:video',file:{name:'clip.mp4'}},button={disabled:true};
+  const maybe=step=>{if(fail.includes(step))throw Error('Failed '+step)};
+  const video={
+   pause(){calls.push('pause');maybe('pause')},
+   removeAttribute(name){assert.equal(name,'src');calls.push('remove');maybe('remove')},
+   load(){calls.push('load');maybe('load')}
+  };
+  const ctx=vm.createContext({
+   URL:{revokeObjectURL:url=>{assert.equal(url,'blob:video');calls.push('revoke');maybe('revoke')}},
+   bulkLog:(name,details)=>calls.push('error:'+details.step),
+   document:{getElementById:()=>button}
+  });
+  vm.runInContext(source,ctx);
+  ctx.bulkCleanupVideo(video,'blob:video',state);
+  assert.equal(state.busy,false);
+  assert.equal(state.videoUrl,null);
+  assert.equal(button.disabled,false);
+  return calls;
+ }
+ assert.deepEqual(run(),['pause','remove','load','revoke']);
+ assert.deepEqual(run(['pause','remove','load','revoke']),[
+  'pause','error:pause','remove','error:remove-source','load','error:load-reset','revoke','error:release-url'
+ ]);
+ const missing=vm.createContext({
+  URL:{revokeObjectURL:()=>{throw Error('No URL should be revoked')}},
+  bulkLog:()=>{},
+  document:{getElementById:()=>null}
+ });
+ vm.runInContext(source,missing);
+ const state={busy:true,videoUrl:null,file:null};
+ missing.bulkCleanupVideo({pause(){},removeAttribute(){},load(){}},null,state);
+ assert.equal(state.busy,false);
+ const body=s.slice(s.indexOf('async function bulkAnalyse(){'),s.indexOf('function bulkReview(){'));
+ assert.match(body,/let url=null;\s*try\{\s*url=URL\.createObjectURL\(state\.file\);state\.videoUrl=url;/);
+ assert.match(body,/finally\{\s*bulkCleanupVideo\(video,url,state\)/);
+ console.log('Video URL setup and cleanup failure recovery regression passed');
+}
