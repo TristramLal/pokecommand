@@ -638,6 +638,24 @@ console.log('Strict bulk import numeric regression passed');
  assert.equal(lateClosed,1,'Late bitmap must be closed after fallback');
  assert.deepEqual(delayed.urls.map(x=>x[0]),['create','revoke']);
 
+ // A bitmap that finishes after timeout can throw while closing. That error
+ // must be logged and contained so the already-recovered screenshot stays usable.
+ const lateFailure=fallbackContext('absent');
+ let finishLateBitmap;
+ lateFailure.sandbox.createImageBitmap=()=>new Promise(resolve=>{finishLateBitmap=resolve});
+ const latePending=lateFailure.sandbox.bulkDecodeScreenshot({name:'late-close.png'});
+ await new Promise(resolve=>setImmediate(resolve));
+ lateFailure.timers[0]();
+ await new Promise(resolve=>setImmediate(resolve));
+ lateFailure.images[0].onload();
+ const stillDecoded=await latePending;
+ finishLateBitmap({close(){throw Error('Browser bitmap already closed')}});
+ await new Promise(resolve=>setImmediate(resolve));
+ assert.equal(stillDecoded.width,500,'Fallback screenshot remains available after late close error');
+ assert.equal(lateFailure.logs.at(-1).name,'image-late-bitmap-cleanup-error');
+ assert.match(lateFailure.logs.at(-1).payload.error,/already closed/);
+ assert.deepEqual(lateFailure.urls.map(x=>x[0]),['create','revoke']);
+
  const early=fallbackContext('accept');
  const earlyImage=await early.sandbox.bulkDecodeScreenshot({name:'fast.png'});
  assert.equal(earlyImage.width,100);
