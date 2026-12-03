@@ -524,11 +524,18 @@ console.log('Strict bulk import numeric regression passed');
  const accepted=[
   {name:'scan.png',type:'image/png'}, {name:'photo.HEIC',type:''},
   {name:'photo.heif',type:''}, {name:'scan.avif',type:''},
-  {name:'scan.jpeg',type:''}
+  {name:'scan.jpeg',type:''},
+  {name:'image.jpeg',type:'image/jpeg'}, {name:'image.png',type:'image/x-png'},
+  {name:'image.jpg',type:'image/jpg'}, {name:'image.webp',type:'image/webp'},
+  {name:'image.heif',type:'image/heif'}, {name:'image.avif',type:'image/avif'}
  ];
  const rejected=[
   {name:'recording.mp4',type:'video/mp4'}, {name:'scan.png',type:'video/mp4'},
-  {name:'notes.txt',type:''},{name:'recording.mov',type:''},null
+  {name:'notes.txt',type:''},{name:'recording.mov',type:''},
+  {name:'animated.gif',type:'image/gif'}, {name:'vector.svg',type:'image/svg+xml'},
+  {name:'scan.tiff',type:'image/tiff'}, {name:'scan.png',type:'image/gif'},
+  {name:'vector.svg',type:''}, {name:'animated.gif',type:''},
+  {name:'scan.png',type:'application/pdf'},null
  ];
  for(const file of accepted)assert.equal(mimeCtx.bulkIsScreenshotFile(file),true,'Accept '+file.name);
  for(const file of rejected)assert.equal(mimeCtx.bulkIsScreenshotFile(file),false,'Reject '+file?.name);
@@ -1405,3 +1412,20 @@ console.log('Strict bulk import numeric regression passed');
  assert.equal(insufficient.cp,'415','A surviving threshold from two crops still supplies independent evidence');
  console.log('Fallback CP crop and threshold recovery with conflict rejection regression passed');
 })().catch(e=>{console.error(e);process.exitCode=1});
+
+{
+ const parser=s.slice(s.indexOf('function bulkIsScreenshotFile('),s.indexOf('async function bulkDecodeBitmapWithTimeout('));
+ const sandbox=vm.createContext({});
+ vm.runInContext(parser,sandbox);
+ for(const type of ['image/png','image/jpeg','image/jpg','image/pjpeg','image/x-png','image/webp','image/heic','image/heif','image/avif']){
+  assert.equal(sandbox.bulkIsScreenshotFile({name:'capture',type}),true,'Allow supported image MIME '+type);
+ }
+ for(const type of ['image/svg+xml','image/gif','image/tiff','image/bmp','application/pdf','video/mp4']){
+  assert.equal(sandbox.bulkIsScreenshotFile({name:'capture.png',type}),false,'Reject unsupported or misleading MIME '+type);
+ }
+ for(const filename of ['screen.PNG','capture.jpeg','capture.HEIC','capture.heif','capture.webp','capture.avif']){
+  assert.equal(sandbox.bulkIsScreenshotFile({name:filename,type:''}),true,'Allow MIME-less supported screenshot '+filename);
+ }
+ assert.equal(sandbox.bulkIsScreenshotFile({name:'animated.gif',type:''}),false);
+ console.log('Screenshot MIME allowlist and safe extension fallback regression passed');
+}
