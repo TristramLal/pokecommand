@@ -1277,3 +1277,45 @@ console.log('Strict bulk import numeric regression passed');
  assert.equal(distinct.busy,false);
  console.log('Bulk import repeated review source protection and legitimate distinct rows regression passed');
 })().catch(e=>{console.error(e);process.exitCode=1});
+
+(async()=>{
+ const source=s.slice(s.indexOf('async function bulkCommit(){'));
+ const complete={name:'Testmon',cp:'415',atk:'10',def:'11',hp:'12',currentHP:'70',maxHP:'90',form:'',flags:''};
+ async function run(mutator){
+  const entries=Object.entries(complete).map(([field,value])=>({dataset:{bulkField:field},value}));
+  mutator(entries);
+  const messages=[],pokemon=[{id:'existing'}];
+  let saved=0,confirmed=0,photos=0;
+  const root={querySelectorAll:selector=>selector==='[data-bulk-include]:checked'?[{dataset:{bulkInclude:'0'}}]:selector==='[data-bulk-row="0"]'?entries:[]};
+  const ctx=vm.createContext({
+   document:{getElementById:id=>id==='bulkResults'?root:{close(){}}},
+   bulkState:{busy:false,rows:[{blob:{name:'frame'}}]},
+   bulkValidImportInteger:(v,min,max)=>/^\d+$/.test(String(v))&&+v>=min&&+v<=max,
+   bulkDuplicateSummary:()=>({total:0}),data:{pokemon},
+   confirm:()=>{confirmed++;return true},alert:m=>messages.push(m),bulkLog:()=>{},
+   uid:()=> 'new',dexMap:{testmon:1},save:()=>{saved++;return true},
+   render:()=>{},savePokemonPhoto:async()=>{photos++}
+  });
+  vm.runInContext(source,ctx);
+  await ctx.bulkCommit();
+  return {messages,pokemon,saved,confirmed,photos};
+ }
+ for(const field of ['name','cp','atk','def','hp','currentHP','maxHP','form','flags']){
+  const missing=await run(entries=>entries.splice(entries.findIndex(x=>x.dataset.bulkField===field),1));
+  assert.equal(missing.saved,0,'Missing '+field+' must never persist an import');
+  assert.equal(missing.confirmed,0,'Missing '+field+' must reject before confirmation');
+  assert.equal(missing.photos,0);
+  assert.equal(missing.pokemon.length,1);
+  assert.match(missing.messages.join(' '),/review fields are missing or duplicated/);
+ }
+ const repeated=await run(entries=>entries.push({dataset:{bulkField:'cp'},value:'415'}));
+ assert.equal(repeated.saved,0,'Repeated fields must not silently override earlier values');
+ assert.equal(repeated.confirmed,0);
+ const unexpected=await run(entries=>entries.push({dataset:{bulkField:'unsupported'},value:'x'}));
+ assert.equal(unexpected.saved,0,'Unknown stale review fields must be rejected');
+ const valid=await run(()=>{});
+ assert.equal(valid.saved,1,'Complete reviewed rows must still import normally');
+ assert.equal(valid.photos,1);
+ assert.equal(valid.pokemon.length,2);
+ console.log('Bulk import complete unique review field validation and collection protection regression passed');
+})().catch(e=>{console.error(e);process.exitCode=1});
