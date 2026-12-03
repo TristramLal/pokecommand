@@ -1192,3 +1192,49 @@ console.log('Strict bulk import numeric regression passed');
  assert.equal(all.logs.length,0);
  console.log('CP header independent crop preparation recovery regression passed');
 })().catch(e=>{console.error(e);process.exitCode=1});
+
+(async()=>{
+ const source=s.slice(s.indexOf('function bulkChooseCP('),s.indexOf('// Fallback accepts only exact numeric readings'));
+ async function trial({failureAt=[],conflictAt=[]}={}){
+  const logs=[],calls=[];
+  let crop=-1;
+  const context=vm.createContext({
+   document:{createElement:()=>{crop++;const index=crop;return {
+    width:0,height:0,
+    getContext:()=>({
+     drawImage(){},
+     getImageData:()=>({data:new Uint8ClampedArray(4)}),
+     putImageData(){}
+    })
+   }}},
+   bulkRecognize:async()=>{
+    const key=crop+':'+calls.filter(x=>x.startsWith(crop+':')).length;
+    calls.push(key);
+    if(failureAt.includes(key))throw Error('Temporary OCR failure');
+    return {data:{text:conflictAt.includes(key)?'CP 999':'CP 415',confidence:95}};
+   },
+   bulkParseCPLine:text=>text==='CP 415'?'415':text==='CP 999'?'999':'',
+   bulkLog:(name,details)=>logs.push({name,details})
+  });
+  vm.runInContext(source,context);
+  const cp=await context.bulkReadCPHeader({width:1080,height:1920});
+  return {cp,logs,calls};
+ }
+ const recovered=await trial({failureAt:['0:0','1:1']});
+ assert.equal(recovered.cp,'415','Independent crops with remaining threshold readings must still agree');
+ assert.equal(recovered.calls.length,12,'All twelve threshold passes should be attempted despite OCR failures');
+ assert.equal(recovered.logs.length,2);
+ assert.equal(recovered.logs[0].name,'cp-header-threshold-error');
+ assert.equal(recovered.logs[0].details.crop,0);
+ assert.equal(recovered.logs[0].details.threshold,null);
+ assert.equal(recovered.logs[1].details.crop,1);
+ assert.equal(recovered.logs[1].details.threshold,145);
+ const conflict=await trial({failureAt:['0:0'],conflictAt:['0:1']});
+ assert.equal(conflict.cp,'','Conflicting surviving readings must never be accepted by majority');
+ const missing=await trial({failureAt:['0:0','0:1','0:2','0:3','1:0','1:1','1:2','1:3']});
+ assert.equal(missing.cp,'','One remaining crop is insufficient to verify CP');
+ const allGood=await trial();
+ assert.equal(allGood.cp,'415');
+ assert.equal(allGood.logs.length,0);
+ console.log('Targeted CP OCR threshold failure isolation and conflict safety regression passed');
+})().catch(e=>{console.error(e);process.exitCode=1});
