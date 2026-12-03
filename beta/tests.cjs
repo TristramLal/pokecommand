@@ -456,6 +456,7 @@ console.log('Strict bulk import numeric regression passed');
   {field:'def',value:'16',expected:'all three IVs'},
   {field:'currentHP',value:'1e2',expected:'invalid current HP'},
   {field:'maxHP',value:'10000',expected:'invalid maximum HP'},
+  {field:'maxHP',value:'',expected:'maximum HP required'},
   {field:'currentHP',value:'99',expected:'invalid maximum HP'}
  ];
  for(const check of cases){
@@ -947,3 +948,35 @@ console.log('Strict bulk import numeric regression passed');
  assert.equal(state.imageFiles.length,0);
  console.log('Cross-mode importer stale selection and active scan regression passed');
 }
+
+(async()=>{
+ const source=s.slice(s.indexOf('function bulkValidImportInteger('));
+ for(const [index,records,expected] of [
+  ['1',[{blob:{name:'one'}}],'review row is unavailable'],
+  ['NaN',[{blob:{name:'one'}}],'review row is unavailable'],
+  ['-1',[{blob:{name:'one'}}],'review row is unavailable'],
+  ['0',[{}],'review row is unavailable']
+ ]){
+  let saves=0,confirmations=0;
+  const fields={name:'Testmon',cp:'415',atk:'10',def:'10',hp:'10',currentHP:'70',maxHP:'70'};
+  const root={querySelectorAll(selector){
+   if(selector==='[data-bulk-include]:checked')return [{dataset:{bulkInclude:index}}];
+   return Object.entries(fields).map(([key,value])=>({dataset:{bulkField:key},value}));
+  }};
+  const messages=[],model={pokemon:[{id:'existing'}]};
+  const sandbox=vm.createContext({
+   document:{getElementById:id=>id==='bulkResults'?root:{close(){}}},
+   bulkState:{busy:false,rows:records},bulkDuplicateSummary:()=>({total:0}),data:model,
+   confirm:()=>{confirmations++;return true},alert:m=>messages.push(m),
+   bulkLog:()=>{},uid:()=> 'new',dexMap:{testmon:1},save:()=>{saves++;return true},
+   render:()=>{},savePokemonPhoto:async()=>{}
+  });
+  vm.runInContext(source,sandbox);
+  await sandbox.bulkCommit();
+  assert.equal(saves,0,'Stale or missing source frame must not persist collection');
+  assert.equal(confirmations,0);
+  assert.equal(model.pokemon.length,1,'Existing collection must remain intact');
+  assert.match(messages.join(' '),new RegExp(expected));
+ }
+ console.log('Missing HP maximum and stale import review rows cannot mutate collection regression passed');
+})().catch(e=>{console.error(e);process.exitCode=1});
