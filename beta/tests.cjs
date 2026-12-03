@@ -1035,3 +1035,49 @@ console.log('Strict bulk import numeric regression passed');
  assert.equal(missing.calls.length,0);
  console.log('Captured frame preview object URL lifecycle regression passed');
 }
+
+{
+ const released=[];
+ const previews=[{bulkReleaseUrl:()=>released.push('one')},{bulkReleaseUrl:()=>released.push('two')}];
+ const root={innerHTML:'old',querySelectorAll:selector=>selector==='.bulk-frame'?previews:[]};
+ const buttons={bulkAnalyse:{disabled:false},bulkAnalyseImages:{disabled:false}};
+ const context=vm.createContext({
+  bulkState:{busy:false,rows:[],file:{name:'old.mp4'},imageFiles:[],cancel:false},
+  bulkStatus:()=>{},bulkLog:()=>{},bulkIsVideoFile:file=>Boolean(file?.type?.startsWith('video/')),
+  bulkIsScreenshotFile:file=>Boolean(file?.type?.startsWith('image/')),
+  document:{getElementById:id=>id==='bulkResults'?root:buttons[id]||null}
+ });
+ const video=s.slice(s.indexOf('function bulkChoose('),s.indexOf('function bulkScanCanvasSize('));
+ const image=s.slice(s.indexOf('function bulkChooseImages('),s.indexOf('async function bulkAnalyseImages('));
+ vm.runInContext(video+'\n'+image,context);
+ context.bulkChooseImages({files:[{name:'screen.png',type:'image/png'}]});
+ assert.deepEqual(released,['one','two'],'Screenshot selection must release pending previews');
+ assert.equal(root.innerHTML,'');
+ released.length=0;
+ context.bulkChoose({files:[{name:'clip.mp4',type:'video/mp4',size:100}]});
+ assert.deepEqual(released,['one','two'],'Video selection must release pending previews');
+ released.length=0;
+ context.bulkChoose({files:[{name:'wrong.png',type:'image/png'}]});
+ assert.deepEqual(released,['one','two'],'Rejected selection must release pending previews');
+ const reviewSource=s.slice(s.indexOf('function bulkReview(){'),s.indexOf('function bulkFramePreview('));
+ const review=vm.createContext({
+  bulkState:{rows:[]},
+  document:{getElementById:()=>root}
+ });
+ vm.runInContext(reviewSource,review);
+ released.length=0;
+ review.bulkReview();
+ assert.deepEqual(released,['one','two'],'Empty review re-render must release pending previews');
+ let closes=0;
+ const stop=vm.createContext({
+  bulkState:{cancel:false},bulkLog:()=>{},
+  document:{getElementById:id=>id==='bulkResults'?root:{open:true,close:()=>closes++}}
+ });
+ vm.runInContext(s.slice(s.indexOf('function bulkStop(){'),s.indexOf('let bulkOCRLibraryPromise=')),stop);
+ released.length=0;
+ stop.bulkStop();
+ assert.deepEqual(released,['one','two'],'Closing importer must release pending previews');
+ assert.equal(stop.bulkState.cancel,true);
+ assert.equal(closes,1);
+ console.log('Pending frame previews released on review reset, file change and cancellation regression passed');
+}
