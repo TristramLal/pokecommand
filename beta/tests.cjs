@@ -1153,3 +1153,42 @@ console.log('Strict bulk import numeric regression passed');
  assert.match(body,/finally\{\s*bulkCleanupVideo\(video,url,state\)/);
  console.log('Video URL setup and cleanup failure recovery regression passed');
 }
+
+(async()=>{
+ const source=s.slice(s.indexOf('async function bulkReadCPHeader('),s.indexOf('function bulkChooseFallback('));
+ function fixture(failCrop){
+  const logs=[],scanned=[];
+  let created=0;
+  const context=vm.createContext({
+   document:{createElement:()=>{const crop=created++;return {
+    width:0,height:0,
+    getContext:()=>({
+     drawImage(){if(crop===failCrop)throw Error('Crop draw failed')},
+     getImageData:()=>({data:new Uint8ClampedArray(4)}),
+     putImageData(){}
+    })
+   }}},
+   bulkRecognize:async()=>({data:{text:'CP 415',confidence:95}}),
+   bulkParseCPLine:text=>text==='CP 415'?'415':'',
+   bulkChooseCP:samples=>{scanned.push(...samples);const crops=new Set(samples.filter(x=>x.cp==='415').map(x=>x.crop));return crops.size>=2?'415':''},
+   bulkLog:(name,details)=>logs.push({name,details})
+  });
+  vm.runInContext(source,context);
+  return {context,logs,scanned};
+ }
+ const partial=fixture(0);
+ assert.equal(await partial.context.bulkReadCPHeader({width:1080,height:1920}),'415','Two intact CP crops should still provide independent agreement');
+ assert.equal(partial.scanned.length,8);
+ assert.ok(partial.scanned.every(x=>x.crop===1||x.crop===2));
+ assert.equal(partial.logs.length,1);
+ assert.equal(partial.logs[0].name,'cp-header-crop-error');
+ assert.equal(partial.logs[0].details.crop,0);
+ const middle=fixture(1);
+ assert.equal(await middle.context.bulkReadCPHeader({width:1080,height:1920}),'415','First and last crops must remain independently usable');
+ assert.equal(middle.scanned.length,8);
+ const all=fixture(-1);
+ assert.equal(await all.context.bulkReadCPHeader({width:1080,height:1920}),'415');
+ assert.equal(all.scanned.length,12);
+ assert.equal(all.logs.length,0);
+ console.log('CP header independent crop preparation recovery regression passed');
+})().catch(e=>{console.error(e);process.exitCode=1});
