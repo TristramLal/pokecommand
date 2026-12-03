@@ -66,7 +66,7 @@ function bulkChoose(input){
  bulkState.file=file;bulkState.rows=[];bulkState.cancel=false;
  bulkLog('video-selected',{name:file.name,size:file.size,type:file.type});
  if(scanButton)scanButton.disabled=false;
- if(results)results.innerHTML='';
+ if(results){results.querySelectorAll?.('.bulk-frame').forEach(img=>img.bulkReleaseUrl?.());results.innerHTML='';}
  bulkStatus('Ready: '+file.name+' ('+(file.size/1048576).toFixed(1)+' MB). Tap Analyse video.')
 }
 function bulkScanCanvasSize(width,height){
@@ -135,7 +135,7 @@ function bulkChooseImages(input){
  const button=document.getElementById('bulkAnalyseImages');
  const results=document.getElementById('bulkResults');
  if(button)button.disabled=accepted.length===0;
- if(results)results.innerHTML='';
+ if(results){results.querySelectorAll?.('.bulk-frame').forEach(img=>img.bulkReleaseUrl?.());results.innerHTML='';}
  bulkLog('image-selection',{count:accepted.length,rejected});
  if(!accepted.length){bulkStatus('No supported screenshots selected. Choose PNG, JPEG, HEIC, HEIF, WebP or AVIF images.');return}
  bulkStatus(accepted.length+' screenshots selected'+(rejected?' ('+rejected+' unsupported file(s) skipped)':'')+'. Tap Analyse screenshots.');
