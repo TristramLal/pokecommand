@@ -1356,3 +1356,52 @@ console.log('Strict bulk import numeric regression passed');
  assert.equal(healthy.trace.length,3);
  console.log('Tight CP crop recovery and consensus regression passed');
 })().catch(e=>{console.error(e);process.exitCode=1});
+
+(async()=>{
+ const source=s.slice(s.indexOf('function bulkChooseFallback('),s.indexOf('async function bulkReadCPTight('));
+ async function scenario({badCrop=-1,badRead='',conflictRead=''}={}){
+  let crop=-1;
+  const attempted=[],logs=[],trace=[];
+  const ctx=vm.createContext({
+   document:{createElement:()=>{crop++;const index=crop;return {
+    width:0,height:0,
+    getContext:()=>({
+     drawImage(){if(index===badCrop)throw Error('Crop could not be drawn')},
+     getImageData:()=>({data:new Uint8ClampedArray(4)}),
+     putImageData(){}
+    })
+   }}},
+   bulkRecognize:async()=>{
+    const count=attempted.filter(x=>x.startsWith(crop+':')).length;
+    const key=crop+':'+count;
+    attempted.push(key);
+    if(key===badRead)throw Error('OCR threshold failed');
+    return {data:{text:key===conflictRead?'999':'415',confidence:90}};
+   },
+   bulkLog:(type,details)=>logs.push({type,crop:details.crop,threshold:details.threshold})
+  });
+  vm.runInContext(source,ctx);
+  const cp=await ctx.bulkReadCPFallback({width:1080,height:1920},['415','999'],trace);
+  return {cp,attempted,logs,trace};
+ }
+ const healthy=await scenario();
+ assert.equal(healthy.cp,'415');
+ assert.equal(healthy.attempted.length,9);
+ assert.equal(healthy.logs.length,0);
+ const cropFailure=await scenario({badCrop:0});
+ assert.equal(cropFailure.cp,'415','Remaining independent crops should still verify CP');
+ assert.equal(cropFailure.attempted.length,6);
+ assert.equal(cropFailure.logs.length,1);
+ assert.equal(cropFailure.logs[0].type,'cp-fallback-crop-error');
+ const thresholdFailure=await scenario({badRead:'0:0'});
+ assert.equal(thresholdFailure.cp,'415','A failed threshold must not invalidate other readings');
+ assert.equal(thresholdFailure.attempted.length,9);
+ assert.equal(thresholdFailure.logs.length,1);
+ assert.equal(thresholdFailure.logs[0].type,'cp-fallback-threshold-error');
+ assert.equal(thresholdFailure.logs[0].threshold,175);
+ const conflicting=await scenario({conflictRead:'1:1'});
+ assert.equal(conflicting.cp,'','Conflicting high-confidence readings must never be silently accepted');
+ const insufficient=await scenario({badCrop:0,badRead:'1:0'});
+ assert.equal(insufficient.cp,'415','A surviving threshold from two crops still supplies independent evidence');
+ console.log('Fallback CP crop and threshold recovery with conflict rejection regression passed');
+})().catch(e=>{console.error(e);process.exitCode=1});

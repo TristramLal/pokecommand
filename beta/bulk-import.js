@@ -1,7 +1,7 @@
 /* PokéCommand local video appraisal importer — v0.10.0 */
 let bulkState={file:null,rows:[],busy:false,cancel:false,videoUrl:null,logs:[]};
 function bulkLog(stage,details={}){bulkState.logs.push({time:new Date().toISOString(),stage,...details});if(bulkState.logs.length>1200)bulkState.logs.shift()}
-function bulkDownloadLogs(){let payload={app:'PokéCommand',version:'0.13.0-beta.69',created:new Date().toISOString(),file:{name:bulkState.file?.name,size:bulkState.file?.size},events:bulkState.logs};let blob=new Blob([JSON.stringify(payload,null,2)],{type:'application/json'}),url=URL.createObjectURL(blob),a=document.createElement('a');a.href=url;a.download='pokecommand-ocr-debug-'+Date.now()+'.json';document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),15000)}
+function bulkDownloadLogs(){let payload={app:'PokéCommand',version:'0.13.0-beta.70',created:new Date().toISOString(),file:{name:bulkState.file?.name,size:bulkState.file?.size},events:bulkState.logs};let blob=new Blob([JSON.stringify(payload,null,2)],{type:'application/json'}),url=URL.createObjectURL(blob),a=document.createElement('a');a.href=url;a.download='pokecommand-ocr-debug-'+Date.now()+'.json';document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),15000)}
 function bulkLogButton(){return '<button type="button" class="secondary" onclick="bulkDownloadLogs()">⬇ Export OCR diagnostic logs</button>'}
 const BULK_DIAG_ENDPOINT='https://pokecommand-diagnostics.tristram-b30.workers.dev/';
 const BULK_TURNSTILE_SITE_KEY='0x4AAAAAAGIMd12eVBssR0IZ';
@@ -30,7 +30,7 @@ async function bulkAutoReport(){
  try{
   let token=await bulkTurnstileToken();
   let events=bulkState.logs.filter(e=>e.stage==='frame'||e.stage==='image-frame'||e.stage==='scan-error'||e.stage==='scan-finished'||e.stage==='video-metadata'||e.stage==='scan-summary'||e.stage==='detail-result'||e.stage==='detail-matched'||e.stage==='detail-provisional').sort((a,b)=>Number(b.stage==='scan-summary')-Number(a.stage==='scan-summary')).slice(0,120).map(e=>({time:e.time,stage:e.stage,frame:e.frame,seconds:e.seconds,error:e.error||e.barError||(e.stage==='scan-summary'?'Candidates: '+e.candidates+'; OCR attempts: '+e.ocrAttempts+'; Detail checks: '+(e.detailAttempts||0)+'; Attribute candidates: '+(e.attributeSummary||'none'):e.stage==='frame'||e.stage==='image-frame'?'IVs: '+[e.bars?.atk,e.bars?.def,e.bars?.hp].join('/')+'; '+(e.parsed?.validation||'')+'; Suggested flags: '+(e.parsed?.flags||'none')+(e.parsed?.cp?'':'; maxHP='+String(e.parsed?.maxHP||'missing')+'; possible='+JSON.stringify(e.parsed?.possibleCP??null)+'; readings='+JSON.stringify(e.parsed?.cpReadings||[])+'; fallback='+String(e.parsed?.fallbackTrace||'not run')) :undefined),parsed:e.parsed?{...e.parsed,atk:e.bars?.atk,def:e.bars?.def,hp:e.bars?.hp}:undefined,accepted:e.accepted,bars:e.bars,summary:e.stage==='scan-summary'?{samples:e.samples,ocrAttempts:e.ocrAttempts,skippedMotion:e.skippedMotion,candidates:e.candidates}:undefined,regions:e.regions?.map(r=>({region:r.region,confidence:r.confidence,error:r.error}))}));
-  let response=await fetch(BULK_DIAG_ENDPOINT,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({version:'0.13.0-beta.69',turnstileToken:token,events})});
+  let response=await fetch(BULK_DIAG_ENDPOINT,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({version:'0.13.0-beta.70',turnstileToken:token,events})});
   if(!response.ok)throw Error('Server returned '+response.status);
   if(indicator)indicator.textContent='Diagnostic report sent securely.';else bulkStatus('Diagnostic report sent securely.');
  }catch(e){if(indicator)indicator.textContent='Automatic diagnostics not sent: '+e.message+'. Your scan results remain on this device.';else bulkStatus('Automatic diagnostics not sent: '+e.message)}
@@ -402,19 +402,24 @@ function bulkChooseFallback(samples,possible,allowUnanimous=false){
 async function bulkReadCPFallback(canvas,possible,trace=[]){
  const samples=[],w=canvas.width,h=canvas.height;
  for(const [i,rect] of [[0,[.28,.025,.44,.10]],[1,[.20,.035,.60,.085]],[2,[.32,.045,.36,.065]]]){
-  const [x,y,rw,rh]=rect,c=document.createElement('canvas');
-  c.width=Math.round(w*rw*4);c.height=Math.round(h*rh*4);
-  const ctx=c.getContext('2d',{willReadFrequently:true});
-  ctx.drawImage(canvas,w*x,h*y,w*rw,h*rh,0,0,c.width,c.height);
-  const original=ctx.getImageData(0,0,c.width,c.height);
-  for(const threshold of [175,215,245]){
-   ctx.putImageData(original,0,0);
-   const im=ctx.getImageData(0,0,c.width,c.height);
-   for(let p=0;p<im.data.length;p+=4){const v=Math.min(im.data[p],im.data[p+1],im.data[p+2])>=threshold?0:255;im.data[p]=im.data[p+1]=im.data[p+2]=v}
-   ctx.putImageData(im,0,0);
-   const {data}=await bulkRecognize(c,'0123456789','7');
-   samples.push({text:data.text,confidence:data.confidence||0,crop:i});
-  }
+  try{
+   const [x,y,rw,rh]=rect,c=document.createElement('canvas');
+   c.width=Math.round(w*rw*4);c.height=Math.round(h*rh*4);
+   const ctx=c.getContext('2d',{willReadFrequently:true});
+   if(!ctx)throw Error('CP fallback canvas unavailable');
+   ctx.drawImage(canvas,w*x,h*y,w*rw,h*rh,0,0,c.width,c.height);
+   const original=ctx.getImageData(0,0,c.width,c.height);
+   for(const threshold of [175,215,245]){
+    try{
+     ctx.putImageData(original,0,0);
+     const im=ctx.getImageData(0,0,c.width,c.height);
+     for(let p=0;p<im.data.length;p+=4){const v=Math.min(im.data[p],im.data[p+1],im.data[p+2])>=threshold?0:255;im.data[p]=im.data[p+1]=im.data[p+2]=v}
+     ctx.putImageData(im,0,0);
+     const {data}=await bulkRecognize(c,'0123456789','7');
+     samples.push({text:data.text,confidence:data.confidence||0,crop:i});
+    }catch(e){bulkLog('cp-fallback-threshold-error',{crop:i,threshold,error:String(e?.message||e)})}
+   }
+  }catch(e){bulkLog('cp-fallback-crop-error',{crop:i,error:String(e?.message||e)})}
  }
  trace.push(...samples.map(x=>String(x.text||'').replace(/[^0-9CP]/gi,'').slice(0,8)+':'+Math.round(x.confidence)));return bulkChooseFallback(samples,possible);
 }
