@@ -1720,9 +1720,9 @@ console.log('Strict bulk import numeric regression passed');
 {
  const source=s.slice(s.indexOf('function bulkKnownSpecies('),s.indexOf('function bulkParseText('));
  const fixture=vm.createContext({
-  data:{pokemon:[{name:'Mew',nickname:'Tiny'},{name:'Mewtwo'},{name:'Oddish'}]},
-  baseStatsDB:{records:[{name:'Mew'},{name:'Mewtwo'},{name:'Oddish'}]},
-  dexMap:{mew:151,mewtwo:150,oddish:43}
+  data:{pokemon:[{name:'Mew',nickname:'Tiny'},{name:'Mewtwo'},{name:'Oddish'},{name:'Mr. Mime'},{name:"Farfetch'd"},{name:'Nidoran♀'}]},
+  baseStatsDB:{records:[{name:'Mew'},{name:'Mewtwo'},{name:'Oddish'},{name:'Mr. Mime'},{name:"Farfetch'd"},{name:'Nidoran♀'}]},
+  dexMap:{mew:151,mewtwo:150,oddish:43,'mr. mime':122,"farfetch'd":83,'nidoran♀':29}
  });
  vm.runInContext(source,fixture);
  const cases=[
@@ -1734,7 +1734,13 @@ console.log('Strict bulk import numeric regression passed');
   ['Your Mewtwo\nCP 415','Mewtwo'],
   ['Mewtwo','Mewtwo'],
   ['Tiny','Mew'],
-  ['Your Mewtwo\nYour Mew','']
+  ['Your Mewtwo\nYour Mew',''],
+  ['Your Mr Mime is strong','Mr. Mime'],
+  ['The Mr. Mime is strong','Mr. Mime'],
+  ["Your Farfetchd is strong","Farfetch'd"],
+  ["Farfetch'd","Farfetch'd"],
+  ['This Mr Mime was caught','Mr. Mime'],
+  ['Your Nidoran♀ is strong','Nidoran♀']
  ];
  for(const [raw,expected] of cases)assert.equal(fixture.bulkKnownSpecies(raw),expected,'Species recognition: '+raw);
  assert.equal(fixture.bulkKnownSpecies('Your Mewtwoish is strong'),'','Partial names must never match');
@@ -1743,4 +1749,12 @@ console.log('Strict bulk import numeric regression passed');
  assert.match(body,/padded\.includes\(' the '\+key\+' '\)/);
  assert.doesNotMatch(body,/normalized\.includes\('your '\+key\)/,'Substring species matching must remain disabled');
  console.log('Whole-species OCR matching and similar-name ambiguity regression passed');
+}
+
+{
+ const src=s.slice(s.indexOf('function bulkKnownSpecies('),s.indexOf('function bulkParseText('));
+ assert.match(src,/const normalize=x=>/,'Species and OCR names must use a single normaliser');
+ assert.match(src,/padded\.includes\(' your '\+key\+' '\)/,'Names must retain word boundaries');
+ assert.match(src,/padded\.includes\(' the '\+key\+' '\)/);
+ console.log('Punctuation-tolerant species aliases retain whole-name boundaries regression passed');
 }

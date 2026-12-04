@@ -1,7 +1,7 @@
 /* PokéCommand local video appraisal importer — v0.10.0 */
 let bulkState={file:null,rows:[],busy:false,cancel:false,videoUrl:null,logs:[]};
 function bulkLog(stage,details={}){bulkState.logs.push({time:new Date().toISOString(),stage,...details});if(bulkState.logs.length>1200)bulkState.logs.shift()}
-function bulkDownloadLogs(){let payload={app:'PokéCommand',version:'0.13.0-beta.87',created:new Date().toISOString(),file:{name:bulkState.file?.name,size:bulkState.file?.size},events:bulkState.logs};let blob=new Blob([JSON.stringify(payload,null,2)],{type:'application/json'}),url=URL.createObjectURL(blob),a=document.createElement('a');a.href=url;a.download='pokecommand-ocr-debug-'+Date.now()+'.json';document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),15000)}
+function bulkDownloadLogs(){let payload={app:'PokéCommand',version:'0.13.0-beta.88',created:new Date().toISOString(),file:{name:bulkState.file?.name,size:bulkState.file?.size},events:bulkState.logs};let blob=new Blob([JSON.stringify(payload,null,2)],{type:'application/json'}),url=URL.createObjectURL(blob),a=document.createElement('a');a.href=url;a.download='pokecommand-ocr-debug-'+Date.now()+'.json';document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),15000)}
 function bulkLogButton(){return '<button type="button" class="secondary" onclick="bulkDownloadLogs()">⬇ Export OCR diagnostic logs</button>'}
 const BULK_DIAG_ENDPOINT='https://pokecommand-diagnostics.tristram-b30.workers.dev/';
 const BULK_TURNSTILE_SITE_KEY='0x4AAAAAAGIMd12eVBssR0IZ';
@@ -30,7 +30,7 @@ async function bulkAutoReport(){
  try{
   let token=await bulkTurnstileToken();
   let events=bulkState.logs.filter(e=>e.stage==='frame'||e.stage==='image-frame'||e.stage==='scan-error'||e.stage==='scan-finished'||e.stage==='video-metadata'||e.stage==='scan-summary'||e.stage==='detail-result'||e.stage==='detail-matched'||e.stage==='detail-provisional').sort((a,b)=>Number(b.stage==='scan-summary')-Number(a.stage==='scan-summary')).slice(0,120).map(e=>({time:e.time,stage:e.stage,frame:e.frame,seconds:e.seconds,error:e.error||e.barError||(e.stage==='scan-summary'?'Candidates: '+e.candidates+'; OCR attempts: '+e.ocrAttempts+'; Detail checks: '+(e.detailAttempts||0)+'; Attribute candidates: '+(e.attributeSummary||'none'):e.stage==='frame'||e.stage==='image-frame'?'IVs: '+[e.bars?.atk,e.bars?.def,e.bars?.hp].join('/')+'; '+(e.parsed?.validation||'')+'; Suggested flags: '+(e.parsed?.flags||'none')+(e.parsed?.cp?'':'; maxHP='+String(e.parsed?.maxHP||'missing')+'; possible='+JSON.stringify(e.parsed?.possibleCP??null)+'; readings='+JSON.stringify(e.parsed?.cpReadings||[])+'; fallback='+String(e.parsed?.fallbackTrace||'not run')) :undefined),parsed:e.parsed?{...e.parsed,atk:e.bars?.atk,def:e.bars?.def,hp:e.bars?.hp}:undefined,accepted:e.accepted,bars:e.bars,summary:e.stage==='scan-summary'?{samples:e.samples,ocrAttempts:e.ocrAttempts,skippedMotion:e.skippedMotion,candidates:e.candidates}:undefined,regions:e.regions?.map(r=>({region:r.region,confidence:r.confidence,error:r.error}))}));
-  let response=await fetch(BULK_DIAG_ENDPOINT,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({version:'0.13.0-beta.87',turnstileToken:token,events})});
+  let response=await fetch(BULK_DIAG_ENDPOINT,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({version:'0.13.0-beta.88',turnstileToken:token,events})});
   if(!response.ok)throw Error('Server returned '+response.status);
   if(indicator)indicator.textContent='Diagnostic report sent securely.';else bulkStatus('Diagnostic report sent securely.');
  }catch(e){if(indicator)indicator.textContent='Automatic diagnostics not sent: '+e.message+'. Your scan results remain on this device.';else bulkStatus('Automatic diagnostics not sent: '+e.message)}
@@ -316,23 +316,28 @@ async function bulkSampleVideoFrame(video,canvas,ctx,probe,probeCtx,target){
  return probeCtx.getImageData(0,0,probe.width,probe.height).data;
 }
 function bulkKnownSpecies(raw){
- let lines=raw.split(/\n/).map(x=>x.replace(/[^A-Za-z0-9 '\-♀♂]/g,' ').trim()).filter(Boolean);
- let names=new Map();
- for(let p of data.pokemon){if(p.name)names.set(p.name.toLowerCase(),p.name);if(p.nickname&&p.name)names.set(p.nickname.toLowerCase(),p.name)}
- for(let r of baseStatsDB?.records||[])if(r.name)names.set(r.name.toLowerCase(),r.name);
- for(let name of Object.keys(dexMap))if(!names.has(name.toLowerCase()))names.set(name.toLowerCase(),name);
- let hits=[],caught=[];
- for(let line of lines){
-  let normalized=line.toLowerCase().replace(/\s+/g,' ');
+ // Pokémon names can contain punctuation that OCR omits (Mr. Mime, Farfetch'd).
+ // Normalise reference names and screenshot text identically, preserving gender symbols.
+ const normalize=x=>String(x||'').toLowerCase().replace(/[^a-z0-9♀♂]+/g,' ').replace(/\s+/g,' ').trim();
+ const names=new Map(),add=(name,species,overwrite=false)=>{
+  const key=normalize(name);
+  if(key&&species&&(overwrite||!names.has(key)))names.set(key,species);
+ };
+ for(const p of data.pokemon){if(p.name)add(p.name,p.name,true);if(p.nickname&&p.name)add(p.nickname,p.name)}
+ for(const r of baseStatsDB?.records||[])if(r.name)add(r.name,r.name);
+ for(const name of Object.keys(dexMap))add(name,name);
+ const hits=[],caught=[];
+ for(const rawLine of String(raw||'').split(/\n/)){
+  const normalized=normalize(rawLine);
+  if(!normalized)continue;
   const match=normalized.match(/^this (.+?) was caught\b/);
   if(match&&names.has(match[1]))caught.push(names.get(match[1]));
   if(names.has(normalized))hits.push(names.get(normalized));
-  // Match whole Pokémon names only. "Your Mewtwo" must not also match "Mew".
+  // Whole-name boundaries keep Mew separate from Mewtwo.
   const padded=' '+normalized+' ';
-  for(let [key,species] of names){
+  for(const [key,species] of names){
    if(padded.includes(' your '+key+' ')||padded.includes(' the '+key+' '))hits.push(species);
   }
-  // Some screenshots contain nickname on top and species near the appraisal text.
  }
  if(caught.length)return new Set(caught).size===1?caught[0]:'';
  return [...new Set(hits)].length===1?hits[0]:''
