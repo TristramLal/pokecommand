@@ -1582,3 +1582,23 @@ console.log('Strict bulk import numeric regression passed');
  assert.match(scan,/for\(let i=0;i<files\.length;i\+\+\)/,'Batch must continue over subsequent screenshots');
  console.log('All-region OCR failure isolation and partial screenshot review regression passed');
 }
+
+{
+ const helper=s.slice(s.indexOf('function bulkScreenshotHasCandidate('),s.indexOf('async function bulkAnalyseImages(){'));
+ const ctx=vm.createContext({bulkValidAppraisalBars:bars=>['atk','def','hp'].every(k=>Number.isInteger(Number(bars[k]))&&bars[k]!==''&&+bars[k]>=0&&+bars[k]<=15)});
+ vm.runInContext(helper,ctx);
+ const unknown={name:'',cp:'',currentHP:'',maxHP:''};
+ const uncertain={atk:'',def:'',hp:'',needsReview:true};
+ assert.equal(ctx.bulkScreenshotHasCandidate(unknown,uncertain),false,'Unrelated OCR text cannot create a candidate');
+ assert.equal(ctx.bulkScreenshotHasCandidate({name:'Pikachu'},uncertain),true,'Species-only candidate must remain reviewable');
+ assert.equal(ctx.bulkScreenshotHasCandidate({cp:'415'},uncertain),true,'CP-only candidate must remain reviewable');
+ assert.equal(ctx.bulkScreenshotHasCandidate({maxHP:'76'},uncertain),true,'HP-only candidate must remain reviewable');
+ assert.equal(ctx.bulkScreenshotHasCandidate(unknown,{atk:0,def:15,hp:8,needsReview:false}),true,'IV-only candidate must remain reviewable');
+ assert.equal(ctx.bulkScreenshotHasCandidate(unknown,{atk:'',def:15,hp:8,needsReview:false}),false,'Invalid bars cannot create a candidate');
+ assert.equal(ctx.bulkScreenshotHasCandidate(null,null),false);
+ const scan=s.slice(s.indexOf('async function bulkAnalyseImages(){'),s.indexOf('function bulkStop(){'));
+ assert.match(scan,/if\(!bulkScreenshotHasCandidate\(parsed,bars\)\)throw Error\('No recognisable Pokémon details in screenshot OCR'\)/);
+ assert.match(scan,/failures\+\+;/,'Unrecognised files must be isolated and counted');
+ assert.match(scan,/state\.rows\.push\(/,'Valid partial candidates must remain in review');
+ console.log('Screenshot unrelated OCR text filtering and partial candidate preservation regression passed');
+}
