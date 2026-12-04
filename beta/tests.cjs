@@ -1585,7 +1585,7 @@ console.log('Strict bulk import numeric regression passed');
 
 {
  const helper=s.slice(s.indexOf('function bulkScreenshotHasCandidate('),s.indexOf('async function bulkAnalyseImages(){'));
- const ctx=vm.createContext({bulkValidAppraisalBars:bars=>['atk','def','hp'].every(k=>Number.isInteger(Number(bars[k]))&&bars[k]!==''&&+bars[k]>=0&&+bars[k]<=15)});
+ const ctx=vm.createContext({bulkValidAppraisalBars:bars=>Boolean(bars)&&['atk','def','hp'].every(k=>Number.isInteger(Number(bars[k]))&&bars[k]!==''&&+bars[k]>=0&&+bars[k]<=15)});
  vm.runInContext(helper,ctx);
  const unknown={name:'',cp:'',currentHP:'',maxHP:''};
  const uncertain={atk:'',def:'',hp:'',needsReview:true};
