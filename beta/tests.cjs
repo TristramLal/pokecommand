@@ -1622,3 +1622,43 @@ console.log('Strict bulk import numeric regression passed');
  assert.match(body,/include:false/,'Candidates are not automatically selected for import');
  console.log('IV-only screenshot salvage on complete OCR-text failure regression passed');
 }
+
+(async()=>{
+ const snippet=s.slice(s.indexOf('function bulkVideoReady('),s.indexOf('function bulkSeekFrame('));
+ const timeouts=[];
+ const sandbox=vm.createContext({Promise,Error,setTimeout:fn=>{timeouts.push(fn);return timeouts.length},clearTimeout:()=>{}});
+ vm.runInContext(snippet,sandbox);
+ function video(readyState=0,error=null){
+  const listeners=new Map();
+  const v={readyState,error,addEventListener:(name,fn)=>listeners.set(name,fn),removeEventListener:(name,fn)=>{if(listeners.get(name)===fn)listeners.delete(name)}};
+  return {v,listeners,fire:name=>listeners.get(name)?.()};
+ }
+ const ready=video(1);
+ await sandbox.bulkVideoReady(ready.v,'loadedmetadata');
+ assert.equal(ready.listeners.size,0,'Already-decoded metadata must not install listeners');
+ assert.equal(timeouts.length,0,'Already-decoded metadata must not schedule a timeout');
+ const dataReady=video(2);
+ await sandbox.bulkVideoReady(dataReady.v,'loadeddata');
+ const waiting=video(0);
+ const pending=sandbox.bulkVideoReady(waiting.v,'loadedmetadata');
+ assert.equal(waiting.listeners.size,2);
+ waiting.fire('loadedmetadata');
+ await pending;
+ assert.equal(waiting.listeners.size,0,'Ready listener and error listener must be removed');
+ const failed=video(0);
+ const bad=sandbox.bulkVideoReady(failed.v,'loadedmetadata');
+ failed.fire('error');
+ await assert.rejects(bad,/Unable to decode video/);
+ assert.equal(failed.listeners.size,0,'Decoder failure must remove event listeners');
+ const alreadyBroken=video(2,{code:4});
+ await assert.rejects(sandbox.bulkVideoReady(alreadyBroken.v,'loadedmetadata'),/Unable to decode video/);
+ assert.equal(alreadyBroken.listeners.size,0);
+ const timeout=video(0);
+ const pendingTimeout=sandbox.bulkVideoReady(timeout.v,'loadedmetadata');
+ timeouts[timeouts.length-1]();
+ await assert.rejects(pendingTimeout,/Video timed out while loadedmetadata/);
+ assert.equal(timeout.listeners.size,0,'Metadata timeout must clean listeners');
+ const source=s.slice(s.indexOf('async function bulkAnalyse(){'),s.indexOf('function bulkReview(){'));
+ assert.match(source,/bulkVideoReady\(video,'loadedmetadata'\)/,'Video importer must await guarded metadata readiness');
+ console.log('Already-ready video metadata and decoder listener recovery regression passed');
+})().catch(e=>{console.error(e);process.exitCode=1});
