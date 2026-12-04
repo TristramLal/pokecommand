@@ -1703,3 +1703,16 @@ console.log('Strict bulk import numeric regression passed');
  assert.equal(complete.listeners.size,0);
  console.log('Video seek invalid timestamp, stale decoder error and cleanup regression passed');
 })().catch(e=>{console.error(e);process.exitCode=1});
+
+{
+ const body=s.slice(s.indexOf('async function bulkAnalyseImages(){'),s.indexOf('function bulkStop(){'));
+ const targeted=body.indexOf('const parsed=await bulkResolveFields(canvas,raw,bars)');
+ const noText=body.indexOf('if(!bulkScreenshotHasOCRText(regions)&&bars.needsReview)');
+ const candidate=body.indexOf('if(!bulkScreenshotHasCandidate(parsed,bars))');
+ assert.ok(targeted>=0&&candidate>targeted&&noText>candidate,'Targeted CP recognition must run before empty-region rejection');
+ assert.match(body,/const parsed=await bulkResolveFields\(canvas,raw,bars\);[\s\S]*?if\(!bulkScreenshotHasCandidate\(parsed,bars\)\)/);
+ assert.match(body,/if\(state\.cancel\)break;\s*if\(!bulkScreenshotHasCandidate/,'Cancellation must prevent stale OCR results');
+ assert.match(body,/state\.rows\.push\(\{[\s\S]*?include:false/,'Salvaged partial candidates must remain unselected');
+ assert.match(body,/failures\+\+;/,'Fully unreadable screenshots remain individually isolated');
+ console.log('Screenshot targeted CP recovery before empty-region rejection regression passed');
+}
