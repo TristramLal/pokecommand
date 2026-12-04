@@ -151,6 +151,7 @@ console.log('General OCR CP ambiguity regression passed');
 
 for(const [raw,expected] of [
  ['76 / 76 HP','76'],
+  ['HP 76 / 76','76'],['HP 076 / 076','76'],['76 / 76 HP\nHP 76 / 76','76'],['HP 76 / 76\nHP 75 / 76',''],
  ['76 / 76 HP\n76 / 76 HP','76'],
  ['076 / 076 HP','76'],
  ['076 / 076 HP\n76 / 76 HP','76'],
@@ -950,6 +951,7 @@ console.log('Strict bulk import numeric regression passed');
  vm.runInContext(source,hp);
  for(const [input,current,max] of [
   ['76 / 76 HP','76','76'],
+  ['HP 76 / 76','76','76'],['HP 076 / 076','76','76'],['76 / 76 HP\nHP 76 / 76','76','76'],['HP 76 / 76\n76 / 77 HP','',''],
   ['076 / 076 HP\n76 / 76 HP','76','76'],
   ['0076 / 0077 HP\n76 / 77 HP','76','77'],
   ['0 / 76 HP','0','76'],
