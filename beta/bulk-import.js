@@ -320,7 +320,7 @@ function bulkKnownSpecies(raw){
  let names=new Map();
  for(let p of data.pokemon){if(p.name)names.set(p.name.toLowerCase(),p.name);if(p.nickname&&p.name)names.set(p.nickname.toLowerCase(),p.name)}
  for(let r of baseStatsDB?.records||[])if(r.name)names.set(r.name.toLowerCase(),r.name);
- for(let name of Object.keys(dexMap))names.set(name.toLowerCase(),name);
+ for(let name of Object.keys(dexMap))if(!names.has(name.toLowerCase()))names.set(name.toLowerCase(),name);
  let hits=[],caught=[];
  for(let line of lines){
   let normalized=line.toLowerCase().replace(/\s+/g,' ');
