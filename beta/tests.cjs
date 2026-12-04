@@ -1576,7 +1576,7 @@ console.log('Strict bulk import numeric regression passed');
  assert.equal(context.bulkScreenshotHasOCRText(null),false);
  assert.equal(context.bulkScreenshotHasOCRText([{text:null},{text:123}]),false);
  const scan=s.slice(s.indexOf('async function bulkAnalyseImages(){'),s.indexOf('function bulkStop(){'));
- assert.match(scan,/if\(!bulkScreenshotHasOCRText\(regions\)\)throw Error\('No readable screenshot text from OCR regions'\)/);
+ assert.match(scan,/if\(!bulkScreenshotHasOCRText\(regions\)&&bars\.needsReview\)throw Error\('No readable screenshot text or valid appraisal bars'\)/);
  assert.match(scan,/failures\+\+;/,'Unreadable screenshots must count as failures');
  assert.match(scan,/if\(state\.rows\.length\)\{bulkReview\(\)/,'Previously recognized candidates remain reviewable');
  assert.match(scan,/for\(let i=0;i<files\.length;i\+\+\)/,'Batch must continue over subsequent screenshots');
@@ -1601,4 +1601,24 @@ console.log('Strict bulk import numeric regression passed');
  assert.match(scan,/failures\+\+;/,'Unrecognised files must be isolated and counted');
  assert.match(scan,/state\.rows\.push\(/,'Valid partial candidates must remain in review');
  console.log('Screenshot unrelated OCR text filtering and partial candidate preservation regression passed');
+}
+
+{
+ const script=s.slice(s.indexOf('function bulkScreenshotHasOCRText('),s.indexOf('async function bulkAnalyseImages(){'));
+ const box=vm.createContext({
+  bulkValidAppraisalBars:bars=>Boolean(bars)&&['atk','def','hp'].every(k=>bars[k]!==''&&Number.isInteger(Number(bars[k]))&&Number(bars[k])>=0&&Number(bars[k])<=15)
+ });
+ vm.runInContext(script,box);
+ const empty=[{region:'full',text:''},{region:'header',error:'OCR failed'},{region:'appraisal',text:'  '}];
+ const valid={atk:0,def:15,hp:12,needsReview:false};
+ const invalid={atk:'',def:'',hp:'',needsReview:true};
+ assert.equal(box.bulkScreenshotHasOCRText(empty),false);
+ assert.equal(box.bulkScreenshotHasCandidate({},valid),true,'Verified IV-only screenshots remain reviewable even without text');
+ assert.equal(box.bulkScreenshotHasCandidate({},invalid),false,'No text and no valid bars is not a candidate');
+ const body=s.slice(s.indexOf('async function bulkAnalyseImages(){'),s.indexOf('function bulkStop(){'));
+ assert.match(body,/if\(!bulkScreenshotHasOCRText\(regions\)&&bars\.needsReview\)throw Error/);
+ assert.match(body,/const parsed=await bulkResolveFields\(canvas,raw,bars\)/,'OCR fallback may still recover CP with targeted recognition');
+ assert.match(body,/if\(!bulkScreenshotHasCandidate\(parsed,bars\)\)throw Error/,'Candidate review gate remains in effect');
+ assert.match(body,/include:false/,'Candidates are not automatically selected for import');
+ console.log('IV-only screenshot salvage on complete OCR-text failure regression passed');
 }
