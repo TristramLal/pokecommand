@@ -318,7 +318,7 @@ async function bulkSampleVideoFrame(video,canvas,ctx,probe,probeCtx,target){
 function bulkKnownSpecies(raw){
  // Pokémon names can contain punctuation that OCR omits (Mr. Mime, Farfetch'd).
  // Normalise reference names and screenshot text identically, preserving gender symbols.
- const normalize=x=>String(x||'').toLowerCase().replace(/[^a-z0-9♀♂]+/g,' ').replace(/\s+/g,' ').trim();
+ const normalize=x=>String(x||'').toLowerCase().replace(/['’]/g,'').replace(/[^a-z0-9♀♂]+/g,' ').replace(/\s+/g,' ').trim();
  const names=new Map(),add=(name,species,overwrite=false)=>{
   const key=normalize(name);
   if(key&&species&&(overwrite||!names.has(key)))names.set(key,species);
