@@ -1538,3 +1538,29 @@ console.log('Strict bulk import numeric regression passed');
  assert.match(body,/if\(state\.rows\.length&&!state\.cancel\)\{bulkReview\(\)/,'Previously recognised candidates must survive scan failure');
  console.log('Consecutive video decoding failure threshold and partial review regression passed');
 }
+
+{
+ const source=s.slice(s.indexOf('function bulkSafeScreenshotAppraisal('),s.indexOf('async function bulkAnalyseImages(){'));
+ const events=[];
+ const ctx=vm.createContext({
+  AppraisalScanner:{scan:()=>{throw Error('Unexpected canvas pixel format')}},
+  bulkLog:(stage,info)=>events.push({stage,info})
+ });
+ vm.runInContext(source,ctx);
+ const result=ctx.bulkSafeScreenshotAppraisal({},3);
+ assert.equal(result.reason,'Appraisal bar detection failed');
+ assert.match(result.diagnostic.error,/Unexpected canvas pixel format/);
+ assert.equal(events[0].stage,'image-appraisal-error');
+ assert.equal(events[0].info.index,3);
+ // Successful scanning must be left unchanged.
+ ctx.AppraisalScanner.scan=()=>({atk:14,def:12,hp:10});
+ const good=ctx.bulkSafeScreenshotAppraisal({},4);
+ assert.deepEqual(JSON.parse(JSON.stringify(good)),{atk:14,def:12,hp:10});
+ assert.equal(events.length,1);
+ const screenshotSource=s.slice(s.indexOf('async function bulkAnalyseImages(){'),s.indexOf('function bulkStop(){'));
+ assert.match(screenshotSource,/const result=bulkSafeScreenshotAppraisal\(canvas,i\)/);
+ assert.match(screenshotSource,/const bars=bulkScreenshotBars\(result\)/);
+ assert.match(screenshotSource,/const regions=await bulkOCRRegions\(canvas\)/);
+ assert.match(screenshotSource,/if\(bars\.needsReview\)parsed\.validation='Appraisal IVs uncertain; verify manually/);
+ console.log('Screenshot appraisal detector failure OCR fallback and manual review regression passed');
+}
