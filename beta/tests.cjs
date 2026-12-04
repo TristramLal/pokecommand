@@ -1564,3 +1564,21 @@ console.log('Strict bulk import numeric regression passed');
  assert.match(screenshotSource,/if\(bars\.needsReview\)parsed\.validation='Appraisal IVs uncertain; verify manually/);
  console.log('Screenshot appraisal detector failure OCR fallback and manual review regression passed');
 }
+
+{
+ const helper=s.slice(s.indexOf('function bulkScreenshotHasOCRText('),s.indexOf('async function bulkAnalyseImages(){'));
+ const context=vm.createContext({});
+ vm.runInContext(helper,context);
+ assert.equal(context.bulkScreenshotHasOCRText([{region:'full',error:'OCR unavailable'},{region:'header',text:''},{region:'appraisal',text:'  '}]),false);
+ assert.equal(context.bulkScreenshotHasOCRText([{region:'full',error:'Failed'},{region:'header',text:' CP 415\n'}]),true);
+ assert.equal(context.bulkScreenshotHasOCRText([{text:'Tornadus'}]),true);
+ assert.equal(context.bulkScreenshotHasOCRText([]),false);
+ assert.equal(context.bulkScreenshotHasOCRText(null),false);
+ assert.equal(context.bulkScreenshotHasOCRText([{text:null},{text:123}]),false);
+ const scan=s.slice(s.indexOf('async function bulkAnalyseImages(){'),s.indexOf('function bulkStop(){'));
+ assert.match(scan,/if\(!bulkScreenshotHasOCRText\(regions\)\)throw Error\('No readable screenshot text from OCR regions'\)/);
+ assert.match(scan,/failures\+\+;/,'Unreadable screenshots must count as failures');
+ assert.match(scan,/if\(state\.rows\.length\)\{bulkReview\(\)/,'Previously recognized candidates remain reviewable');
+ assert.match(scan,/for\(let i=0;i<files\.length;i\+\+\)/,'Batch must continue over subsequent screenshots');
+ console.log('All-region OCR failure isolation and partial screenshot review regression passed');
+}
