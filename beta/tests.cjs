@@ -123,7 +123,7 @@ vm.runInContext(
 );
 for(const [input,expected] of [
  ['CP 415','415'],['C P 3,937','3937'],['CP 10000','10000'],
- ['CP 1,234','1234'],['CP 1,23',''],['CP 3,93,7',''],
+ ['CP 1,234','1234'],['CP 1 234','1234'],['C P 3 937','3937'],['CP 1,23',''],['CP 1 23',''],['CP 12 34',''],['CP 3 93 7',''],['CP 3,93,7',''],
  ['CP 123,',''],['CP ,415',''],['CP 9',''],['CP 999999',''],
  ['CP 0',''],['CP 123abc',''],['CP 1,234,567','']
 ])assert.equal(cpCtx.bulkParseCPLine(input),expected,'CP parser: '+input);
@@ -137,7 +137,7 @@ vm.runInContext(
 );
 for(const [raw,expected] of [
  ['CP 415\n76 / 76 HP','415'],
- ['C P 3,937\nAppraise','3937'],
+ ['C P 3,937\nAppraise','3937'],['C P 3 937\nAppraise','3937'],['CP 1 234\n76 / 76 HP','1234'],
  ['CP 415\nCP 415','415'],
  ['CP 415\nCP 416',''],
  ['CP 3,93,7',''],
