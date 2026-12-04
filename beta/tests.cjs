@@ -1664,3 +1664,42 @@ console.log('Strict bulk import numeric regression passed');
  assert.match(source,/bulkVideoReady\(video,'loadedmetadata'\)/,'Video importer must await guarded metadata readiness');
  console.log('Already-ready video metadata and decoder listener recovery regression passed');
 })().catch(e=>{console.error(e);process.exitCode=1});
+
+(async()=>{
+ const source=s.slice(s.indexOf('function bulkSeekFrame('),s.indexOf('async function bulkSampleVideoFrame('));
+ const pending=[];
+ const ctx=vm.createContext({Promise,Error,Math,Number,setTimeout:fn=>{pending.push(fn);return pending.length},clearTimeout:()=>{}});
+ vm.runInContext(source,ctx);
+ function make(current=0,ready=2,error=null){
+  const listeners=new Map();
+  const v={readyState:ready,error,currentTime:current,
+   addEventListener:(name,fn)=>listeners.set(name,fn),
+   removeEventListener:(name,fn)=>{if(listeners.get(name)===fn)listeners.delete(name)}};
+  return {v,listeners,emit:name=>listeners.get(name)?.()};
+ }
+ const broken=make(0.2,2,{code:3});
+ await assert.rejects(ctx.bulkSeekFrame(broken.v,0.2),/Unable to seek video frame/);
+ assert.equal(broken.listeners.size,0,'Error state must override identical-frame fast path');
+ for(const value of [-1,NaN,Infinity]){
+  const bad=make();
+  await assert.rejects(ctx.bulkSeekFrame(bad.v,value),/Invalid video frame timestamp/);
+  assert.equal(bad.listeners.size,0);
+ }
+ const eventuallyBroken=make(0,2);
+ const waiting=ctx.bulkSeekFrame(eventuallyBroken.v,0.4);
+ eventuallyBroken.v.error={code:3};
+ eventuallyBroken.emit('seeked');
+ await assert.rejects(waiting,/Unable to seek video frame/);
+ assert.equal(eventuallyBroken.listeners.size,0,'Late media errors must override seek completion');
+ const timeout=make(0,2);
+ const timed=ctx.bulkSeekFrame(timeout.v,0.4);
+ pending[pending.length-1]();
+ await assert.rejects(timed,/Video timed out while seeking/);
+ assert.equal(timeout.listeners.size,0,'Seek timeout must clear listeners');
+ const complete=make(0,2);
+ const finished=ctx.bulkSeekFrame(complete.v,0.4);
+ complete.emit('seeked');
+ await finished;
+ assert.equal(complete.listeners.size,0);
+ console.log('Video seek invalid timestamp, stale decoder error and cleanup regression passed');
+})().catch(e=>{console.error(e);process.exitCode=1});
