@@ -939,7 +939,7 @@ console.log('Strict bulk import numeric regression passed');
  await assert.rejects(sandbox.bulkSampleVideoFrame(video,canvas,ctx,probe,probeCtx,3),/Video draw failed/);
  assert.equal(frames.length,1,'Failed video draw must not use a stale motion probe');
  const body=s.slice(s.indexOf('async function bulkAnalyse(){'),s.indexOf('function bulkReview(){'));
- assert.match(body,/catch\(e\)\{\s*bulkLog\('video-frame-error'[\s\S]*?previousPixels=null;stableFrames=0;previousBars='';barStable=0;\s*continue;/);
+ assert.match(body,/catch\(e\)\{\s*bulkLog\('video-frame-error'[\s\S]*?previousPixels=null;stableFrames=0;previousBars='';barStable=0;[\s\S]*?continue;/);
  assert.match(body,/if\(!probeCtx\)throw Error\('Video motion canvas unavailable'\)/);
  console.log('Per-frame video seek/draw recovery and stability reset regression passed');
 })().catch(e=>{console.error(e);process.exitCode=1});
@@ -1517,4 +1517,24 @@ console.log('Strict bulk import numeric regression passed');
  assert.match(scan,/bulkReleaseDecodedBitmap\(bitmap,i\);bitmap=null/,'Successful screenshot decoding must release image data safely');
  assert.match(scan,/finally\{\s*bulkReleaseDecodedBitmap\(bitmap,i\)/,'Failed screenshot decoding must also release image data safely');
  console.log('Screenshot bitmap cleanup isolation regression passed');
+}
+
+{
+ const source=s.slice(s.indexOf('function bulkVideoFrameFailureStreak('),s.indexOf('async function bulkAnalyse(){'));
+ const ctx=vm.createContext({});vm.runInContext(source,ctx);
+ let streak=0;
+ for(let i=1;i<=12;i++){
+  streak=ctx.bulkVideoFrameFailureStreak(streak,true);
+  assert.equal(streak,Math.min(8,i),'Frame error streak must be capped');
+ }
+ streak=ctx.bulkVideoFrameFailureStreak(streak,false);
+ assert.equal(streak,0,'One successful frame must reset the error streak');
+ assert.equal(ctx.bulkVideoFrameFailureStreak(streak,true),1);
+ assert.equal(ctx.bulkVideoFrameFailureStreak(NaN,true),1);
+ const body=s.slice(s.indexOf('async function bulkAnalyse(){'),s.indexOf('function bulkReview(){'));
+ assert.match(body,/failedFrames=bulkVideoFrameFailureStreak\(failedFrames,true\)/);
+ assert.match(body,/if\(failedFrames>=8\)throw Error\('Video decoding failed on eight consecutive frames/);
+ assert.match(body,/failedFrames=bulkVideoFrameFailureStreak\(failedFrames,false\)/);
+ assert.match(body,/if\(state\.rows\.length&&!state\.cancel\)\{bulkReview\(\)/,'Previously recognised candidates must survive scan failure');
+ console.log('Consecutive video decoding failure threshold and partial review regression passed');
 }
