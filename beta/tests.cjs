@@ -1716,3 +1716,31 @@ console.log('Strict bulk import numeric regression passed');
  assert.match(body,/failures\+\+;/,'Fully unreadable screenshots remain individually isolated');
  console.log('Screenshot targeted CP recovery before empty-region rejection regression passed');
 }
+
+{
+ const source=s.slice(s.indexOf('function bulkKnownSpecies('),s.indexOf('function bulkParseText('));
+ const fixture=vm.createContext({
+  data:{pokemon:[{name:'Mew',nickname:'Tiny'},{name:'Mewtwo'},{name:'Oddish'}]},
+  baseStatsDB:{records:[{name:'Mew'},{name:'Mewtwo'},{name:'Oddish'}]},
+  dexMap:{mew:151,mewtwo:150,oddish:43}
+ });
+ vm.runInContext(source,fixture);
+ const cases=[
+  ['Your Mewtwo is strong','Mewtwo'],
+  ['Your Mew is strong','Mew'],
+  ['This Mewtwo was caught','Mewtwo'],
+  ['Your Oddish was caught','Oddish'],
+  ['The Mewtwo has high CP','Mewtwo'],
+  ['Your Mewtwo\nCP 415','Mewtwo'],
+  ['Mewtwo','Mewtwo'],
+  ['Tiny','Mew'],
+  ['Your Mewtwo\nYour Mew','']
+ ];
+ for(const [raw,expected] of cases)assert.equal(fixture.bulkKnownSpecies(raw),expected,'Species recognition: '+raw);
+ assert.equal(fixture.bulkKnownSpecies('Your Mewtwoish is strong'),'','Partial names must never match');
+ const body=s.slice(s.indexOf('function bulkKnownSpecies('),s.indexOf('function bulkParseText('));
+ assert.match(body,/padded\.includes\(' your '\+key\+' '\)/);
+ assert.match(body,/padded\.includes\(' the '\+key\+' '\)/);
+ assert.doesNotMatch(body,/normalized\.includes\('your '\+key\)/,'Substring species matching must remain disabled');
+ console.log('Whole-species OCR matching and similar-name ambiguity regression passed');
+}
