@@ -330,7 +330,7 @@ function bulkKnownSpecies(raw){
   // Match whole Pokémon names only. "Your Mewtwo" must not also match "Mew".
   const padded=' '+normalized+' ';
   for(let [key,species] of names){
-   if(key.length>=4&&(padded.includes(' your '+key+' ')||padded.includes(' the '+key+' ')))hits.push(species);
+   if(padded.includes(' your '+key+' ')||padded.includes(' the '+key+' '))hits.push(species);
   }
   // Some screenshots contain nickname on top and species near the appraisal text.
  }
