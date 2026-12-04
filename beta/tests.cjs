@@ -1599,7 +1599,7 @@ console.log('Strict bulk import numeric regression passed');
  assert.equal(ctx.bulkScreenshotHasCandidate(unknown,{atk:'',def:15,hp:8,needsReview:false}),false,'Invalid bars cannot create a candidate');
  assert.equal(ctx.bulkScreenshotHasCandidate(null,null),false);
  const scan=s.slice(s.indexOf('async function bulkAnalyseImages(){'),s.indexOf('function bulkStop(){'));
- assert.match(scan,/if\(!bulkScreenshotHasCandidate\(parsed,bars\)\)throw Error\('No recognisable Pokémon details in screenshot OCR'\)/);
+ assert.match(scan,/if\(!bulkScreenshotHasCandidate\(parsed,bars\)\)\{[\s\S]*?throw Error\('No recognisable Pokémon details in screenshot OCR'\)/);
  assert.match(scan,/failures\+\+;/,'Unrecognised files must be isolated and counted');
  assert.match(scan,/state\.rows\.push\(/,'Valid partial candidates must remain in review');
  console.log('Screenshot unrelated OCR text filtering and partial candidate preservation regression passed');
