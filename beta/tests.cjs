@@ -1620,7 +1620,7 @@ console.log('Strict bulk import numeric regression passed');
  const body=s.slice(s.indexOf('async function bulkAnalyseImages(){'),s.indexOf('function bulkStop(){'));
  assert.match(body,/if\(!bulkScreenshotHasOCRText\(regions\)&&bars\.needsReview\)throw Error/);
  assert.match(body,/const parsed=await bulkResolveFields\(canvas,raw,bars\)/,'OCR fallback may still recover CP with targeted recognition');
- assert.match(body,/if\(!bulkScreenshotHasCandidate\(parsed,bars\)\)throw Error/,'Candidate review gate remains in effect');
+ assert.match(body,/if\(!bulkScreenshotHasCandidate\(parsed,bars\)\)\{[\s\S]*?throw Error/,'Candidate review gate remains in effect');
  assert.match(body,/include:false/,'Candidates are not automatically selected for import');
  console.log('IV-only screenshot salvage on complete OCR-text failure regression passed');
 }
