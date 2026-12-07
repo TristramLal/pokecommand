@@ -249,3 +249,21 @@ assert.deepEqual(schedule.catchCP('Landorus (Therian)','Standard'),{normal:2241,
 assert.deepEqual(schedule.doubleWeak('Landorus (Therian)'),['Ice']);
 assert.equal(schedule.catchCP('Landorus','Standard'),null);
 console.log('Multi-boss feed rotations require exact membership, show separate planning groups, and expire safely');
+
+const vm=require('node:vm');
+for(const file of ['index.html','beta/index.html']){
+ const html=fs.readFileSync(path.join(root,file),'utf8');
+ const start=html.indexOf('function refreshVisibleRaids(){');
+ const end=html.indexOf('setInterval(refreshVisibleRaids',start);
+ const control={};
+ const document={hidden:false,activeElement:control,getElementById:()=>({contains:el=>el===control})};
+ let updates=0,refreshes=0;
+ const ctx=vm.createContext({document,renderRaidSchedule:()=>updates++,refreshRaidSchedule:()=>refreshes++});
+ vm.runInContext(html.slice(start,end),ctx);
+ ctx.refreshVisibleRaids();
+ assert.deepEqual([updates,refreshes],[1,1],'A focused raid filter must not pause schedule updates');
+ document.hidden=true;
+ ctx.refreshVisibleRaids();
+ assert.deepEqual([updates,refreshes],[1,1],'Background tab remains quiet');
+}
+console.log('Visible raid schedule refresh is independent of keyboard focus');
