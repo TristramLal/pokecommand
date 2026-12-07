@@ -45,7 +45,21 @@
   return parties.sort((a,b)=>a.boss.name.localeCompare(b.boss.name)||a.boss.kind.localeCompare(b.boss.kind));
  }
  function remove(storage,prefix,boss){storage.removeItem(keyFor(prefix,target(boss.name,boss.kind)))}
- const api={partySize,target,keyFor,ownedById,save,list,remove};
+ // Only display text leaves the app; keep free-form names on a single line.
+ function lineupText(party,owned,formLabel=()=> ''){
+  const line=value=>clean(value).replace(/[\s\u0085]+/gu,' ').slice(0,180);
+  const members=party.members.map((m,i)=>{
+   const p=owned.get(m.id);
+   if(!p)return (i+1)+'. '+(line(m.name)||'Pokémon')+' (missing from collection)';
+   const name=line(p.name)||line(m.name)||'Pokémon',form=line(formLabel(p)),nickname=line(p.nickname);
+   const formName=form.split(' · ').at(-1);
+   return (i+1)+'. '+name+
+    (formName&&!name.toLowerCase().includes(formName.toLowerCase())?' ('+formName+')':'')+
+    (nickname&&nickname.toLowerCase()!==name.toLowerCase()?' · '+nickname:'');
+  });
+  return [line(party.boss.name)+' · '+party.boss.kind+' raid lineup',...members].join('\n');
+ }
+ const api={partySize,target,keyFor,ownedById,save,list,remove,lineupText};
  if(typeof module==='object'&&module.exports)module.exports=api;
  else root.RaidParties=api;
 })(globalThis);

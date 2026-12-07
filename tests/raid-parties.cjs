@@ -42,8 +42,27 @@ test('reports invalid saves without erasing a prior lineup and tolerates corrupt
 test('stable and beta keep separate keys and cache the shared party module',()=>{
  for(const file of ['index.html','beta/index.html']){
   const source=fs.readFileSync(path.join(__dirname,'..',file),'utf8');
-  assert.match(source,/raid-parties\.js\?v=1/);
+  assert.match(source,/raid-parties\.js\?v=2/);
   assert.ok(source.includes(file.startsWith('beta')?beta:prefix));
  }
- assert.match(fs.readFileSync(path.join(__dirname,'../sw.js'),'utf8'),/raid-parties\.js\?v=1/);
+ assert.match(fs.readFileSync(path.join(__dirname,'../sw.js'),'utf8'),/raid-parties\.js\?v=2/);
+});
+
+test('formats the exact boss and raid type, order, forms and missing members without private record fields',()=>{
+ const collection=[
+  {id:'secret-id-1',name:'Necrozma',form:'Dusk Mane',nickname:'Moon\n Blade',photo:'hidden-photo'},
+  {id:'secret-id-2',name:'Tornadus (Therian)',form:'Therian'},
+  {id:'duplicate-id',name:'First'},{id:'duplicate-id',name:'Second'}
+ ];
+ const party={boss:parties.target('Landorus (Therian)','Shadow'),members:[
+  {id:'secret-id-2',name:'Older name'},{id:'secret-id-1',name:'Older nickname'},
+  {id:'gone',name:'Glaceon\u2028'},{id:'duplicate-id',name:'Zekrom'}
+ ]};
+ const before=structuredClone({party,collection});
+ const text=parties.lineupText(party,parties.ownedById(collection),p=>p.form);
+ assert.equal(text,[
+  'Landorus (Therian) · Shadow raid lineup','1. Tornadus (Therian)','2. Necrozma (Dusk Mane) · Moon Blade',
+  '3. Glaceon (missing from collection)','4. Zekrom (missing from collection)'
+ ].join('\n'));
+ assert.deepEqual({party,collection},before);
 });
