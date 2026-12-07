@@ -1758,3 +1758,30 @@ console.log('Strict bulk import numeric regression passed');
  assert.match(src,/padded\.includes\(' the '\+key\+' '\)/);
  console.log('Punctuation-tolerant species aliases retain whole-name boundaries regression passed');
 }
+
+{
+ const html=fs.readFileSync(__dirname+'/index.html','utf8');
+ const src=html.slice(html.indexOf('function huntCompleted('),html.indexOf('function modal('));
+ assert.ok(src.startsWith('function huntCompleted('));
+ const stored=[],alerts=[],data={hunts:[{id:'legacy',name:'Shadow Tornadus',normal:55,shiny:6,history:[{shiny:true,time:'2026-11-10'}]}],pokemon:[{id:'keep',name:'Eternatus'}]};
+ let denied=false,fail=false;
+ const ctx=vm.createContext({data,KEY:'pokecommand-beta:data:v1',localStorage:{setItem:(key,value)=>{if(fail)throw Error('quota');stored.push({key,body:JSON.parse(value)})}},render:()=>{},alert:x=>alerts.push(x),confirm:()=>!denied,Date,JSON,Number,Boolean});
+ vm.runInContext(src,ctx);
+ assert.equal(ctx.huntCompleted(data.hunts[0]),false,'Existing hunts must stay active');
+ denied=true;assert.equal(ctx.completeHunt('legacy'),false);assert.equal(stored.length,0);
+ denied=false;fail=true;assert.equal(ctx.completeHunt('legacy'),false);
+ assert.equal(data.hunts[0].completedAt,undefined,'Save failure restores prior data');
+ assert.equal(alerts.length,1);
+ fail=false;assert.equal(ctx.completeHunt('legacy'),true);assert.equal(stored.length,1);
+ assert.equal(ctx.huntCompleted(data.hunts[0]),true);assert.equal(stored[0].key,'pokecommand-beta:data:v1');
+ assert.equal(stored[0].body.hunts[0].normal,55);assert.equal(stored[0].body.hunts[0].shiny,6);
+ assert.equal(stored[0].body.hunts[0].history.length,1);assert.equal(stored[0].body.pokemon[0].name,'Eternatus');
+ assert.equal(ctx.completeHunt('legacy'),false);assert.equal(stored.length,1);
+ assert.equal(ctx.reopenHunt('legacy'),true);assert.equal(stored.length,2);
+ assert.equal(ctx.huntCompleted(data.hunts[0]),false);assert.equal(data.hunts[0].history.length,1);
+ assert.equal(ctx.reopenHunt('legacy'),false);assert.equal(ctx.completeHunt('missing'),false);
+ assert.match(html,/Active shiny hunts/);assert.match(html,/Hunt achievements/);
+ assert.match(html,/Complete hunt/);assert.match(html,/Reopen hunt/);
+ assert.match(html,/if\(!h\|\|huntCompleted\(h\)\)return;/,'Completed hunts must reject new raid taps');
+ console.log('Completed hunt achievements, persisted history, reopen and save rollback regression passed');
+}
