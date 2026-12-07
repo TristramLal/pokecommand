@@ -10,6 +10,8 @@ on:
       - 'tests/live-scanner.cjs'
       - 'tests/live-hunts.cjs'
       - 'tests/collection-iv.cjs'
+      - 'raid-schedule.js'
+      - 'tests/raid-schedule.cjs'
       - '.github/workflows/beta-tests.yml'
 jobs:
   test:
@@ -28,3 +30,5 @@ jobs:
       - run: node tests/live-scanner.cjs
       - run: node tests/live-hunts.cjs
       - run: node tests/collection-iv.cjs
+      - run: node --check raid-schedule.js
+      - run: node tests/raid-schedule.cjs
