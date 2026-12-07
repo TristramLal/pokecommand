@@ -59,8 +59,10 @@ for(const file of ['index.html','beta/index.html']){
  const block=source.slice(source.indexOf("if(tab==='Hunts'){"),source.indexOf("if(tab==='Pokémon'){"));
  const render=()=>{vm.runInContext(block,context);return context.out};
  let output=render();
- const summary=()=>output.split('</section>')[0];
- assert.match(summary(),/Lifetime hunt totals.*Completed hunts only.*>71<.*>7<.*>9\.9%<.*Observed rate/);
+ const summary=()=>output.split('<h3>Lifetime hunt totals')[1].split('</section>')[0];
+ assert.ok(output.indexOf('Active shiny hunts')<output.indexOf('Lifetime hunt totals'));
+ assert.ok(output.indexOf('+1 Shiny')<output.indexOf('Lifetime hunt totals'));
+ assert.match(summary(),/Completed hunts only.*>71<.*>7<.*>9\.9%<.*Observed rate/);
  assert.match(output,/<h3>🏆 Shadow Tornadus<\/h3>.*?>61<.*?>6<.*?>9\.8%</);
  assert.match(output,/<h3>🏆 No raids<\/h3>[^]*?>—<\/b>/);
  assert.ok(output.indexOf('🏆 Shadow Tornadus')<output.indexOf('🏆 Kyurem'));
