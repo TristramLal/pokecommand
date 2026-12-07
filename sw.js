@@ -1,1 +1,24 @@
-const CACHE='pokecommand-live-v1330';const ASSETS=['./','./index.html','./manifest.webmanifest','./icon.svg','./bulk-import.js?v=132','./appraisal-scanner.js?v=130','./raid-schedule.js?v=1315','./collection-backup.js?v=5','./raid-parties.js?v=5'];self.addEventListener('install',e=>e.waitUntil(caches.open(CACHE).then(c=>c.addAll(ASSETS)).then(()=>self.skipWaiting())));self.addEventListener('activate',e=>e.waitUntil(caches.keys().then(keys=>Promise.all(keys.filter(k=>k!==CACHE&&(k.startsWith('pokecommand-live-')||k==='pokecommand-20261119-v68')).map(k=>caches.delete(k)))).then(()=>self.clients.claim())));self.addEventListener('fetch',e=>{if(e.request.method!=='GET'||new URL(e.request.url).origin!==location.origin)return;e.respondWith(fetch(e.request).catch(()=>caches.match(e.request).then(r=>r||caches.match('./index.html'))))});
+// Keep the new cache outside the prefix older Update buttons used to clear.
+const CACHE='pc-offline-live-v1331';
+const ASSETS=['./','./index.html','./manifest.webmanifest','./icon.svg','./bulk-import.js?v=132','./appraisal-scanner.js?v=130','./raid-schedule.js?v=1315','./collection-backup.js?v=5','./raid-parties.js?v=5'];
+const scope=new URL(self.registration.scope);
+self.addEventListener('install',e=>e.waitUntil(caches.open(CACHE).then(c=>c.addAll(ASSETS)).then(()=>self.skipWaiting())));
+self.addEventListener('activate',e=>e.waitUntil(
+ caches.keys().then(keys=>Promise.all(keys.filter(k=>k!==CACHE&&(
+  k.startsWith('pc-offline-live-')||k.startsWith('pokecommand-live-')||k==='pokecommand-20261119-v68'
+ )).map(k=>caches.delete(k)))).then(()=>self.clients.claim())
+));
+self.addEventListener('fetch',e=>{
+ const {request}=e,url=new URL(request.url);
+ if(request.method!=='GET'||url.origin!==scope.origin||url.searchParams.has('pc-update-check'))return;
+ const appPage=request.mode==='navigate'&&(url.pathname===scope.pathname||url.pathname===scope.pathname+'index.html');
+ const fallback=async response=>{
+  const cache=await caches.open(CACHE);
+  const cached=await cache.match(request);
+  return cached||(appPage?await cache.match('./index.html'):undefined)||response||Response.error();
+ };
+ e.respondWith(fetch(request).then(
+  response=>response.status>=500?fallback(response):response,
+  ()=>fallback()
+ ));
+});
