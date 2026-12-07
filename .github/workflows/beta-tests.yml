@@ -13,6 +13,8 @@ on:
       - 'raid-schedule.js'
       - 'tests/raid-schedule.cjs'
       - 'tests/mobile-layout.cjs'
+      - 'collection-backup.js'
+      - 'tests/collection-backup.cjs'
       - '.github/workflows/beta-tests.yml'
 jobs:
   test:
@@ -34,3 +36,5 @@ jobs:
       - run: node --check raid-schedule.js
       - run: node tests/raid-schedule.cjs
       - run: node tests/mobile-layout.cjs
+      - run: node --check collection-backup.js
+      - run: node tests/collection-backup.cjs
