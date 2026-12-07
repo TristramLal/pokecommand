@@ -98,13 +98,30 @@ const RaidSchedule=(()=>{
  const catchReference={
   Raichu:{stats:[193,151,155],weather:['Rainy']},
   Garchomp:{stats:[261,193,239],weather:['Sunny/Clear','Windy']},
-  Rillaboom:{stats:[239,168,225],weather:['Sunny/Clear']}
+  Rillaboom:{stats:[239,168,225],weather:['Sunny/Clear']},
+  Regidrago:{stats:[202,101,400],weather:['Windy']},
+  Latias:{stats:[228,246,190],weather:['Windy']},
+  Latios:{stats:[268,212,190],weather:['Windy']},
+  Heatran:{stats:[251,213,209],weather:['Sunny/Clear','Snow']},
+  Cobalion:{stats:[192,229,209],weather:['Cloudy','Snow']},
+  Terrakion:{stats:[260,192,209],weather:['Partly Cloudy','Cloudy']},
+  Virizion:{stats:[192,229,209],weather:['Sunny/Clear','Cloudy']},
+  Regieleki:{stats:[250,125,190],weather:['Rainy']},
+  Slowbro:{stats:[177,180,216],weather:['Rainy','Windy']},
+  Gengar:{stats:[261,149,155],weather:['Fog','Cloudy']}
  };
- function catchCP(name){
-  if(!Object.hasOwn(catchReference,name))return null;
-  const {stats:[atk,def,sta],weather}=catchReference[name];
+ // Mega Raid bosses revert to their regular form before the catch. Only
+ // verified boss-to-encounter mappings are used; never strip Mega generically.
+ const megaEncounters={'Mega Slowbro':'Slowbro','Mega Gengar':'Gengar'};
+ function catchCP(name,kind='Standard'){
+  if(kind!=='Standard'&&kind!=='Mega')return null;
+  const encounter=kind==='Mega'&&Object.hasOwn(megaEncounters,name)?megaEncounters[name]:null;
+  if(kind==='Mega'&&!encounter)return null;
+  const exact=encounter||name;
+  if(!Object.hasOwn(catchReference,exact))return null;
+  const {stats:[atk,def,sta],weather}=catchReference[exact];
   const cp=scale=>Math.floor((atk+15)*Math.sqrt(def+15)*Math.sqrt(sta+15)*scale*scale/10);
-  return {normal:cp(0.5974),boosted:cp(0.667934),weather:[...weather]};
+  return {normal:cp(0.5974),boosted:cp(0.667934),weather:[...weather],...(encounter?{encounter}:{})};
  }
  function weak(boss){return Object.hasOwn(weaknesses,boss)?[...weaknesses[boss]]:[]}
  // Net double weaknesses from the confirmed GO types of these exact forms.

@@ -164,3 +164,18 @@ assert.equal(makeProfile({name:'Charizard',nickname:'Gigantamax Charizard'},'Fir
 assert.equal(makeProfile({name:'Gengar (Gigantamax)',form:'Mega'},'Ghost',['Ghost']),null);
 assert.deepEqual(schedule.maxRoleRows([{max:gmax},{max:makeProfile({name:'Inteleon',flags:'Gigantamax'},'Normal',['Water'])}],'attack',true).map(x=>x.max.type),['Water']);
 console.log('Verified G-Max signatures enter the Attack filter independent of Fast Attack; unknown and conflicting forms stay unranked');
+
+for(const [name,normal,boosted] of [
+ ['Regidrago',1699,2124],['Latias',2006,2507],['Latios',2178,2723],['Heatran',2145,2681],
+ ['Cobalion',1727,2159],['Terrakion',2113,2641],['Virizion',1727,2159],['Regieleki',1602,2002]
+]){
+ const cp=schedule.catchCP(name,'Standard');
+ assert.deepEqual([cp.normal,cp.boosted],[normal,boosted]);
+}
+assert.deepEqual(schedule.catchCP('Mega Slowbro','Mega'),{normal:1454,boosted:1817,weather:['Rainy','Windy'],encounter:'Slowbro'});
+assert.deepEqual(schedule.catchCP('Mega Gengar','Mega'),{normal:1644,boosted:2055,weather:['Fog','Cloudy'],encounter:'Gengar'});
+for(const [name,kind] of [['Mega Gengar','Standard'],['Mega Slowbro','Shadow'],['Gengar','Mega'],
+ ['Mega Charizard X','Mega'],['Regidrago','Max'],['Shadow Dialga','Shadow'],['Mega Latias','Mega']]){
+ assert.equal(schedule.catchCP(name,kind),null,'Unverified encounter rules or forms show no CP');
+}
+console.log('Timed and date-only raid plans use verified catch forms, including reverted Mega encounters');
