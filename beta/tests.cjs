@@ -1785,3 +1785,46 @@ console.log('Strict bulk import numeric regression passed');
  assert.match(html,/if\(!h\|\|huntCompleted\(h\)\)return;/,'Completed hunts must reject new raid taps');
  console.log('Completed hunt achievements, persisted history, reopen and save rollback regression passed');
 }
+
+{
+ const html=fs.readFileSync(__dirname+'/index.html','utf8');
+ const source=html.slice(html.indexOf('function huntCompleted('),html.indexOf('function modal('));
+ const original={id:'hunt',name:'Tornadus',normal:55,shiny:6,history:[{shiny:false,time:'prior'}]};
+ const data={hunts:[original],pokemon:[{id:'p1',name:'Eternatus'}]};
+ const stored=[],alerts=[];let fail=false;
+ const ctx=vm.createContext({data,KEY:'pokecommand-beta:data:v1',localStorage:{setItem:(key,value)=>{if(fail)throw Error('storage full');stored.push(JSON.parse(value))}},render:()=>{},alert:m=>alerts.push(m),confirm:()=>true,Date,JSON,Number,Boolean});
+ vm.runInContext(source,ctx);
+ fail=true;assert.equal(ctx.addRaid('hunt',true),false);
+ assert.equal(original.shiny,6);assert.equal(original.history.length,1);
+ assert.equal(ctx.undoRaid('hunt'),false);
+ assert.equal(original.normal,55);assert.equal(original.history.length,1);
+ assert.equal(stored.length,0,'Failed writes must not persist anything');
+ fail=false;assert.equal(ctx.addRaid('hunt',true),true);
+ assert.equal(original.shiny,7);assert.equal(original.history.length,2);
+ assert.equal(stored[0].pokemon[0].name,'Eternatus');
+ assert.equal(ctx.undoRaid('hunt'),true);
+ assert.equal(original.shiny,6);assert.equal(original.history.length,1);
+ assert.equal(stored[1].hunts[0].shiny,6);
+ assert.equal(ctx.undoRaid('hunt'),true);
+ assert.equal(original.normal,54);assert.equal(original.history.length,0);
+ assert.equal(ctx.undoRaid('hunt'),false,'Cannot undo old counters without a tap history');
+ assert.equal(original.normal,54);
+ assert.equal(ctx.addRaid('missing',false),false);
+ original.completedAt=new Date().toISOString();
+ assert.equal(ctx.addRaid('hunt',false),false);
+ assert.equal(ctx.undoRaid('hunt'),false);
+ assert.equal(original.normal,54);
+ const legacy={id:'legacy',name:'Mewtwo',normal:1,shiny:0};
+ data.hunts.push(legacy);
+ assert.equal(ctx.addRaid('legacy',false),true,'Legacy hunt without history should work');
+ assert.equal(legacy.normal,2);assert.equal(legacy.history.length,1);
+ assert.equal(ctx.undoRaid('legacy'),true);
+ assert.equal(legacy.normal,1);assert.equal(legacy.history.length,0);
+ const malformed={id:'bad',name:'Bad',normal:0,shiny:0,history:[{shiny:false}]};
+ data.hunts.push(malformed);
+ assert.equal(ctx.undoRaid('bad'),false,'Cannot underflow counters with inconsistent old history');
+ assert.equal(malformed.history.length,1);
+ assert.ok(alerts.length>=3);
+ assert.match(source,/function persistHuntRaidChange/);
+ console.log('Hunt raid tap and undo atomic persistence, rollback and legacy history regression passed');
+}
