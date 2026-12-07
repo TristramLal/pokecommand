@@ -190,3 +190,17 @@ const dialgaWindow=schedule.normalize({'Raid Battles':[{...shadow,article_url:'h
 assert.equal(dialgaWindow[0].tier,'5');
 assert.equal(schedule.normalize({'Raid Battles':[shadow]})[0].tier,'','Do not guess tiers for unspecified rotations');
 console.log('Verified Shadow Dialga catch profile stays separate from standard and unsupported Shadow encounters');
+
+const shinyDetails={raids:[{name:'Regidrago',shiny_available:true}],shiny:[{name:'Regidrago'}]};
+const normalizeOne=details=>schedule.normalize({'Raid Battles':[{...reg,details}]})[0];
+assert.equal(schedule.hasShiny(normalizeOne(shinyDetails)),true);
+assert.equal(schedule.hasShiny(normalizeOne({raids:[{name:'Regidrago',shiny_available:true}]})),false);
+assert.equal(schedule.hasShiny(normalizeOne({raids:[{name:'Regidrago',shiny_available:false}],shiny:[{name:'Regidrago'}]})),false);
+assert.equal(schedule.hasShiny(normalizeOne({raids:[{name:'Regidrago',shiny_available:true}],shiny:[{name:'Another form'}]})),false);
+assert.equal(schedule.hasShiny(schedule.normalize({'Raid Battles':[{...reg,details:shinyDetails},reg]})[0]),false);
+assert.equal(schedule.hasShiny(dialgaWindow[0]),true,'The exact Shadow Dialga event explicitly confirms shiny availability');
+assert.equal(schedule.hasShiny({...dialgaWindow[0],url:'https://leekduck.com/events/unverified/',shiny:true}),false);
+assert.equal(schedule.hasShiny({...dialgaWindow[0],name:'Shadow Origin Forme Dialga'}),false);
+assert.equal(schedule.hasShiny(schedule.rotations(upcoming,'')[0]),true);
+assert.equal(schedule.hasShiny(schedule.eventLineups(upcoming,'')[0]),true);
+console.log('Shiny badges require exact positive evidence; missing, conflicting and wrong-form feed data stay unlabelled');

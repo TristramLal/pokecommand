@@ -32,6 +32,18 @@ const RaidSchedule=(()=>{
  }
  function name(value){return typeof value==='string'&&/^[\p{L}\p{N}][\p{L}\p{N} .()'’♀♂:-]{0,79}$/u.test(value.trim())?value.trim():''}
  const shadowDialgaRotation='https://leekduck.com/events/shadow-dialga-in-shadow-raids-december-2026/';
+ function hasShiny(row){
+  // The event's visible Shiny section confirms this exact form. Its
+  // structured feed is inconsistent, so don't apply the override elsewhere.
+  if(row?.kind==='Shadow')return row.name==='Shadow Dialga'&&row.url===shadowDialgaRotation;
+  return row?.shiny===true;
+ }
+ function feedConfirmsShiny(details,boss){
+  if(!Array.isArray(details?.raids)||!Array.isArray(details?.shiny))return false;
+  const matching=details.raids.filter(x=>name(x?.name)===boss);
+  return matching.length>0&&matching.every(x=>x.shiny_available===true)&&
+   details.shiny.some(x=>name(x?.name)===boss);
+ }
  function normalize(raw){
   if(!raw||typeof raw!=='object'||Array.isArray(raw))throw Error('Invalid raid event feed');
   if(!['Raid Battles','Max Battles','Max Mondays'].some(key=>Array.isArray(raw[key])))throw Error('Raid schedule categories missing');
@@ -61,7 +73,10 @@ const RaidSchedule=(()=>{
      kind='Max';
     }
     const id=[kind,featured,start,end].join('|');
-    if(!rows.has(id))rows.set(id,{id,name:featured,kind,tier,start,end,url});
+    const shiny=(kind==='Standard'||kind==='Mega')&&feedConfirmsShiny(event.details,featured);
+    // If duplicate sources disagree, suppress the unconfirmed timed badge.
+    const previous=rows.get(id);
+    rows.set(id,previous?{...previous,shiny:previous.shiny&&shiny}:{id,name:featured,kind,tier,start,end,url,shiny});
    }
   }
   return [...rows.values()];
@@ -75,7 +90,7 @@ const RaidSchedule=(()=>{
  // Date-only announcements are separate from the live feed's timed windows.
  // Only the organizer's announced range is displayed, never a daily assignment.
  const officialRotations=[{
-  id:'champions-2026',title:'Pokémon Champions Celebration',kind:'Standard',tier:'5',
+  id:'champions-2026',title:'Pokémon Champions Celebration',kind:'Standard',tier:'5',shiny:true,
   start:time('2026-12-09T00:00',true),end:time('2026-12-16T00:00',true),
   url:'https://pokemongo.com/news/pokemon-champions-celebration-event-2026',
   names:['Latias','Latios','Heatran','Cobalion','Terrakion','Virizion','Regieleki','Regidrago']
@@ -86,7 +101,7 @@ const RaidSchedule=(()=>{
  }
  // Official event lineup, distinct from its date-only five-star rotation.
  const officialTimedLineups=[{
-  id:'champions-3star-2026',title:'Pokémon Champions Celebration',kind:'Standard',tier:'3',
+  id:'champions-3star-2026',title:'Pokémon Champions Celebration',kind:'Standard',tier:'3',shiny:true,
   start:time('2026-12-08T10:00',true),end:time('2026-12-14T20:00',true),
   url:'https://pokemongo.com/news/pokemon-champions-celebration-event-2026',
   names:['Raichu','Garchomp','Rillaboom']
@@ -217,6 +232,6 @@ const RaidSchedule=(()=>{
   if(role==='guard'||role==='spirit')return entries.filter(e=>e.max[role]!==null).sort((a,b)=>b.max[role]-a.max[role]||b.max.cp-a.max.cp);
   return [...entries].sort((a,b)=>Number(b.max.match)-Number(a.max.match)||Number(!!b.max.type)-Number(!!a.max.type)||b.max.cp-a.max.cp);
  }
- return {kinds,normalize,visible,rotations,eventLineups,catchCP,weak,time,doubleWeak,counterProfile,compareCounters,maxProfile,maxRoleRows};
+ return {kinds,normalize,visible,hasShiny,rotations,eventLineups,catchCP,weak,time,doubleWeak,counterProfile,compareCounters,maxProfile,maxRoleRows};
 })();
 if(typeof module!=='undefined')module.exports=RaidSchedule;
