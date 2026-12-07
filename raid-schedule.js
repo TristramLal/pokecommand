@@ -9,7 +9,11 @@ const RaidSchedule=(()=>{
   'Regidrago':['Ice','Dragon','Fairy'],'Mega Slowbro':['Bug','Ghost','Dark','Electric','Grass'],
   'Shadow Dialga':['Fighting','Ground'],'Mega Gengar':['Ghost','Dark','Ground','Psychic'],
   'Ho-Oh':['Rock','Water','Electric'],'Lugia':['Rock','Ghost','Electric','Ice','Dark'],
-  'Dynamax Deino':['Fairy','Ice','Fighting','Bug','Dragon'],'Dynamax Eevee':['Fighting']
+  'Dynamax Deino':['Fairy','Ice','Fighting','Bug','Dragon'],'Dynamax Eevee':['Fighting'],
+  'Latias':['Bug','Ghost','Ice','Dragon','Dark','Fairy'],'Latios':['Bug','Ghost','Ice','Dragon','Dark','Fairy'],
+  'Heatran':['Ground','Fighting','Water'],'Cobalion':['Fire','Fighting','Ground'],
+  'Terrakion':['Fighting','Ground','Steel','Water','Grass','Psychic','Fairy'],
+  'Virizion':['Flying','Fire','Ice','Poison','Psychic','Fairy'],'Regieleki':['Ground']
  };
  function time(value,local){
   if(typeof value!=='string')return NaN;
@@ -65,10 +69,29 @@ const RaidSchedule=(()=>{
    Number.isFinite(r.start)&&Number.isFinite(r.end)&&r.end>now&&r.start<r.end&&r.start<now+14*day&&(!filter||r.kind===filter))
    .sort((a,b)=>Number(b.start<=now)-Number(a.start<=now)||a.start-b.start||a.name.localeCompare(b.name));
  }
+ // Date-only announcements are separate from the live feed's timed windows.
+ // Only the organizer's announced range is displayed, never a daily assignment.
+ const officialRotations=[{
+  id:'champions-2026',title:'Pokémon Champions Celebration',kind:'Standard',tier:'5',
+  start:time('2026-12-09T00:00',true),end:time('2026-12-16T00:00',true),
+  url:'https://pokemongo.com/news/pokemon-champions-celebration-event-2026',
+  names:['Latias','Latios','Heatran','Cobalion','Terrakion','Virizion','Regieleki','Regidrago']
+ }];
+ function rotations(now,filter){
+  return officialRotations.filter(r=>r.end>now&&r.start<now+14*day&&(!filter||r.kind===filter))
+   .map(r=>({...r,names:[...r.names]}));
+ }
  function weak(boss){return Object.hasOwn(weaknesses,boss)?[...weaknesses[boss]]:[]}
- // Ho-Oh is Fire/Flying, both weak to Rock; do not infer double
- // weaknesses for unknown boss forms or from a user's manual type list.
- function doubleWeak(boss){return boss==='Ho-Oh'?['Rock']:[]}
+ // Net double weaknesses from the confirmed GO types of these exact forms.
+ // Do not infer them for unknown forms or from a user's manual list.
+ function doubleWeak(boss){
+  switch(boss){
+   case 'Ho-Oh':return ['Rock']; // Fire / Flying
+   case 'Heatran':return ['Ground']; // Fire / Steel
+   case 'Virizion':return ['Flying']; // Grass / Fighting
+   default:return [];
+  }
+ }
  const types=new Set('Normal Fire Water Electric Grass Ice Fighting Poison Ground Flying Psychic Bug Rock Ghost Dragon Dark Steel Fairy'.split(' '));
  function normalizeType(value){
   const str=typeof value==='string'?value.trim().toLowerCase():'';
@@ -123,6 +146,6 @@ const RaidSchedule=(()=>{
   if(role==='guard'||role==='spirit')return entries.filter(e=>e.max[role]!==null).sort((a,b)=>b.max[role]-a.max[role]||b.max.cp-a.max.cp);
   return [...entries].sort((a,b)=>Number(b.max.match)-Number(a.max.match)||Number(!!b.max.type)-Number(!!a.max.type)||b.max.cp-a.max.cp);
  }
- return {kinds,normalize,visible,weak,time,doubleWeak,counterProfile,compareCounters,maxProfile,maxRoleRows};
+ return {kinds,normalize,visible,rotations,weak,time,doubleWeak,counterProfile,compareCounters,maxProfile,maxRoleRows};
 })();
 if(typeof module!=='undefined')module.exports=RaidSchedule;

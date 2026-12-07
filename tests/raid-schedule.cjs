@@ -103,3 +103,24 @@ assert.deepEqual(schedule.maxRoleRows(maxEntries,'spirit',true).map(x=>x.max),[g
 assert.equal(schedule.maxRoleRows(maxEntries,'all',true).length,4);
 assert.deepEqual(maxEntries.map(x=>x.max),[hit,gmax,zac,zam],'Planning does not reorder or mutate the underlying list');
 console.log('Max roles distinguish Dynamax, Gigantamax and eligible special forms without assuming missing attack types');
+
+const upcoming=Date.parse('2026-12-07T02:20:00Z');
+const official=schedule.rotations(upcoming,'Standard');
+assert.equal(official.length,1);
+assert.equal(official[0].names.length,8);
+assert.equal(official[0].tier,'5');
+assert.match(official[0].url,/pokemongo\.com\/news\//);
+assert.equal(official[0].start,Date.parse('2026-12-08T14:00:00Z'));
+assert.equal(official[0].end,Date.parse('2026-12-15T14:00:00Z'));
+assert.deepEqual(schedule.rotations(upcoming,'Max'),[]);
+assert.deepEqual(schedule.rotations(upcoming,'Shadow'),[]);
+assert.equal(schedule.rotations(Date.parse('2026-12-15T13:59:59Z'),'').length,1);
+assert.equal(schedule.rotations(Date.parse('2026-12-15T14:00:00Z'),'').length,0);
+assert.equal(schedule.rotations(Date.parse('2026-11-20T00:00:00Z'),'').length,0);
+assert.equal(schedule.visible(null,upcoming,'Standard').length,0,'Date-only rotations cannot enter the timed-window list');
+official[0].names.pop();
+assert.equal(schedule.rotations(upcoming,'')[0].names.length,8,'Reading the schedule cannot edit the official fixture');
+assert.deepEqual(schedule.doubleWeak('Heatran'),['Ground']);
+assert.deepEqual(schedule.doubleWeak('Virizion'),['Flying']);
+for(const boss of schedule.rotations(upcoming,'')[0].names)assert.ok(schedule.weak(boss).length);
+console.log('Official date-only raid rotation stays separate from timed bosses, respects filters, and expires at Brisbane midnight');
