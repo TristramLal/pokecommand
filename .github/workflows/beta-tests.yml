@@ -9,6 +9,7 @@ on:
       - 'sw.js'
       - 'tests/live-scanner.cjs'
       - 'tests/live-hunts.cjs'
+      - 'tests/collection-iv.cjs'
       - '.github/workflows/beta-tests.yml'
 jobs:
   test:
@@ -26,3 +27,4 @@ jobs:
       - run: node --check sw.js
       - run: node tests/live-scanner.cjs
       - run: node tests/live-hunts.cjs
+      - run: node tests/collection-iv.cjs
