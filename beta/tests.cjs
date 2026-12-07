@@ -1720,9 +1720,9 @@ console.log('Strict bulk import numeric regression passed');
 {
  const source=s.slice(s.indexOf('function bulkKnownSpecies('),s.indexOf('function bulkParseText('));
  const fixture=vm.createContext({
-  data:{pokemon:[{name:'Mew',nickname:'Tiny'},{name:'Mewtwo'},{name:'Oddish'},{name:'Mr. Mime'},{name:"Farfetch'd"},{name:'Nidoran♀'}]},
-  baseStatsDB:{records:[{name:'Mew'},{name:'Mewtwo'},{name:'Oddish'},{name:'Mr. Mime'},{name:"Farfetch'd"},{name:'Nidoran♀'}]},
-  dexMap:{mew:151,mewtwo:150,oddish:43,'mr. mime':122,"farfetch'd":83,'nidoran♀':29}
+  data:{pokemon:[{name:'Mew',nickname:'Tiny'},{name:'Mewtwo'},{name:'Oddish'},{name:'Mr. Mime'},{name:"Farfetch'd"},{name:'Nidoran♀'},{name:'Flabébé'}]},
+  baseStatsDB:{records:[{name:'Mew'},{name:'Mewtwo'},{name:'Oddish'},{name:'Mr. Mime'},{name:"Farfetch'd"},{name:'Nidoran♀'},{name:'Flabébé'}]},
+  dexMap:{mew:151,mewtwo:150,oddish:43,'mr. mime':122,"farfetch'd":83,'nidoran♀':29,'flabébé':669}
  });
  vm.runInContext(source,fixture);
  const cases=[
@@ -1740,7 +1740,11 @@ console.log('Strict bulk import numeric regression passed');
   ["Your Farfetchd is strong","Farfetch'd"],
   ["Farfetch'd","Farfetch'd"],
   ['This Mr Mime was caught','Mr. Mime'],
-  ['Your Nidoran♀ is strong','Nidoran♀']
+  ['Your Nidoran♀ is strong','Nidoran♀'],
+  ['Flabebe','Flabébé'],
+  ['This Flabe\u0301be\u0301 was caught','Flabébé'],
+  ['Your Flabebes is strong',''],
+  ['Your Flabebe is strong\nYour Mew is strong','']
  ];
  for(const [raw,expected] of cases)assert.equal(fixture.bulkKnownSpecies(raw),expected,'Species recognition: '+raw);
  assert.equal(fixture.bulkKnownSpecies('Your Mewtwoish is strong'),'','Partial names must never match');
@@ -1827,4 +1831,16 @@ console.log('Strict bulk import numeric regression passed');
  assert.ok(alerts.length>=3);
  assert.match(source,/function persistHuntRaidChange/);
  console.log('Hunt raid tap and undo atomic persistence, rollback and legacy history regression passed');
+}
+
+{
+ const html=fs.readFileSync(__dirname+'/index.html','utf8');
+ const build=html.match(/<meta name="pokecommand-build" content="([^"]+)"/)[1];
+ const meta={content:build};
+ const fixture=vm.createContext({document:{querySelector:selector=>selector==='meta[name="pokecommand-build"]'?meta:null}});
+ vm.runInContext(s.slice(s.indexOf('function bulkDiagnosticsVersion('),s.indexOf('function bulkDownloadLogs(')),fixture);
+ assert.equal(fixture.bulkDiagnosticsVersion(),build);
+ meta.content='';assert.equal(fixture.bulkDiagnosticsVersion(),'unknown');
+ assert.equal((s.match(/version:bulkDiagnosticsVersion\(\)/g)||[]).length,2,'Both exported and uploaded diagnostics must identify the beta that produced them');
+ console.log('Diagnostic version tracks the current beta in exports and uploads');
 }
