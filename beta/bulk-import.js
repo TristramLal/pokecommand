@@ -579,7 +579,7 @@ function bulkFavourite(canvas){
  for(let i=0;i<p.length;i+=4){const [r,g,b]=[p[i],p[i+1],p[i+2]];if(r>130&&g>95&&r-g>15&&g-b>75)gold++}
  return gold/(p.length/4)>.85;
 }
-async function bulkResolveFields(canvas,raw,bars){
+async function bulkResolveFields(canvas,raw,bars,{video=false}={}){
  const parsed=bulkParseText(raw);Object.assign(parsed,bulkParseHP(raw));parsed.flags=bulkAttributeSuggestions(raw);try{if(bulkFavourite(canvas))parsed.flags=[parsed.flags,'Favourite'].filter(Boolean).join(', ')}catch(e){bulkLog('attribute-visual-error',{error:e.message})}
  const general=parsed.cp;let targeted='';
  try{targeted=await bulkReadCPHeader(canvas)}catch(e){bulkLog('cp-ocr-error',{error:e.message})}
@@ -587,6 +587,10 @@ async function bulkResolveFields(canvas,raw,bars){
  let possible=null;try{possible=bulkPossibleCP(parsed,bars)}catch(e){bulkLog('validation-unavailable',{error:e.message})}
  const supported=possible?readings.filter(v=>possible.includes(v)):[];
  if(!supported.length&&possible?.length>1){try{const trace=[];const fallback=await bulkReadCPTight(canvas,possible,trace)||await bulkReadCPFallback(canvas,possible,trace);parsed.fallbackTrace=trace.join('|').slice(0,220);if(fallback){supported.push(fallback);readings.push(fallback)}}catch(e){bulkLog('cp-fallback-error',{error:e.message})}}
+ if(video&&!readings.length&&!supported.length&&possible?.length>1){
+  const cp=await bulkReadDimVideoCP(canvas,possible);
+  if(cp){supported.push(cp);readings.push(cp)}
+ }
  parsed.cp='';parsed.validation='CP unresolved';
  if(supported.length===1){parsed.cp=supported[0];parsed.validation='OCR supported by HP and IVs'}
  else if(!readings.length&&possible?.length===1){parsed.cp=possible[0];parsed.validation='CP inferred; verify screenshot'}
@@ -595,6 +599,43 @@ async function bulkResolveFields(canvas,raw,bars){
  if(parsed.formCandidates&&parsed.cp){const forms=parsed.formCandidates[parsed.cp]||[];parsed.validation+='; '+(forms.length===1?'Compatible form: '+forms[0]:'Form ambiguous: '+forms.join(' / '));}
  parsed.cpReadings=readings;parsed.possibleCP=possible;
  return parsed;
+}
+// Screen recordings can leave the white CP text dimmed under the appraisal overlay.
+async function bulkReadDimVideoCP(canvas,possible){
+ const {width:w,height:h}=canvas,samples=[],labelled=new Set();
+ // Use the wider crop to establish the complete label, and two digit-only
+ // crops to recognise the numbers without the small, dimmer “CP” glyphs.
+ const crops=[[.33,.055,.32,.034],[.42,.057,.19,.029],[.425,.056,.20,.032]];
+ for(const [crop,[x,y,width,height]] of crops.entries()){
+  try{
+   const c=document.createElement('canvas'),pad=12;
+   const cw=Math.round(w*width*4),ch=Math.round(h*height*4);
+   if(cw<1||ch<1)continue;
+   c.width=cw+2*pad;c.height=ch+2*pad;
+   const ctx=c.getContext('2d',{willReadFrequently:true});
+   ctx.fillStyle='#fff';ctx.fillRect(0,0,c.width,c.height);
+   ctx.drawImage(canvas,w*x,h*y,w*width,h*height,pad,pad,cw,ch);
+   const original=ctx.getImageData(pad,pad,cw,ch);
+   for(const threshold of crop===0?[150,161,171]:[161,181]){
+    const im=ctx.createImageData(cw,ch);
+    for(let i=0;i<im.data.length;i+=4){
+     const light=.299*original.data[i]+.587*original.data[i+1]+.114*original.data[i+2];
+     im.data[i]=im.data[i+1]=im.data[i+2]=light>=threshold?0:255;im.data[i+3]=255;
+    }
+    ctx.putImageData(im,pad,pad);
+    const {data}=await bulkRecognize(c,crop===0?'CP0123456789':'0123456789','7');
+    const line=String(data.text||'').trim();
+    if(crop===0){
+     const cp=bulkParseCPLine(line);
+     if(cp)labelled.add(cp);
+    }else if(/^\d{2,5}$/.test(line)&&data.confidence>=55){
+     samples.push({cp:line,confidence:data.confidence,crop});
+    }
+   }
+  }catch(e){bulkLog('cp-video-dim-crop-error',{crop,error:String(e?.message||e)})}
+ }
+ const cp=bulkChooseCP(samples);
+ return labelled.size===1&&labelled.has(cp)&&possible.includes(cp)?cp:'';
 }
 function bulkMergeFrame(previous,row,t){
  if(!previous||!row.name||previous.name!==row.name||t-previous.lastSeen>=4)return false;
@@ -775,7 +816,7 @@ async function bulkAnalyse(){
    let raw='',regions=[];
    try{regions=await bulkOCRRegions(canvas);raw=regions.map(x=>x.text||'').join('\n')}catch(e){bulkLog('ocr-error',{frame:i,seconds:t,error:e.message});continue}
    let parsed;
-   try{parsed=await bulkResolveFields(canvas,raw,bars)}
+   try{parsed=await bulkResolveFields(canvas,raw,bars,{video:true})}
    catch(e){bulkLog('frame-resolve-error',{frame:i,seconds:t,error:String(e?.message||e)});continue}
    let confident=!!parsed.name&&bulkValidAppraisalBars(bars);
    bulkLog('frame',{frame:i,seconds:t,stable:true,change:+change.toFixed(2),accepted:confident,barError,bars,parsed,regions:regions.map(x=>({region:x.region,confidence:x.confidence,error:x.error,text:(x.text||'').slice(0,1400)}))});

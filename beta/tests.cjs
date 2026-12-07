@@ -1882,3 +1882,48 @@ console.log('Strict bulk import numeric regression passed');
  assert.equal(logs.some(e=>e.stage==='scan-error'),false);
  console.log('Video loop retries a missed species on a new appraisal before the swipe');
 })().catch(e=>{console.error(e);process.exitCode=1});
+
+(async()=>{
+ const recognizer=s.slice(s.indexOf('function bulkParseCPLine('),s.indexOf('async function bulkReadCPHeader('));
+ const resolve=s.slice(s.indexOf('async function bulkResolveFields('),s.indexOf('function bulkMergeFrame('));
+ async function run({texts,video=true,primary='',possible=['320','325'],fallback=''}){
+  const queue=texts.slice();let calls=0;
+  const patches=[];
+  const canvas={width:100,height:100};
+  const ctx=vm.createContext({
+   document:{createElement:()=>({getContext:()=>({
+    fillRect(){},drawImage(){},
+    getImageData:()=>({data:new Uint8ClampedArray([192,192,192,255,144,144,144,255])}),
+    createImageData:()=>({data:new Uint8ClampedArray(8)}),
+    putImageData:im=>patches.push(Array.from(im.data))
+   })})},
+   bulkParseText:()=>({name:'Zigzagoon',cp:primary}),
+   bulkParseHP:()=>({maxHP:'89'}),bulkAttributeSuggestions:()=>'',bulkFavourite:()=>false,
+   bulkReadCPHeader:async()=>'',bulkPossibleCP:()=>possible,
+   bulkReadCPTight:async()=>'',bulkReadCPFallback:async()=>fallback,bulkLog(){},
+   bulkRecognize:async()=>{
+    calls++;
+    const text=queue.shift();
+    return {data:{text:text||'',confidence:calls<=3?0:70}};
+   }
+  });
+  vm.runInContext(recognizer+resolve,ctx);
+  const result=await ctx.bulkResolveFields(canvas,'',{}, {video});
+  return {result,calls,patches};
+ }
+ const observed=await run({texts:['CP325','','','325','','','325']});
+ assert.equal(observed.result.cp,'325','The complete CP label and two compatible digit crops recover the CP');
+ assert.deepEqual(observed.patches[0],[0,0,0,255,255,255,255,255],'Dim crop must separate light glyphs from backdrop');
+ assert.match(observed.result.validation,/OCR supported/);
+ const conflict=await run({texts:['CP325','','','325','325','320','325']});
+ assert.equal(conflict.result.cp,'','Conflicting crop readings cannot be resolved by vote count');
+ assert.equal((await run({texts:['CP325','','','325','325','','']})).result.cp,'','Two thresholds from one crop are not independent');
+ assert.equal((await run({texts:['325','','','325','','325','']})).result.cp,'','A number without the CP label cannot establish a dim video reading');
+ assert.equal((await run({texts:['CP320','CP325','','325','','325','']})).result.cp,'','Contradictory full labels are not confirmation');
+ assert.equal((await run({texts:['CP326','','','326','','326','']})).result.cp,'','Reading must match reference CP possibilities');
+ assert.equal((await run({texts:['CP325','CP325','CP325','CP325'],video:false})).calls,0,'Do not change screenshot scanning');
+ assert.equal((await run({texts:['CP325','CP325','CP325','CP325'],primary:'999'})).calls,0,'Do not override an existing conflicting OCR observation');
+ assert.equal((await run({texts:[],fallback:'320'})).calls,0,'Do not repeat OCR after existing methods resolve CP');
+ assert.equal((await run({texts:[],possible:['325']})).calls,0,'Do not run the additional fallback when the reference is unambiguous');
+ console.log('Dim video CP recovery and conflict safety regression passed');
+})().catch(e=>{console.error(e);process.exitCode=1});
