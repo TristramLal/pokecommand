@@ -60,7 +60,62 @@
   if(file.size>maxFile)throw Error('The backup exceeds the 36 MB limit. You can still export records only.');
   return {file,photoCount:photos.length};
  }
- const api={build,preview,validate};
+ // Compare parsed JSON without depending on object key order or JavaScript recursion depth.
+ function equalJson(a,b){
+  const pending=[[a,b]];
+  while(pending.length){
+   [a,b]=pending.pop();
+   if(a===b)continue;
+   if(!a||!b||typeof a!=='object'||typeof b!=='object'||Array.isArray(a)!==Array.isArray(b))return false;
+   const aa=Object.keys(a),bb=Object.keys(b);
+   if(aa.length!==bb.length)return false;
+   for(const k of aa){if(!Object.hasOwn(b,k))return false;pending.push([a[k],b[k]])}
+  }
+  return true;
+ }
+ function indexRecords(list,source,kind){
+  const result=new Map();
+  for(const entry of list){
+   if(!validId(entry.id)||!entry.id.trim())throw Error(source+' has a '+kind+' entry with no ID. It cannot be combined safely.');
+   if(result.has(entry.id))throw Error(source+' has repeated '+kind+' IDs. It cannot be combined safely.');
+   result.set(entry.id,entry);
+  }
+  return result;
+ }
+ async function combine(primaryFile,secondaryFile){
+  if(primaryFile.size+secondaryFile.size>48*1024*1024)throw Error('Choose two backups totaling 48 MB or less.');
+  const primary=await preview(primaryFile),secondary=await preview(secondaryFile);
+  const records={...primary.records},photos=new Map(primary.photos.map(p=>[p.id,p]));
+  const conflicts=[],conflictingPokemon=new Set();
+  const label=(record,id)=>typeof record.name==='string'&&record.name.trim()?record.name.trim().slice(0,120):id.slice(0,120);
+  for(const [key,kind] of [['pokemon','Pokémon'],['hunts','hunt'],['community','community']]){
+   const original=indexRecords(primary.records[key],'Primary backup',kind),incoming=indexRecords(secondary.records[key],'Second backup',kind);
+   records[key]=[...original.values()];
+   for(const [id,entry] of incoming){
+    if(!original.has(id)){records[key].push(entry);continue;}
+    const kept=original.get(id);
+    if(equalJson(kept,entry))continue;
+    conflicts.push({kind,primary:label(kept,id),secondary:label(entry,id)});
+    if(key==='pokemon')conflictingPokemon.add(id);
+   }
+  }
+  const winners=new Map(records.pokemon.map(r=>[r.id,r]));
+  for(const photo of secondary.photos){
+   if(conflictingPokemon.has(photo.id))continue;
+   const existing=photos.get(photo.id);
+   if(!existing)photos.set(photo.id,photo);
+   else if(existing.type!==photo.type||existing.data!==photo.data){
+    const name=label(winners.get(photo.id),photo.id);
+    conflicts.push({kind:'photo',primary:name,secondary:name});
+   }
+  }
+  const envelope={format,version:1,records,photos:[...photos.values()]};
+  const {counts}=validate(envelope);
+  const file=new Blob([JSON.stringify(envelope)],{type:'application/json'});
+  if(file.size>maxFile)throw Error('The combined backup exceeds the 36 MB download limit.');
+  return {file,counts,conflicts};
+ }
+ const api={build,preview,validate,combine};
  if(typeof module==='object'&&module.exports)module.exports=api;
  else root.CollectionBackup=api;
 })(globalThis);
