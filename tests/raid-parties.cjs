@@ -42,10 +42,10 @@ test('reports invalid saves without erasing a prior lineup and tolerates corrupt
 test('stable and beta keep separate keys and cache the shared party module',()=>{
  for(const file of ['index.html','beta/index.html']){
   const source=fs.readFileSync(path.join(__dirname,'..',file),'utf8');
-  assert.match(source,/raid-parties\.js\?v=4/);
+  assert.match(source,/raid-parties\.js\?v=5/);
   assert.ok(source.includes(file.startsWith('beta')?beta:prefix));
  }
- assert.match(fs.readFileSync(path.join(__dirname,'../sw.js'),'utf8'),/raid-parties\.js\?v=4/);
+ assert.match(fs.readFileSync(path.join(__dirname,'../sw.js'),'utf8'),/raid-parties\.js\?v=5/);
 });
 
 test('formats the exact boss and raid type, order, forms and missing members without private record fields',()=>{
@@ -98,4 +98,16 @@ test('reorders adjacent members without mutating the saved order or changing mem
  for(const [index,direction] of [[0,-1],[2,1],[1,50],[1,0],[-1,1],[0.5,1]]){
   assert.equal(parties.moveMember(original,index,direction),original);
  }
+});
+
+test('searches lineups by exact display labels and member information, not private IDs',()=>{
+ const boss=parties.target('Tornadus (Therian)','Shadow');
+ const legacy={boss,members:[{id:'a',name:'Stale display'}]};
+ const group={boss,lineupName:'Group',members:[{id:'private-record-id',name:'Missing Zekrom'}]};
+ const list=[legacy,group],live=parties.ownedById([{id:'a',name:'Necrozma',nickname:'Moon',form:'Dusk Mane'}]);
+ assert.deepEqual(parties.searchLineups(list,live,'therian DEFAULT moon dusk'),[legacy]);
+ assert.deepEqual(parties.searchLineups(list,live,'group zekrom shadow'),[group]);
+ assert.deepEqual(parties.searchLineups(list,live,'private-record-id'),[]);
+ assert.deepEqual(parties.searchLineups(list,live,'mega'),[]);
+ assert.deepEqual(parties.searchLineups(list,live,'   '),list);
 });

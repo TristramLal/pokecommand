@@ -60,6 +60,21 @@
    (a.lineupName||'').localeCompare(b.lineupName||''));
  }
  function remove(storage,prefix,boss,lineupName){storage.removeItem(keyFor(prefix,target(boss.name,boss.kind),lineupName))}
+ function searchLineups(parties,owned,query){
+  const searchable=value=>clean(value).normalize('NFC').toLowerCase();
+  const terms=searchable(query).split(/\s+/u).filter(Boolean);
+  if(!terms.length)return parties;
+  return parties.filter(party=>{
+   const fields=[party.boss.name,party.boss.kind,party.lineupName||'Default'];
+   for(const member of party.members){
+    const pokemon=owned.get(member.id);
+    if(pokemon)fields.push(pokemon.name,pokemon.nickname,pokemon.form);
+    else fields.push(member.name);
+   }
+   const haystack=fields.map(searchable).join(' ');
+   return terms.every(term=>haystack.includes(term));
+  });
+ }
  // Reorder a draft without mutating the existing lineup or changing its membership.
  function moveMember(ids,index,direction){
   const next=index+direction;
@@ -83,7 +98,7 @@
   });
   return [line(party.boss.name)+' · '+party.boss.kind+' raid lineup'+(party.lineupName?' ('+line(party.lineupName)+')':''),...members].join('\n');
  }
- const api={partySize,maxLineupName,normalizeLineupName,target,keyFor,ownedById,save,list,remove,moveMember,lineupText};
+ const api={partySize,maxLineupName,normalizeLineupName,target,keyFor,ownedById,save,list,remove,searchLineups,moveMember,lineupText};
  if(typeof module==='object'&&module.exports)module.exports=api;
  else root.RaidParties=api;
 })(globalThis);
