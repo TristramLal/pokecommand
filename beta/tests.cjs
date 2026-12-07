@@ -1844,3 +1844,41 @@ console.log('Strict bulk import numeric regression passed');
  assert.equal((s.match(/version:bulkDiagnosticsVersion\(\)/g)||[]).length,2,'Both exported and uploaded diagnostics must identify the beta that produced them');
  console.log('Diagnostic version tracks the current beta in exports and uploads');
 }
+
+(async()=>{
+ // Two short appraisal holds, with a clear swipe between them. The second
+ // hold's first OCR attempt is unreadable; there is time for a quick retry.
+ const from=s.indexOf('function bulkBarStability('), to=s.indexOf('function bulkReview(){',from);
+ const video={duration:3.8,videoWidth:600,videoHeight:1300,load(){}};
+ const state={file:{name:'two-appraisals.mov'},rows:[],busy:false};
+ const checked=[],reviewed=[],logs=[];let sample=0,secondAttempts=0;
+ const canvas={getContext:()=>({})};
+ const ctx=vm.createContext({
+  bulkState:state,document:{getElementById:()=>null,createElement:tag=>tag==='video'?video:canvas},
+  URL:{createObjectURL:()=> 'blob:video'},
+  bulkLog:(stage,details)=>logs.push({stage,details}),bulkStatus:()=>{},
+  bulkLoadOCR:async()=>{},bulkEnsureReferences:async()=>{},bulkVideoReady:async()=>{},
+  bulkScanCanvasSize:()=>({width:600,height:1300}),
+  bulkSampleVideoFrame:async(_v,_c,_ctx,_p,_pctx,t)=>{
+   sample=t;return new Uint8ClampedArray(16).fill(t<1.8?20:120);
+  },
+  AppraisalScanner:{scan:()=>sample<1.8?{atk:1,def:2,hp:3}:{atk:4,def:5,hp:6}},
+  bulkOCRRegions:async()=>{checked.push(sample);return [{text:'frame'}]},
+  bulkResolveFields:async()=>{
+   if(sample>=1.8 && ++secondAttempts===1)return {name:'',cp:'',maxHP:''};
+   return {name:sample<1.8?'pikachu':'eevee',cp:'500',currentHP:'60',maxHP:'60',validation:'OCR supported by HP and IVs'};
+  },
+  bulkValidAppraisalBars:()=>true,bulkTryCaptureFrame:async()=>({size:32}),
+  bulkMergeFrame:()=>false,bulkReview:()=>reviewed.push(...state.rows),
+  bulkAutoReport:async()=>{}
+ });
+ vm.runInContext(s.slice(from,to),ctx);
+ ctx.bulkCleanupVideo=()=>{state.busy=false};
+ await ctx.bulkAnalyse();
+ assert.deepEqual(reviewed.map(r=>r.name),['pikachu','eevee'],'Unreadable OCR on a new appraisal must retry before a short hold ends');
+ assert.equal(checked.filter(t=>t<1.8).length,1,'A verified stable appraisal should avoid redundant OCR');
+ assert.equal(checked.filter(t=>t>=1.8).length,2);
+ assert.ok(reviewed.every(row=>row.include===false),'Retried candidates must still require review');
+ assert.equal(logs.some(e=>e.stage==='scan-error'),false);
+ console.log('Video loop retries a missed species on a new appraisal before the swipe');
+})().catch(e=>{console.error(e);process.exitCode=1});

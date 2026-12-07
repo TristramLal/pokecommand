@@ -669,10 +669,11 @@ function bulkBarStability(previous,count,current){return current&&current===prev
 function bulkMatchDetail(detail,row,t){
  return !!(detail&&row&&t>=detail.time&&t-detail.time<=8&&detail.name&&detail.name===row.name&&detail.cp&&row.cp&&String(detail.cp)===String(row.cp)&&detail.maxHP&&row.maxHP&&String(detail.maxHP)===String(row.maxHP));
 }
-function bulkShouldReadFrame(t,lastOCR,barStable,previous){
+function bulkShouldReadFrame(t,lastOCR,barStable,segmentRow){
  if(barStable<6)return false;
  if(barStable===6)return true;
- const unresolved=previous&&(!previous.cp||!previous.maxHP||!String(previous.validation||'').startsWith('OCR supported'));
+ // A missing result is unresolved, even if the previous Pokémon was verified.
+ const unresolved=!segmentRow?.cp||!segmentRow.maxHP||!String(segmentRow.validation||'').startsWith('OCR supported');
  return t-lastOCR>=(unresolved?.7:2.2);
 }
 function bulkCleanupVideo(video,url,state){
@@ -715,7 +716,7 @@ async function bulkAnalyse(){
   let probe=document.createElement('canvas');probe.width=32;probe.height=56;
   let probeCtx=probe.getContext('2d',{willReadFrequently:true});
   if(!probeCtx)throw Error('Video motion canvas unavailable');
-  let failedFrames=0,previousPixels=null,stableFrames=0,previousBars='',barStable=0,lastOCR=-10,lastKey='',lastAt=-10,ocrAttempts=0,skippedMotion=0,lastDetailOCR=-10,detail=null,detailAttempts=0;
+  let failedFrames=0,previousPixels=null,stableFrames=0,previousBars='',barStable=0,lastOCR=-10,lastKey='',lastAt=-10,ocrAttempts=0,skippedMotion=0,lastDetailOCR=-10,detail=null,detailAttempts=0,segmentRow=null;
   for(let i=0;i<count;i++){
    if(state.cancel)throw Error('Analysis cancelled');
    let t=Math.min(video.duration-.05,i*interval+.1);
@@ -724,7 +725,7 @@ async function bulkAnalyse(){
    try{pixels=await bulkSampleVideoFrame(video,canvas,ctx,probe,probeCtx,t)}
    catch(e){
     bulkLog('video-frame-error',{frame:i,seconds:t,error:String(e?.message||e)});
-    previousPixels=null;stableFrames=0;previousBars='';barStable=0;
+    previousPixels=null;stableFrames=0;previousBars='';barStable=0;segmentRow=null;
     failedFrames=bulkVideoFrameFailureStreak(failedFrames,true);
     if(failedFrames>=8)throw Error('Video decoding failed on eight consecutive frames. Try another MP4/MOV export or a shorter recording.');
     continue;
@@ -736,11 +737,12 @@ async function bulkAnalyse(){
    stableFrames=still?stableFrames+1:0;
    previousPixels=new Uint8ClampedArray(pixels);
    bulkStatus('Checking video '+Math.round(t)+'s / '+Math.round(Math.min(video.duration,360))+'s · '+state.rows.length+' recognised · '+ocrAttempts+' OCR checks');
-   if(stableFrames<1){previousBars='';barStable=0;skippedMotion++;continue}
+   if(stableFrames<1){previousBars='';barStable=0;segmentRow=null;skippedMotion++;continue}
    // Check the appraisal rails on every sampled frame, not just OCR frames.
    let bars={atk:'',def:'',hp:''},barError='';
    try{const result=AppraisalScanner.scan(canvas);if(result.reason)barError=result.reason+' '+JSON.stringify(result.diagnostic);else bars={atk:result.atk,def:result.def,hp:result.hp}}catch(e){barError=e.message}
    const signature=barError?'':[bars.atk,bars.def,bars.hp].join('/');
+   if(signature!==previousBars)segmentRow=null;
    barStable=bulkBarStability(previousBars,barStable,signature);
    previousBars=signature;
    if(!signature){
@@ -768,7 +770,7 @@ async function bulkAnalyse(){
     skippedMotion++;continue;
    }
    if(barStable<6){skippedMotion++;continue}
-   if(!bulkShouldReadFrame(t,lastOCR,barStable,state.rows.at(-1)))continue;
+   if(!bulkShouldReadFrame(t,lastOCR,barStable,segmentRow))continue;
    lastOCR=t;ocrAttempts++;
    let raw='',regions=[];
    try{regions=await bulkOCRRegions(canvas);raw=regions.map(x=>x.text||'').join('\n')}catch(e){bulkLog('ocr-error',{frame:i,seconds:t,error:e.message});continue}
@@ -791,6 +793,8 @@ async function bulkAnalyse(){
     bulkLog('detail-provisional',{seconds:t,error:'Unconfirmed attribute suggestion: '+detail.flags});
     detail=null;
    }
+   // Only a retained row can make this appraisal's OCR less frequent.
+   if(!segmentRow||String(row.validation||'').startsWith('OCR supported'))segmentRow=row;
    let previous=state.rows[state.rows.length-1];
    if(bulkMergeFrame(previous,row,t)){
     bulkLog('frame-merged',{seconds:t,observations:previous.observations,cpRecovered:!!row.cp});
