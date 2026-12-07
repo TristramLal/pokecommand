@@ -46,3 +46,27 @@ for(const file of ['index.html','beta/index.html']){
  if(file==='index.html')assert.ok(fs.readFileSync(path.join(root,'sw.js'),'utf8').includes("'"+src+"'"));
 }
 console.log('Raid schedule filtering, timezone, source validation, freshness, fallback and cache integration passed');
+
+const weak=schedule.weak('Ho-Oh'),doubleWeak=schedule.doubleWeak('Ho-Oh');
+assert.deepEqual(doubleWeak,['Rock']);
+assert.deepEqual(schedule.doubleWeak('Ho-Oh (other form)'),[]);
+const rank=(fast,charged,ownTypes=[],cp=0,doubleWeaknesses=doubleWeak)=>schedule.counterProfile({fast,charged,ownTypes,weaknesses:weak,doubleWeaknesses,cp});
+const rock=rank('Fighting','Rock',[' rock '],1800);
+const water=rank('Water','Water',['Water'],4000);
+const withoutStab=rank('Fighting','Rock',['Fighting'],5000);
+const unknown=rank(null,'???',[],9999);
+const noMatch=rank('Fighting','Grass',['Grass'],6000);
+const partial=rank(null,'Water',['Water'],3000);
+assert.equal(rock.strongest,2);
+assert.equal(rock.stab,1);
+assert.equal(rock.moves[0].stab,false);
+assert.equal(rock.group,'Counters');
+assert.equal(unknown.group,'Needs move info');
+assert.equal(noMatch.group,'No type match');
+assert.equal(partial.group,'Counters');
+assert.equal(partial.known,1);
+assert.equal(rank('Fighting','Rock',[],1800,[]).strongest,1,'Manual plan never infers a double weakness');
+assert.equal(rank('Fighting','Rock',[],Infinity).cp,0);
+assert.deepEqual([water,withoutStab,rock].sort(schedule.compareCounters),[rock,withoutStab,water]);
+assert.ok(schedule.compareCounters(rank('Fighting','Rock',['Rock'],2100),rock)<0,'CP resolves otherwise equal candidates');
+console.log('Counter order distinguishes double weaknesses, matching same-type bonuses and unknown moves');

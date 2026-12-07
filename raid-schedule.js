@@ -66,6 +66,32 @@ const RaidSchedule=(()=>{
    .sort((a,b)=>Number(b.start<=now)-Number(a.start<=now)||a.start-b.start||a.name.localeCompare(b.name));
  }
  function weak(boss){return Object.hasOwn(weaknesses,boss)?[...weaknesses[boss]]:[]}
- return {kinds,normalize,visible,weak,time};
+ // Ho-Oh is Fire/Flying, both weak to Rock; do not infer double
+ // weaknesses for unknown boss forms or from a user's manual type list.
+ function doubleWeak(boss){return boss==='Ho-Oh'?['Rock']:[]}
+ const types=new Set('Normal Fire Water Electric Grass Ice Fighting Poison Ground Flying Psychic Bug Rock Ghost Dragon Dark Steel Fairy'.split(' '));
+ function normalizeType(value){
+  const str=typeof value==='string'?value.trim().toLowerCase():'';
+  const type=str.charAt(0).toUpperCase()+str.slice(1);
+  return types.has(type)?type:null;
+ }
+ function counterProfile({fast,charged,ownTypes,weaknesses,doubleWeaknesses,cp}){
+  const weakTypes=new Set(weaknesses.map(normalizeType).filter(Boolean));
+  const strongTypes=new Set(doubleWeaknesses.map(normalizeType).filter(Boolean));
+  const own=new Set(ownTypes.map(normalizeType).filter(Boolean));
+  const moves=[fast,charged].map(normalizeType).map(type=>{
+   const edge=weakTypes.has(type)?(strongTypes.has(type)?2:1):0;
+   return {type,edge,stab:edge>0&&own.has(type)};
+  });
+  const strongest=Math.max(...moves.map(m=>m.edge)), matches=moves.filter(m=>m.edge>0).length;
+  const stab=moves.filter(m=>m.stab&&m.edge===strongest).length, known=moves.filter(m=>m.type!==null).length;
+  const cpValue=Number(cp);
+  return {moves,strongest,matches,stab,known,group:matches?'Counters':known<2?'Needs move info':'No type match',
+   cp:Number.isFinite(cpValue)&&cpValue>0?cpValue:0};
+ }
+ function compareCounters(a,b){
+  return b.strongest-a.strongest||b.matches-a.matches||b.known-a.known||b.stab-a.stab||b.cp-a.cp;
+ }
+ return {kinds,normalize,visible,weak,time,doubleWeak,counterProfile,compareCounters};
 })();
 if(typeof module!=='undefined')module.exports=RaidSchedule;
