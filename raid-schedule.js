@@ -14,7 +14,8 @@ const RaidSchedule=(()=>{
   'Heatran':['Ground','Fighting','Water'],'Cobalion':['Fire','Fighting','Ground'],
   'Terrakion':['Fighting','Ground','Steel','Water','Grass','Psychic','Fairy'],
   'Virizion':['Flying','Fire','Ice','Poison','Psychic','Fairy'],'Regieleki':['Ground'],
-  'Raichu':['Ground'],'Garchomp':['Ice','Dragon','Fairy'],'Rillaboom':['Fire','Ice','Poison','Flying','Bug']
+  'Raichu':['Ground'],'Garchomp':['Ice','Dragon','Fairy'],'Rillaboom':['Fire','Ice','Poison','Flying','Bug'],
+  'Armored Mewtwo':['Bug','Ghost','Dark']
  };
  function time(value,local){
   if(typeof value!=='string')return NaN;
@@ -105,6 +106,11 @@ const RaidSchedule=(()=>{
   start:time('2026-12-08T10:00',true),end:time('2026-12-14T20:00',true),
   url:'https://pokemongo.com/news/pokemon-champions-celebration-event-2026',
   names:['Raichu','Garchomp','Rillaboom']
+ },{
+  id:'clone-raid-day-armored-mewtwo-2026',title:'Clone Special Raid Day',kind:'Standard',tier:'5',
+  start:time('2026-12-19T14:00',true),end:time('2026-12-19T17:00',true),
+  url:'https://pokemongo.com/news/clone-special-raid-day-2026',
+  names:['Armored Mewtwo'],shinyUnavailable:true,featuredAttack:'Psystrike'
  }];
  function eventLineups(now,filter){
   return officialTimedLineups.filter(r=>r.end>now&&r.start<now+14*day&&(!filter||r.kind===filter))
@@ -125,7 +131,8 @@ const RaidSchedule=(()=>{
   Virizion:{stats:[192,229,209],weather:['Sunny/Clear','Cloudy']},
   Regieleki:{stats:[250,125,190],weather:['Rainy']},
   Slowbro:{stats:[177,180,216],weather:['Rainy','Windy']},
-  Gengar:{stats:[261,149,155],weather:['Fog','Cloudy']}
+  Gengar:{stats:[261,149,155],weather:['Fog','Cloudy']},
+  'Armored Mewtwo':{stats:[182,278,214],weather:['Windy']} // MEWTWO_A, not regular Mewtwo
  };
  // Mega Raid bosses revert to their regular form before the catch. Only
  // verified boss-to-encounter mappings are used; never strip Mega generically.
