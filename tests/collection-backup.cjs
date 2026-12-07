@@ -31,7 +31,7 @@ test('rejects missing, duplicate, invalid and unassociated photo entries',()=>{
  for(const photos of [undefined,[entry,entry],[{...entry,id:'unknown'}],[{...entry,data:'A===AAAA'}],[{...entry,data:'AS?='}]]){
   assert.throws(()=>validate(backup(photos)),/photo/i);
  }
- assert.throws(()=>validate({...backup([]),version:3}),/not supported/);
+ assert.throws(()=>validate({...backup([]),version:4}),/not supported/);
 });
 
 test('handles corrupt files or blocked photo access without claiming success',async()=>{
@@ -44,11 +44,11 @@ test('handles corrupt files or blocked photo access without claiming success',as
 test('stable and beta load the backup API and stable precaches it',()=>{
  for(const file of ['index.html','beta/index.html']){
   const source=fs.readFileSync(path.join(__dirname,'..',file),'utf8');
-  assert.match(source,/src="\.\.??\/collection-backup\.js\?v=4"/);
+  assert.match(source,/src="\.\.??\/collection-backup\.js\?v=5"/);
   assert.match(source,/previewBackupFile\(this\)/);
   assert.match(source,/replace|replaces/i);
  }
- assert.match(fs.readFileSync(path.join(__dirname,'../sw.js'),'utf8'),/collection-backup\.js\?v=4/);
+ assert.match(fs.readFileSync(path.join(__dirname,'../sw.js'),'utf8'),/collection-backup\.js\?v=5/);
 });
 
 test('combines legacy and photo backups without changing them',async()=>{
@@ -142,4 +142,34 @@ test('projects searchable backup names, photo coverage and unresolved team IDs w
  assert.equal(searchPreview(index,'Heatran shadow').teams.length,1);
  assert.deepEqual(searchPreview(index,'not-a-match'),{pokemon:[],teams:[]});
  assert.equal(previewIndex(await preview(json(records))).pokemon[0].photo,'Photos not supported by this file');
+});
+
+test('version 3 exports and searches named lineups while retaining legacy and default teams',async()=>{
+ const teams=[team('Standard'),{...team('Standard',['b']),lineupName:'Solo'},{...team('Standard',['b','a']),lineupName:'Group'}];
+ const result=await preview((await build(records,async()=>[photo,undefined],encode,teams)).file);
+ assert.equal(result.version,3);
+ assert.deepEqual(result.teams,teams);
+ assert.equal(result.counts.photos,1);
+ assert.equal(result.unresolvedTeams,0);
+ assert.deepEqual(searchPreview(previewIndex(result),'heatran solo').teams.map(t=>t.lineupName),['Solo']);
+ assert.deepEqual(searchPreview(previewIndex(result),'heatran default').teams.map(t=>t.lineupName),['Default']);
+ await assert.rejects(preview(v2(records,[teams[1]])),/lineup name/);
+ assert.throws(()=>validate({...result,format:'pokecommand-backup',teams:[teams[1],{...teams[2],lineupName:'sOlO'}]}),/duplicate saved raid teams/);
+});
+
+test('combines named variants independently without rebinding a conflicting member ID',async()=>{
+ const primary=await build(records,async()=>[undefined,undefined],encode,[team('Standard'),{...team('Standard',['a']),lineupName:'Solo'}]);
+ const otherRecords={...records,pokemon:[records.pokemon[0],records.pokemon[1]]};
+ const secondary=await build(otherRecords,async()=>[undefined,undefined],encode,[
+  {...team('Standard',['b']),lineupName:'sOLO'},{...team('Standard',['b']),lineupName:'Group'}
+ ]);
+ const combined=await combine(primary.file,secondary.file);
+ assert.deepEqual((await preview(combined.file)).teams.map(t=>[t.lineupName,t.members[0].id]),[[undefined,'a'],['Solo','a'],['Group','b']]);
+ assert.deepEqual(combined.conflicts,[{kind:'raid team',primary:'Heatran · Standard · Solo',secondary:'Heatran · Standard · sOLO'}]);
+ const conflicting={...otherRecords,pokemon:[{...records.pokemon[0],name:'Wrong ID'},records.pokemon[1]]};
+ const conflict=await build(conflicting,async()=>[undefined,undefined],encode,[{...team('Standard',['a']),lineupName:'Carry'}]);
+ const dropped=await combine(primary.file,conflict.file);
+ assert.deepEqual(dropped.omittedTeams.map(t=>t.name),['Heatran · Standard · Carry']);
+ assert.deepEqual((await preview(dropped.file)).teams,(await preview(primary.file)).teams);
+ assert.equal((await preview((await combine(v2(records,[team('Standard')]),secondary.file)).file)).version,3);
 });

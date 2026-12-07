@@ -7,7 +7,17 @@
   if(!name||name.length>180||!kinds.includes(kind))throw Error('Choose a Standard, Shadow or Mega raid boss.');
   return {name,kind};
  };
- const keyFor=(prefix,boss)=>prefix+JSON.stringify([boss.kind,boss.name.toLowerCase()]);
+ const maxLineupName=48;
+ function normalizeLineupName(value){
+  const name=clean(value).normalize('NFC').replace(/\s+/gu,' ');
+  if(!name||name.length>maxLineupName||name.toLowerCase()==='default'||/[\u0000-\u001f\u007f-\u009f]/u.test(name)){
+   throw Error('Enter a lineup name up to '+maxLineupName+' characters. Default is reserved.');
+  }
+  return name;
+ }
+ const keyFor=(prefix,boss,lineupName)=>prefix+JSON.stringify([
+  boss.kind,boss.name.toLowerCase(),...(lineupName===undefined?[]:[normalizeLineupName(lineupName).toLowerCase()])
+ ]);
  function ownedById(collection){
   const map=new Map(),ambiguous=new Set();
   for(const pokemon of collection){
@@ -18,7 +28,7 @@
   for(const id of ambiguous)map.delete(id);
   return map;
  }
- function save(storage,prefix,boss,ids,collection){
+ function save(storage,prefix,boss,ids,collection,lineupName,createOnly=false){
   boss=target(boss.name,boss.kind);
   if(!Array.isArray(ids)||ids.length<1||ids.length>partySize||new Set(ids).size!==ids.length)throw Error('Choose between 1 and 6 different Pokémon.');
   const owned=ownedById(collection);
@@ -27,8 +37,11 @@
    if(!p)throw Error('A selected Pokémon is missing or ambiguous. Reopen the editor and check your team.');
    return {id,name:(clean(p.nickname)||clean(p.name)||'Pokémon').slice(0,120)};
   });
-  const party={boss,members};
-  storage.setItem(keyFor(prefix,boss),JSON.stringify(party));
+  if(lineupName!==undefined)lineupName=normalizeLineupName(lineupName);
+  const party=lineupName===undefined?{boss,members}:{boss,members,lineupName};
+  const key=keyFor(prefix,boss,lineupName);
+  if(createOnly&&storage.getItem(key)!=null)throw Object.assign(Error('A lineup with that name already exists for this boss and raid type.'),{code:'LINEUP_EXISTS'});
+  storage.setItem(key,JSON.stringify(party));
   return party;
  }
  function list(storage,prefix){
@@ -38,13 +51,15 @@
    if(!key?.startsWith(prefix))continue;
    try{
     const party=JSON.parse(storage.getItem(key)),boss=target(party.boss.name,party.boss.kind),members=party.members;
-    if(key!==keyFor(prefix,boss)||!Array.isArray(members)||!members.length||members.length>partySize||!members.every(m=>clean(m?.id)&&clean(m?.name))||new Set(members.map(m=>m.id)).size!==members.length)continue;
-    parties.push({boss,members});
+    const lineupName=Object.hasOwn(party,'lineupName')?normalizeLineupName(party.lineupName):undefined;
+    if(key!==keyFor(prefix,boss,lineupName)||!Array.isArray(members)||!members.length||members.length>partySize||!members.every(m=>clean(m?.id)&&clean(m?.name))||new Set(members.map(m=>m.id)).size!==members.length)continue;
+    parties.push(lineupName===undefined?{boss,members}:{boss,members,lineupName});
    }catch{}
   }
-  return parties.sort((a,b)=>a.boss.name.localeCompare(b.boss.name)||a.boss.kind.localeCompare(b.boss.kind));
+  return parties.sort((a,b)=>a.boss.name.localeCompare(b.boss.name)||a.boss.kind.localeCompare(b.boss.kind)||
+   (a.lineupName||'').localeCompare(b.lineupName||''));
  }
- function remove(storage,prefix,boss){storage.removeItem(keyFor(prefix,target(boss.name,boss.kind)))}
+ function remove(storage,prefix,boss,lineupName){storage.removeItem(keyFor(prefix,target(boss.name,boss.kind),lineupName))}
  // Only display text leaves the app; keep free-form names on a single line.
  function lineupText(party,owned,formLabel=()=> ''){
   const line=value=>clean(value).replace(/[\s\u0085]+/gu,' ').slice(0,180);
@@ -57,9 +72,9 @@
     (formName&&!name.toLowerCase().includes(formName.toLowerCase())?' ('+formName+')':'')+
     (nickname&&nickname.toLowerCase()!==name.toLowerCase()?' · '+nickname:'');
   });
-  return [line(party.boss.name)+' · '+party.boss.kind+' raid lineup',...members].join('\n');
+  return [line(party.boss.name)+' · '+party.boss.kind+' raid lineup'+(party.lineupName?' ('+line(party.lineupName)+')':''),...members].join('\n');
  }
- const api={partySize,target,keyFor,ownedById,save,list,remove,lineupText};
+ const api={partySize,maxLineupName,normalizeLineupName,target,keyFor,ownedById,save,list,remove,lineupText};
  if(typeof module==='object'&&module.exports)module.exports=api;
  else root.RaidParties=api;
 })(globalThis);

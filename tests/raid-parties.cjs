@@ -42,10 +42,10 @@ test('reports invalid saves without erasing a prior lineup and tolerates corrupt
 test('stable and beta keep separate keys and cache the shared party module',()=>{
  for(const file of ['index.html','beta/index.html']){
   const source=fs.readFileSync(path.join(__dirname,'..',file),'utf8');
-  assert.match(source,/raid-parties\.js\?v=2/);
+  assert.match(source,/raid-parties\.js\?v=3/);
   assert.ok(source.includes(file.startsWith('beta')?beta:prefix));
  }
- assert.match(fs.readFileSync(path.join(__dirname,'../sw.js'),'utf8'),/raid-parties\.js\?v=2/);
+ assert.match(fs.readFileSync(path.join(__dirname,'../sw.js'),'utf8'),/raid-parties\.js\?v=3/);
 });
 
 test('formats the exact boss and raid type, order, forms and missing members without private record fields',()=>{
@@ -65,4 +65,26 @@ test('formats the exact boss and raid type, order, forms and missing members wit
   '3. Glaceon (missing from collection)','4. Zekrom (missing from collection)'
  ].join('\n'));
  assert.deepEqual({party,collection},before);
+});
+
+test('saves named variants without moving the default key or overwriting a duplicate',()=>{
+ const s=storage(),boss=parties.target('Landorus (Therian)','Standard');
+ const shadow=parties.target('Landorus (Therian)','Shadow');
+ const originalKey=prefix+'["Standard","landorus (therian)"]';
+ parties.save(s,prefix,boss,['a'],owned);
+ const defaultBytes=s.getItem(originalKey);
+ parties.save(s,prefix,boss,['b'],owned,' Solo  team ',true);
+ parties.save(s,prefix,boss,['0','a'],owned,'Group',true);
+ parties.save(s,prefix,shadow,['b'],owned,'Group',true);
+ assert.throws(()=>parties.save(s,prefix,boss,['a'],owned,'soLO TEAM',true),/already exists/);
+ for(const invalid of ['', 'Default', 'X'.repeat(49)])assert.throws(()=>parties.save(s,prefix,boss,['a'],owned,invalid,true),/lineup name/);
+ const named=parties.list(s,prefix).find(p=>p.lineupName==='Solo team');
+ assert.equal(parties.lineupText(named,parties.ownedById(owned)),'Landorus (Therian) · Standard raid lineup (Solo team)\n1. Eevee');
+ parties.save(s,prefix,boss,['a','b'],owned,'Group');
+ parties.remove(s,prefix,boss,'solo team');
+ assert.deepEqual(parties.list(s,prefix).map(p=>[p.boss.kind,p.lineupName,p.members.map(m=>m.id)]),[
+  ['Shadow','Group',['b']],['Standard',undefined,['a']],['Standard','Group',['a','b']]
+ ]);
+ assert.equal(s.getItem(originalKey),defaultBytes);
+ assert.deepEqual(parties.list(s,beta),[]);
 });

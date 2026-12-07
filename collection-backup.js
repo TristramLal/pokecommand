@@ -12,8 +12,11 @@
  function recordIds(records){
   return [...new Set(records.pokemon.map(p=>p.id).filter(validId))];
  }
- function teamKey(team){return JSON.stringify([team.boss.kind,team.boss.name.trim().toLowerCase()]);}
- function checkTeams(teams){
+ // Match the raid lineup storage identity, including its unchanged key for default teams.
+ function teamKey(team){
+  return JSON.stringify([team.boss.kind,team.boss.name.trim().toLowerCase(),...(team.lineupName?[team.lineupName.toLowerCase()]:[])]);
+ }
+ function checkTeams(teams,version){
   if(!Array.isArray(teams))throw Error('The saved raid team list is invalid.');
   const seen=new Set();
   for(const team of teams){
@@ -22,8 +25,15 @@
       !['Standard','Shadow','Mega'].includes(boss.kind)||!Array.isArray(members)||members.length<1||members.length>6||
       !members.every(m=>object(m)&&validId(m.id)&&m.id.trim()&&typeof m.name==='string'&&m.name.trim())||
       new Set(members.map(m=>m.id)).size!==members.length)throw Error('A saved raid team in this backup is invalid.');
+   if(Object.hasOwn(team,'lineupName')){
+    const name=team.lineupName;
+    if(version<3||typeof name!=='string'||!name||name.length>48||name.toLowerCase()==='default'||
+       name!==name.trim().normalize('NFC').replace(/\s+/gu,' ')||/[\u0000-\u001f\u007f-\u009f]/u.test(name)){
+     throw Error('A saved raid lineup name in this backup is invalid.');
+    }
+   }
    const key=teamKey(team);
-   if(seen.has(key))throw Error('This backup contains duplicate saved raid teams for a boss and raid type.');
+   if(seen.has(key))throw Error('This backup contains duplicate saved raid teams for a boss, raid type, and lineup name.');
    seen.add(key);
   }
  }
@@ -33,7 +43,8 @@
   return teams.filter(team=>team.members.some(m=>!ids.has(m.id)||duplicateIds.has(m.id))).length;
  }
  function envelopeFor(records,photos,teams){
-  return teams===undefined?{format,version:1,records,photos}:{format,version:2,records,photos,teams};
+  const version=teams===undefined?1:Array.isArray(teams)&&teams.some(t=>t&&Object.hasOwn(t,'lineupName'))?3:2;
+  return version===1?{format,version,records,photos}:{format,version,records,photos,teams};
  }
  function byteLength(value){
   if(typeof value!=='string'||!value.length||value.length%4!==0||/[^A-Za-z0-9+/=]/.test(value))throw Error('A photo in this backup is damaged.');
@@ -44,11 +55,11 @@
  function validate(value){
   if(!object(value))throw Error('This file does not contain a valid PokéCommand collection.');
   const legacy=value.format===undefined;
-  if(!legacy&&(value.format!==format||![1,2].includes(value.version)||(value.version===1&&Object.hasOwn(value,'teams'))))throw Error('This backup format is not supported.');
+  if(!legacy&&(value.format!==format||![1,2,3].includes(value.version)||(value.version===1&&Object.hasOwn(value,'teams'))))throw Error('This backup format is not supported.');
   const version=legacy?0:value.version;
-  const records=legacy?value:value.records,photos=legacy?[]:value.photos,teams=version===2?value.teams:[];
+  const records=legacy?value:value.records,photos=legacy?[]:value.photos,teams=version>=2?value.teams:[];
   checkRecords(records);
-  checkTeams(teams);
+  checkTeams(teams,version);
   if(!Array.isArray(photos)||photos.length>records.pokemon.length)throw Error('The photo list in this backup is invalid.');
   const ids=new Set(recordIds(records)),seen=new Set();
   let bytes=0;
@@ -139,7 +150,7 @@
   for(const [source,isSecondary] of [[primary,false],[secondary,true]]){
    const ownIds=new Set(recordIds(source.records));
    for(const team of source.teams){
-    const name=team.boss.name+' · '+team.boss.kind;
+    const name=team.boss.name+' · '+team.boss.kind+(team.lineupName?' · '+team.lineupName:'');
     const sourceName=isSecondary?'Second backup':'Primary backup';
     if(team.members.some(m=>!ownIds.has(m.id))){
      omittedTeams.push({name,source:sourceName,reason:'a member is missing from that backup'});continue;
@@ -150,11 +161,11 @@
     const key=teamKey(team),kept=teams.get(key);
     if(!kept)teams.set(key,team);
     else if(!equalJson(kept.members.map(m=>m.id),team.members.map(m=>m.id))){
-     conflicts.push({kind:'raid team',primary:name,secondary:name});
+     conflicts.push({kind:'raid team',primary:kept.boss.name+' · '+kept.boss.kind+(kept.lineupName?' · '+kept.lineupName:''),secondary:name});
     }
    }
   }
-  const hasTeamsFormat=primary.version===2||secondary.version===2;
+  const hasTeamsFormat=primary.version>=2||secondary.version>=2;
   const envelope=envelopeFor(records,[...photos.values()],hasTeamsFormat?[...teams.values()]:undefined);
   const {counts}=validate(envelope);
   const file=new Blob([JSON.stringify(envelope)],{type:'application/json'});
@@ -175,7 +186,7 @@
    const photo=hasPhoto?(ambiguous?'Photo ID is ambiguous':'Photo included'):backup.legacy?'Photos not supported by this file':'No photo included';
    return {name,nickname,form,cp:Number.isSafeInteger(cp)&&cp>0?cp:null,photo};
   });
-  const teams=backup.teams.map(t=>({name:t.boss.name,kind:t.boss.kind,
+  const teams=backup.teams.map(t=>({name:t.boss.name,kind:t.boss.kind,lineupName:t.lineupName||'Default',
    members:t.members.map(m=>{
     const ambiguous=duplicates.has(m.id),record=recordsById.get(m.id);
     const name=readable(record?.name),nickname=readable(record?.nickname),form=readable(record?.form);
@@ -190,7 +201,7 @@
   const matches=parts=>{const text=parts.join(' ').toLowerCase();return terms.every(term=>text.includes(term));};
   return {
    pokemon:index.pokemon.filter(p=>matches([p.name,p.nickname,p.form])),
-   teams:index.teams.filter(t=>matches([t.name,t.kind,...t.members.map(m=>m.label)])),
+   teams:index.teams.filter(t=>matches([t.name,t.kind,t.lineupName,...t.members.map(m=>m.label)])),
   };
  }
  const api={build,preview,validate,combine,previewIndex,searchPreview};
