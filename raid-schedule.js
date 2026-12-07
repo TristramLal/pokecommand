@@ -143,6 +143,12 @@ const RaidSchedule=(()=>{
  }
  // Crowned form eligibility and signature attacks: Pokémon GO Crowned Energy
  // announcement. The pinned GO Game Master identifies both attacks as Steel.
+ // GO move references verified against each exact Gigantamax form.
+ const signatures={
+  gengar:{name:'G-Max Terror',type:'Ghost',url:'https://db.pokemongohub.net/move/1024'},
+  charizard:{name:'G-Max Wildfire',type:'Fire',url:'https://db.pokemongohub.net/move/1019'},
+  inteleon:{name:'G-Max Hydrosnipe',type:'Water',url:'https://db.pokemongohub.net/move/1049'}
+ };
  function maxProfile(p,fastType,weaknesses){
   const plain=value=>String(value??'').trim().toLowerCase().replace(/[()]/g,' ').replace(/\s+/g,' ').trim();
   const name=plain(p.name),form=plain(p.form);
@@ -152,17 +158,24 @@ const RaidSchedule=(()=>{
    const tokens=part.trim().split(/\s+/);
    return tokens.every(t=>/^(?:dynamax|gigantamax|shiny|shadow|lucky|purified|legendary|favourite|favorite)$/.test(t))?tokens:[];
   }));
-  let mode='',type=null,attackName='Max Attack',note='';
+  const verifiedGmax=Object.keys(signatures).find(species=>exact(species,'gigantamax')||
+   (flags.has('gigantamax')&&name===species&&(!form||form==='normal')));
+  let mode='',type=null,attackName='Max Attack',note='',reference='';
   if(exact('zacian','crowned sword')){mode='Crowned Sword';type='Steel';attackName='Behemoth Blade'}
   else if(exact('zamazenta','crowned shield')){mode='Crowned Shield';type='Steel';attackName='Behemoth Bash'}
   else if(name==='eternatus'&&(!form||form==='normal')){mode='Eternatus';note='Special Max Attack type not verified'}
+  else if(verifiedGmax){
+   const signature=signatures[verifiedGmax];
+   mode='Gigantamax';attackName=signature.name;type=signature.type;reference=signature.url;
+   note='Signature G-Max Move, independent of the Fast Attack';
+  }
   else if(flags.has('gigantamax')){mode='Gigantamax';attackName='G-Max Attack';note='Signature type not verified; Fast Attack type is not assumed'}
   else if(flags.has('dynamax')){mode='Dynamax';type=normalizeType(fastType);note=type?'Based on the recorded Fast Attack':'Fast Attack type not recorded'}
   else return null;
   const level=value=>{const n=Number(value);return Number.isSafeInteger(n)&&n>0?n:null};
   const match=type!==null&&weaknesses.some(t=>normalizeType(t)===type);
   const cp=Number(p.cp);
-  return {mode,type,match,attackName,note,attack:level(p.maxAttack),guard:level(p.maxGuard),spirit:level(p.maxSpirit),cp:Number.isFinite(cp)&&cp>0?cp:0};
+  return {mode,type,match,attackName,note,reference,attack:level(p.maxAttack),guard:level(p.maxGuard),spirit:level(p.maxSpirit),cp:Number.isFinite(cp)&&cp>0?cp:0};
  }
  function maxRoleRows(entries,role,hasWeaknesses){
   if(role==='attack'){

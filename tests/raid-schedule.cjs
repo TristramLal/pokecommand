@@ -77,7 +77,7 @@ assert.equal(hit.mode,'Dynamax');
 assert.equal(hit.type,'Fighting');
 assert.equal(hit.match,true);
 assert.equal(hit.guard,2);
-const gmax=makeProfile({name:'Gengar',flags:'Dynamax, Shiny Gigantamax',maxAttack:3,maxSpirit:2,cp:2500});
+const gmax=makeProfile({name:'Lapras',flags:'Dynamax, Shiny Gigantamax',maxAttack:3,maxSpirit:2,cp:2500});
 assert.equal(gmax.mode,'Gigantamax');
 assert.equal(gmax.type,null,'Never derive a G-Max signature type from Fast Attack');
 assert.equal(gmax.match,false);
@@ -140,3 +140,27 @@ assert.equal(schedule.catchCP('Alolan Raichu'),null);
 assert.equal(schedule.catchCP('Mega Garchomp'),null);
 assert.deepEqual(schedule.doubleWeak('Garchomp'),['Ice']);
 console.log('Official timed three-star lineup and exact-form perfect-IV catch CP passed');
+
+for(const [pokemon,attack,type,offType] of [
+ [{name:'Gengar',flags:'Gigantamax, Favourite'},'G-Max Terror','Ghost','Dark'],
+ [{name:'Gigantamax Charizard'},'G-Max Wildfire','Fire','Flying'],
+ [{name:'Inteleon',form:'Gigantamax'},'G-Max Hydrosnipe','Water','Normal']
+]){
+ const signature=makeProfile({...pokemon,maxAttack:3},offType,[type]);
+ assert.equal(signature.attackName,attack);
+ assert.equal(signature.type,type);
+ assert.equal(signature.match,true);
+ assert.equal(signature.attack,3);
+ assert.match(signature.reference,/^https:\/\/db\.pokemongohub\.net\/move\/\d+$/);
+ const off=makeProfile(pokemon,offType,[offType]);
+ assert.equal(off.type,type);
+ assert.equal(off.match,false,'Fast Attack must not create a false G-Max match');
+ assert.equal(makeProfile(pokemon,null,[type]).match,true);
+}
+assert.equal(makeProfile({name:'Charizard',flags:'Dynamax'},'Flying',['Fire']).type,'Flying');
+assert.equal(makeProfile({name:'Charizard',flags:'Shiny'},'Fire',['Fire']),null);
+assert.equal(makeProfile({name:'Charizard',form:'Mega X',flags:'Gigantamax'},'Fire',['Fire']).type,null);
+assert.equal(makeProfile({name:'Charizard',nickname:'Gigantamax Charizard'},'Fire',['Fire']),null);
+assert.equal(makeProfile({name:'Gengar (Gigantamax)',form:'Mega'},'Ghost',['Ghost']),null);
+assert.deepEqual(schedule.maxRoleRows([{max:gmax},{max:makeProfile({name:'Inteleon',flags:'Gigantamax'},'Normal',['Water'])}],'attack',true).map(x=>x.max.type),['Water']);
+console.log('Verified G-Max signatures enter the Attack filter independent of Fast Attack; unknown and conflicting forms stay unranked');
