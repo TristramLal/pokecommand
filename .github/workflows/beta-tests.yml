@@ -8,6 +8,7 @@ on:
       - 'appraisal-scanner.js'
       - 'sw.js'
       - 'tests/live-scanner.cjs'
+      - 'tests/live-hunts.cjs'
       - '.github/workflows/beta-tests.yml'
 jobs:
   test:
@@ -24,3 +25,4 @@ jobs:
       - run: node --check appraisal-scanner.js
       - run: node --check sw.js
       - run: node tests/live-scanner.cjs
+      - run: node tests/live-hunts.cjs
