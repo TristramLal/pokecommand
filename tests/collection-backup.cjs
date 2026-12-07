@@ -14,7 +14,7 @@ test('exports records and raw photo bytes without mutating the collection',async
  assert.equal(result.photoCount,1);
  const opened=await preview(result.file);
  assert.deepEqual(opened.records,snapshot);
- assert.deepEqual(opened.counts,{pokemon:2,hunts:1,community:0,photos:1});
+ assert.deepEqual(opened.counts,{pokemon:2,hunts:1,community:0,photos:1,teams:0});
  assert.deepEqual(opened.photos,[{id:'a',type:'image/png',data:'ASr/'}]);
  assert.deepEqual(records,snapshot);
 });
@@ -31,7 +31,7 @@ test('rejects missing, duplicate, invalid and unassociated photo entries',()=>{
  for(const photos of [undefined,[entry,entry],[{...entry,id:'unknown'}],[{...entry,data:'A===AAAA'}],[{...entry,data:'AS?='}]]){
   assert.throws(()=>validate(backup(photos)),/photo/i);
  }
- assert.throws(()=>validate({...backup([]),version:2}),/not supported/);
+ assert.throws(()=>validate({...backup([]),version:3}),/not supported/);
 });
 
 test('handles corrupt files or blocked photo access without claiming success',async()=>{
@@ -44,11 +44,11 @@ test('handles corrupt files or blocked photo access without claiming success',as
 test('stable and beta load the backup API and stable precaches it',()=>{
  for(const file of ['index.html','beta/index.html']){
   const source=fs.readFileSync(path.join(__dirname,'..',file),'utf8');
-  assert.match(source,/src="\.\.??\/collection-backup\.js\?v=2"/);
+  assert.match(source,/src="\.\.??\/collection-backup\.js\?v=3"/);
   assert.match(source,/previewBackupFile\(this\)/);
   assert.match(source,/replace|replaces/i);
  }
- assert.match(fs.readFileSync(path.join(__dirname,'../sw.js'),'utf8'),/collection-backup\.js\?v=2/);
+ assert.match(fs.readFileSync(path.join(__dirname,'../sw.js'),'utf8'),/collection-backup\.js\?v=3/);
 });
 
 test('combines legacy and photo backups without changing them',async()=>{
@@ -56,7 +56,7 @@ test('combines legacy and photo backups without changing them',async()=>{
  const before=structuredClone(incoming);
  const result=await combine(json({...records,trainer:'Keep this trainer'}),json({format:'pokecommand-backup',version:1,records:incoming,photos:[{id:'b',type:'image/png',data:'ASr/'}]}));
  assert.deepEqual(result.conflicts,[]);
- assert.deepEqual(result.counts,{pokemon:3,hunts:2,community:1,photos:1});
+ assert.deepEqual(result.counts,{pokemon:3,hunts:2,community:1,photos:1,teams:0});
  const output=await preview(result.file);
  assert.equal(output.records.trainer,'Keep this trainer');
  assert.deepEqual(output.records.pokemon.map(x=>x.id),['a','b','c']);
@@ -83,4 +83,42 @@ test('refuses ambiguous local IDs and oversized inputs before producing a file',
  await assert.rejects(combine(json({...records,hunts:[{name:'No id'}]}),json(records)),/Primary backup has a hunt entry with no ID/);
  const tooLarge={size:25*1024*1024,text(){assert.fail('size check must run before reading')}};
  await assert.rejects(combine(tooLarge,tooLarge),/48 MB/);
+});
+
+const team=(kind,ids=['a'],boss='Heatran')=>({boss:{name:boss,kind},members:ids.map(id=>({id,name:'Member '+id}))});
+const v2=(r,teams,photos=[])=>json({format:'pokecommand-backup',version:2,records:r,photos,teams});
+
+test('version 2 preserves saved teams and flags unresolved members without changing the source',async()=>{
+ const teams=[team('Standard'),team('Mega',['missing'])],saved=structuredClone(teams);
+ const b=await build(records,async()=>[photo,undefined],encode,teams);
+ const result=await preview(b.file);
+ assert.equal(result.version,2);
+ assert.equal(result.counts.teams,2);
+ assert.equal(result.unresolvedTeams,1);
+ assert.deepEqual(result.teams,saved);
+ assert.deepEqual(teams,saved);
+ await assert.rejects(preview(json({format:'pokecommand-backup',version:1,records,photos:[],teams})),/not supported/);
+ await assert.rejects(preview(v2(records,[teams[0],team('Standard',['a'],'HEATRAN')])),/duplicate saved raid teams/);
+ await assert.rejects(preview(v2(records,[team('Max')])),/invalid/);
+});
+
+test('combining teams cannot rebind members to a different Pokémon on the other side',async()=>{
+ const other={...records,pokemon:[{id:'a',name:'Eevee'},{id:'new',name:'Rotom'}]};
+ const primary=v2(records,[team('Standard'),team('Shadow',['new'])]);
+ const secondary=v2(other,[team('Mega',['a']),team('Shadow',['new']),team('Standard',['b'],'Mewtwo')]);
+ const {file,omittedTeams}=await combine(primary,secondary);
+ assert.deepEqual((await preview(file)).teams,[team('Standard'),team('Shadow',['new'])]);
+ assert.deepEqual(omittedTeams.map(t=>[t.source,t.name]),[
+  ['Primary backup','Heatran · Shadow'],['Second backup','Heatran · Mega'],['Second backup','Mewtwo · Standard'],
+ ]);
+});
+
+test('keeps lineup conflicts separate by exact boss and raid type and accepts old inputs',async()=>{
+ const {file,conflicts,omittedTeams}=await combine(v2(records,[team('Standard')]),v2(records,[team('Standard',['b']),team('Shadow',['b']),team('Standard',['b'],'Landorus (Therian)')]));
+ const result=await preview(file);
+ assert.deepEqual(result.teams,[team('Standard'),team('Shadow',['b']),team('Standard',['b'],'Landorus (Therian)')]);
+ assert.equal(conflicts[0].kind,'raid team');
+ assert.deepEqual(omittedTeams,[]);
+ assert.equal((await preview((await combine(json(records),v2(records,[team('Standard')]))).file)).counts.teams,1);
+ assert.equal((await preview((await combine(json(records),json(records))).file)).version,1);
 });

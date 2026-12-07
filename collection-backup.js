@@ -12,6 +12,29 @@
  function recordIds(records){
   return [...new Set(records.pokemon.map(p=>p.id).filter(validId))];
  }
+ function teamKey(team){return JSON.stringify([team.boss.kind,team.boss.name.trim().toLowerCase()]);}
+ function checkTeams(teams){
+  if(!Array.isArray(teams))throw Error('The saved raid team list is invalid.');
+  const seen=new Set();
+  for(const team of teams){
+   const boss=team?.boss,members=team?.members;
+   if(!object(team)||!object(boss)||typeof boss.name!=='string'||!boss.name.trim()||boss.name.length>180||
+      !['Standard','Shadow','Mega'].includes(boss.kind)||!Array.isArray(members)||members.length<1||members.length>6||
+      !members.every(m=>object(m)&&validId(m.id)&&m.id.trim()&&typeof m.name==='string'&&m.name.trim())||
+      new Set(members.map(m=>m.id)).size!==members.length)throw Error('A saved raid team in this backup is invalid.');
+   const key=teamKey(team);
+   if(seen.has(key))throw Error('This backup contains duplicate saved raid teams for a boss and raid type.');
+   seen.add(key);
+  }
+ }
+ function unresolvedTeams(records,teams){
+  const ids=new Set(),duplicateIds=new Set();
+  for(const p of records.pokemon){if(ids.has(p.id))duplicateIds.add(p.id);else ids.add(p.id);}
+  return teams.filter(team=>team.members.some(m=>!ids.has(m.id)||duplicateIds.has(m.id))).length;
+ }
+ function envelopeFor(records,photos,teams){
+  return teams===undefined?{format,version:1,records,photos}:{format,version:2,records,photos,teams};
+ }
  function byteLength(value){
   if(typeof value!=='string'||!value.length||value.length%4!==0||/[^A-Za-z0-9+/=]/.test(value))throw Error('A photo in this backup is damaged.');
   const padding=value.endsWith('==')?2:value.endsWith('=')?1:0;
@@ -21,9 +44,11 @@
  function validate(value){
   if(!object(value))throw Error('This file does not contain a valid PokéCommand collection.');
   const legacy=value.format===undefined;
-  if(!legacy&&(value.format!==format||value.version!==1))throw Error('This backup format is not supported.');
-  const records=legacy?value:value.records,photos=legacy?[]:value.photos;
+  if(!legacy&&(value.format!==format||![1,2].includes(value.version)||(value.version===1&&Object.hasOwn(value,'teams'))))throw Error('This backup format is not supported.');
+  const version=legacy?0:value.version;
+  const records=legacy?value:value.records,photos=legacy?[]:value.photos,teams=version===2?value.teams:[];
   checkRecords(records);
+  checkTeams(teams);
   if(!Array.isArray(photos)||photos.length>records.pokemon.length)throw Error('The photo list in this backup is invalid.');
   const ids=new Set(recordIds(records)),seen=new Set();
   let bytes=0;
@@ -33,7 +58,8 @@
    bytes+=byteLength(photo.data);
    if(bytes>maxPhotos)throw Error('Backup photos exceed the supported size limit.');
   }
-  return {legacy,records,photos,counts:{pokemon:records.pokemon.length,hunts:records.hunts.length,community:records.community.length,photos:seen.size}};
+  return {legacy,version,records,photos,teams,unresolvedTeams:unresolvedTeams(records,teams),
+   counts:{pokemon:records.pokemon.length,hunts:records.hunts.length,community:records.community.length,photos:seen.size,teams:teams.length}};
  }
  async function preview(file){
   if(file.size>maxFile)throw Error('This backup exceeds the 36 MB preview limit.');
@@ -41,7 +67,7 @@
   try{parsed=JSON.parse(await file.text());}catch{throw Error('This is not a readable JSON backup.');}
   return validate(parsed);
  }
- async function build(records,readPhotos,encode){
+ async function build(records,readPhotos,encode,teams){
   checkRecords(records);
   const ids=recordIds(records),saved=ids.length?await readPhotos(ids):[];
   if(!Array.isArray(saved)||saved.length!==ids.length)throw Error('Could not read the saved photos.');
@@ -50,15 +76,15 @@
    if(blob===undefined)continue;
    if(!blob||typeof blob.size!=='number'||blob.size<=0)throw Error('A saved photo could not be read.');
    bytes+=blob.size;
-   if(bytes>maxPhotos)throw Error('Saved photos exceed the 24 MB limit. You can still export records only.');
+   if(bytes>maxPhotos)throw Error('Saved photos exceed the 24 MB limit. Try preparing a backup without photos.');
   }
   const photos=[];
   for(let i=0;i<saved.length;i++)if(saved[i])photos.push({id:ids[i],type:saved[i].type,data:await encode(saved[i])});
-  const envelope={format,version:1,records,photos};
-  validate(envelope);
+  const envelope=envelopeFor(records,photos,teams);
+  const checked=validate(envelope);
   const file=new Blob([JSON.stringify(envelope)],{type:'application/json'});
-  if(file.size>maxFile)throw Error('The backup exceeds the 36 MB limit. You can still export records only.');
-  return {file,photoCount:photos.length};
+  if(file.size>maxFile)throw Error('The backup exceeds the 36 MB limit. Try preparing a backup without photos.');
+  return {file,photoCount:photos.length,teamCount:checked.teams.length,unresolvedTeams:checked.unresolvedTeams};
  }
  // Compare parsed JSON without depending on object key order or JavaScript recursion depth.
  function equalJson(a,b){
@@ -109,11 +135,31 @@
     conflicts.push({kind:'photo',primary:name,secondary:name});
    }
   }
-  const envelope={format,version:1,records,photos:[...photos.values()]};
+  const teams=new Map(),omittedTeams=[];
+  for(const [source,isSecondary] of [[primary,false],[secondary,true]]){
+   const ownIds=new Set(recordIds(source.records));
+   for(const team of source.teams){
+    const name=team.boss.name+' · '+team.boss.kind;
+    const sourceName=isSecondary?'Second backup':'Primary backup';
+    if(team.members.some(m=>!ownIds.has(m.id))){
+     omittedTeams.push({name,source:sourceName,reason:'a member is missing from that backup'});continue;
+    }
+    if(isSecondary&&team.members.some(m=>conflictingPokemon.has(m.id))){
+     omittedTeams.push({name,source:sourceName,reason:'a member’s Pokémon ID belongs to a different record in the primary backup'});continue;
+    }
+    const key=teamKey(team),kept=teams.get(key);
+    if(!kept)teams.set(key,team);
+    else if(!equalJson(kept.members.map(m=>m.id),team.members.map(m=>m.id))){
+     conflicts.push({kind:'raid team',primary:name,secondary:name});
+    }
+   }
+  }
+  const hasTeamsFormat=primary.version===2||secondary.version===2;
+  const envelope=envelopeFor(records,[...photos.values()],hasTeamsFormat?[...teams.values()]:undefined);
   const {counts}=validate(envelope);
   const file=new Blob([JSON.stringify(envelope)],{type:'application/json'});
   if(file.size>maxFile)throw Error('The combined backup exceeds the 36 MB download limit.');
-  return {file,counts,conflicts};
+  return {file,counts,conflicts,omittedTeams};
  }
  const api={build,preview,validate,combine};
  if(typeof module==='object'&&module.exports)module.exports=api;
