@@ -175,7 +175,18 @@ for(const [name,normal,boosted] of [
 assert.deepEqual(schedule.catchCP('Mega Slowbro','Mega'),{normal:1454,boosted:1817,weather:['Rainy','Windy'],encounter:'Slowbro'});
 assert.deepEqual(schedule.catchCP('Mega Gengar','Mega'),{normal:1644,boosted:2055,weather:['Fog','Cloudy'],encounter:'Gengar'});
 for(const [name,kind] of [['Mega Gengar','Standard'],['Mega Slowbro','Shadow'],['Gengar','Mega'],
- ['Mega Charizard X','Mega'],['Regidrago','Max'],['Shadow Dialga','Shadow'],['Mega Latias','Mega']]){
+ ['Mega Charizard X','Mega'],['Regidrago','Max'],['Shadow Origin Forme Dialga','Shadow'],['Mega Latias','Mega']]){
  assert.equal(schedule.catchCP(name,kind),null,'Unverified encounter rules or forms show no CP');
 }
 console.log('Timed and date-only raid plans use verified catch forms, including reverted Mega encounters');
+
+const shadowDialga=schedule.catchCP('Shadow Dialga','Shadow');
+assert.deepEqual(shadowDialga,{normal:2307,boosted:2884,weather:['Snow','Windy'],floor:6,odds:1000,
+ source:'https://db.pokemongohub.net/pokemon/483-Shadow/iv-chart'});
+assert.equal(schedule.catchCP('Shadow Dialga','Standard'),null);
+assert.equal(schedule.catchCP('Shadow Dialga (Origin Forme)','Shadow'),null);
+assert.equal(schedule.catchCP('Shadow Tornadus','Shadow'),null);
+const dialgaWindow=schedule.normalize({'Raid Battles':[{...shadow,article_url:'https://leekduck.com/events/shadow-dialga-in-shadow-raids-december-2026/'}]});
+assert.equal(dialgaWindow[0].tier,'5');
+assert.equal(schedule.normalize({'Raid Battles':[shadow]})[0].tier,'','Do not guess tiers for unspecified rotations');
+console.log('Verified Shadow Dialga catch profile stays separate from standard and unsupported Shadow encounters');

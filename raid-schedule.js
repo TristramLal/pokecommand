@@ -31,6 +31,7 @@ const RaidSchedule=(()=>{
   catch{return ''}
  }
  function name(value){return typeof value==='string'&&/^[\p{L}\p{N}][\p{L}\p{N} .()'’♀♂:-]{0,79}$/u.test(value.trim())?value.trim():''}
+ const shadowDialgaRotation='https://leekduck.com/events/shadow-dialga-in-shadow-raids-december-2026/';
  function normalize(raw){
   if(!raw||typeof raw!=='object'||Array.isArray(raw))throw Error('Invalid raid event feed');
   if(!['Raid Battles','Max Battles','Max Mondays'].some(key=>Array.isArray(raw[key])))throw Error('Raid schedule categories missing');
@@ -52,6 +53,7 @@ const RaidSchedule=(()=>{
      const listed=event.details?.raids;
      if(!Array.isArray(listed)||!listed.some(r=>name(r?.name)===expected||name(r?.name)===featured))continue;
      if(kind==='Shadow'&&!/^Shadow /i.test(featured))continue;
+     if(kind==='Shadow'&&featured==='Shadow Dialga'&&url===shadowDialgaRotation)tier='5';
     }else{
      const m=category==='Max Mondays'?/^(Dynamax .+) during Max Monday$/.exec(event.title):/^(Gigantamax .+|Dynamax .+) Max Battle Day$/.exec(event.title);
      featured=name(m?.[1]);
@@ -113,15 +115,28 @@ const RaidSchedule=(()=>{
  // Mega Raid bosses revert to their regular form before the catch. Only
  // verified boss-to-encounter mappings are used; never strip Mega generically.
  const megaEncounters={'Mega Slowbro':'Slowbro','Mega Gengar':'Gengar'};
+ // Standard Shadow Dialga only, not Origin Forme or GO Rocket encounters.
+ const shadowCatchReference={
+  'Shadow Dialga':{stats:[275,211,205],weather:['Snow','Windy'],floor:6,
+   source:'https://db.pokemongohub.net/pokemon/483-Shadow/iv-chart'}
+ };
+ function encounterCP([atk,def,sta],iv,scale){
+  return Math.floor((atk+iv)*Math.sqrt(def+iv)*Math.sqrt(sta+iv)*scale*scale/10);
+ }
  function catchCP(name,kind='Standard'){
+  if(kind==='Shadow'){
+   if(!Object.hasOwn(shadowCatchReference,name))return null;
+   const {stats,weather,floor,source}=shadowCatchReference[name];
+   return {normal:encounterCP(stats,15,0.5974),boosted:encounterCP(stats,15,0.667934),weather:[...weather],
+    floor,odds:(16-floor)**3,source};
+  }
   if(kind!=='Standard'&&kind!=='Mega')return null;
   const encounter=kind==='Mega'&&Object.hasOwn(megaEncounters,name)?megaEncounters[name]:null;
   if(kind==='Mega'&&!encounter)return null;
   const exact=encounter||name;
   if(!Object.hasOwn(catchReference,exact))return null;
-  const {stats:[atk,def,sta],weather}=catchReference[exact];
-  const cp=scale=>Math.floor((atk+15)*Math.sqrt(def+15)*Math.sqrt(sta+15)*scale*scale/10);
-  return {normal:cp(0.5974),boosted:cp(0.667934),weather:[...weather],...(encounter?{encounter}:{})};
+  const {stats,weather}=catchReference[exact];
+  return {normal:encounterCP(stats,15,0.5974),boosted:encounterCP(stats,15,0.667934),weather:[...weather],...(encounter?{encounter}:{})};
  }
  function weak(boss){return Object.hasOwn(weaknesses,boss)?[...weaknesses[boss]]:[]}
  // Net double weaknesses from the confirmed GO types of these exact forms.
