@@ -1,8 +1,13 @@
-name: Beta scanner checks
+name: Scanner checks
 on:
   push:
     paths:
       - 'beta/**'
+      - 'index.html'
+      - 'bulk-import.js'
+      - 'appraisal-scanner.js'
+      - 'sw.js'
+      - 'tests/live-scanner.cjs'
       - '.github/workflows/beta-tests.yml'
 jobs:
   test:
@@ -15,3 +20,7 @@ jobs:
       - run: node --check beta/bulk-import.js
       - run: node --check beta/appraisal-scanner.js
       - run: node beta/tests.cjs
+      - run: node --check bulk-import.js
+      - run: node --check appraisal-scanner.js
+      - run: node --check sw.js
+      - run: node tests/live-scanner.cjs
