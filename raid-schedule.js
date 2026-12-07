@@ -13,7 +13,8 @@ const RaidSchedule=(()=>{
   'Latias':['Bug','Ghost','Ice','Dragon','Dark','Fairy'],'Latios':['Bug','Ghost','Ice','Dragon','Dark','Fairy'],
   'Heatran':['Ground','Fighting','Water'],'Cobalion':['Fire','Fighting','Ground'],
   'Terrakion':['Fighting','Ground','Steel','Water','Grass','Psychic','Fairy'],
-  'Virizion':['Flying','Fire','Ice','Poison','Psychic','Fairy'],'Regieleki':['Ground']
+  'Virizion':['Flying','Fire','Ice','Poison','Psychic','Fairy'],'Regieleki':['Ground'],
+  'Raichu':['Ground'],'Garchomp':['Ice','Dragon','Fairy'],'Rillaboom':['Fire','Ice','Poison','Flying','Bug']
  };
  function time(value,local){
   if(typeof value!=='string')return NaN;
@@ -81,6 +82,30 @@ const RaidSchedule=(()=>{
   return officialRotations.filter(r=>r.end>now&&r.start<now+14*day&&(!filter||r.kind===filter))
    .map(r=>({...r,names:[...r.names]}));
  }
+ // Official event lineup, distinct from its date-only five-star rotation.
+ const officialTimedLineups=[{
+  id:'champions-3star-2026',title:'Pokémon Champions Celebration',kind:'Standard',tier:'3',
+  start:time('2026-12-08T10:00',true),end:time('2026-12-14T20:00',true),
+  url:'https://pokemongo.com/news/pokemon-champions-celebration-event-2026',
+  names:['Raichu','Garchomp','Rillaboom']
+ }];
+ function eventLineups(now,filter){
+  return officialTimedLineups.filter(r=>r.end>now&&r.start<now+14*day&&(!filter||r.kind===filter))
+   .map(r=>({...r,names:[...r.names]}));
+ }
+ // Exact GO forms only. Base stats and level multipliers verified against
+ // Game Master snapshot 8e227be44f288d34463e23bf04e9b564d3c16f79.
+ const catchReference={
+  Raichu:{stats:[193,151,155],weather:['Rainy']},
+  Garchomp:{stats:[261,193,239],weather:['Sunny/Clear','Windy']},
+  Rillaboom:{stats:[239,168,225],weather:['Sunny/Clear']}
+ };
+ function catchCP(name){
+  if(!Object.hasOwn(catchReference,name))return null;
+  const {stats:[atk,def,sta],weather}=catchReference[name];
+  const cp=scale=>Math.floor((atk+15)*Math.sqrt(def+15)*Math.sqrt(sta+15)*scale*scale/10);
+  return {normal:cp(0.5974),boosted:cp(0.667934),weather:[...weather]};
+ }
  function weak(boss){return Object.hasOwn(weaknesses,boss)?[...weaknesses[boss]]:[]}
  // Net double weaknesses from the confirmed GO types of these exact forms.
  // Do not infer them for unknown forms or from a user's manual list.
@@ -89,6 +114,7 @@ const RaidSchedule=(()=>{
    case 'Ho-Oh':return ['Rock']; // Fire / Flying
    case 'Heatran':return ['Ground']; // Fire / Steel
    case 'Virizion':return ['Flying']; // Grass / Fighting
+   case 'Garchomp':return ['Ice']; // Dragon / Ground
    default:return [];
   }
  }
@@ -146,6 +172,6 @@ const RaidSchedule=(()=>{
   if(role==='guard'||role==='spirit')return entries.filter(e=>e.max[role]!==null).sort((a,b)=>b.max[role]-a.max[role]||b.max.cp-a.max.cp);
   return [...entries].sort((a,b)=>Number(b.max.match)-Number(a.max.match)||Number(!!b.max.type)-Number(!!a.max.type)||b.max.cp-a.max.cp);
  }
- return {kinds,normalize,visible,rotations,weak,time,doubleWeak,counterProfile,compareCounters,maxProfile,maxRoleRows};
+ return {kinds,normalize,visible,rotations,eventLineups,catchCP,weak,time,doubleWeak,counterProfile,compareCounters,maxProfile,maxRoleRows};
 })();
 if(typeof module!=='undefined')module.exports=RaidSchedule;
