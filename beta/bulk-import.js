@@ -602,10 +602,13 @@ async function bulkResolveFields(canvas,raw,bars,{video=false}={}){
 }
 // Screen recordings can leave the white CP text dimmed under the appraisal overlay.
 async function bulkReadDimVideoCP(canvas,possible){
- const {width:w,height:h}=canvas,samples=[],labelled=new Set();
- // Use the wider crop to establish the complete label, and two digit-only
- // crops to recognise the numbers without the small, dimmer “CP” glyphs.
- const crops=[[.33,.055,.32,.034],[.42,.057,.19,.029],[.425,.056,.20,.032]];
+ const {width:w,height:h}=canvas,samples=[],lineReadings=new Set();
+ // Four-digit values start farther left. Only widen the digit crops if
+ // every stat-compatible value has four digits, so a clipped number
+ // cannot turn into a shorter, otherwise valid candidate.
+ const fourDigits=possible.length>0&&possible.every(cp=>/^\d{4}$/.test(cp));
+ const digitCrops=fourDigits?[[.40,.055,.23,.033],[.405,.056,.23,.034]]:[[.42,.057,.19,.029],[.425,.056,.20,.032]];
+ const crops=[[.33,.055,.32,.034],...digitCrops];
  for(const [crop,[x,y,width,height]] of crops.entries()){
   try{
    const c=document.createElement('canvas'),pad=12;
@@ -626,16 +629,18 @@ async function bulkReadDimVideoCP(canvas,possible){
     const {data}=await bulkRecognize(c,crop===0?'CP0123456789':'0123456789','7');
     const line=String(data.text||'').trim();
     if(crop===0){
-     const cp=bulkParseCPLine(line);
-     if(cp)labelled.add(cp);
-    }else if(/^\d{2,5}$/.test(line)&&data.confidence>=55){
+     // The full line can lose its CP prefix. In four-digit mode, use
+     // the number only to corroborate two separate, confident digit crops.
+     const cp=bulkParseCPLine(line)||(fourDigits?line.match(/^(?:[CP]\s*)?(\d{4})$/i)?.[1]:'');
+     if(cp)lineReadings.add(cp);
+    }else if(/^\d{2,5}$/.test(line)&&data.confidence>=(fourDigits?65:55)){
      samples.push({cp:line,confidence:data.confidence,crop});
     }
    }
   }catch(e){bulkLog('cp-video-dim-crop-error',{crop,error:String(e?.message||e)})}
  }
  const cp=bulkChooseCP(samples);
- return labelled.size===1&&labelled.has(cp)&&possible.includes(cp)?cp:'';
+ return lineReadings.size===1&&lineReadings.has(cp)&&possible.includes(cp)?cp:'';
 }
 function bulkMergeFrame(previous,row,t){
  if(!previous||!row.name||previous.name!==row.name||t-previous.lastSeen>=4)return false;

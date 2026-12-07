@@ -1886,13 +1886,13 @@ console.log('Strict bulk import numeric regression passed');
 (async()=>{
  const recognizer=s.slice(s.indexOf('function bulkParseCPLine('),s.indexOf('async function bulkReadCPHeader('));
  const resolve=s.slice(s.indexOf('async function bulkResolveFields('),s.indexOf('function bulkMergeFrame('));
- async function run({texts,video=true,primary='',possible=['320','325'],fallback=''}){
+ async function run({texts,video=true,primary='',possible=['320','325'],fallback='',digitConfidence=70}){
   const queue=texts.slice();let calls=0;
-  const patches=[];
+  const patches=[],cropStarts=[];
   const canvas={width:100,height:100};
   const ctx=vm.createContext({
    document:{createElement:()=>({getContext:()=>({
-    fillRect(){},drawImage(){},
+    fillRect(){},drawImage(_,x){cropStarts.push(x)},
     getImageData:()=>({data:new Uint8ClampedArray([192,192,192,255,144,144,144,255])}),
     createImageData:()=>({data:new Uint8ClampedArray(8)}),
     putImageData:im=>patches.push(Array.from(im.data))
@@ -1904,12 +1904,12 @@ console.log('Strict bulk import numeric regression passed');
    bulkRecognize:async()=>{
     calls++;
     const text=queue.shift();
-    return {data:{text:text||'',confidence:calls<=3?0:70}};
+    return {data:{text:text||'',confidence:calls<=3?0:digitConfidence}};
    }
   });
   vm.runInContext(recognizer+resolve,ctx);
   const result=await ctx.bulkResolveFields(canvas,'',{}, {video});
-  return {result,calls,patches};
+  return {result,calls,patches,cropStarts};
  }
  const observed=await run({texts:['CP325','','','325','','','325']});
  assert.equal(observed.result.cp,'325','The complete CP label and two compatible digit crops recover the CP');
@@ -1925,5 +1925,15 @@ console.log('Strict bulk import numeric regression passed');
  assert.equal((await run({texts:['CP325','CP325','CP325','CP325'],primary:'999'})).calls,0,'Do not override an existing conflicting OCR observation');
  assert.equal((await run({texts:[],fallback:'320'})).calls,0,'Do not repeat OCR after existing methods resolve CP');
  assert.equal((await run({texts:[],possible:['325']})).calls,0,'Do not run the additional fallback when the reference is unambiguous');
+ const four={possible:['1999','2011'],texts:['2011','P2011','','2011','','','2011']};
+ const wide=await run(four);
+ assert.equal(wide.result.cp,'2011','Unlabelled full-line evidence corroborates two widened four-digit crops');
+ assert.deepEqual(wide.cropStarts,[33,40,40.5]);
+ assert.deepEqual(observed.cropStarts,[33,42,42.5],'Three-digit CP keeps the narrower crops and label requirement');
+ assert.equal((await run({...four,possible:['999','2011']})).result.cp,'','Mixed reference lengths cannot switch to numeric-only mode');
+ assert.equal((await run({...four,digitConfidence:60})).result.cp,'','Four-digit fallback requires stronger confidence');
+ assert.equal((await run({...four,texts:['','','','2011','','','2011']})).result.cp,'','Two narrow crops without full-line corroboration cannot fill CP');
+ assert.equal((await run({...four,texts:['2011','CP1999','','2011','','','2011']})).result.cp,'','Contradictory full-line evidence remains unresolved');
+ assert.equal((await run({...four,texts:['2011','','','011','2011','','2011']})).result.cp,'','A competing high-confidence clipped value blocks the fallback');
  console.log('Dim video CP recovery and conflict safety regression passed');
 })().catch(e=>{console.error(e);process.exitCode=1});
