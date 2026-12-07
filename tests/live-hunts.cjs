@@ -43,3 +43,37 @@ assert.match(html,/Complete hunt/);
 assert.match(html,/Reopen hunt/);
 assert.match(html,/data\.hunts\.filter\(h=>!huntCompleted\(h\)\)\.length\+.*Active hunts/);
 console.log('Live hunt completion, achievements, reopen and storage rollback checks passed');
+
+for(const file of ['index.html','beta/index.html']){
+ const source=fs.readFileSync(path.join(__dirname,'..',file),'utf8');
+ const h={...initial,completedAt:'2026-12-02T00:00:00Z'};
+ const second={id:'second',name:'Kyurem',normal:'9',shiny:'1',completedAt:'2026-12-01T00:00:00Z'};
+ const empty={id:'empty',name:'No raids',normal:0,shiny:0,completedAt:'2026-11-28T00:00:00Z'};
+ const active={id:'active',name:'Reshiram',normal:20,shiny:20};
+ const data={hunts:[active,empty,second,h]};
+ const input=structuredClone(data);
+ const context=vm.createContext({data,tab:'Hunts',out:'',
+  card:(title,body)=>'<section><h3>'+title+'</h3>'+body+'</section>',
+  btn:(label)=>'<button>'+label+'</button>',esc:String});
+ vm.runInContext(source.slice(source.indexOf('function huntCompleted('),source.indexOf('function setHuntCompleted(')),context);
+ const block=source.slice(source.indexOf("if(tab==='Hunts'){"),source.indexOf("if(tab==='Pokémon'){"));
+ const render=()=>{vm.runInContext(block,context);return context.out};
+ let output=render();
+ const summary=()=>output.split('</section>')[0];
+ assert.match(summary(),/Lifetime hunt totals.*Completed hunts only.*>71<.*>7<.*>9\.9%<.*Observed rate/);
+ assert.match(output,/<h3>🏆 Shadow Tornadus<\/h3>.*?>61<.*?>6<.*?>9\.8%</);
+ assert.match(output,/<h3>🏆 No raids<\/h3>[^]*?>—<\/b>/);
+ assert.ok(output.indexOf('🏆 Shadow Tornadus')<output.indexOf('🏆 Kyurem'));
+ assert.deepEqual(data,input,'Rendering the summary never changes stored records or their order');
+ h.completedAt=null;
+ output=render();
+ assert.match(summary(),/>10<.*>1<.*>10\.0%</);
+ h.completedAt='2026-12-03T00:00:00Z';
+ output=render();
+ assert.match(summary(),/>71<.*>7<.*>9\.9%</);
+ data.hunts=[active];
+ output=render();
+ assert.match(summary(),/>0<.*>0<.*>—</);
+ assert.match(output,/Hunt achievements \(0\)/);
+}
+console.log('Stable and beta hunt totals, weighted rate, completed-only filtering and read-only rendering passed');
