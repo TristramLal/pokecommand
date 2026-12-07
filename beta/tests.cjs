@@ -1937,3 +1937,34 @@ console.log('Strict bulk import numeric regression passed');
  assert.equal((await run({...four,texts:['2011','','','011','2011','','2011']})).result.cp,'','A competing high-confidence clipped value blocks the fallback');
  console.log('Dim video CP recovery and conflict safety regression passed');
 })().catch(e=>{console.error(e);process.exitCode=1});
+
+{
+ const fields={name:'Bulbasaur',cp:'321',currentHP:'50',maxHP:'50',atk:'15',def:'14',hp:'13',form:'',flags:''};
+ const records=Array.from({length:43},(_,i)=>({...fields,cp:i<38?String(321+i):''}));
+ const boxes=records.map((_,i)=>({checked:false,dataset:{bulkInclude:String(i)}}));
+ const status={textContent:''};
+ const root={querySelectorAll:(selector)=>{
+  if(selector==='[data-bulk-include]')return boxes;
+  const m=selector.match(/^\[data-bulk-row="(\d+)"\]$/);
+  return m?Object.entries(records[Number(m[1])]).map(([field,value])=>({dataset:{bulkField:field},value})):[];
+ }};
+ const state={busy:false,rows:records.map(()=>({blob:{size:1}}))};
+ const results=vm.createContext({bulkState:state,document:{getElementById:id=>({bulkResults:root,bulkSelectionStatus:status}[id])},save(){throw Error('Selecting must never save or import')}});
+ vm.runInContext(s.slice(s.indexOf('function bulkValidImportInteger(')),results);
+ results.bulkSelectReview(true);
+ assert.equal(boxes.filter(b=>b.checked).length,38,'Select only rows the importer will accept');
+ assert.match(status.textContent,/38 ready entries.*5 unchecked/);
+ records[38].cp='325';
+ records[0].maxHP='';
+ results.bulkSelectReview(true);
+ assert.equal(boxes[38].checked,true,'Read current edits, not original OCR');
+ assert.equal(boxes[0].checked,false,'Reject any field combination the import validator rejects');
+ state.busy=true;
+ results.bulkSelectReview(false);
+ assert.equal(boxes[38].checked,true,'Do not change selection during an import');
+ state.busy=false;
+ results.bulkSelectReview(false);
+ assert.equal(boxes.some(b=>b.checked),false);
+ assert.equal(status.textContent,'Selection cleared.');
+ console.log('Select all ready uses current validated fields and never imports automatically');
+}

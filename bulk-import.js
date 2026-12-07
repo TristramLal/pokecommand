@@ -865,6 +865,7 @@ function bulkReview(){
  let rows=bulkState.rows;
  if(!rows.length){root.innerHTML='<p class="notice">No Pokémon names or appraisal bars were recognised. Try a clearer recording.</p>';return}
  root.innerHTML='<h3>Review '+rows.length+' candidates</h3><p class="notice">Recognition is experimental. Names, CP and IVs may be incorrect or blank. All entries are unchecked until you review them. Review each frame before importing. Confirm the form and every suggested flag visually. Text-based suggestions are experimental; add missing Shadow, Shiny, Purified or other flags manually. No existing Pokémon will be overwritten.</p>'+
+ '<div class="row"><button type="button" onclick="bulkSelectReview(true)">Select all ready</button><button type="button" class="secondary" onclick="bulkSelectReview(false)">Clear selection</button></div><p id="bulkSelectionStatus" class="muted" role="status"></p>'+
  rows.map((p,i)=>'<div class="bulk-row"><label><input type="checkbox" data-bulk-include="'+i+'" '+(p.include?'checked':'')+'> Import this Pokémon</label><small>Frame at '+p.time.toFixed(1)+'s · '+(p.observations||1)+' observation(s)</small><p>'+esc((p.validation||'Not mathematically verified')+(p.cpReadings?.length?' · Observed CP: '+p.cpReadings.join(' / '):''))+'</p>'+(p.detailAttributeSuggestion?'<p class="notice">Unconfirmed normal-screen suggestion: '+esc(p.detailAttributeSuggestion)+'. Verify visually before entering flags.</p>':'')+'<div class="bulk-grid">'+
  [['name','Species','text'],['form','Form (confirm visually)','text'],['flags','Flags (e.g. Shadow, Shiny)','text'],['cp','CP','number'],['currentHP','Current HP','number'],['maxHP','Maximum HP','number'],['atk','Attack IV','number'],['def','Defence IV','number'],['hp','HP IV','number']].map(([key,label,type])=>'<label>'+label+'<input data-bulk-row="'+i+'" data-bulk-field="'+key+'" type="'+type+'" '+(key==='atk'||key==='def'||key==='hp'?'min="0" max="15"':'')+' value="'+esc(p[key]??(key==='form'&&p.formCandidates?.[p.cp]?.length===1?p.formCandidates[p.cp][0]:''))+'"></label>').join('')+'</div><button class="secondary" type="button" onclick="bulkFramePreview('+i+')">View captured frame</button></div>').join('')+
  '<div class="row"><button type="button" onclick="bulkCommit()">Import selected Pokémon</button><button type="button" class="secondary" onclick="bulkStop()">Cancel</button></div>'
@@ -939,24 +940,9 @@ async function bulkCommit(){
   if(!Number.isSafeInteger(i)||i<0||!bulkState.rows[i]?.blob){errors.push('Selected review row is unavailable. Analyse the files again.');continue}
   if(seenSourceRows.has(i)){errors.push('Row '+(i+1)+': review selection is duplicated. Refresh the review and try again.');continue}
   seenSourceRows.add(i);
-  let inputs=root.querySelectorAll('[data-bulk-row="'+i+'"]'),p={};
-  const expectedFields=['name','cp','atk','def','hp','currentHP','maxHP','form','flags'],fieldsSeen=new Set();
-  let invalidFields=false;
-  for(const el of inputs){
-   const field=el.dataset.bulkField;
-   if(!expectedFields.includes(field)||fieldsSeen.has(field)||typeof el.value!=='string'){invalidFields=true;break}
-   fieldsSeen.add(field);p[field]=el.value.trim();
-  }
-  if(invalidFields||expectedFields.some(field=>!fieldsSeen.has(field))){
-   errors.push('Row '+(i+1)+': review fields are missing or duplicated. Analyse the files again.');
-   continue;
-  }
-  if(!p.name||!bulkValidImportInteger(p.cp,10,99999)){errors.push('Row '+(i+1)+': valid name and CP required');continue}
-  let ivs=['atk','def','hp'];if(ivs.some(k=>!bulkValidImportInteger(p[k],0,15))){errors.push('Row '+(i+1)+': all three IVs must be 0–15');continue}
-  if(p.currentHP!==''&&!bulkValidImportInteger(p.currentHP,0,9999)){errors.push('Row '+(i+1)+': invalid current HP');continue}
-  if(p.currentHP!==''&&p.maxHP===''){errors.push('Row '+(i+1)+': maximum HP required when current HP is provided');continue}
-  if(p.maxHP!==''&&(!bulkValidImportInteger(p.maxHP,10,9999)||(p.currentHP!==''&&+p.currentHP>+p.maxHP))){errors.push('Row '+(i+1)+': invalid maximum HP');continue}
-  rows.push({p,frame:bulkState.rows[i].blob})
+  const candidate=bulkReadReviewRow(root,i);
+  if(candidate.error){errors.push(candidate.error);continue}
+  rows.push(candidate)
  }
  if(errors.length){alert(errors.join('\n'));return}
  if(!rows.length){alert('Select at least one complete Pokémon.');return}
@@ -989,4 +975,42 @@ async function bulkCommit(){
   document.getElementById('modal').close();
   alert('Imported '+added.length+' Pokémon.'+(photoFailures?' '+photoFailures+' appraisal image(s) could not be saved.':'')+' Review their details in your collection.');
  }finally{bulkState.busy=false}
+}
+
+
+function bulkReadReviewRow(root,i){
+ const frame=bulkState.rows[i]?.blob;
+ if(!Number.isSafeInteger(i)||i<0||!frame)return {error:'Selected review row is unavailable. Analyse the files again.'};
+ const inputs=root.querySelectorAll('[data-bulk-row="'+i+'"]'),p={};
+ const expected=['name','cp','atk','def','hp','currentHP','maxHP','form','flags'],seen=new Set();
+ const err=message=>({error:'Row '+(i+1)+': '+message});
+ for(const el of inputs){
+  const field=el.dataset.bulkField;
+  if(!expected.includes(field)||seen.has(field)||typeof el.value!=='string')return err('review fields are missing or duplicated. Analyse the files again.');
+  seen.add(field);p[field]=el.value.trim();
+ }
+ if(expected.some(field=>!seen.has(field)))return err('review fields are missing or duplicated. Analyse the files again.');
+ if(!p.name||!bulkValidImportInteger(p.cp,10,99999))return err('valid name and CP required');
+ if(['atk','def','hp'].some(k=>!bulkValidImportInteger(p[k],0,15)))return err('all three IVs must be 0–15');
+ if(p.currentHP!==''&&!bulkValidImportInteger(p.currentHP,0,9999))return err('invalid current HP');
+ if(p.currentHP!==''&&p.maxHP==='')return err('maximum HP required when current HP is provided');
+ if(p.maxHP!==''&&(!bulkValidImportInteger(p.maxHP,10,9999)||(p.currentHP!==''&&+p.currentHP>+p.maxHP)))return err('invalid maximum HP');
+ return {p,frame};
+}
+
+function bulkSelectReview(select){
+ const root=document.getElementById('bulkResults');
+ if(!root||bulkState.busy)return;
+ const boxes=root.querySelectorAll('[data-bulk-include]');
+ let selected=0;
+ for(const box of boxes){
+  const i=Number(box.dataset.bulkInclude);
+  box.checked=select===true&&!bulkReadReviewRow(root,i).error;
+  if(box.checked)selected++;
+ }
+ const status=document.getElementById('bulkSelectionStatus');
+ if(status){
+  const skipped=boxes.length-selected;
+  status.textContent=select===true?'Selected '+selected+' ready '+(selected===1?'entry.':'entries.')+(skipped?' Left '+skipped+' unchecked for review.':''):'Selection cleared.';
+ }
 }
