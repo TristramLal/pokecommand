@@ -12,6 +12,7 @@ on:
       - 'tests/collection-iv.cjs'
       - 'raid-schedule.js'
       - 'tests/raid-schedule.cjs'
+      - 'tests/mobile-layout.cjs'
       - '.github/workflows/beta-tests.yml'
 jobs:
   test:
@@ -32,3 +33,4 @@ jobs:
       - run: node tests/collection-iv.cjs
       - run: node --check raid-schedule.js
       - run: node tests/raid-schedule.cjs
+      - run: node tests/mobile-layout.cjs
