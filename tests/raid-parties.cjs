@@ -42,10 +42,10 @@ test('reports invalid saves without erasing a prior lineup and tolerates corrupt
 test('stable and beta keep separate keys and cache the shared party module',()=>{
  for(const file of ['index.html','beta/index.html']){
   const source=fs.readFileSync(path.join(__dirname,'..',file),'utf8');
-  assert.match(source,/raid-parties\.js\?v=3/);
+  assert.match(source,/raid-parties\.js\?v=4/);
   assert.ok(source.includes(file.startsWith('beta')?beta:prefix));
  }
- assert.match(fs.readFileSync(path.join(__dirname,'../sw.js'),'utf8'),/raid-parties\.js\?v=3/);
+ assert.match(fs.readFileSync(path.join(__dirname,'../sw.js'),'utf8'),/raid-parties\.js\?v=4/);
 });
 
 test('formats the exact boss and raid type, order, forms and missing members without private record fields',()=>{
@@ -87,4 +87,15 @@ test('saves named variants without moving the default key or overwriting a dupli
  ]);
  assert.equal(s.getItem(originalKey),defaultBytes);
  assert.deepEqual(parties.list(s,beta),[]);
+});
+
+test('reorders adjacent members without mutating the saved order or changing membership',()=>{
+ const original=['a','b','c'];
+ const draft=parties.moveMember(original,0,1);
+ assert.deepEqual(draft,['b','a','c']);
+ assert.deepEqual(original,['a','b','c']);
+ assert.deepEqual(parties.moveMember(draft,2,-1),['b','c','a']);
+ for(const [index,direction] of [[0,-1],[2,1],[1,50],[1,0],[-1,1],[0.5,1]]){
+  assert.equal(parties.moveMember(original,index,direction),original);
+ }
 });

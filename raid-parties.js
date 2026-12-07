@@ -60,6 +60,15 @@
    (a.lineupName||'').localeCompare(b.lineupName||''));
  }
  function remove(storage,prefix,boss,lineupName){storage.removeItem(keyFor(prefix,target(boss.name,boss.kind),lineupName))}
+ // Reorder a draft without mutating the existing lineup or changing its membership.
+ function moveMember(ids,index,direction){
+  const next=index+direction;
+  if(!Number.isInteger(index)||index<0||index>=ids.length||
+     (direction!==-1&&direction!==1)||next<0||next>=ids.length)return ids;
+  const ordered=[...ids];
+  [ordered[index],ordered[next]]=[ordered[next],ordered[index]];
+  return ordered;
+ }
  // Only display text leaves the app; keep free-form names on a single line.
  function lineupText(party,owned,formLabel=()=> ''){
   const line=value=>clean(value).replace(/[\s\u0085]+/gu,' ').slice(0,180);
@@ -74,7 +83,7 @@
   });
   return [line(party.boss.name)+' · '+party.boss.kind+' raid lineup'+(party.lineupName?' ('+line(party.lineupName)+')':''),...members].join('\n');
  }
- const api={partySize,maxLineupName,normalizeLineupName,target,keyFor,ownedById,save,list,remove,lineupText};
+ const api={partySize,maxLineupName,normalizeLineupName,target,keyFor,ownedById,save,list,remove,moveMember,lineupText};
  if(typeof module==='object'&&module.exports)module.exports=api;
  else root.RaidParties=api;
 })(globalThis);
