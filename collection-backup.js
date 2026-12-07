@@ -161,7 +161,39 @@
   if(file.size>maxFile)throw Error('The combined backup exceeds the 36 MB download limit.');
   return {file,counts,conflicts,omittedTeams};
  }
- const api={build,preview,validate,combine};
+ // Project only display text and photo availability; never expose image bytes or URLs to the viewer.
+ function previewIndex(backup){
+  const readable=(value,max=120)=>typeof value==='string'?value.trim().slice(0,max):'';
+  const photoIds=new Set(backup.photos.map(p=>p.id)),recordsById=new Map(),duplicates=new Set();
+  for(const p of backup.records.pokemon){
+   if(!validId(p.id))continue;
+   if(recordsById.has(p.id))duplicates.add(p.id);else recordsById.set(p.id,p);
+  }
+  const pokemon=backup.records.pokemon.map(p=>{
+   const name=readable(p.name)||'Unnamed Pokémon',nickname=readable(p.nickname),form=readable(p.form);
+   const cp=Number(p.cp),hasPhoto=photoIds.has(p.id),ambiguous=duplicates.has(p.id);
+   const photo=hasPhoto?(ambiguous?'Photo ID is ambiguous':'Photo included'):backup.legacy?'Photos not supported by this file':'No photo included';
+   return {name,nickname,form,cp:Number.isSafeInteger(cp)&&cp>0?cp:null,photo};
+  });
+  const teams=backup.teams.map(t=>({name:t.boss.name,kind:t.boss.kind,
+   members:t.members.map(m=>{
+    const ambiguous=duplicates.has(m.id),record=recordsById.get(m.id);
+    const name=readable(record?.name),nickname=readable(record?.nickname),form=readable(record?.form);
+    const label=ambiguous||!record?readable(m.name)||'Unnamed member':[name||readable(m.name)||'Unnamed member',nickname,form].filter(Boolean).join(' · ');
+    return {label,issue:ambiguous?'Ambiguous Pokémon ID':record?'':'Not in this backup'};
+   }),
+  }));
+  return {pokemon,teams};
+ }
+ function searchPreview(index,query){
+  const terms=String(query||'').trim().toLowerCase().split(/\s+/).filter(Boolean);
+  const matches=parts=>{const text=parts.join(' ').toLowerCase();return terms.every(term=>text.includes(term));};
+  return {
+   pokemon:index.pokemon.filter(p=>matches([p.name,p.nickname,p.form])),
+   teams:index.teams.filter(t=>matches([t.name,t.kind,...t.members.map(m=>m.label)])),
+  };
+ }
+ const api={build,preview,validate,combine,previewIndex,searchPreview};
  if(typeof module==='object'&&module.exports)module.exports=api;
  else root.CollectionBackup=api;
 })(globalThis);

@@ -2,7 +2,7 @@ const {test}=require('node:test');
 const assert=require('node:assert/strict');
 const fs=require('node:fs');
 const path=require('node:path');
-const {build,preview,validate,combine}=require('../collection-backup.js');
+const {build,preview,validate,combine,previewIndex,searchPreview}=require('../collection-backup.js');
 const records={version:1,pokemon:[{id:'a',name:'Pikachu'},{id:'b',name:'Eevee'}],hunts:[{id:'hunt',history:[]}],community:[]};
 const photo=new Blob([Uint8Array.of(1,42,255)],{type:'image/png'});
 const encode=async blob=>Buffer.from(await blob.arrayBuffer()).toString('base64');
@@ -44,11 +44,11 @@ test('handles corrupt files or blocked photo access without claiming success',as
 test('stable and beta load the backup API and stable precaches it',()=>{
  for(const file of ['index.html','beta/index.html']){
   const source=fs.readFileSync(path.join(__dirname,'..',file),'utf8');
-  assert.match(source,/src="\.\.??\/collection-backup\.js\?v=3"/);
+  assert.match(source,/src="\.\.??\/collection-backup\.js\?v=4"/);
   assert.match(source,/previewBackupFile\(this\)/);
   assert.match(source,/replace|replaces/i);
  }
- assert.match(fs.readFileSync(path.join(__dirname,'../sw.js'),'utf8'),/collection-backup\.js\?v=3/);
+ assert.match(fs.readFileSync(path.join(__dirname,'../sw.js'),'utf8'),/collection-backup\.js\?v=4/);
 });
 
 test('combines legacy and photo backups without changing them',async()=>{
@@ -121,4 +121,25 @@ test('keeps lineup conflicts separate by exact boss and raid type and accepts ol
  assert.deepEqual(omittedTeams,[]);
  assert.equal((await preview((await combine(json(records),v2(records,[team('Standard')]))).file)).counts.teams,1);
  assert.equal((await preview((await combine(json(records),json(records))).file)).version,1);
+});
+
+test('projects searchable backup names, photo coverage and unresolved team IDs without exposing bytes',async()=>{
+ const source={...records,pokemon:[
+  {id:'a',name:'Necrozma',nickname:'Sun',form:'Dusk Mane',cp:'3000'},
+  {id:'b',name:'Rotom',form:'Wash',cp:1200},
+  {id:'b',name:'Other Rotom'},
+ ]};
+ const backed=await preview(v2(source,[team('Shadow',['a','b','missing'])],[
+  {id:'a',type:'image/png',data:'ASr/'},{id:'b',type:'image/png',data:'AQID'},
+ ]));
+ const index=previewIndex(backed);
+ assert.deepEqual(index.pokemon[0],{name:'Necrozma',nickname:'Sun',form:'Dusk Mane',cp:3000,photo:'Photo included'});
+ assert.equal(index.pokemon[1].photo,'Photo ID is ambiguous');
+ assert.deepEqual(index.teams[0].members.map(m=>m.issue),['','Ambiguous Pokémon ID','Not in this backup']);
+ assert.doesNotMatch(JSON.stringify(index),/image\/png|ASr\/|AQID/);
+ const match=searchPreview(index,'sun Dusk');
+ assert.equal(match.pokemon.length,1);assert.equal(match.teams.length,1);
+ assert.equal(searchPreview(index,'Heatran shadow').teams.length,1);
+ assert.deepEqual(searchPreview(index,'not-a-match'),{pokemon:[],teams:[]});
+ assert.equal(previewIndex(await preview(json(records))).pokemon[0].photo,'Photos not supported by this file');
 });
