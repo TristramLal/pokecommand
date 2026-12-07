@@ -40,5 +40,16 @@ for(const file of ['index.html','beta/index.html']){
  assert.match(source,/id="todayEvent".*Welcome back,.*id="liveEvents" hidden/);
  assert.match(source,/planner-shortcuts.*Standard planner.*Max planner.*Announced raid schedule/);
  assert.match(source,/id="startupRecovery".*safeAppUpdate\(this\)/);
+ assert.match(source,/<nav id="nav" aria-label="Main navigation">/);
+ const buttons=['Today','Raids','Pokémon','Hunts','Community','News'].map(tab=>({
+  dataset:{tab},attrs:{},setAttribute(k,v){this.attrs[k]=v},removeAttribute(k){delete this.attrs[k]},
+ }));
+ const nav={children:buttons,set innerHTML(_){assert.fail('Existing navigation buttons should be retained')}};
+ const navContext=vm.createContext({document:{getElementById:()=>nav},tab:'Today'});
+ vm.runInContext(source.slice(source.indexOf('function renderNav('),source.indexOf('function render(){')),navContext);
+ navContext.renderNav();
+ assert.deepEqual(buttons.map(b=>b.attrs['aria-current']),['page',undefined,undefined,undefined,undefined,undefined]);
+ navContext.tab='News';navContext.renderNav();
+ assert.deepEqual(buttons.map(b=>b.attrs['aria-current']),[undefined,undefined,undefined,undefined,undefined,'page']);
 }
 console.log('Stable and beta mobile Today ordering, cached and empty states, and raid planner shortcuts passed');
