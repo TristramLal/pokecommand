@@ -92,6 +92,37 @@ const RaidSchedule=(()=>{
  function compareCounters(a,b){
   return b.strongest-a.strongest||b.matches-a.matches||b.known-a.known||b.stab-a.stab||b.cp-a.cp;
  }
- return {kinds,normalize,visible,weak,time,doubleWeak,counterProfile,compareCounters};
+ // Crowned form eligibility and signature attacks: Pokémon GO Crowned Energy
+ // announcement. The pinned GO Game Master identifies both attacks as Steel.
+ function maxProfile(p,fastType,weaknesses){
+  const plain=value=>String(value??'').trim().toLowerCase().replace(/[()]/g,' ').replace(/\s+/g,' ').trim();
+  const name=plain(p.name),form=plain(p.form);
+  const exact=(species,variant)=>(name===species&&form===variant)||
+   ((name===variant+' '+species||name===species+' '+variant)&&(!form||form===variant));
+  const flags=new Set(String(p.flags??'').toLowerCase().split(/[,;|/]+/).flatMap(part=>{
+   const tokens=part.trim().split(/\s+/);
+   return tokens.every(t=>/^(?:dynamax|gigantamax|shiny|shadow|lucky|purified|legendary|favourite|favorite)$/.test(t))?tokens:[];
+  }));
+  let mode='',type=null,attackName='Max Attack',note='';
+  if(exact('zacian','crowned sword')){mode='Crowned Sword';type='Steel';attackName='Behemoth Blade'}
+  else if(exact('zamazenta','crowned shield')){mode='Crowned Shield';type='Steel';attackName='Behemoth Bash'}
+  else if(name==='eternatus'&&(!form||form==='normal')){mode='Eternatus';note='Special Max Attack type not verified'}
+  else if(flags.has('gigantamax')){mode='Gigantamax';attackName='G-Max Attack';note='Signature type not verified; Fast Attack type is not assumed'}
+  else if(flags.has('dynamax')){mode='Dynamax';type=normalizeType(fastType);note=type?'Based on the recorded Fast Attack':'Fast Attack type not recorded'}
+  else return null;
+  const level=value=>{const n=Number(value);return Number.isSafeInteger(n)&&n>0?n:null};
+  const match=type!==null&&weaknesses.some(t=>normalizeType(t)===type);
+  const cp=Number(p.cp);
+  return {mode,type,match,attackName,note,attack:level(p.maxAttack),guard:level(p.maxGuard),spirit:level(p.maxSpirit),cp:Number.isFinite(cp)&&cp>0?cp:0};
+ }
+ function maxRoleRows(entries,role,hasWeaknesses){
+  if(role==='attack'){
+   return entries.filter(e=>hasWeaknesses?e.max.match:!!e.max.type)
+    .sort((a,b)=>(b.max.attack??0)-(a.max.attack??0)||b.max.cp-a.max.cp);
+  }
+  if(role==='guard'||role==='spirit')return entries.filter(e=>e.max[role]!==null).sort((a,b)=>b.max[role]-a.max[role]||b.max.cp-a.max.cp);
+  return [...entries].sort((a,b)=>Number(b.max.match)-Number(a.max.match)||Number(!!b.max.type)-Number(!!a.max.type)||b.max.cp-a.max.cp);
+ }
+ return {kinds,normalize,visible,weak,time,doubleWeak,counterProfile,compareCounters,maxProfile,maxRoleRows};
 })();
 if(typeof module!=='undefined')module.exports=RaidSchedule;
