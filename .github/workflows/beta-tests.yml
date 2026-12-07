@@ -15,6 +15,8 @@ on:
       - 'tests/mobile-layout.cjs'
       - 'collection-backup.js'
       - 'tests/collection-backup.cjs'
+      - 'raid-parties.js'
+      - 'tests/raid-parties.cjs'
       - '.github/workflows/beta-tests.yml'
 jobs:
   test:
@@ -38,3 +40,5 @@ jobs:
       - run: node tests/mobile-layout.cjs
       - run: node --check collection-backup.js
       - run: node tests/collection-backup.cjs
+      - run: node --check raid-parties.js
+      - run: node tests/raid-parties.cjs
