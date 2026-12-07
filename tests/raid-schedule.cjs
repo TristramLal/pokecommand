@@ -221,3 +221,31 @@ assert.deepEqual(schedule.catchCP('Armored Mewtwo','Standard'),{normal:1821,boos
 assert.equal(schedule.catchCP('Mewtwo','Standard'),null,'The Armored encounter cannot fall back to standard Mewtwo');
 assert.deepEqual(schedule.weak('Armored Mewtwo'),['Bug','Ghost','Dark']);
 console.log('Armored Mewtwo uses the precise event slot, exact-form CP and the official event shiny exclusion');
+
+const trioNames=['Tornadus (Therian)','Thundurus (Therian)','Landorus (Therian)'];
+const trio=event('Tornadus, Thundurus, and Landorus (Therian Formes) in 5-star Raid Battles','',{
+ start_time:'2026-12-30T06:00:00',end_time:'2027-01-05T22:00:00',
+ details:{raids:trioNames.map(name=>({name,shiny_available:true})),shiny:trioNames.slice(0,2).map(name=>({name}))}
+});
+const groupedRows=schedule.normalize({'Raid Battles':[trio]});
+const groupNow=Date.parse('2026-12-20T04:02:00Z');
+const snapshotWithGroup={checked:groupNow,rows:groupedRows};
+assert.equal(groupedRows.length,1);
+assert.equal(groupedRows[0].group,true);
+assert.deepEqual(schedule.visible(snapshotWithGroup,groupNow,'Standard'),[]);
+const groups=schedule.rotations(groupNow,'Standard',snapshotWithGroup);
+assert.equal(groups.length,1);
+assert.deepEqual(groups[0].names,trioNames);
+assert.equal(schedule.rotationMemberShiny(groups[0],trioNames[0]),true);
+assert.equal(schedule.rotationMemberShiny(groups[0],trioNames[2]),false);
+assert.deepEqual(schedule.rotations(groupNow,'Mega',snapshotWithGroup),[]);
+assert.deepEqual(schedule.rotations(groupNow,'Standard',{...snapshotWithGroup,checked:groupNow-day}),[]);
+const groupEnd=Date.parse('2027-01-05T12:00:00Z');
+assert.deepEqual(schedule.rotations(groupEnd,'Standard',{...snapshotWithGroup,checked:groupEnd}),[]);
+const mismatch={...trio,details:{...trio.details,raids:[{name:'Tornadus'},...trio.details.raids.slice(1)]}};
+assert.deepEqual(schedule.normalize({'Raid Battles':[mismatch]}),[]);
+assert.deepEqual(schedule.normalize({'Raid Battles':[{...trio,title:trio.title+' in Japan'}]}),[]);
+assert.deepEqual(schedule.catchCP('Landorus (Therian)','Standard'),{normal:2241,boosted:2801,weather:['Sunny/Clear','Windy']});
+assert.deepEqual(schedule.doubleWeak('Landorus (Therian)'),['Ice']);
+assert.equal(schedule.catchCP('Landorus','Standard'),null);
+console.log('Multi-boss feed rotations require exact membership, show separate planning groups, and expire safely');

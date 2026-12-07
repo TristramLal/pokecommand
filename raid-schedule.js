@@ -15,7 +15,9 @@ const RaidSchedule=(()=>{
   'Terrakion':['Fighting','Ground','Steel','Water','Grass','Psychic','Fairy'],
   'Virizion':['Flying','Fire','Ice','Poison','Psychic','Fairy'],'Regieleki':['Ground'],
   'Raichu':['Ground'],'Garchomp':['Ice','Dragon','Fairy'],'Rillaboom':['Fire','Ice','Poison','Flying','Bug'],
-  'Armored Mewtwo':['Bug','Ghost','Dark']
+  'Armored Mewtwo':['Bug','Ghost','Dark'],
+  'Tornadus (Therian)':['Electric','Ice','Rock'],'Thundurus (Therian)':['Ice','Rock'],
+  'Landorus (Therian)':['Ice','Water']
  };
  function time(value,local){
   if(typeof value!=='string')return NaN;
@@ -45,6 +47,15 @@ const RaidSchedule=(()=>{
   return matching.length>0&&matching.every(x=>x.shiny_available===true)&&
    details.shiny.some(x=>name(x?.name)===boss);
  }
+ function namedRaidGroup(label,listed){
+  if(!Array.isArray(listed)||listed.length<2||listed.length>16||!/(?:,|\band\b)/i.test(label))return [];
+  const therian=/ \(Therian Formes\)$/i.test(label);
+  const titleNames=label.replace(/ \(Therian Formes\)$/i,'').replace(/\band\b/gi,',').split(',').map(s=>s.trim()).filter(Boolean);
+  const names=listed.map(row=>name(row?.name));
+  if(names.some(n=>!n)||new Set(names).size!==names.length||titleNames.length!==names.length)return [];
+  const expected=titleNames.map(n=>name(therian?n+' (Therian)':n));
+  return expected.every(n=>n&&names.includes(n))?expected:[];
+ }
  function normalize(raw){
   if(!raw||typeof raw!=='object'||Array.isArray(raw))throw Error('Invalid raid event feed');
   if(!['Raid Battles','Max Battles','Max Mondays'].some(key=>Array.isArray(raw[key])))throw Error('Raid schedule categories missing');
@@ -58,6 +69,15 @@ const RaidSchedule=(()=>{
     if(category==='Raid Battles'){
      const m=/^(.+) in (?:(Mega) Raids|(Shadow) Raids|([1-6])-star Raid Battles)$/i.exec(event.title);
      if(!m)continue;
+     const multi=m[4]==='5'?namedRaidGroup(m[1],event.details?.raids):[];
+     if(multi.length){
+      const id=['rotation',...multi.slice().sort(),start,end].join('|');
+      const shinyNames=multi.filter(n=>feedConfirmsShiny(event.details,n));
+      const earlier=rows.get(id);
+      rows.set(id,earlier?{...earlier,shinyNames:earlier.shinyNames.filter(n=>shinyNames.includes(n))}:
+       {id,group:true,title:m[1],kind:'Standard',tier:'5',names:multi,start,end,url,shinyNames});
+      continue;
+     }
      featured=name(m[1]);
      if(!featured||/[,&]|\band\b|\b(?:regional|region-exclusive)\b/i.test(featured))continue;
      kind=m[2]?'Mega':m[3]?'Shadow':'Standard';
@@ -82,10 +102,16 @@ const RaidSchedule=(()=>{
   }
   return [...rows.values()];
  }
- function visible(snapshot,now,filter){
+ function freshRows(snapshot,now){
   if(!snapshot||!Number.isFinite(snapshot.checked)||snapshot.checked>now+60000||now-snapshot.checked>=day||!Array.isArray(snapshot.rows))return [];
-  return snapshot.rows.filter(r=>r&&kinds.includes(r.kind)&&name(r.name)&&source(r.url)&&
-   Number.isFinite(r.start)&&Number.isFinite(r.end)&&r.end>now&&r.start<r.end&&r.start<now+14*day&&(!filter||r.kind===filter))
+  return snapshot.rows;
+ }
+ function inWindow(r,now,filter){
+  return r&&kinds.includes(r.kind)&&Number.isFinite(r.start)&&Number.isFinite(r.end)&&
+   r.end>now&&r.start<r.end&&r.start<now+14*day&&(!filter||r.kind===filter);
+ }
+ function visible(snapshot,now,filter){
+  return freshRows(snapshot,now).filter(r=>inWindow(r,now,filter)&&!r.group&&name(r.name)&&source(r.url))
    .sort((a,b)=>Number(b.start<=now)-Number(a.start<=now)||a.start-b.start||a.name.localeCompare(b.name));
  }
  // Date-only announcements are separate from the live feed's timed windows.
@@ -96,9 +122,16 @@ const RaidSchedule=(()=>{
   url:'https://pokemongo.com/news/pokemon-champions-celebration-event-2026',
   names:['Latias','Latios','Heatran','Cobalion','Terrakion','Virizion','Regieleki','Regidrago']
  }];
- function rotations(now,filter){
-  return officialRotations.filter(r=>r.end>now&&r.start<now+14*day&&(!filter||r.kind===filter))
-   .map(r=>({...r,names:[...r.names]}));
+ function rotations(now,filter,snapshot){
+  const official=officialRotations.filter(r=>inWindow(r,now,filter));
+  const groups=freshRows(snapshot,now).filter(r=>inWindow(r,now,filter)&&r.group===true&&r.kind==='Standard'&&r.tier==='5'&&
+   typeof r.title==='string'&&r.title.length<=180&&source(r.url)&&Array.isArray(r.names)&&r.names.length>=2&&r.names.length<=16&&r.names.every(name)&&
+   !official.some(o=>o.start<r.end&&r.start<o.end&&o.names.length===r.names.length&&o.names.every(n=>r.names.includes(n))));
+  return [...official,...groups].map(r=>({...r,names:[...r.names],shinyNames:Array.isArray(r.shinyNames)?r.shinyNames.filter(n=>r.names.includes(n)):[]}))
+   .sort((a,b)=>a.start-b.start||a.title.localeCompare(b.title));
+ }
+ function rotationMemberShiny(rotation,boss){
+  return rotation.names.includes(boss)&&(rotation.shiny===true||rotation.shinyNames.includes(boss));
  }
  // Official event lineup, distinct from its date-only five-star rotation.
  const officialTimedLineups=[{
@@ -132,7 +165,10 @@ const RaidSchedule=(()=>{
   Regieleki:{stats:[250,125,190],weather:['Rainy']},
   Slowbro:{stats:[177,180,216],weather:['Rainy','Windy']},
   Gengar:{stats:[261,149,155],weather:['Fog','Cloudy']},
-  'Armored Mewtwo':{stats:[182,278,214],weather:['Windy']} // MEWTWO_A, not regular Mewtwo
+  'Armored Mewtwo':{stats:[182,278,214],weather:['Windy']}, // MEWTWO_A, not regular Mewtwo
+  'Tornadus (Therian)':{stats:[238,189,188],weather:['Windy']},
+  'Thundurus (Therian)':{stats:[295,161,188],weather:['Rainy','Windy']},
+  'Landorus (Therian)':{stats:[289,179,205],weather:['Sunny/Clear','Windy']}
  };
  // Mega Raid bosses revert to their regular form before the catch. Only
  // verified boss-to-encounter mappings are used; never strip Mega generically.
@@ -169,6 +205,7 @@ const RaidSchedule=(()=>{
    case 'Heatran':return ['Ground']; // Fire / Steel
    case 'Virizion':return ['Flying']; // Grass / Fighting
    case 'Garchomp':return ['Ice']; // Dragon / Ground
+   case 'Landorus (Therian)':return ['Ice']; // Ground / Flying
    default:return [];
   }
  }
@@ -239,6 +276,6 @@ const RaidSchedule=(()=>{
   if(role==='guard'||role==='spirit')return entries.filter(e=>e.max[role]!==null).sort((a,b)=>b.max[role]-a.max[role]||b.max.cp-a.max.cp);
   return [...entries].sort((a,b)=>Number(b.max.match)-Number(a.max.match)||Number(!!b.max.type)-Number(!!a.max.type)||b.max.cp-a.max.cp);
  }
- return {kinds,normalize,visible,hasShiny,rotations,eventLineups,catchCP,weak,time,doubleWeak,counterProfile,compareCounters,maxProfile,maxRoleRows};
+ return {kinds,normalize,visible,hasShiny,rotations,rotationMemberShiny,eventLineups,catchCP,weak,time,doubleWeak,counterProfile,compareCounters,maxProfile,maxRoleRows};
 })();
 if(typeof module!=='undefined')module.exports=RaidSchedule;
