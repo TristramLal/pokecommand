@@ -1,4 +1,4 @@
-<!doctype html><html lang="en-AU"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover"><meta name="theme-color" content="#11122b"><meta name="apple-mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-title" content="PokéCommand"><meta name="pokecommand-build" content="0.13.0-beta.133"><title>PokéCommand Beta</title><style>
+<!doctype html><html lang="en-AU"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover"><meta name="theme-color" content="#11122b"><meta name="apple-mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-title" content="PokéCommand"><meta name="pokecommand-build" content="0.13.0-beta.134"><title>PokéCommand Beta</title><style>
 :root{font-family:system-ui,-apple-system,sans-serif;color:#f4f1ff;background:#090c1c}*{box-sizing:border-box}body{margin:0}header{padding:23px 20px 16px;display:flex;justify-content:space-between;align-items:center}h1{font-size:23px;margin:0}h2{font-size:19px;margin:16px 0}h3{margin:0 0 12px}small,.muted{color:#a9aac5}main{max-width:650px;margin:auto;padding:0 17px 110px}.card{background:linear-gradient(140deg,#222344,#161a32);border:1px solid #34355e;border-radius:20px;padding:18px;margin:14px 0;box-shadow:0 8px 22px #0003}.hero{background:linear-gradient(130deg,#42328c,#172d63)}button,input,select,textarea{font:inherit}button{background:#6255ce;color:white;border:0;border-radius:12px;padding:11px 15px;cursor:pointer}button.secondary{background:#313455}button.warn{background:#8d3d60}input,select,textarea{width:100%;background:#11142a;border:1px solid #555579;color:white;border-radius:10px;padding:12px;margin:6px 0 12px}label{display:block;color:#c5c5dd;font-size:13px}nav{position:fixed;bottom:0;left:0;right:0;background:#111427ee;backdrop-filter:blur(15px);border-top:1px solid #363957;display:flex;justify-content:space-around;padding:10px 3px max(10px,env(safe-area-inset-bottom))}.row{display:flex;gap:8px;align-items:center;flex-wrap:wrap}.row>*{flex-shrink:0}.stats{display:grid;grid-template-columns:repeat(3,1fr);gap:9px}.stat{padding:12px;background:#10142c;border-radius:12px;text-align:center}.stat b{display:block;font-size:23px;color:#ffcf77}.pill{display:inline-block;padding:4px 9px;border-radius:15px;background:#38355e;font-size:12px;margin:3px}.notice{padding:12px;border-left:3px solid #e3ba61;background:#342d35;border-radius:8px;color:#ffe3b5}a{color:#aebdff}.spacer{height:6px}dialog{background:#171a33;color:white;border:1px solid #555579;border-radius:20px;width:min(94vw,500px);max-height:85vh;overflow:auto}dialog::backdrop{background:#000b}dialog{position:fixed;inset:0;margin:auto;padding:18px;width:min(94vw,500px);max-height:min(85dvh,700px);overflow-y:auto;overscroll-behavior:contain;-webkit-overflow-scrolling:touch}dialog input,dialog select,dialog textarea{font-size:16px;line-height:1.35}dialog label{font-size:14px}dialog form{min-width:0}dialog .row{position:sticky;bottom:-18px;background:#171a33;padding:12px 0 max(8px,env(safe-area-inset-bottom));z-index:1}html{touch-action:manipulation}body{overflow-x:hidden}button:focus-visible,input:focus-visible{outline:2px solid #ffcf77}@media(min-width:700px){nav{left:50%;transform:translateX(-50%);max-width:650px;border-radius:20px 20px 0 0}}
 
 /* Colourful collection refresh */body{background:radial-gradient(ellipse at 8% 0%,#2b1951 0%,transparent 37%),radial-gradient(ellipse at 94% 28%,#103b59 0%,transparent 42%),#090c1c}header{background:linear-gradient(110deg,#22134d99,#12384a77)}.card{background:linear-gradient(145deg,#30204d,#172f4c 65%,#19213d);border-color:#6d5eaa77}.hero{background:linear-gradient(120deg,#a13ba3,#5149c5 55%,#177d9d)}button{background:linear-gradient(125deg,#b347bb,#5958d8);box-shadow:0 3px 12px #0003}button.secondary{background:#3e416d}.stat{background:#161a40bb}.stat b{color:#ffd775}.pill{background:#45416e;color:#f9e9ff}nav{background:#191630f5}.poke-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;margin-top:16px}.poke-tile{min-width:0;margin:0;padding:10px;background:linear-gradient(150deg,#45326e,#193e62);border:1px solid #8171b1;border-radius:18px;overflow:hidden}.poke-tile h3{font-size:16px;margin:9px 0 5px;overflow-wrap:anywhere}.poke-tile .pill{font-size:11px}.poke-tile .row{gap:5px}.poke-tile button{font-size:12px;padding:8px}.poke-photo{width:100%;height:190px;object-fit:contain;border-radius:12px;background:#0d1227;display:block}.poke-placeholder{height:190px;display:grid;place-items:center;border-radius:12px;background:linear-gradient(140deg,#7054b6,#236c89);font-size:48px}.poke-tile p{font-size:12px;color:#d4d8f4;overflow-wrap:anywhere}@media(min-width:600px){.poke-grid{grid-template-columns:repeat(3,minmax(0,1fr))}}.poke-tile{cursor:pointer;transition:transform .15s}.poke-tile:active{transform:scale(.98)}.poke-tile:focus-visible{outline:3px solid #ffcf77}.poke-photo,.poke-placeholder{height:225px;object-fit:cover;object-position:center 28%;width:100%}.poke-tile .tile-hint{font-size:11px;color:#b8d7ff}.poke-detail-photo,#detailPhoto .poke-photo{width:100%;height:auto;max-height:46vh;object-fit:contain;background:#10152e;border-radius:14px}.poke-detail-grid{display:grid;grid-template-columns:1fr 1fr;gap:8px}.poke-detail-grid div{background:#22274a;padding:10px;border-radius:10px;overflow-wrap:anywhere}.poke-detail-grid small{display:block;margin-bottom:3px}@media(max-width:380px){.poke-photo,.poke-placeholder{height:190px}}.poke-tile{padding:8px;display:flex;flex-direction:column;gap:0}.poke-tile h3{margin:10px 3px 5px;font-size:16px;text-align:center}.poke-tile .tile-iv{font-size:.82em;color:#d9e9ff;white-space:nowrap}.poke-photo,.poke-placeholder{height:240px;object-fit:cover;object-position:center center;border-radius:12px}.poke-tile .poke-placeholder{height:240px}.poke-tile .pill,.poke-tile .tile-hint{display:none}#detailPhoto .poke-placeholder{height:200px}@media(max-width:380px){.poke-photo,.poke-placeholder,.poke-tile .poke-placeholder{height:210px}}.detail-field label{font-size:12px;margin:0 0 7px;color:#b7bce2}.detail-field input{margin:0;padding:8px;font-size:16px;min-width:0;width:100%}.detail-field strong{display:block;overflow-wrap:anywhere}.poke-detail-grid{margin-top:14px}
@@ -37,7 +37,7 @@ body[data-region="kalos"]{--region-a:#4276c3;--region-b:#ed87a9;--region-c:#374d
 @media(max-width:340px){header h1{font-size:17px}header .header-actions button{padding-inline:5px}}
 .tile-form{display:table;max-width:100%;width:fit-content;margin:0 auto 5px;padding:3px 8px;border-radius:12px;background:#121b33;color:var(--region-glow,#ffcf77);border:1px solid #a7b3d778;font-size:12px;font-weight:700;text-align:center;overflow-wrap:anywhere}
 .backup-browse ul,.backup-browse ol{padding-inline-start:22px}.backup-browse li{margin-bottom:5px;overflow-wrap:anywhere}.backup-browse button[hidden]{display:none}
-</style></head><body><header><div><small><span id="headerRegion">KANTO</span><span class="header-tagline"> · YOUR TRAINER HQ</span></small><h1><span class="brand-mark" aria-hidden="true">◈ </span>PokéCommand</h1><span id="appVersionBadge">Version 0.13.0-beta.133</span></div><div class="header-actions"><button class="secondary" onclick="safeAppUpdate(this)">↻ Update</button><button class="secondary" onclick="settings()">⚙ Settings</button></div></header><div id="startupRecovery" style="display:none;max-width:650px;margin:12px auto;padding:16px;background:#342d35;border-left:3px solid #e3ba61;border-radius:10px"><strong>PokéCommand could not start.</strong><p>Your saved Pokémon and hunts have not been erased. Use the independent Update button above to load the latest version.</p><button onclick="safeAppUpdate(this)">Retry update safely</button></div><script>
+</style></head><body><header><div><small><span id="headerRegion">KANTO</span><span class="header-tagline"> · YOUR TRAINER HQ</span></small><h1><span class="brand-mark" aria-hidden="true">◈ </span>PokéCommand</h1><span id="appVersionBadge">Version 0.13.0-beta.134</span></div><div class="header-actions"><button class="secondary" onclick="safeAppUpdate(this)">↻ Update</button><button class="secondary" onclick="settings()">⚙ Settings</button></div></header><div id="startupRecovery" style="display:none;max-width:650px;margin:12px auto;padding:16px;background:#342d35;border-left:3px solid #e3ba61;border-radius:10px"><strong>PokéCommand could not start.</strong><p>Your saved Pokémon and hunts have not been erased. Use the independent Update button above to load the latest version.</p><button onclick="safeAppUpdate(this)">Retry update safely</button></div><script>
 window.safeAppUpdate=async function(btn){
  const badge=document.getElementById('appVersionBadge');
  const current=document.querySelector('meta[name="pokecommand-build"]')?.content||'unknown';
@@ -82,7 +82,7 @@ window.safeAppUpdate=async function(btn){
 };
 window.addEventListener('error',function(e){let box=document.getElementById('startupRecovery');if(box&&(!document.getElementById('nav')?.children.length)){box.style.display='block'}});
 window.addEventListener('load',function(){setTimeout(function(){if(!document.getElementById('nav')?.children.length){let box=document.getElementById('startupRecovery');if(box)box.style.display='block'}},800)});
-</script><p id="collectionSaveWarning" class="notice" role="status" hidden></p><main id="view"></main><nav id="nav" aria-label="Main navigation"></nav><dialog id="modal"></dialog><script src="../raid-schedule.js?v=1332"></script><script src="../collection-backup.js?v=6"></script><script src="../raid-parties.js?v=5"></script><script src="../raid-movesets.js?v=6"></script><script>
+</script><p id="collectionSaveWarning" class="notice" role="status" hidden></p><main id="view"></main><nav id="nav" aria-label="Main navigation"></nav><dialog id="modal"></dialog><script src="../raid-schedule.js?v=1332"></script><script src="../collection-backup.js?v=6"></script><script src="../raid-parties.js?v=5"></script><script src="../raid-movesets.js?v=7"></script><script>
 const KEY='pokecommand-beta:data:v1';const defaults=()=>({version:1,trainer:'Trainer',hunts:[{id:'tornadus',name:'Shadow Tornadus',normal:8,shiny:1,history:[]}],pokemon:[{id:'e',name:'Eternatus',nickname:'Futurebottlecap',cp:1852,fast:'Poison Jab',charged:'Dynamax Cannon',flags:'Legendary',candy:189,xl:114,maxAttack:1},{id:'h',name:'Hitmontop',cp:1216,fast:'Counter',charged:'Gyro Ball',flags:'Dynamax',maxAttack:1},{id:'z',name:'Zacian (Crowned Sword)',nickname:'Zack',cp:5485,atk:15,hp:15,flags:'Shiny, Legendary'}],community:[]});let data,loadedCollection=null,collectionReadable=false,collectionStale=false;
 try{
  loadedCollection=localStorage.getItem(KEY);
@@ -352,7 +352,7 @@ async function ensureCPM(){if(cpmDB?.records?.length>=75)return;let r=await fetc
 function calculateIVMatches(p){let b=resolvedBaseStats(p);if(b.source!=='reference')return {error:'Base stats unavailable ('+b.source+'). Check form and download base stats in Settings.'};for(let k of ['cp','currentHP','atk','def','hp']){if(String(p[k]??'').trim()===''||!Number.isInteger(+p[k]))return {error:'Enter a valid '+k}}let atk=+p.atk,def=+p.def,hp=+p.hp,cp=+p.cp,shownHP=+p.currentHP;if([atk,def,hp].some(v=>v<0||v>15)||cp<10||shownHP<10)return {error:'IVs must be 0–15; CP and HP at least 10'};let matches=[];for(let row of cpmDB.records){let c=row.multiplier,computedCP=Math.max(10,Math.floor((b.attack+atk)*Math.sqrt(b.defense+def)*Math.sqrt(b.stamina+hp)*c*c/10));let computedHP=Math.max(10,Math.floor((b.stamina+hp)*c));if(computedCP===cp&&computedHP===shownHP)matches.push(row.level)}return {matches,checked:cpmDB.records.length}}
 async function validateAppraisalForm(){let el=document.getElementById('appraisalValidation');if(!el)return;el.textContent='Checking possible levels...';let p=Object.fromEntries(new FormData(document.getElementById('editform')).entries());try{await ensureCPM();let r=calculateIVMatches(p);el.textContent=r.error?'Cannot validate: '+r.error:r.matches.length?'✓ CP and HP match at level'+(r.matches.length>1?'s ':' ')+r.matches.join(', ')+'. This supports the IV reading but does not prove uniqueness.':'⚠ No matching level in the downloaded reference. Recheck form, CP, HP and IVs; special mechanics may not be supported.'}catch(e){el.textContent='Validation unavailable: '+e.message+'. Manual review is still possible.'}}
 function openAppraisalReview(){let p=appraisalDraft||{};let fields='<p class="notice">Experimental estimates only. Confirm the Pokémon, CP, displayed HP and each IV against your screenshot before saving. Tap Validate CP & HP to check possible levels. A match does not prove unique IVs.</p>'+field('name','Pokémon name / species',p.name||'')+field('form','Form (optional)',p.form||'')+field('cp','CP (verify)',p.cp||'','number')+field('currentHP','Displayed HP (not HP IV)',p.currentHP||'','number')+field('atk','Attack IV (0–15)',p.atk??'','number')+field('def','Defence IV (0–15)',p.def??'','number')+field('hp','HP IV (0–15)',p.hp??'','number')+'<p><button type="button" class="secondary" onclick="validateAppraisalForm()">Validate CP & HP</button></p><p id="appraisalValidation" class="notice">Not validated yet.</p>';modal('Review appraisal import',fields,f=>{let name=String(f.get('name')||'').trim();if(!name){alert('No Pokémon saved: name is required.');return}let obj={id:uid(),name,form:f.get('form'),cp:f.get('cp'),currentHP:f.get('currentHP'),atk:f.get('atk'),def:f.get('def'),hp:f.get('hp'),fast:'',charged:''};for(let k of ['atk','def','hp']){if(obj[k]!==''&&(!Number.isInteger(+obj[k])||+obj[k]<0||+obj[k]>15)){alert('Invalid '+k+' IV. No Pokémon saved.');return}}data.pokemon.push(obj);const screenshot=appraisalDraft?.file;return ()=>{if(screenshot)savePokemonPhoto(obj.id,screenshot).catch(e=>alert('Pokémon saved, but its screenshot could not be stored: '+e.message));setTimeout(()=>editPokemon(obj.id),0)}})}
-function editPokemon(id){let p=data.pokemon.find(x=>x.id===id)||{};let keys=[['name','Pokémon'],['dexNumber','Pokédex number (optional)'],['form','Form (optional; match reference name)'],['nickname','Nickname'],['cp','CP'],['currentHP','Displayed HP (optional)'],['atk','Attack IV (0–15)'],['def','Defence IV (0–15)'],['hp','HP IV (0–15)'],['fast','Fast attack'],['charged','Charged attack'],['flags','Flags (Shiny, Shadow, Dynamax etc.)'],['maxAttack','Max Attack level'],['maxGuard','Max Guard level'],['maxSpirit','Max Spirit level']];modal(id?'Edit Pokémon':'Add Pokémon',keys.map(([k,l])=>field(k,l,p[k]??'', ['dexNumber','cp','currentHP','atk','def','hp','maxAttack','maxGuard','maxSpirit'].includes(k)?'number':'text')).join('')+(id?'<p><button type="button" class="secondary" onclick="checkSpeciesMoves(\''+id+'\')">View available moves</button></p>':''),f=>{let obj={id:id||uid()};keys.forEach(([k])=>obj[k]=f.get(k));if(!obj.name.trim())return;if(!obj.dexNumber&&dexNumber(obj))obj.dexNumber=dexNumber(obj);saveAutomaticTyping(obj,p);if(id)Object.assign(p,obj);else data.pokemon.push(obj)});const form=document.querySelector('#modal #editform');mountRaidMovesetRating(form,p,form.querySelector('.row')).show(true)}
+function editPokemon(id){let p=data.pokemon.find(x=>x.id===id)||{};let keys=[['name','Pokémon'],['dexNumber','Pokédex number (optional)'],['form','Form'],['nickname','Nickname'],['cp','CP'],['currentHP','Displayed HP (optional)'],['atk','Attack IV (0–15)'],['def','Defence IV (0–15)'],['hp','HP IV (0–15)'],['fast','Fast attack'],['charged','Charged attack'],['flags','Flags (Shiny, Shadow, Dynamax etc.)'],['maxAttack','Max Attack level'],['maxGuard','Max Guard level'],['maxSpirit','Max Spirit level']];modal(id?'Edit Pokémon':'Add Pokémon',keys.map(([k,l])=>field(k,l,p[k]??'', ['dexNumber','cp','currentHP','atk','def','hp','maxAttack','maxGuard','maxSpirit'].includes(k)?'number':'text')).join('')+(id?'<p><button type="button" class="secondary" onclick="checkSpeciesMoves(\''+id+'\')">View available moves</button></p>':''),f=>{let obj={id:id||uid()};keys.forEach(([k])=>obj[k]=f.get(k));if(!obj.name.trim())return;if(!obj.dexNumber&&dexNumber(obj))obj.dexNumber=dexNumber(obj);saveAutomaticTyping(obj,p);if(id)Object.assign(p,obj);else data.pokemon.push(obj)});const form=document.querySelector('#modal #editform');mountRaidMovesetRating(form,p,form.querySelector('.row')).show(true)}
 
 const MOVE_TYPES={'Poison Jab':'Poison','Dynamax Cannon':'Dragon','Counter':'Fighting','Gyro Ball':'Steel','Metal Claw':'Steel','Behemoth Blade':'Steel','Thunder Shock':'Electric','Thunderbolt':'Electric','Play Rough':'Fairy','Close Combat':'Fighting','Snarl':'Dark','Dark Pulse':'Dark','Shadow Claw':'Ghost','Shadow Ball':'Ghost','Bug Bite':'Bug','X-Scissor':'Bug','Ice Shard':'Ice','Ice Beam':'Ice','Rock Throw':'Rock','Rock Slide':'Rock','Charm':'Fairy','Dazzling Gleam':'Fairy','Bite':'Dark','Crunch':'Dark','Lick':'Ghost','Hex':'Ghost','Astonish':'Ghost','Volt Switch':'Electric','Wild Charge':'Electric'};
 const POKEMON_TYPES=['Normal','Fire','Water','Electric','Grass','Ice','Fighting','Poison','Ground','Flying','Psychic','Bug','Rock','Ghost','Dragon','Dark','Steel','Fairy'];
@@ -391,7 +391,55 @@ function mountRaidMovesetRating(dialog,pokemon,before){
  panel.setAttribute('aria-label','Raid moveset rating');
  before.before(panel);
  const input=k=>dialog.querySelector('[data-edit="'+k+'"],input[name="'+k+'"]');
- const controls=['name','form'].map(input).filter(Boolean);
+ const controls=['name'].map(input).filter(Boolean);
+ const nameInput=input('name'),formInput=input('form'),formPicker=document.createElement('select'),manualForm=document.createElement('input');
+ const formDrafts=new Map();
+ let formIdentity=null,manualFormActive=false;
+ const formIdentityFor=subject=>subject.nameKey+'|'+subject.implied;
+ formInput.type='hidden';formPicker.id='pokemonFormPicker';formPicker.hidden=true;
+ formPicker.setAttribute('aria-label','Form');
+ const formLabel=formInput.parentElement.querySelector('label');
+ if(formLabel)formLabel.htmlFor=formPicker.id;
+ manualForm.hidden=true;manualForm.type='text';manualForm.placeholder='Enter a form manually';
+ manualForm.setAttribute('aria-label','Custom form');
+ formInput.before(formPicker,manualForm);
+ function syncFormPicker(){
+  const subject=RaidMovesets.formSubject(nameInput.value),identity=formIdentityFor(subject);
+  if(formIdentity!==null&&formIdentity!==identity){
+   formDrafts.set(formIdentity,{form:formInput.value,manual:manualFormActive});
+   const previous=formDrafts.get(identity);
+   formInput.value=previous?.form??'';manualFormActive=previous?.manual??false;
+  }
+  formIdentity=identity;
+  const choices=RaidMovesets.formChoices(nameInput.value,speciesDB?.records,typeDB?.records);
+  const recorded=formInput.value,explicit=subject.normalizeForm(recorded),implied=!recorded&&!subject.conflict?subject.implied:'';
+  const known=choices.find(x=>subject.normalizeForm(x)===(explicit||implied));
+  const pretty=value=>value.replace(/_/g,' ').replace(/\b[a-z]/g,c=>c.toUpperCase());
+  formPicker.replaceChildren(new Option('Not specified',''));
+  for(const choice of choices)formPicker.add(new Option(pretty(choice),choice));
+  if(recorded&&!known)formPicker.add(new Option(recorded+' · Recorded form',recorded));
+  if(implied&&!known)formPicker.add(new Option(pretty(implied)+' · From name',implied));
+  formPicker.add(new Option('Enter a form manually…','__manual_form__'));
+  formPicker.value=manualFormActive?'__manual_form__':known??(recorded||implied);
+  manualForm.hidden=!manualFormActive;
+  if(document.activeElement!==manualForm)manualForm.value=recorded;
+ }
+ function applyForm(value){
+  const subject=RaidMovesets.formSubject(nameInput.value);
+  if(subject.implied&&(subject.conflict||subject.normalizeForm(value)!==subject.implied)){
+   // A name like “Black Kyurem” already states a form. Changing its
+   // dropdown must not keep an old, contradictory form in the name.
+   nameInput.value=subject.species;
+   formIdentity=formIdentityFor(RaidMovesets.formSubject(nameInput.value));
+  }
+  formInput.value=value;draw();
+ }
+ formPicker.onchange=()=>{
+  manualFormActive=formPicker.value==='__manual_form__';
+  if(manualFormActive){draw();manualForm.value=formInput.value;manualForm.focus({preventScroll:true})}
+  else applyForm(formPicker.value);
+ };
+ manualForm.oninput=()=>applyForm(manualForm.value);
  const custom=new Set();
  const moveFields=['fast','charged'].map(k=>input(k).parentElement);
  const typing=document.createElement('p');
@@ -412,6 +460,7 @@ function mountRaidMovesetRating(dialog,pokemon,before){
  }
  function draw(){
   if(!panel.isConnected)return;
+  if(!panel.hidden)syncFormPicker();
   const draft=current(),types=showTyping(draft);
   if(panel.hidden)return;
   const species=speciesDB?.records,record=RaidMovesets.exactForm(draft,species).record;
@@ -484,7 +533,8 @@ function mountRaidMovesetRating(dialog,pokemon,before){
  return {show(value){
   panel.hidden=!value;
   for(const row of moveFields)row.style.display=value?'none':'';
-  if(!value)custom.clear();
+  formPicker.hidden=!value;
+  if(!value){custom.clear();formIdentity=null;formDrafts.clear();manualFormActive=false;manualForm.hidden=true}
   if(!raidRatingAttempted&&(!moveStatsDB||!speciesDB||!typeDB))loadRaidRatingReferences().then(draw);
   else if(raidRatingLoad)raidRatingLoad.then(draw);
   draw();

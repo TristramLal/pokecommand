@@ -19,21 +19,37 @@
  const signatureNames=new Set(signatures.map(f=>moveKey(f.move)));
  const formSignature=record=>signatures.find(f=>key(f.species)===key(record.name)&&f.form===key(record.form));
  const fields=['fast','charged','eliteFast','eliteCharged'];
- function exactForm(pokemon,records){
-  const name=String(pokemon?.name??'').trim();
+ function formSubject(value){
+  const name=String(value??'').trim();
   const tail=name.match(/^(.+?)\s*\(([^()]+)\)$/);
   const base=tail?.[1]??name;
   const alias=signatures.find(f=>key(base)===f.form+' '+key(f.species)||f.label==='Crowned signature'&&key(base)==='crowned '+key(f.species));
-  const nameKey=key(alias?.species??base);
+  const species=alias?.species??base;
+  const nameKey=key(species);
   const normalizeForm=value=>key(value)==='crowned'?(signatures.find(f=>f.label==='Crowned signature'&&key(f.species)===nameKey)?.form??'crowned'):key(value);
-  const explicit=normalizeForm(pokemon?.form),embedded=normalizeForm(tail?.[2])||alias?.form;
-  const forms=Array.isArray(records)?records.filter(r=>key(r.name)===key(alias?.species??base)): [];
-  const opts=forms.map(r=>r.form).filter(Boolean);
-  if(explicit&&embedded&&explicit!==embedded||alias&&embedded!==alias.form)return {record:null,choices:opts};
-  const requested=explicit||embedded;
-  const matches=requested?forms.filter(r=>key(r.form)===requested):forms.length===1?forms:
-   forms.filter(r=>['','normal','standard'].includes(key(r.form)));
-  return {record:matches.length===1?matches[0]:null,choices:[...new Set(opts)]};
+  const implied=normalizeForm(tail?.[2])||alias?.form||'';
+  return {species,nameKey,implied,normalizeForm,conflict:!!alias&&implied!==alias.form};
+ }
+ function formChoices(name,...sources){
+  const {nameKey,normalizeForm}=formSubject(name);
+  const forms=new Map();
+  if(!nameKey)return [];
+  for(const rows of sources)if(Array.isArray(rows))for(const row of rows){
+   const id=normalizeForm(row.form);
+   if(key(row.name)===nameKey&&id&&!forms.has(id))forms.set(id,row.form);
+  }
+  return [...forms.values()];
+ }
+ function exactForm(pokemon,records){
+  const {nameKey,implied,normalizeForm,conflict}=formSubject(pokemon?.name);
+  const explicit=normalizeForm(pokemon?.form);
+  const forms=Array.isArray(records)?records.filter(r=>key(r.name)===nameKey):[];
+  const choices=[...new Set(forms.map(r=>r.form).filter(Boolean))];
+  if(explicit&&implied&&explicit!==implied||conflict)return {record:null,choices};
+  const requested=explicit||implied;
+  const matches=requested?forms.filter(r=>normalizeForm(r.form)===requested):forms.length===1?forms:
+   forms.filter(r=>['','normal','standard'].includes(normalizeForm(r.form)));
+  return {record:matches.length===1?matches[0]:null,choices};
  }
  function usable(move,kind){
   return move&&typeof move.type==='string'&&move.type.trim()&&Number.isFinite(move.power)&&move.power>=0&&
@@ -164,7 +180,7 @@
   // an unchanged attack on the same Pokémon/form, never for a new selection.
   return previous&&identity(p)===identity(previous)&&move===moveKey(previous[kind])?typeName(previous[kind+'Type']):'';
  }
- const api={key,moveKey,chargedReferenceName,pokemonTyping,attackTyping,referenceMoves,exactForm,cyclePowerPerSecond,evaluate};
+ const api={key,moveKey,chargedReferenceName,pokemonTyping,attackTyping,referenceMoves,formSubject,formChoices,exactForm,cyclePowerPerSecond,evaluate};
  if(typeof module==='object'&&module.exports)module.exports=api;
  else root.RaidMovesets=api;
 })(globalThis);

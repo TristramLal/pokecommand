@@ -38,7 +38,7 @@ test('never uses a move to infer the form and refuses conflicting exact forms',(
 });
 test('loads rating helper in stable and Beta and caches it in the stable worker',()=>{
  for(const source of ['index.html','beta/index.html','sw.js']){
-  assert.match(fs.readFileSync(path.join(__dirname,'..',source),'utf8'),/raid-movesets\.js\?v=6/);
+  assert.match(fs.readFileSync(path.join(__dirname,'..',source),'utf8'),/raid-movesets\.js\?v=7/);
  }
 });
 test('plain legendary moves do not use Apex stats or match a plus variant',()=>{
@@ -143,4 +143,16 @@ test('Crowned signature moves appear only on matching Crowned forms under all su
    assert.equal(evaluate({...args,pokemon:{...pokemon,fast,charged}}).selected,undefined);
   }
  }
+});
+test('form choices use only the named species, combine caches and deduplicate reference spellings',()=>{
+ const {formChoices,formSubject}=require('../raid-movesets.js');
+ const moves=[{name:'Necrozma',form:'Dawn_wings'},{name:'Necrozma',form:'Normal'},{name:'Kyurem',form:'White'}];
+ const types=[{name:'Necrozma',form:'Dawn Wings'},{name:'Necrozma',form:'Dusk_mane'},{name:'Kyurem',form:'Black'}];
+ assert.deepEqual(formChoices('Dawn Wings Necrozma',moves,types),['Dawn_wings','Normal','Dusk_mane']);
+ assert.deepEqual(formChoices('Kyurem (White)',moves,types),['White','Black']);
+ assert.deepEqual(formChoices('Kyur',moves,types),[]);
+ assert.deepEqual(formChoices('Raichu'),[]);
+ assert.equal(formSubject('Crowned Sword Zacian').species,'Zacian');
+ assert.equal(formSubject('Black Kyurem (White)').conflict,true);
+ assert.equal(formSubject('Zamazenta (Crowned)').implied,'crowned shield');
 });
