@@ -14,6 +14,8 @@ const ctx=vm.createContext({KEY:'pokecommand:data:v1',data,render:()=>{},alert:(
  writes++;
  stored=JSON.parse(value);
 }}});
+ctx.reportCollectionSaveError=()=>{};
+ctx.writeCollection=()=>ctx.localStorage.setItem(ctx.KEY,JSON.stringify(ctx.data));
 vm.runInContext(html.slice(html.indexOf('function huntCompleted('),html.indexOf('function modal(')),ctx);
 assert.equal(ctx.huntCompleted(hunt),false);
 assert.equal(ctx.completeHunt(hunt.id),false);

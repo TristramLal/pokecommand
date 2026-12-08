@@ -417,8 +417,8 @@ console.log('Partial import recovery regression passed');
 
 (async()=>{
  const html=fs.readFileSync(__dirname+'/index.html','utf8');
- assert.match(html,/function save\(\)\{let persisted=true;/);
- assert.match(html,/render\(\);return persisted\}/);
+ assert.match(html,/function save\(\)\{\s*try\{writeCollection\(\)\}/);
+ assert.match(html,/function save\(\)[\s\S]*?render\(\);return false\}[\s\S]*?render\(\);return true;/);
  const importSource=s.slice(s.indexOf('function bulkValidImportInteger('));
  const alerts=[];
  const root={
@@ -1770,6 +1770,8 @@ console.log('Strict bulk import numeric regression passed');
  const stored=[],alerts=[],data={hunts:[{id:'legacy',name:'Shadow Tornadus',normal:55,shiny:6,history:[{shiny:true,time:'2026-11-10'}]}],pokemon:[{id:'keep',name:'Eternatus'}]};
  let denied=false,fail=false;
  const ctx=vm.createContext({data,KEY:'pokecommand-beta:data:v1',localStorage:{setItem:(key,value)=>{if(fail)throw Error('quota');stored.push({key,body:JSON.parse(value)})}},render:()=>{},alert:x=>alerts.push(x),confirm:()=>!denied,Date,JSON,Number,Boolean});
+ ctx.writeCollection=()=>ctx.localStorage.setItem(ctx.KEY,JSON.stringify(ctx.data));
+ ctx.reportCollectionSaveError=(error,message)=>ctx.alert(message);
  vm.runInContext(src,ctx);
  assert.equal(ctx.huntCompleted(data.hunts[0]),false,'Existing hunts must stay active');
  denied=true;assert.equal(ctx.completeHunt('legacy'),false);assert.equal(stored.length,0);
@@ -1797,6 +1799,8 @@ console.log('Strict bulk import numeric regression passed');
  const data={hunts:[original],pokemon:[{id:'p1',name:'Eternatus'}]};
  const stored=[],alerts=[];let fail=false;
  const ctx=vm.createContext({data,KEY:'pokecommand-beta:data:v1',localStorage:{setItem:(key,value)=>{if(fail)throw Error('storage full');stored.push(JSON.parse(value))}},render:()=>{},alert:m=>alerts.push(m),confirm:()=>true,Date,JSON,Number,Boolean});
+ ctx.writeCollection=()=>ctx.localStorage.setItem(ctx.KEY,JSON.stringify(ctx.data));
+ ctx.reportCollectionSaveError=(error,message)=>ctx.alert(message);
  vm.runInContext(source,ctx);
  fail=true;assert.equal(ctx.addRaid('hunt',true),false);
  assert.equal(original.shiny,6);assert.equal(original.history.length,1);

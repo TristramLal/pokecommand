@@ -949,6 +949,7 @@ async function bulkCommit(){
  const duplicates=bulkDuplicateSummary(rows.map(row=>row.p),data.pokemon);
  const duplicateMessage=duplicates.total?'\n\nPossible matching Pokémon: '+duplicates.existingMatches+' already in your collection; '+duplicates.batchMatches+' repeated within this batch. Matching stats do not prove two Pokémon are the same. No entries will be automatically removed.':'';
  if(!confirm('Add '+rows.length+' Pokémon to your collection? Existing entries will remain unchanged.'+duplicateMessage))return;
+ if(typeof collectionCanWrite==='function'&&!collectionCanWrite())return;
  bulkLog('import-confirmed',{count:rows.length});
  bulkState.busy=true;
  try{
@@ -964,7 +965,7 @@ async function bulkCommit(){
    data.pokemon.length=initialLength;
    render();
    bulkLog('import-rolled-back',{count:added.length});
-   alert('Import not saved. Your existing collection is unchanged. Free browser storage or export a backup, then retry.');
+   if(typeof collectionStale==='undefined'||!collectionStale)alert('Import not saved. Your existing collection is unchanged. Free browser storage or export a backup, then retry.');
    return;
   }
   let photoFailures=0;
