@@ -111,7 +111,34 @@
   if(moveKey(name)==='sacred fire')return ({362:'Sacred Fire+',363:'Sacred Fire++'})[id]??name;
   return name;
  };
- const api={key,moveKey,chargedReferenceName,referenceMoves,exactForm,cyclePowerPerSecond,evaluate};
+ const validTypes=['Normal','Fire','Water','Electric','Grass','Ice','Fighting','Poison','Ground','Flying','Psychic','Bug','Rock','Ghost','Dragon','Dark','Steel','Fairy'];
+ const typesByKey=new Map(validTypes.map(type=>[type.toLowerCase(),type]));
+ const typeName=value=>typesByKey.get(key(value))||'';
+ const identity=p=>[key(p?.name),key(p?.form)].join('|');
+ function pokemonTyping(p,previous,records){
+  const picked=exactForm(p,records).record;
+  const types=Array.isArray(picked?.types)?picked.types.map(typeName):[];
+  if(types.length&&types.length<=2&&types.every(Boolean))return {types,source:'reference'};
+  const saved=previous&&key(p?.name)&&identity(p)===identity(previous)?[previous.type1,previous.type2].map(typeName).filter(Boolean):[];
+  return {types:[...new Set(saved)],source:saved.length?'saved':records?'unconfirmed form':'not downloaded'};
+ }
+ function attackTyping(p,previous,kind,stats,fallback){
+  const name=String(p?.[kind]??'').trim().toLowerCase(),move=moveKey(name);
+  if(!move)return '';
+  if(move!=='hidden power'){
+   // Exact named variants in the PvE Game Master (V0406/V0407). The
+   // upstream names collide, so the generic cache can report Dark for Electric.
+   if(kind==='charged'&&move==='aura wheel electric')return 'Electric';
+   if(kind==='charged'&&move==='aura wheel dark')return 'Dark';
+   if(kind==='charged'&&move==='gigaton hammer')return 'Steel';
+   const type=typeName(stats?.[kind]?.[name]?.type)||typeName(fallback?.[name]);
+   if(type)return type;
+  }
+  // Hidden Power has no single type. Only reuse a recorded type for
+  // an unchanged attack on the same Pokémon/form, never for a new selection.
+  return previous&&identity(p)===identity(previous)&&move===moveKey(previous[kind])?typeName(previous[kind+'Type']):'';
+ }
+ const api={key,moveKey,chargedReferenceName,pokemonTyping,attackTyping,referenceMoves,exactForm,cyclePowerPerSecond,evaluate};
  if(typeof module==='object'&&module.exports)module.exports=api;
  else root.RaidMovesets=api;
 })(globalThis);

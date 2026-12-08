@@ -38,7 +38,7 @@ test('never uses a move to infer the form and refuses conflicting exact forms',(
 });
 test('loads rating helper in stable and Beta and caches it in the stable worker',()=>{
  for(const source of ['index.html','beta/index.html','sw.js']){
-  assert.match(fs.readFileSync(path.join(__dirname,'..',source),'utf8'),/raid-movesets\.js\?v=3/);
+  assert.match(fs.readFileSync(path.join(__dirname,'..',source),'utf8'),/raid-movesets\.js\?v=4/);
  }
 });
 test('plain legendary moves do not use Apex stats or match a plus variant',()=>{
@@ -77,4 +77,28 @@ test('editor can get known moves before battle stats arrive without mutating the
  assert.deepEqual(result.charged,['Test Charged','Second Charged']);
  assert.deepEqual(result.eliteCharged,['Gigaton Hammer']);
  assert.deepEqual(record,before);
+});
+test('derives both Pokémon types only for the exact form, preserving applicable saved fallback',()=>{
+ const {pokemonTyping}=require('../raid-movesets.js');
+ const rows=[{name:'Raichu',form:'Normal',types:['Electric']},{name:'Raichu',form:'Alola',types:['Electric','Psychic']}];
+ const recorded={name:'Raichu',form:'Normal',type1:'Electric',type2:'Water'};
+ assert.deepEqual(pokemonTyping(recorded,recorded,rows),{types:['Electric'],source:'reference'});
+ assert.deepEqual(pokemonTyping({...recorded,form:'Alola'},recorded,rows),{types:['Electric','Psychic'],source:'reference'});
+ assert.deepEqual(pokemonTyping({name:'Raichu (Alola)'},null,rows).types,['Electric','Psychic']);
+ assert.deepEqual(pokemonTyping({name:'Raichu (Alola)',form:'Normal'},recorded,rows).types,[]);
+ assert.deepEqual(pokemonTyping({...recorded,form:'unknown'},recorded,rows).types,[]);
+ assert.deepEqual(pokemonTyping(recorded,recorded,undefined).types,['Electric','Water']);
+});
+test('derives move type by slot, does not assume Hidden Power type or carry an unrelated override',()=>{
+ const {attackTyping}=require('../raid-movesets.js');
+ const original={name:'Raichu',form:'Normal',fast:'Hidden Power',fastType:'Ice',charged:'Thunder Punch',chargedType:'Dragon'};
+ const stats={fast:{'hidden power':{type:'Normal'},'volt switch':{type:'Electric'}},charged:{'thunder punch':{type:'Electric'},'psychic':{type:'Psychic'},'aura wheel electric':{type:'Dark'}}};
+ assert.equal(attackTyping(original,original,'fast',stats),'Ice');
+ assert.equal(attackTyping({...original,form:'Alola'},original,'fast',stats),'');
+ assert.equal(attackTyping({...original,fast:'Volt Switch'},original,'fast',stats),'Electric');
+ assert.equal(attackTyping(original,original,'charged',stats),'Electric');
+ assert.equal(attackTyping({...original,charged:'Future move'},original,'charged',stats),'');
+ assert.equal(attackTyping({...original,charged:'Aura Wheel Electric'},original,'charged',stats),'Electric');
+ assert.equal(attackTyping({...original,charged:'Gigaton Hammer'},original,'charged',stats),'Steel');
+ assert.equal(attackTyping({charged:'Psychic'},null,'fast',stats),'');
 });
