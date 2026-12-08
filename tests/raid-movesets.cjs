@@ -1,0 +1,43 @@
+'use strict';
+const {test}=require('node:test');
+const assert=require('node:assert/strict');
+const fs=require('node:fs'),path=require('node:path');
+const {exactForm,cyclePowerPerSecond,evaluate}=require('../raid-movesets.js');
+const fast={type:'Steel',power:10,energy:50,duration:1000};
+const charged={type:'Steel',power:30,energy:-100,duration:1000};
+const record={name:'Tinkaton',form:'Normal',fast:['Test Fast'],charged:['Test Charged','Second Charged'],eliteFast:[],eliteCharged:[]};
+const stats={fast:{'test fast':fast},charged:{'test charged':charged,'second charged':{...charged,power:20}}};
+
+test('estimates a repeatable fast/charged energy cycle with STAB, carrying energy but not exceeding the cap',()=>{
+ assert.equal(cyclePowerPerSecond(fast,charged,['Fairy','Steel']),20);
+ assert.equal(cyclePowerPerSecond(fast,charged,['Fairy']),50/3);
+ assert.equal(cyclePowerPerSecond({...fast,energy:60},charged,['Steel']),20,'Energy above the cap does not survive');
+ assert.equal(cyclePowerPerSecond({...fast,energy:0},charged,['Steel']),null);
+ assert.equal(cyclePowerPerSecond(fast,{...charged,energy:100},['Steel']),null);
+});
+
+test('rates pairs independently, normalizes to the strongest regular pair, and does not cap verified legacy at 100%',()=>{
+ const pokemon={name:'Tinkaton',fast:'Test Fast',charged:'Gigaton Hammer'};
+ const before=structuredClone({pokemon,record,stats});
+ const result=evaluate({pokemon,species:[record],types:['Steel'],stats});
+ assert.equal(result.status,'ready');
+ assert.equal(result.benchmark.charged,'Test Charged');
+ assert.equal(result.pairs.find(x=>x.charged==='Test Charged').percent,100);
+ assert.equal(result.pairs.find(x=>x.charged==='Second Charged').percent,80);
+ assert.equal(result.selected.limited,true);
+ assert.ok(result.selected.percent>100);
+ assert.deepEqual({pokemon,record,stats},before);
+ assert.equal(evaluate({pokemon:{...pokemon,charged:'unlisted'},species:[record],types:['Steel'],stats}).selected,undefined);
+ assert.equal(evaluate({pokemon,species:[record],types:['Steel'],stats:{...stats,charged:{'test charged':charged}}}).status,'data');
+});
+test('never uses a move to infer the form and refuses conflicting exact forms',()=>{
+ const species=['Incarnate','Therian'].map(form=>({...record,name:'Thundurus',form}));
+ assert.equal(exactForm({name:'Thundurus',fast:'Test Fast'},species).record,null);
+ assert.equal(exactForm({name:'Thundurus (Therian)',form:'Incarnate'},species).record,null);
+ assert.equal(exactForm({name:'Thundurus (Incarnate)'},species).record.form,'Incarnate');
+});
+test('loads rating helper in stable and Beta and caches it in the stable worker',()=>{
+ for(const source of ['index.html','beta/index.html','sw.js']){
+  assert.match(fs.readFileSync(path.join(__dirname,'..',source),'utf8'),/raid-movesets\.js\?v=1/);
+ }
+});

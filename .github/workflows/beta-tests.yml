@@ -14,6 +14,8 @@ on:
       - 'tests/raid-schedule.cjs'
       - 'tests/mobile-layout.cjs'
       - 'tests/pwa-recovery.cjs'
+      - 'raid-movesets.js'
+      - 'tests/raid-movesets.cjs'
       - 'collection-backup.js'
       - 'tests/collection-backup.cjs'
       - 'raid-parties.js'
@@ -40,6 +42,8 @@ jobs:
       - run: node tests/raid-schedule.cjs
       - run: node tests/mobile-layout.cjs
       - run: node tests/pwa-recovery.cjs
+      - run: node --check raid-movesets.js
+      - run: node tests/raid-movesets.cjs
       - run: node --check collection-backup.js
       - run: node tests/collection-backup.cjs
       - run: node --check raid-parties.js
