@@ -38,7 +38,7 @@ test('never uses a move to infer the form and refuses conflicting exact forms',(
 });
 test('loads rating helper in stable and Beta and caches it in the stable worker',()=>{
  for(const source of ['index.html','beta/index.html','sw.js']){
-  assert.match(fs.readFileSync(path.join(__dirname,'..',source),'utf8'),/raid-movesets\.js\?v=5/);
+  assert.match(fs.readFileSync(path.join(__dirname,'..',source),'utf8'),/raid-movesets\.js\?v=6/);
  }
 });
 test('plain legendary moves do not use Apex stats or match a plus variant',()=>{
@@ -115,9 +115,9 @@ test('fusion signatures appear only for the exact fused form without changing it
   const args={pokemon,species,types:[type],stats};
   const result=evaluate(args);
   assert.equal(result.status,'ready');
-  assert.equal(result.selected?.fusion,true);
+  assert.equal(result.selected?.signature,'Fusion signature');
   assert.equal(result.benchmark.charged,'Test Charged');
-  assert.equal(evaluate({...args,pokemon:{...pokemon,name:alias,form:''}}).selected?.fusion,true);
+  assert.equal(evaluate({...args,pokemon:{...pokemon,name:alias,form:''}}).selected?.signature,'Fusion signature');
   assert.equal(evaluate({...args,pokemon:{...pokemon,name:alias,form:'Normal'}}).status,'form');
   assert.equal(evaluate({...args,pokemon:{...pokemon,form:'Normal'}}).selected,undefined);
  }
@@ -127,4 +127,20 @@ test('fusion signatures appear only for the exact fused form without changing it
  assert.equal(result.charged.filter(m=>m.name==='Freeze Shock').length,1);
  assert.equal(result.charged.some(m=>m.name==='Ice Burn'),false);
  assert.equal(result.benchmark.charged,'Test Charged');
+});
+test('Crowned signature moves appear only on matching Crowned forms under all supported name spellings',()=>{
+ const defs=[['Zacian','Crowned_sword','Behemoth Blade'],['Zamazenta','Crowned_shield','Behemoth Bash']];
+ const rows=defs.flatMap(([name,form])=>[{...record,name,form},{...record,name,form:'Hero'}]);
+ for(const [name,form,charged] of defs){
+  const args={species:rows,types:['Steel'],stats};
+  const fast='Test Fast';
+  for(const pokemon of [{name,form},{name:'Crowned '+name},{name:form.replace('_',' ')+' '+name},{name:name+' (Crowned)'}]){
+   const result=evaluate({...args,pokemon:{...pokemon,fast,charged}});
+   assert.equal(result.selected?.signature,'Crowned signature');
+   assert.equal(result.benchmark.charged,'Test Charged');
+  }
+  for(const pokemon of [{name,form:'Hero'},{name:'Crowned '+name,form:'Hero'},{name}]){
+   assert.equal(evaluate({...args,pokemon:{...pokemon,fast,charged}}).selected,undefined);
+  }
+ }
 });

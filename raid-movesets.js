@@ -3,25 +3,30 @@
  'use strict';
  const key=value=>String(value??'').normalize('NFC').toLowerCase().replace(/[^a-z0-9♀♂]+/g,' ').trim();
  const moveKey=value=>String(value??'').normalize('NFC').toLowerCase().replace(/[^a-z0-9+]+/g,' ').trim().replace(/ +(?=\+)/g,'');
- // The official fusion announcements verify eligibility; the pinned PvE
- // Game Master (V0404/405/466/467) supplies fallback battle stats.
+ // The official form announcements verify eligibility; the pinned PvE
+ // Game Master (V0404/405/466/467/469/470) supplies fallback battle stats.
  // https://pokemongo.com/news/fusion-adventure-effects-necrozma
  // https://pokemongo.com/news/fusion-adventure-effects-kyurem
- const fusions=[
+ // https://pokemongo.com/news/crowned-energy-resource-zacian-zamazenta
+ const signatures=[
   ['Necrozma','dusk mane','Sunsteel Strike','Steel',230,3000,-100],
   ['Necrozma','dawn wings','Moongeist Beam','Ghost',230,3000,-100],
   ['Kyurem','black','Freeze Shock','Ice',160,1500,-100],
   ['Kyurem','white','Ice Burn','Ice',90,2000,-50],
- ].map(([species,form,move,type,power,duration,energy])=>({species,form,move,metric:{type,power,duration,energy}}));
- const fusionNames=new Set(fusions.map(f=>moveKey(f.move)));
- const fusionForm=record=>fusions.find(f=>key(f.species)===key(record.name)&&f.form===key(record.form));
+  ['Zacian','crowned sword','Behemoth Blade','Steel',200,3500,-100],
+  ['Zamazenta','crowned shield','Behemoth Bash','Steel',125,1500,-50],
+ ].map(([species,form,move,type,power,duration,energy])=>({species,form,move,metric:{type,power,duration,energy},label:form.startsWith('crowned ')?'Crowned signature':'Fusion signature'}));
+ const signatureNames=new Set(signatures.map(f=>moveKey(f.move)));
+ const formSignature=record=>signatures.find(f=>key(f.species)===key(record.name)&&f.form===key(record.form));
  const fields=['fast','charged','eliteFast','eliteCharged'];
  function exactForm(pokemon,records){
   const name=String(pokemon?.name??'').trim();
   const tail=name.match(/^(.+?)\s*\(([^()]+)\)$/);
   const base=tail?.[1]??name;
-  const alias=fusions.find(f=>key(base)===f.form+' '+key(f.species));
-  const explicit=key(pokemon?.form),embedded=key(tail?.[2])||alias?.form;
+  const alias=signatures.find(f=>key(base)===f.form+' '+key(f.species)||f.label==='Crowned signature'&&key(base)==='crowned '+key(f.species));
+  const nameKey=key(alias?.species??base);
+  const normalizeForm=value=>key(value)==='crowned'?(signatures.find(f=>f.label==='Crowned signature'&&key(f.species)===nameKey)?.form??'crowned'):key(value);
+  const explicit=normalizeForm(pokemon?.form),embedded=normalizeForm(tail?.[2])||alias?.form;
   const forms=Array.isArray(records)?records.filter(r=>key(r.name)===key(alias?.species??base)): [];
   const opts=forms.map(r=>r.form).filter(Boolean);
   if(explicit&&embedded&&explicit!==embedded||alias&&embedded!==alias.form)return {record:null,choices:opts};
@@ -62,21 +67,21 @@
   if(!selection.record)return {status:'form',choices:selection.choices};
   const record=referenceMoves(selection.record);
   if(!types?.length)return {status:'types',choices:selection.choices};
-  const pool=(regular,legacy,kind,fusion=[])=>{
+  const pool=(regular,legacy,kind,signature)=>{
    const names=new Map();
-   for(const [list,tag] of [[regular,''],[legacy,'legacy'],[fusion,'fusion']])for(const name of list){
+   for(const [list,tag] of [[regular,''],[legacy,'legacy'],[signature?[signature.move]:[],signature?.label]])for(const name of list){
     const id=moveKey(name);
     if(!id||names.has(id))continue;
     const metric=moveRecord(record,stats,kind,name);
-    names.set(id,{name,limited:!!tag,fusion:tag==='fusion',metric});
+    names.set(id,{name,limited:!!tag,signature:tag==='legacy'?'':tag,metric});
    }
    return [...names.values()];
   };
-  const fast=pool(record.fast,record.eliteFast,'fast'),charged=pool(record.charged,record.eliteCharged,'charged',record.fusionCharged);
+  const fast=pool(record.fast,record.eliteFast,'fast'),charged=pool(record.charged,record.eliteCharged,'charged',record.signature);
   const all=[];
   for(const a of fast)for(const b of charged){
    const dps=cyclePowerPerSecond(a.metric,b.metric,types);
-   if(dps!==null)all.push({fast:a.name,charged:b.name,limited:a.limited||b.limited,fusion:b.fusion,dps});
+   if(dps!==null)all.push({fast:a.name,charged:b.name,limited:a.limited||b.limited,signature:b.signature,dps});
   }
   all.sort((a,b)=>b.dps-a.dps||a.fast.localeCompare(b.fast)||a.charged.localeCompare(b.charged));
   const benchmark=all.find(pair=>!pair.limited);
@@ -99,11 +104,10 @@
      ![...moves.charged,...moves.eliteCharged].some(move=>key(move)==='gigaton hammer')){
    moves.eliteCharged.push('Gigaton Hammer');
   }
-  // These moves are acquired by fusion, not from the normal or Elite TM
+  // These moves are attached to specific forms, not the regular
   // pool. Remove any upstream duplicate or cross-form entry.
-  for(const field of ['charged','eliteCharged'])moves[field]=moves[field].filter(name=>!fusionNames.has(moveKey(name)));
-  const signature=fusionForm(record);
-  return {...record,...moves,fusionCharged:signature?[signature.move]:[]};
+  for(const field of ['charged','eliteCharged'])moves[field]=moves[field].filter(name=>!signatureNames.has(moveKey(name)));
+  return {...record,...moves,signature:formSignature(record)};
  }
  function moveRecord(record,stats,kind,name){
   const lookup=stats[kind]?.[name.trim().toLowerCase()];
@@ -117,7 +121,7 @@
    if(id==='sacred fire'&&lookup.type==='Fire'&&lookup.duration===2500&&[135,155].includes(lookup.power))return {...lookup,power:120};
   }
   if(lookup)return lookup;
-  const signature=kind==='charged'?fusionForm(record):null;
+  const signature=kind==='charged'?formSignature(record):null;
   if(signature&&moveKey(name)===moveKey(signature.move))return signature.metric;
   if(kind==='charged'&&key(record.name)==='tinkaton'&&key(name)==='gigaton hammer'){
    // Pokémon GO's April 2026 announcement verifies Tinkaton and 300 raid power.
@@ -151,7 +155,7 @@
    if(kind==='charged'&&move==='aura wheel electric')return 'Electric';
    if(kind==='charged'&&move==='aura wheel dark')return 'Dark';
    if(kind==='charged'&&move==='gigaton hammer')return 'Steel';
-   const signature=kind==='charged'?fusions.find(f=>moveKey(f.move)===move):null;
+   const signature=kind==='charged'?signatures.find(f=>moveKey(f.move)===move):null;
    if(signature)return signature.metric.type;
    const type=typeName(stats?.[kind]?.[name]?.type)||typeName(fallback?.[name]);
    if(type)return type;
