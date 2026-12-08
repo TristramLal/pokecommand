@@ -44,6 +44,9 @@ for(const file of ['index.html','beta/index.html']){
  assert.match(source,/id="copyTopRaidSearch">Copy my team/);
  assert.match(source,/id="copyPossibleRaidSearch">Find more in GO/);
  assert.match(source,/id="startupRecovery".*safeAppUpdate\(this\)/);
+ assert.ok(source.includes('.card{background:#171d32;border-color:#394560}'));
+ assert.ok(source.includes('border-top:2px solid var(--region-glow)'));
+ assert.ok(source.includes('.collection-toolbar summary:focus-visible'));
  assert.match(source,/<nav id="nav" aria-label="Main navigation">/);
  const buttons=['Today','Raids','Pokémon','Hunts','Community','News'].map(tab=>({
   dataset:{tab},attrs:{},setAttribute(k,v){this.attrs[k]=v},removeAttribute(k){delete this.attrs[k]},
