@@ -38,7 +38,7 @@ test('never uses a move to infer the form and refuses conflicting exact forms',(
 });
 test('loads rating helper in stable and Beta and caches it in the stable worker',()=>{
  for(const source of ['index.html','beta/index.html','sw.js']){
-  assert.match(fs.readFileSync(path.join(__dirname,'..',source),'utf8'),/raid-movesets\.js\?v=4/);
+  assert.match(fs.readFileSync(path.join(__dirname,'..',source),'utf8'),/raid-movesets\.js\?v=5/);
  }
 });
 test('plain legendary moves do not use Apex stats or match a plus variant',()=>{
@@ -101,4 +101,30 @@ test('derives move type by slot, does not assume Hidden Power type or carry an u
  assert.equal(attackTyping({...original,charged:'Aura Wheel Electric'},original,'charged',stats),'Electric');
  assert.equal(attackTyping({...original,charged:'Gigaton Hammer'},original,'charged',stats),'Steel');
  assert.equal(attackTyping({charged:'Psychic'},null,'fast',stats),'');
+});
+test('fusion signatures appear only for the exact fused form without changing its regular benchmark',()=>{
+ const input=[
+  ['Necrozma','Dusk_mane','Dusk Mane Necrozma','Sunsteel Strike','Steel'],
+  ['Necrozma','Dawn_wings','Dawn Wings Necrozma','Moongeist Beam','Ghost'],
+  ['Kyurem','Black','Black Kyurem','Freeze Shock','Ice'],
+  ['Kyurem','White','White Kyurem','Ice Burn','Ice'],
+ ];
+ const species=input.map(([name,form])=>({...record,name,form})).concat(['Necrozma','Kyurem'].map(name=>({...record,name})));
+ for(const [name,form,alias,move,type] of input){
+  const pokemon={name,form,fast:'Test Fast',charged:move};
+  const args={pokemon,species,types:[type],stats};
+  const result=evaluate(args);
+  assert.equal(result.status,'ready');
+  assert.equal(result.selected?.fusion,true);
+  assert.equal(result.benchmark.charged,'Test Charged');
+  assert.equal(evaluate({...args,pokemon:{...pokemon,name:alias,form:''}}).selected?.fusion,true);
+  assert.equal(evaluate({...args,pokemon:{...pokemon,name:alias,form:'Normal'}}).status,'form');
+  assert.equal(evaluate({...args,pokemon:{...pokemon,form:'Normal'}}).selected,undefined);
+ }
+ const black=species.find(r=>r.form==='Black');
+ black.charged.push('Freeze Shock','Ice Burn');
+ const result=evaluate({pokemon:{name:'Black Kyurem',fast:'Test Fast',charged:'Freeze Shock'},species,types:['Ice'],stats});
+ assert.equal(result.charged.filter(m=>m.name==='Freeze Shock').length,1);
+ assert.equal(result.charged.some(m=>m.name==='Ice Burn'),false);
+ assert.equal(result.benchmark.charged,'Test Charged');
 });
