@@ -6,7 +6,11 @@ const isTag=s=>typeof s==='string'&&/^"[0-9a-f]{32}"$/.test(s);
 async function authMatches(header,digest){
  const token=header?.startsWith('Bearer ')?header.slice(7):null;
  if(!isHex(token)||!isHex(digest))return false;
- const actual=Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256',new TextEncoder().encode(token))),b=>b.toString(16).padStart(2,'0')).join('');
+ const asHex=buffer=>Array.from(new Uint8Array(buffer),b=>b.toString(16).padStart(2,'0')).join('');
+ const encoder=new TextEncoder();
+ // Verification is hashed again so the value pasted into pairing is never published.
+ const fingerprint=asHex(await crypto.subtle.digest('SHA-256',encoder.encode(token)));
+ const actual=asHex(await crypto.subtle.digest('SHA-256',encoder.encode(fingerprint)));
  let diff=0;
  for(let i=0;i<64;i++)diff|=actual.charCodeAt(i)^digest.charCodeAt(i);
  return diff===0;
@@ -63,11 +67,11 @@ export class PokemonBackupStore extends DurableObject{
 export default {async fetch(request,env){
  const origin=request.headers.get('Origin');
  if(!env.ALLOWED_ORIGIN||origin!==env.ALLOWED_ORIGIN||new URL(request.url).pathname!==route)return new Response(null,{status:404});
- const headers={'Access-Control-Allow-Origin':origin,'Cache-Control':'no-store',Vary:'Origin'};
+ const headers={'Access-Control-Allow-Origin':origin,'Cache-Control':'no-store',Vary:'Origin','X-Poke-Backup-Setup':isHex(env.BACKUP_PAIRING_VERIFIER)?'paired-v2':'unpaired-v2'};
  const fail=status=>new Response(null,{status,headers});
  if(request.method==='OPTIONS')return new Response(null,{status:204,headers:{...headers,
   'Access-Control-Allow-Methods':'GET, PUT, OPTIONS','Access-Control-Allow-Headers':'Authorization, Content-Type, If-Match, If-None-Match'}});
- if(!await authMatches(request.headers.get('Authorization'),env.BACKUP_ACCESS_HASH))return fail(401);
+ if(!await authMatches(request.headers.get('Authorization'),env.BACKUP_PAIRING_VERIFIER))return fail(401);
  if(request.method==='PUT'){
   if(request.headers.get('Content-Type')!=='application/octet-stream')return fail(415);
   const match=request.headers.get('If-Match'),none=request.headers.get('If-None-Match');

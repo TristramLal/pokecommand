@@ -6,6 +6,7 @@ preview_urls = false
 
 [vars]
 ALLOWED_ORIGIN = "https://tristramlal.github.io"
+BACKUP_PAIRING_VERIFIER = "9b67ded96fe3e36236752047baf2a5332ca16e7d30fd77c802707b9c34fc45cf"
 
 [[durable_objects.bindings]]
 name = "COLLECTION"
