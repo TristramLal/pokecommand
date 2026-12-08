@@ -20,6 +20,9 @@ on:
       - 'tests/collection-backup.cjs'
       - 'raid-parties.js'
       - 'tests/raid-parties.cjs'
+      - 'pokemon-art-index.js'
+      - 'pokemon-artwork.js'
+      - 'tests/pokemon-artwork.cjs'
       - '.github/workflows/beta-tests.yml'
 jobs:
   test:
@@ -48,3 +51,6 @@ jobs:
       - run: node tests/collection-backup.cjs
       - run: node --check raid-parties.js
       - run: node tests/raid-parties.cjs
+      - run: node --check pokemon-art-index.js
+      - run: node --check pokemon-artwork.js
+      - run: node tests/pokemon-artwork.cjs

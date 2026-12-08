@@ -12,7 +12,7 @@ function worker(fetch){
  const events={},deleted=[];
  const cache={match:async req=>req==='./index.html'?shell:req.url===origin+'raid-parties.js?v=5'?script:undefined};
  const caches={open:async name=>{assert.match(name,/^pc-offline-live-/);return cache},
-  keys:async()=>['pc-offline-live-v1341','pc-offline-live-v1330','pokecommand-live-v1330','unrelated'],
+  keys:async()=>['pc-offline-live-v1342','pc-offline-live-v1330','pokecommand-live-v1330','unrelated'],
   delete:async name=>deleted.push(name)};
  const self={registration:{scope:origin},clients:{claim:async()=>{}},addEventListener:(type,listener)=>{events[type]=listener}};
  vm.runInNewContext(read('sw.js'),{self,caches,URL,Response,fetch});

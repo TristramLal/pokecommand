@@ -1,0 +1,30 @@
+'use strict';
+const assert=require('node:assert/strict');
+const fs=require('node:fs');
+const path=require('node:path');
+const {artwork}=require('../pokemon-artwork.js');
+const suffix=p=>artwork(p)?.split('/official-artwork/')[1];
+assert.equal(suffix({name:'Pikachu',dexNumber:150}),'25.png','name, not an unrelated saved dex number');
+assert.equal(suffix({name:'Nidoran♀'}),'29.png');
+assert.equal(suffix({name:'Alolan Raichu'}),'10100.png');
+assert.equal(suffix({name:'Raichu',form:'Alola'}),'10100.png');
+assert.equal(suffix({name:'Necrozma',form:'Dusk_mane'}),'10155.png');
+assert.equal(suffix({name:'Dawn Wings Necrozma',form:'Fused'}),'10156.png');
+assert.equal(suffix({name:'Black Kyurem'}),'10022.png');
+assert.equal(suffix({name:'Kyurem (White)'}),'10023.png');
+assert.equal(suffix({name:'Crowned Sword Zacian',flags:'Shiny'}),'shiny/10188.png');
+assert.equal(suffix({name:'Zamazenta',form:'Crowned_shield'}),'10189.png');
+assert.equal(suffix({name:'Mewtwo',form:'Mega X'}),'10043.png');
+assert.equal(suffix({name:'Mega Mewtwo X'}),'10043.png');
+assert.equal(suffix({name:'Flabebe'}),'669.png');
+assert.equal(suffix({name:'Pikachu',flags:'Gigantamax'}),'10199.png');
+assert.equal(artwork({name:'Kyurem (Black)',form:'White'}),null);
+assert.equal(artwork({name:'Pikachu',form:'unlisted costume'}),null);
+assert.equal(artwork({name:'not a pokemon',dexNumber:25}),null);
+assert.equal(artwork({name:'constructor'}),null);
+for(const source of ['index.html','beta/index.html','sw.js']){
+ const html=fs.readFileSync(path.join(__dirname,'..',source),'utf8');
+ assert.match(html,/pokemon-art-index\.js\?v=1/);
+ assert.match(html,/pokemon-artwork\.js\?v=1/);
+}
+console.log('Exact forms, shiny artwork, no guesses, and offline app-shell registration passed');
