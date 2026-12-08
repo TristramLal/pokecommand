@@ -12,7 +12,7 @@ function worker(fetch){
  const events={},deleted=[];
  const cache={match:async req=>req==='./index.html'?shell:req.url===origin+'raid-parties.js?v=7'?script:undefined};
  const caches={open:async name=>{assert.match(name,/^pc-offline-live-/);return cache},
-  keys:async()=>['pc-offline-live-v1349','pc-offline-live-v1330','pokecommand-live-v1330','unrelated'],
+  keys:async()=>['pc-offline-live-v1350','pc-offline-live-v1330','pokecommand-live-v1330','unrelated'],
   delete:async name=>deleted.push(name)};
  const self={registration:{scope:origin},clients:{claim:async()=>{}},addEventListener:(type,listener)=>{events[type]=listener}};
  vm.runInNewContext(read('sw.js'),{self,caches,URL,Response,fetch});
@@ -46,4 +46,26 @@ test('Update leaves Cache Storage alone and checks for a real network response i
  }
  // The previous release's Update only deleted keys beginning with this prefix.
  assert.doesNotMatch(read('sw.js').match(/const CACHE='([^']+)'/)[1],/^pokecommand-/);
+});
+
+test('installs the new icon without changing launch identity',()=>{
+ const manifest=JSON.parse(read('manifest.webmanifest'));
+ for(const k of ['id','start_url','scope'])assert.equal(manifest[k],'./');
+ const assets=new Set();
+ const verifyPNG=(file,size)=>{
+  const b=fs.readFileSync(path.join(__dirname,'..',file));
+  assert.equal(b.subarray(0,8).toString('hex'),'89504e470d0a1a0a');
+  assert.equal(b.readUInt32BE(16),size);
+  assert.equal(b.readUInt32BE(20),size);
+  assert.equal(b[25],2,'Opaque RGB for launcher masks');
+  assets.add('./'+file);
+ };
+ verifyPNG('icon-180.png',180);
+ verifyPNG('icon-192.png',192);
+ verifyPNG('icon-512.png',512);
+ assert.ok(manifest.icons.some(i=>i.src==='./icon-512.png'&&i.sizes==='512x512'&&i.purpose.includes('maskable')));
+ for(const i of manifest.icons)assets.add(i.src);
+ for(const asset of assets)assert.ok(read('sw.js').includes("'"+asset+"'"),asset);
+ assert.match(read('index.html'),/rel="apple-touch-icon" sizes="180x180" href="icon-180.png"/);
+ assert.match(read('beta/index.html'),/rel="apple-touch-icon" sizes="180x180" href="\.\.\/icon-180.png"/);
 });
