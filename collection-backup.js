@@ -9,6 +9,16 @@
  function checkRecords(records){
   if(!object(records)||!keys.every(k=>Array.isArray(records[k])&&records[k].every(object)))throw Error('This file does not contain a valid PokéCommand collection.');
  }
+ // Newer saved bytes take precedence over a stale tab. If the saved revision
+ // did not change, keep the legacy export usable as a recovery copy of the tab.
+ function legacySnapshot({saved,loaded,records,readable,stale}){
+  const useSaved=stale||saved!==loaded;
+  if(useSaved&&saved===null)throw Error('The saved collection is no longer available. Nothing was downloaded.');
+  if(!useSaved&&!readable)throw Error('The saved collection could not be read. Nothing was downloaded.');
+  const snapshot=useSaved?JSON.parse(saved):records;
+  checkRecords(snapshot);
+  return {records:snapshot,useSaved};
+ }
  function recordIds(records){
   return [...new Set(records.pokemon.map(p=>p.id).filter(validId))];
  }
@@ -204,7 +214,7 @@
    teams:index.teams.filter(t=>matches([t.name,t.kind,t.lineupName,...t.members.map(m=>m.label)])),
   };
  }
- const api={build,preview,validate,combine,previewIndex,searchPreview};
+ const api={legacySnapshot,build,preview,validate,combine,previewIndex,searchPreview};
  if(typeof module==='object'&&module.exports)module.exports=api;
  else root.CollectionBackup=api;
 })(globalThis);

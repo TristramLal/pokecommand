@@ -2,7 +2,7 @@ const {test}=require('node:test');
 const assert=require('node:assert/strict');
 const fs=require('node:fs');
 const path=require('node:path');
-const {build,preview,validate,combine,previewIndex,searchPreview}=require('../collection-backup.js');
+const {legacySnapshot,build,preview,validate,combine,previewIndex,searchPreview}=require('../collection-backup.js');
 const records={version:1,pokemon:[{id:'a',name:'Pikachu'},{id:'b',name:'Eevee'}],hunts:[{id:'hunt',history:[]}],community:[]};
 const photo=new Blob([Uint8Array.of(1,42,255)],{type:'image/png'});
 const encode=async blob=>Buffer.from(await blob.arrayBuffer()).toString('base64');
@@ -44,11 +44,11 @@ test('handles corrupt files or blocked photo access without claiming success',as
 test('stable and beta load the backup API and stable precaches it',()=>{
  for(const file of ['index.html','beta/index.html']){
   const source=fs.readFileSync(path.join(__dirname,'..',file),'utf8');
-  assert.match(source,/src="\.\.??\/collection-backup\.js\?v=5"/);
+  assert.match(source,/src="\.\.??\/collection-backup\.js\?v=6"/);
   assert.match(source,/previewBackupFile\(this\)/);
   assert.match(source,/replace|replaces/i);
  }
- assert.match(fs.readFileSync(path.join(__dirname,'../sw.js'),'utf8'),/collection-backup\.js\?v=5/);
+ assert.match(fs.readFileSync(path.join(__dirname,'../sw.js'),'utf8'),/collection-backup\.js\?v=6/);
 });
 
 test('combines legacy and photo backups without changing them',async()=>{
@@ -172,4 +172,16 @@ test('combines named variants independently without rebinding a conflicting memb
  assert.deepEqual(dropped.omittedTeams.map(t=>t.name),['Heatran · Standard · Carry']);
  assert.deepEqual((await preview(dropped.file)).teams,(await preview(primary.file)).teams);
  assert.equal((await preview((await combine(v2(records,[team('Standard')]),secondary.file)).file)).version,3);
+});
+
+test('legacy export uses newer saved records instead of stale tab changes',()=>{
+ const loaded=JSON.stringify(records),newer={...records,trainer:'Saved in another tab'};
+ const unsaved={...records,trainer:'Only on screen'};
+ const result=legacySnapshot({saved:JSON.stringify(newer),loaded,records:unsaved,readable:true});
+ assert.deepEqual(result,{records:newer,useSaved:true});
+ assert.deepEqual(legacySnapshot({saved:loaded,loaded,records:unsaved,readable:true}),{records:unsaved,useSaved:false});
+ assert.deepEqual(legacySnapshot({saved:loaded,loaded,records:unsaved,readable:true,stale:true}),{records,useSaved:true});
+ assert.throws(()=>legacySnapshot({saved:null,loaded,records:unsaved,readable:true}),/no longer available/);
+ assert.throws(()=>legacySnapshot({saved:'{bad',loaded,records:unsaved,readable:true}),SyntaxError);
+ assert.throws(()=>legacySnapshot({saved:'{bad',loaded:'{bad',records:unsaved,readable:false}),/could not be read/);
 });
