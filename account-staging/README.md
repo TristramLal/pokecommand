@@ -22,3 +22,7 @@ node account-staging/build.mjs && npx --yes wrangler@4.171.1 deploy --config acc
 ```
 
 Enable Cloudflare Access for **all traffic** on this Worker only. Allow only exact tester emails in the Access policy. Choose email one-time PIN and any other intended provider under the application's Authentication settings, not as separate policy Include rules. Do not add Everyone, Bypass or a Login Methods Include. Add Runtime variables `STAGING_ORIGIN` (the exact Worker HTTPS origin with no trailing slash) and `STAGING_ACCESS_AUD` (this new Access application's audience). Do not reuse the pilot audience. Preview URLs stay disabled. The Worker fails closed until configuration is complete. Use no real collections in hosted staging.
+
+## Future staging updates
+
+Under this Worker's **Settings → Builds → Branch control**, set its production branch to `account-staging` and leave preview builds disabled. This deploys only the staging Worker; GitHub Pages and the two earlier Workers are separate. For each build, verify the log checked out the intended staging SHA before retesting. A draft rejected by the old size limit was not saved; reopen the updated staging app and add a new test entry before saving again.
