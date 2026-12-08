@@ -38,7 +38,11 @@ for(const file of ['index.html','beta/index.html']){
  context.tab='News';context.renderLiveEvents();
  assert.match(nodes.liveEvents.innerHTML,/Could not load events: Offline/);
  assert.match(source,/id="todayEvent".*Welcome back,.*id="liveEvents" hidden/);
- assert.match(source,/planner-shortcuts.*Standard planner.*Max planner.*Announced raid schedule/);
+ assert.match(source,/raidViews=\{schedule:'Schedule',build:'Build Team',saved:'Saved Teams'\}/);
+ assert.match(source,/id="raidView-build" hidden/);
+ assert.match(source,/id="raidMode-max" hidden/);
+ assert.match(source,/id="copyTopRaidSearch">Copy my team/);
+ assert.match(source,/id="copyPossibleRaidSearch">Find more in GO/);
  assert.match(source,/id="startupRecovery".*safeAppUpdate\(this\)/);
  assert.match(source,/<nav id="nav" aria-label="Main navigation">/);
  const buttons=['Today','Raids','Pokémon','Hunts','Community','News'].map(tab=>({
