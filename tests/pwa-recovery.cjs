@@ -12,7 +12,7 @@ function worker(fetch){
  const events={},deleted=[];
  const cache={match:async req=>req==='./index.html'?shell:req.url===origin+'raid-parties.js?v=7'?script:undefined};
  const caches={open:async name=>{assert.match(name,/^pc-offline-live-/);return cache},
-  keys:async()=>['pc-offline-live-v1351','pc-offline-live-v1330','pokecommand-live-v1330','unrelated'],
+  keys:async()=>['pc-offline-live-v1352','pc-offline-live-v1330','pokecommand-live-v1330','unrelated'],
   delete:async name=>deleted.push(name)};
  const self={registration:{scope:origin},clients:{claim:async()=>{}},addEventListener:(type,listener)=>{events[type]=listener}};
  vm.runInNewContext(read('sw.js'),{self,caches,URL,Response,fetch});
@@ -68,4 +68,10 @@ test('installs the new icon without changing launch identity',()=>{
  for(const asset of assets)assert.ok(read('sw.js').includes("'"+asset+"'"),asset);
  assert.match(read('index.html'),/rel="apple-touch-icon" sizes="180x180" href="icon-180.png"/);
  assert.match(read('beta/index.html'),/rel="apple-touch-icon" sizes="180x180" href="\.\.\/icon-180.png"/);
+});
+
+test('production backup is opt-in and Beta has no production endpoint',()=>{
+ assert.match(read('index.html'),/const privateCloudEndpoint='https:\/\/pokecommand-collection-backup\.tristram-b30\.workers\.dev\/v1\/pokemon'/);
+ assert.match(read('beta/index.html'),/const privateCloudEndpoint=''/);
+ for(const f of ['cloud-backup-core.js?v=1','cloud-backup-ui.js?v=1'])assert.ok(read('sw.js').includes(f),f);
 });

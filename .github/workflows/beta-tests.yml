@@ -20,6 +20,9 @@ on:
       - 'raid-movesets.js'
       - 'tests/raid-movesets.cjs'
       - 'collection-backup.js'
+      - 'cloud-backup-core.js'
+      - 'cloud-backup-ui.js'
+      - 'tests/cloud-backup-client.cjs'
       - 'tests/collection-backup.cjs'
       - 'raid-parties.js'
       - 'tests/raid-parties.cjs'
@@ -57,3 +60,6 @@ jobs:
       - run: node --check pokemon-art-index.js
       - run: node --check pokemon-artwork.js
       - run: node tests/pokemon-artwork.cjs
+      - run: node --check cloud-backup-core.js
+      - run: node --check cloud-backup-ui.js
+      - run: node --test tests/cloud-backup-client.cjs
