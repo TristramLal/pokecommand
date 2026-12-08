@@ -1,6 +1,6 @@
 // Keep the new cache outside the prefix older Update buttons used to clear.
-const CACHE='pc-offline-live-v1352';
-const ASSETS=['./','./index.html','./manifest.webmanifest','./icon.svg?v=2','./icon-180.png','./icon-192.png','./icon-512.png','./bulk-import.js?v=133','./appraisal-scanner.js?v=130','./raid-schedule.js?v=1345','./collection-backup.js?v=7','./cloud-backup-core.js?v=1','./cloud-backup-ui.js?v=1','./raid-parties.js?v=7','./raid-movesets.js?v=7','./pokemon-art-index.js?v=1','./pokemon-artwork.js?v=2'];
+const CACHE='pc-offline-live-v1353';
+const ASSETS=['./','./index.html','./manifest.webmanifest','./icon.svg?v=2','./icon-180.png','./icon-192.png','./icon-512.png','./bulk-import.js?v=133','./appraisal-scanner.js?v=130','./raid-schedule.js?v=1345','./collection-backup.js?v=7','./cloud-backup-core.js?v=1','./cloud-backup-ui.js?v=2','./raid-parties.js?v=7','./raid-movesets.js?v=7','./pokemon-art-index.js?v=1','./pokemon-artwork.js?v=2'];
 const scope=new URL(self.registration.scope);
 self.addEventListener('install',e=>e.waitUntil(caches.open(CACHE).then(c=>c.addAll(ASSETS)).then(()=>self.skipWaiting())));
 self.addEventListener('activate',e=>e.waitUntil(

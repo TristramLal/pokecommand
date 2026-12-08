@@ -7,8 +7,25 @@
   const storageName=copy+':encrypted-backup-v1';
   let stored=null,queue=null,status='Automatic backup is off.',restoreReady=null;
   let secretInput,output,buttons,readiness,dialog;
-  let pendingTimer;
-  function display(value){status=value;if(output?.isConnected)output.textContent=value;}
+  let pendingTimer,retryTimer,retryIndex=0;
+  const retryMs=[15000,45000,120000,300000];
+  function paintCollection(){
+   const box=root.document.getElementById('collectionCloudStatus');
+   if(!box)return;
+   box.hidden=!stored&&!queue;
+   box.textContent=box.hidden?'':status;
+  }
+  function display(value){
+   status=value;
+   if(output?.isConnected)output.textContent=value;
+   paintCollection();
+  }
+  function retry(session){
+   clearTimeout(retryTimer);
+   if(queue!==session||root.navigator.onLine===false)return;
+   const delay=retryMs[Math.min(retryIndex++,retryMs.length-1)];
+   retryTimer=setTimeout(()=>{if(queue===session&&!root.document.hidden)session.flush()},delay);
+  }
   async function config(write){
    const db=await new Promise((resolve,reject)=>{
     const req=indexedDB.open(storageName,1);
@@ -49,9 +66,11 @@
     },
     notify:({state})=>{
      if(queue!==session)return;
+     if(state==='saved'||state==='conflict'){retryIndex=0;clearTimeout(retryTimer);}
+     if(state==='retry')retry(session);
      display(state==='saved'?'Backed up at '+new Date().toLocaleTimeString()+'.':
        state==='conflict'?'Another copy backed up newer data. Automatic backup is paused. Review the cloud copy before reconnecting.':
-       state==='retry'?'Not backed up yet. Will retry when online or when you reopen this copy.':'Backup pending…');
+       state==='retry'?'Changes are not backed up yet. PokéCommand will retry when it is open and online.':'Backup pending…');
     },
    },initial);
    queue=session;
@@ -112,7 +131,7 @@
    finally{view();}
   }
   async function pause(){
-   const prior=queue;queue=null;clearTimeout(pendingTimer);restoreReady=null;
+   const prior=queue;queue=null;clearTimeout(pendingTimer);clearTimeout(retryTimer);retryIndex=0;restoreReady=null;
    try{await config({clear:true}); stored=null;display('Automatic backup is off on this device. Any cloud copy is kept.');}
    catch{queue=prior;display('Could not turn off backup settings on this device.');}
    view();
@@ -162,7 +181,7 @@
    root.addEventListener('online',()=>queue?.flush());
    root.document.addEventListener('visibilitychange',()=>{if(!root.document.hidden)queue?.flush();});
   }
-  return {start,committed,markup,attach};
+  return {start,committed,markup,attach,paintCollection};
  }
  root.createPokémonCloudControls=createCloudControls;
 })(globalThis);
