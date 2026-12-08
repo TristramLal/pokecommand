@@ -280,3 +280,7 @@ assert.ok(pickerGroups.every(g=>g.raids.every(r=>r.kind!=='Max')));
 assert.deepEqual(schedule.plannerChoices(null,Date.parse('2027-03-01T00:00:00Z')),[]);
 assert.notEqual(schedule.plannerKey({name:'Tornadus',kind:'Shadow'}),schedule.plannerKey({name:'Tornadus',kind:'Standard'}));
 console.log('Boss picker preserves current, upcoming, rotation, and offline distinctions');
+
+assert.equal(schedule.goWeaknessSearch(schedule.weak('Cresselia')), '@bug,@ghost,@dark');
+assert.equal(schedule.goWeaknessSearch([' ground ', 'Ground', 'fIGhting', '', null, 3, 'water&!shadow']), '@ground,@fighting');
+assert.equal(schedule.goWeaknessSearch([]), '');

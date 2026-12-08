@@ -234,6 +234,12 @@ const RaidSchedule=(()=>{
   const type=str.charAt(0).toUpperCase()+str.slice(1);
   return types.has(type)?type:null;
  }
+ // GO matches @type against any known attack; commas are alternatives.
+ // https://scopelyexplore.helpshift.com/hc/en/5-pokemon-go/faq/1126-searching-filtering-your-pokemon-inventory/
+ function goWeaknessSearch(weaknesses){
+  return [...new Set(weaknesses.map(normalizeType).filter(Boolean))]
+   .map(type=>'@'+type.toLowerCase()).join(',');
+ }
  function counterProfile({fast,charged,ownTypes,weaknesses,doubleWeaknesses,cp}){
   const weakTypes=new Set(weaknesses.map(normalizeType).filter(Boolean));
   const strongTypes=new Set(doubleWeaknesses.map(normalizeType).filter(Boolean));
@@ -295,6 +301,6 @@ const RaidSchedule=(()=>{
   if(role==='guard'||role==='spirit')return entries.filter(e=>e.max[role]!==null).sort((a,b)=>b.max[role]-a.max[role]||b.max.cp-a.max.cp);
   return [...entries].sort((a,b)=>Number(b.max.match)-Number(a.max.match)||Number(!!b.max.type)-Number(!!a.max.type)||b.max.cp-a.max.cp);
  }
- return {kinds,normalize,visible,hasShiny,rotations,rotationMemberShiny,eventLineups,plannerKey,plannerChoices,catchCP,weak,time,doubleWeak,counterProfile,compareCounters,maxProfile,maxRoleRows};
+ return {kinds,normalize,visible,hasShiny,rotations,rotationMemberShiny,eventLineups,plannerKey,plannerChoices,catchCP,weak,time,doubleWeak,goWeaknessSearch,counterProfile,compareCounters,maxProfile,maxRoleRows};
 })();
 if(typeof module!=='undefined')module.exports=RaidSchedule;
