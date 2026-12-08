@@ -98,6 +98,61 @@ addEventListener('beforeunload',event=>{
   if(!stageClosed&&stageDraft!==stageSaved){event.preventDefault();event.returnValue=''}
 });
 document.getElementById('stage-retry').addEventListener('click',stageRecheck);
+const stageSnapshotLimit = 512*1024;
+const stageBytes = value => new TextEncoder().encode(value).byteLength;
+
+async function stageFitImage(blob,limit) {
+  if(blob.size<=limit)return blob;
+  const url=URL.createObjectURL(blob), img=new Image();
+  try {
+    await new Promise((resolve,reject)=>{
+      img.onload=resolve;img.onerror=()=>reject(Error('A test photo could not be opened.'));img.src=url;
+    });
+    const canvas=document.createElement('canvas'), largest=Math.max(img.naturalWidth,img.naturalHeight);
+    const context=canvas.getContext('2d',{alpha:false});
+    if(!context || !largest)throw Error('A test photo could not be resized.');
+    for(const edge of [1280,1024,800,600,450,320]){
+      const scale=Math.min(1,edge/largest);
+      canvas.width=Math.max(1,Math.round(img.naturalWidth*scale));
+      canvas.height=Math.max(1,Math.round(img.naturalHeight*scale));
+      context.fillStyle='#fff';context.fillRect(0,0,canvas.width,canvas.height);
+      context.drawImage(img,0,0,canvas.width,canvas.height);
+      for(const quality of [0.85,0.7,0.55]){
+        const result=await new Promise(resolve=>canvas.toBlob(resolve,'image/jpeg',quality));
+        if(result?.size && result.type==='image/jpeg' && result.size<=limit)return result;
+      }
+    }
+    throw Error('The test photos do not fit in one staging snapshot. Nothing was saved.');
+  }finally{URL.revokeObjectURL(url)}
+}
+async function stagePhotoSnapshot(revision,snapshot,entries){
+  const envelope={revision,snapshot:{...snapshot,photos:entries.map(([id,blob])=>({id,type:blob.type,data:''}))}};
+  const overhead=stageBytes(JSON.stringify(envelope));
+  const encodedLength=size=>4*Math.ceil(size/3);
+  const budget=stageSnapshotLimit-overhead;
+  const total=entries.reduce((sum,[,blob])=>sum+encodedLength(blob.size),0);
+  if(budget<0)throw Error('The test records exceed the staging size limit. Nothing was saved.');
+  // Keep original bytes when they already fit, and only resize larger photos if needed.
+  let resized=false, share=0;
+  if(total>budget){
+    let remaining=budget-16*entries.length, count=entries.length;
+    for(const size of entries.map(([,blob])=>encodedLength(blob.size)).sort((a,b)=>a-b)){
+      if(size>Math.floor(remaining/count))break;
+      remaining-=size;count--;
+    }
+    share=Math.floor(remaining/Math.max(1,count)/4)*3;
+    if(share<1024)throw Error('Too many photos for one test snapshot. Nothing was saved.');
+  }
+  for(const [i,[,original]] of entries.entries()){
+    const selected=total>budget?await stageFitImage(original,share):original;
+    if(selected!==original)resized=true;
+    const saved=envelope.snapshot.photos[i];
+    saved.type=selected.type;saved.data=await encodeBackupPhoto(selected);
+  }
+  const body=JSON.stringify(envelope);
+  if(stageBytes(body)>stageSnapshotLimit)throw Error('The test snapshot is too large. Nothing was saved.');
+  return {body,resized};
+}
 document.getElementById('stage-save').addEventListener('click',async()=>{
   const indicator=document.getElementById('stage-status'), button=document.getElementById('stage-save');
   if(stageSaving)return;
@@ -111,19 +166,19 @@ document.getElementById('stage-save').addEventListener('click',async()=>{
     const ids=new Set(collection?.pokemon.map(p=>p.id)??[]);
     const profile=JSON.parse(localStorage.getItem(stageProfileKey)||'null');
     const teams=RaidParties.list(localStorage,stageTeamPrefix);
-    const photos=[];
-    for (const [id,blob] of [...stagePhotos]) if(ids.has(id)) photos.push({id,type:blob.type,data:await encodeBackupPhoto(blob)});
+    const {body, resized}=await stagePhotoSnapshot(stageRevision,{collection,profile,teams},
+      [...stagePhotos].filter(([id])=>ids.has(id)));
     stageAssertActive();
     const response=await fetch('/state',{
       method:'PUT',cache:'no-store',redirect:'error',signal:AbortSignal.timeout(10000),
       headers:{'content-type':'application/json','x-stage-account':stageAccount},
-      body:JSON.stringify({revision:stageRevision,snapshot:{collection,profile,teams,photos}})
+      body
     });
     if(stageClosed)return;
     const reply=await response.json();
     if(!response.ok)throw Error(response.status===413?'Test snapshot is too large. Try fewer or smaller synthetic images.':reply.error);
     stageRevision=reply.revision; stageSaved=draft;
-    indicator.textContent=stageDraft===draft?'Test snapshot saved.':'Saved. New changes are still unsaved.';
+    indicator.textContent=stageDraft===draft?(resized?'Test snapshot saved. Large test photos were resized.':'Test snapshot saved.'):'Saved. New changes are still unsaved.';
   }catch(error) {
     if(!stageClosed)indicator.textContent='Not saved: '+error.message;
   }finally{stageSaving=false;button.disabled=false}

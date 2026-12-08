@@ -48,12 +48,19 @@ try:
                     data.hunts.push({id:'hunt-a',name:'Pikachu test',normal:3,shiny:1,history:[],completed:true});
                     RaidParties.save(localStorage,PARTIES_KEY,{name:'Test boss',kind:'Standard'},['same-id'],data.pokemon,'Synthetic party');
                     if(!save()) throw Error('fixture record draft not saved');
-                    const testCanvas=document.createElement('canvas');testCanvas.width=8;testCanvas.height=8;
-                    const ctx=testCanvas.getContext('2d');ctx.fillStyle='#f50';ctx.fillRect(0,0,8,8);
-                    await savePokemonPhoto('same-id',await new Promise(resolve=>testCanvas.toBlob(resolve,'image/png')));
+                    const testCanvas=document.createElement('canvas');testCanvas.width=1024;testCanvas.height=1024;
+                    const ctx=testCanvas.getContext('2d'), pixels=ctx.createImageData(1024,1024);
+                    let seed=1729;
+                    for(let i=0;i<pixels.data.length;i+=4){seed=(Math.imul(seed,1664525)+1013904223)>>>0;
+                      pixels.data[i]=(seed>>>16)&255;pixels.data[i+1]=(seed>>>8)&255;pixels.data[i+2]=seed&255;pixels.data[i+3]=255;
+                    }
+                    ctx.putImageData(pixels,0,0);
+                    const large=await new Promise(resolve=>testCanvas.toBlob(resolve,'image/png'));
+                    if(large.size<=512*1024)throw Error('fixture must exceed old size limit');
+                    await savePokemonPhoto('same-id',large);
                 }""")
                 page.get_by_role("button",name="Save test snapshot").click()
-                expect(page.get_by_text("Test snapshot saved.",exact=True)).to_be_visible()
+                expect(page.get_by_text("Test snapshot saved. Large test photos were resized.",exact=True)).to_be_visible()
             page.reload()
             expect(page.get_by_text("Private staging · synthetic data only")).to_be_visible()
             assert page.evaluate("data.pokemon.some(p=>p.name==='Pikachu') && readTrainerProfile().name==='Ash Stage' && data.hunts.length===1 && RaidParties.list(localStorage,PARTIES_KEY).length===1")
@@ -61,6 +68,7 @@ try:
             photo=page.locator('img[data-saved-poke-photo="same-id"]')
             expect(photo).to_be_visible()
             photo.evaluate("(image)=>image.decode()")
+            assert page.evaluate("stagePhotos.get('same-id').type==='image/jpeg' && stagePhotos.get('same-id').size<393216")
             assert page.evaluate("window.localStorage.length===0 && window.sessionStorage.length===0")
             assert not page.evaluate("navigator.serviceWorker.controller!==null")
             # Hold an image write in the initial document until the same-browser account has changed.

@@ -1,6 +1,6 @@
 # PokéCommand full-app account staging
 
-Synthetic data only. This isolated Worker is not the pilot, the live Pages app, or the collection-backup Worker. It does not migrate any of them. The staging app starts empty, keeps drafts in page memory, and persists a test snapshot per signed-in trainer only after **Save test snapshot**. Snapshots include collection records, trainer profile, hunt history, saved raid teams, and associated test photo bytes. The whole request is capped at 512 KiB. An oversized request fails rather than silently omitting photos.
+Synthetic data only. This isolated Worker is not the pilot, the live Pages app, or the collection-backup Worker. It does not migrate any of them. The staging app starts empty, keeps drafts in page memory, and persists a test snapshot per signed-in trainer only after **Save test snapshot**. Snapshots include collection records, trainer profile, hunt history, saved raid teams, and associated test photo bytes. The whole request is capped at 512 KiB. If originals do not fit, staging resizes large test photos on-device before uploading. It never silently omits a photo. If all records and usable images still do not fit, the entire save fails. This processing does not alter the original image or anything in the live app.
 
 ## Local checks
 
