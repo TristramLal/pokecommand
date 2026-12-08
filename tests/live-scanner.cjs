@@ -54,3 +54,10 @@ ctx.collectionReadable=false;raw='{damaged';
 assert.equal(ctx.save(),false,'Unreadable existing bytes must never be replaced by defaults');
 assert.equal(raw,'{damaged');
 console.log('Live scanner, stable storage namespaces and cache integration checks passed');
+
+for(const [shell,bulk] of [[html,liveBulk],[read('beta/index.html'),betaBulk]]){
+ assert.match(shell,/mountScanFormPicker\(form\.querySelector\('\[name="name"\]'\),form\.querySelector\('\[name="form"\]'\),'singleAppraisalFormPicker'\)/);
+ assert.match(bulk,/mountScanFormPicker\(locate\('name'\),locate\('form'\),'bulkScanFormPicker-'\+i\)/);
+ assert.match(bulk,/const expected=\['name','cp','atk','def','hp','currentHP','maxHP','form','flags'\]/);
+ assert.match(shell,/Enter a form manually/);
+}

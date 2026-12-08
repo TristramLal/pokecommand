@@ -868,7 +868,11 @@ function bulkReview(){
  '<div class="row"><button type="button" onclick="bulkSelectReview(true)">Select all ready</button><button type="button" class="secondary" onclick="bulkSelectReview(false)">Clear selection</button></div><p id="bulkSelectionStatus" class="muted" role="status"></p>'+
  rows.map((p,i)=>'<div class="bulk-row"><label><input type="checkbox" data-bulk-include="'+i+'" '+(p.include?'checked':'')+'> Import this Pokémon</label><small>Frame at '+p.time.toFixed(1)+'s · '+(p.observations||1)+' observation(s)</small><p>'+esc((p.validation||'Not mathematically verified')+(p.cpReadings?.length?' · Observed CP: '+p.cpReadings.join(' / '):''))+'</p>'+(p.detailAttributeSuggestion?'<p class="notice">Unconfirmed normal-screen suggestion: '+esc(p.detailAttributeSuggestion)+'. Verify visually before entering flags.</p>':'')+'<div class="bulk-grid">'+
  [['name','Species','text'],['form','Form (confirm visually)','text'],['flags','Flags (e.g. Shadow, Shiny)','text'],['cp','CP','number'],['currentHP','Current HP','number'],['maxHP','Maximum HP','number'],['atk','Attack IV','number'],['def','Defence IV','number'],['hp','HP IV','number']].map(([key,label,type])=>'<label>'+label+'<input data-bulk-row="'+i+'" data-bulk-field="'+key+'" type="'+type+'" '+(key==='atk'||key==='def'||key==='hp'?'min="0" max="15"':'')+' value="'+esc(p[key]??(key==='form'&&p.formCandidates?.[p.cp]?.length===1?p.formCandidates[p.cp][0]:''))+'"></label>').join('')+'</div><button class="secondary" type="button" onclick="bulkFramePreview('+i+')">View captured frame</button></div>').join('')+
- '<div class="row"><button type="button" onclick="bulkCommit()">Import selected Pokémon</button><button type="button" class="secondary" onclick="bulkStop()">Cancel</button></div>'
+ '<div class="row"><button type="button" onclick="bulkCommit()">Import selected Pokémon</button><button type="button" class="secondary" onclick="bulkStop()">Cancel</button></div>';
+ if(typeof mountScanFormPicker==='function')for(let i=0;i<rows.length;i++){
+  const locate=field=>root.querySelector('[data-bulk-row="'+i+'"][data-bulk-field="'+field+'"]');
+  mountScanFormPicker(locate('name'),locate('form'),'bulkScanFormPicker-'+i);
+ }
 }
 function bulkFramePreview(i){
  const p=bulkState.rows[i];
