@@ -38,7 +38,7 @@ test('never uses a move to infer the form and refuses conflicting exact forms',(
 });
 test('loads rating helper in stable and Beta and caches it in the stable worker',()=>{
  for(const source of ['index.html','beta/index.html','sw.js']){
-  assert.match(fs.readFileSync(path.join(__dirname,'..',source),'utf8'),/raid-movesets\.js\?v=2/);
+  assert.match(fs.readFileSync(path.join(__dirname,'..',source),'utf8'),/raid-movesets\.js\?v=3/);
  }
 });
 test('plain legendary moves do not use Apex stats or match a plus variant',()=>{
@@ -68,4 +68,13 @@ test('canonicalizes known Apex reference rows without relabeling the plain moves
   assert.equal(chargedReferenceName(name+'++',purified),name+'++');
  }
  assert.equal(chargedReferenceName('Fly',360),'Fly');
+});
+test('editor can get known moves before battle stats arrive without mutating the form',()=>{
+ const {referenceMoves}=require('../raid-movesets.js');
+ const before=structuredClone(record);
+ const result=referenceMoves(record);
+ assert.deepEqual(result.fast,['Test Fast']);
+ assert.deepEqual(result.charged,['Test Charged','Second Charged']);
+ assert.deepEqual(result.eliteCharged,['Gigaton Hammer']);
+ assert.deepEqual(record,before);
 });

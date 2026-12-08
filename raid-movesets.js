@@ -111,7 +111,7 @@
   if(moveKey(name)==='sacred fire')return ({362:'Sacred Fire+',363:'Sacred Fire++'})[id]??name;
   return name;
  };
- const api={key,moveKey,chargedReferenceName,exactForm,cyclePowerPerSecond,evaluate};
+ const api={key,moveKey,chargedReferenceName,referenceMoves,exactForm,cyclePowerPerSecond,evaluate};
  if(typeof module==='object'&&module.exports)module.exports=api;
  else root.RaidMovesets=api;
 })(globalThis);
