@@ -98,23 +98,34 @@
   });
   return [line(party.boss.name)+' · '+party.boss.kind+' raid lineup'+(party.lineupName?' ('+line(party.lineupName)+')':''),...members].join('\n');
  }
+ const positive=(value,max)=>/^[0-9]+$/.test(String(value??''))&&Number(value)>0&&Number(value)<=max?Number(value):null;
+ // Keep the existing counter order; typing and CP are fallback signals, not confirmed damage.
+ function recommendRaidLineup(ranked,weaknesses,doubleWeaknesses){
+  const weak=new Set(weaknesses),doubles=new Set(doubleWeaknesses);
+  const candidates=ranked.map(p=>{
+   const type=p.typing?.types?.filter(t=>weak.has(t)).sort((a,b)=>Number(doubles.has(b))-Number(doubles.has(a)))[0];
+   const cp=positive(p.cp,99999)||0;
+   const kind=p.counter?.group==='Counters'?'moves':type?'type':cp?'cp':null;
+   return {p,kind,type,cp,edge:type?(doubles.has(type)?2:1):0};
+  });
+  const backups=candidates.filter(x=>x.kind==='type'||x.kind==='cp').sort((a,b)=>b.edge-a.edge||b.cp-a.cp);
+  const lineup=[],seen=new Set();
+  for(const {p,kind,type} of [...candidates.filter(x=>x.kind==='moves'),...backups]){
+   if(!clean(p.id)||seen.has(p.id))continue;
+   seen.add(p.id);lineup.push({p,kind,type});
+   if(lineup.length===partySize)break;
+  }
+  return lineup;
+ }
  // Pokémon GO evaluates comma alternatives before '&'. Put each
  // species' permitted CPs in their own clause so CPs can't swap species.
- function goCounterSearch(ranked,resolveDex){
-  const seen=new Set();
-  const top=[];
-  for(const p of ranked){
-   if(p.counter?.group!=='Counters'||!clean(p.id)||seen.has(p.id))continue;
-   seen.add(p.id);top.push(p);
-   if(top.length===partySize)break;
-  }
-  if(top.length!==partySize)return null;
-  const positive=(value,max)=>/^[0-9]+$/.test(String(value??''))&&Number(value)>0&&Number(value)<=max?Number(value):null;
+ function goCounterSearch(top,resolveDex){
+  if(!top.length||top.length>partySize)return null;
   const species=new Map(),loose=new Set();
   for(const p of top){
    const dex=positive(resolveDex(p),9999),cp=positive(p.cp,99999);
    if(!dex){
-    if(!cp)return {text:'',reason:'One of the top six needs a Pokédex number or CP before it can be included.'};
+    if(!cp)return {text:'',reason:'One of the suggested Pokémon needs a Pokédex number or CP before it can be included.'};
     loose.add('cp'+cp);continue;
    }
    const token=String(dex),row=species.get(token)??{cps:new Set(),wide:false};
@@ -129,7 +140,7 @@
   }
   return {text:clauses.join('&'),broad:loose.size>0||[...species.values()].some(row=>row.wide)};
  }
- const api={partySize,maxLineupName,normalizeLineupName,target,keyFor,ownedById,save,list,remove,searchLineups,moveMember,lineupText,goCounterSearch};
+ const api={partySize,maxLineupName,normalizeLineupName,target,keyFor,ownedById,save,list,remove,searchLineups,moveMember,lineupText,recommendRaidLineup,goCounterSearch};
  if(typeof module==='object'&&module.exports)module.exports=api;
  else root.RaidParties=api;
 })(globalThis);

@@ -42,10 +42,10 @@ test('reports invalid saves without erasing a prior lineup and tolerates corrupt
 test('stable and beta keep separate keys and cache the shared party module',()=>{
  for(const file of ['index.html','beta/index.html']){
   const source=fs.readFileSync(path.join(__dirname,'..',file),'utf8');
-  assert.match(source,/raid-parties\.js\?v=6/);
+  assert.match(source,/raid-parties\.js\?v=7/);
   assert.ok(source.includes(file.startsWith('beta')?beta:prefix));
  }
- assert.match(fs.readFileSync(path.join(__dirname,'../sw.js'),'utf8'),/raid-parties\.js\?v=6/);
+ assert.match(fs.readFileSync(path.join(__dirname,'../sw.js'),'utf8'),/raid-parties\.js\?v=7/);
 });
 
 test('formats the exact boss and raid type, order, forms and missing members without private record fields',()=>{
@@ -117,7 +117,8 @@ test('GO search represents only the first six distinct confirmed counters and pa
  const rows=[target('unknown',29,27,'Needs move info'),target('id-1',25,100),target('id-1',25,999),
   target('id-2',25,200),target('id-3',26,100),target('id-4',150,300),target('id-5',888,400),
   target('id-6',889,500),target('id-7',11,600)];
- const {text,broad}=parties.goCounterSearch(rows,r=>r.dex);
+ const top=parties.recommendRaidLineup(rows,[],[]);
+ const {text,broad}=parties.goCounterSearch(top.map(x=>x.p),r=>r.dex);
  const matches=(dex,cp)=>text.split('&').every(clause=>clause.split(',').some(t=>t===String(dex)||t==='cp'+cp));
  assert.equal(broad,false);
  assert.deepEqual(rows.slice(0,-1).filter(r=>matches(r.dex,r.cp)).map(r=>r.cp),[100,200,100,300,400,500]);
@@ -125,7 +126,7 @@ test('GO search represents only the first six distinct confirmed counters and pa
  assert.equal(matches(150,100),false);
  assert.equal(matches(11,600),false);
  assert.doesNotMatch(text,/id|nickname|999/);
- assert.equal(parties.goCounterSearch(rows.slice(0,7),r=>r.dex),null);
+ assert.ok(top.every(x=>x.kind==='moves'));
 });
 test('GO search includes species-only or CP-only when one input is missing',()=>{
  const rows=Array.from({length:6},(_,i)=>({id:String(i),dex:i===0?null:100+i,cp:i===1?null:300+i,counter:{group:'Counters'}}));
@@ -136,4 +137,28 @@ test('GO search includes species-only or CP-only when one input is missing',()=>
  assert.doesNotMatch(result.text,/undefined|NaN/);
  rows[0].cp='cp300&!4*';
  assert.equal(parties.goCounterSearch(rows,p=>p.dex).text,'');
+});
+
+test('a partially matched raid team fills with matching types before strongest CP backups',()=>{
+ const row=(id,cp,types=[],group='No type match')=>({id,dex:Number(id),cp,typing:{types},counter:{group}});
+ const confirmed=row('1',500,[], 'Counters'),double=row('2',700,['Water','Ground']),
+  type=row('3',1100,['Water']),cp1=row('4',4300),cp2=row('5','3700'),
+  cp3=row('6',3200,[],'Needs move info'),lower=row('7',2100),invalid=row('8','999&cp99');
+ const rows=[cp1,invalid,type,cp2,confirmed,double,cp3,lower,cp3];
+ const before=JSON.stringify(rows);
+ const lineup=parties.recommendRaidLineup(rows,['Water','Ground'],['Ground']);
+ assert.deepEqual(lineup.map(x=>[x.p.id,x.kind]),[['1','moves'],['2','type'],['3','type'],['4','cp'],['5','cp'],['6','cp']]);
+ assert.equal(lineup[1].type,'Ground');
+ const {text}=parties.goCounterSearch(lineup.map(x=>x.p),p=>p.dex);
+ assert.equal(text.split('&')[0],'1,2,3,4,5,6');
+ assert.equal(JSON.stringify(rows),before);
+});
+test('a short collection returns only usable owned entries without duplicate or invented picks',()=>{
+ const type={id:'1',dex:9,typing:{types:['Water']}},cp={id:'2',dex:25,cp:800};
+ const rows=[type,cp,cp,{id:'3',cp:-8},{id:'',cp:9000}];
+ const lineup=parties.recommendRaidLineup(rows,['Water'],[]);
+ assert.deepEqual(lineup.map(x=>x.p),[type,cp]);
+ assert.equal(parties.goCounterSearch(lineup.map(x=>x.p),p=>p.dex).text,'9,25&9,cp800');
+ assert.deepEqual(parties.recommendRaidLineup([],['Water'],[]),[]);
+ assert.equal(parties.goCounterSearch([],p=>p.dex),null);
 });

@@ -10,9 +10,9 @@ const shell=new Response('app shell');
 const script=new Response('cached script');
 function worker(fetch){
  const events={},deleted=[];
- const cache={match:async req=>req==='./index.html'?shell:req.url===origin+'raid-parties.js?v=6'?script:undefined};
+ const cache={match:async req=>req==='./index.html'?shell:req.url===origin+'raid-parties.js?v=7'?script:undefined};
  const caches={open:async name=>{assert.match(name,/^pc-offline-live-/);return cache},
-  keys:async()=>['pc-offline-live-v1343','pc-offline-live-v1330','pokecommand-live-v1330','unrelated'],
+  keys:async()=>['pc-offline-live-v1344','pc-offline-live-v1330','pokecommand-live-v1330','unrelated'],
   delete:async name=>deleted.push(name)};
  const self={registration:{scope:origin},clients:{claim:async()=>{}},addEventListener:(type,listener)=>{events[type]=listener}};
  vm.runInNewContext(read('sw.js'),{self,caches,URL,Response,fetch});
@@ -25,7 +25,7 @@ test('offline recovery serves the cached app and assets, never HTML for an unkno
  const w=worker(()=>Promise.reject(Error('offline')));
  assert.equal(await w.request('?pc-refresh=2','navigate'),shell);
  assert.equal(await w.request('index.html?pc-refresh=2','navigate'),shell);
- assert.equal(await w.request('raid-parties.js?v=6'),script);
+ assert.equal(await w.request('raid-parties.js?v=7'),script);
  assert.equal((await w.request('not-cached.js')).type,'error');
  assert.equal((await w.request('beta/','navigate')).type,'error');
  assert.equal(w.request('index.html?pc-update-check=2'),undefined);
