@@ -3,7 +3,7 @@ const stageBoot = JSON.parse(document.getElementById('stage-boot').textContent);
 document.getElementById('stage-boot').remove();
 const stageAccount = stageBoot.account;
 let stageRevision = stageBoot.revision, stageDraft = 0, stageSaved = 0;
-let stageClosed = false, stageCheck = 0, stageValid = false, stageSaving = false;
+let stageClosed = false, stageCheck = 0, stageValid = false, stageSaving = false, stageImportPending = false;
 const stageCollectionKey = 'pokecommand:data:v1';
 const stageProfileKey = 'pokecommand:trainer-profile:v1';
 const stageTeamPrefix = 'pokecommand:raid-party:v1:';
@@ -13,7 +13,7 @@ function stageIsAccountKey(key) {
   return key === stageCollectionKey || key === stageProfileKey || key.startsWith(stageTeamPrefix);
 }
 function stageAssertActive(){
-  if (stageClosed || !stageValid || document.hidden) throw Error('Staging session is locked. Resume it before editing.');
+  if (stageClosed || !stageValid || document.hidden || stageImportPending) throw Error('Staging session is locked. Resume it before editing.');
 }
 function stageDirty(){
   stageDraft++;
@@ -59,7 +59,7 @@ function stageForget(){
   stageClosed=true; stageCheck++;
   stageCover('This staging session ended. Reopen staging to continue.');
   stagePhotos.clear();
-  for(const id of ['view','modal','nav','headerTrainer'])document.getElementById(id)?.replaceChildren();
+  for(const id of ['view','modal','nav','headerTrainer','stage-sample-dialog'])document.getElementById(id)?.replaceChildren();
 }
 async function stageRecheck(){
   if(stageClosed||document.hidden)return;

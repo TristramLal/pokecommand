@@ -26,3 +26,7 @@ Enable Cloudflare Access for **all traffic** on this Worker only. Allow only exa
 ## Future staging updates
 
 Under this Worker's **Settings → Builds → Branch control**, set its production branch to `account-staging` and leave preview builds disabled. This deploys only the staging Worker; GitHub Pages and the two earlier Workers are separate. For each build, verify the log checked out the intended staging SHA before retesting. A draft rejected by the old size limit was not saved; reopen the updated staging app and add a new test entry before saving again.
+
+## Generated backup rehearsal
+
+**Preview sample backup** uses only the built-in fixture, with one Pokémon, appraisal-style PNG, completed hunt and named raid lineup. No upload picker or real-data restore is enabled. Save existing staging drafts first. Preview is read-only; **Add sample items** writes the reviewed revision once, without replacing saved records or changing existing photo bytes. If the combined data exceeds 512 KiB, no items are added. Reload to verify the photo and references, then preview again to check that there is nothing new to add. Trainer profiles and community data are deliberately not copied.

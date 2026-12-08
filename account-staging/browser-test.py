@@ -113,6 +113,53 @@ try:
             second.goto(origin)
             expect(second.get_by_text("Private staging · synthetic data only")).to_be_visible()
             assert second.evaluate("data.pokemon.some(p=>p.name==='Pikachu') && data.pokemon.every(p=>p.name!=='Bulbasaur')")
+            if width==1000:
+                photo_hash="async () => {const image=stagePhotos.get('same-id');return [image.type,Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256',await image.arrayBuffer())))];}"
+                near_limit_photo=second.evaluate(photo_hash)
+                revision=second.evaluate("stageRevision")
+                second.get_by_role("button",name="Preview sample backup").click()
+                expect(second.get_by_text("This sample would exceed the staging size limit.",exact=False)).to_be_visible()
+                expect(second.get_by_role("button",name="Add sample items")).to_have_count(0)
+                second.reload()
+                expect(second.get_by_text("Private staging · synthetic data only")).to_be_visible()
+                assert second.evaluate("stageRevision")==revision and second.evaluate(photo_hash)==near_limit_photo
+                print("Over-budget sample rejected; original image bytes and revision survived reload.")
+                as_trainer("B")
+                second.goto(origin)
+                expect(second.get_by_text("Private staging · synthetic data only")).to_be_visible()
+                second.evaluate("""async () => {
+                    const small=document.createElement('canvas');small.width=8;small.height=8;
+                    const context=small.getContext('2d');context.fillStyle='#47a';context.fillRect(0,0,8,8);
+                    await savePokemonPhoto('same-id',await new Promise(resolve=>small.toBlob(resolve,'image/png')));
+                }""")
+                second.get_by_role("button",name="Save test snapshot").click()
+                expect(second.get_by_text("Test snapshot saved.",exact=True)).to_be_visible()
+                before_photo=second.evaluate(photo_hash)
+                revision=second.evaluate("stageRevision")
+                before=second.evaluate("""() => ({pokemon:data.pokemon.length,hunts:data.hunts.length,teams:RaidParties.list(localStorage,PARTIES_KEY).length,photos:stagePhotos.size})""")
+                second.get_by_role("button",name="Preview sample backup").click()
+                expect(second.get_by_text("Will add: 1 Pokémon, 1 photo(s), 1 hunt(s), 1 raid team(s).",exact=False)).to_be_visible()
+                assert second.evaluate("stageRevision")==revision
+                assert second.evaluate("data.pokemon.every(p=>p.id!=='staging-generated-eevee-v1')")
+                second.get_by_role("button",name="Add sample items").click()
+                expect(second.get_by_text("Sample added. Reload staging",exact=False)).to_be_visible()
+                second.get_by_role("button",name="Reload staging").click()
+                expect(second.get_by_text("Private staging · synthetic data only")).to_be_visible()
+                assert second.evaluate("stageRevision")==revision+1
+                after=second.evaluate("""() => ({pokemon:data.pokemon.length,hunts:data.hunts.length,teams:RaidParties.list(localStorage,PARTIES_KEY).length,photos:stagePhotos.size})""")
+                assert after=={k:v+1 for k,v in before.items()}
+                assert second.evaluate(photo_hash)==before_photo
+                assert second.evaluate("data.pokemon.some(p=>p.name==='Bulbasaur') && data.hunts.some(h=>h.id==='staging-generated-hunt-v1' && h.normal===8 && huntCompleted(h)) && RaidParties.list(localStorage,PARTIES_KEY).some(t=>t.lineupName==='Sample backup team' && t.members[0].id==='staging-generated-eevee-v1')")
+                second.get_by_role("button",name="Pokémon",exact=True).click()
+                fixture_photo=second.locator('img[data-saved-poke-photo="staging-generated-eevee-v1"]')
+                expect(fixture_photo).to_be_visible()
+                fixture_photo.evaluate("(image)=>image.decode()")
+                second.set_viewport_size({"width":320,"height":820})
+                second.get_by_role("button",name="Preview sample backup").click()
+                expect(second.get_by_text("Nothing new to add:",exact=False)).to_be_visible()
+                expect(second.get_by_role("button",name="Add sample items")).to_have_count(0)
+                assert second.evaluate("stageRevision")==revision+1
+                print("Generated sample import: read-only preview, atomic save, reload, decoded image and no duplicate write passed.")
             assert not errors,errors
             print(f"{width}px: authenticated two-way isolation, profile, hunts, team, decoded image, stale image write and offline Back passed.")
             stage.close()
