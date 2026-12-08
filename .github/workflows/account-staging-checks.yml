@@ -1,0 +1,20 @@
+name: Account staging checks
+on:
+  push:
+    branches: [account-staging]
+    paths:
+      - 'account-staging/**'
+      - '.github/workflows/account-staging-checks.yml'
+permissions:
+  contents: read
+jobs:
+  staging:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+      - run: node account-staging/build.mjs
+      - run: node --test account-staging/worker.test.mjs
+      - run: for f in tests/*.cjs beta/tests.cjs; do node "$f" || exit; done

@@ -1,0 +1,24 @@
+# PokéCommand full-app account staging
+
+Synthetic data only. This isolated Worker is not the pilot, the live Pages app, or the collection-backup Worker. It does not migrate any of them. The staging app starts empty, keeps drafts in page memory, and persists a test snapshot per signed-in trainer only after **Save test snapshot**. Snapshots include collection records, trainer profile, hunt history, saved raid teams, and associated test photo bytes. The whole request is capped at 512 KiB. An oversized request fails rather than silently omitting photos.
+
+## Local checks
+
+Use Node 22.13+ and, for the browser check, Python Playwright with Chromium.
+```sh
+node account-staging/build.mjs
+node --test account-staging/worker.test.mjs
+python account-staging/browser-test.py
+npx --yes wrangler@4.171.1 deploy --dry-run --config account-staging/wrangler.toml
+```
+
+The build derives the staging shell from the existing checked-out live app code without modifying it. It deliberately leaves out the PWA service worker, real restore, live encrypted backup and automatic scanner reporting. Test photo rendering, account switching in the same browser, late image writes, and offline Back before expanding access. This is not an assertion that the installed iPhone app or real backup migration works.
+
+## Invite-only Cloudflare deployment
+
+Deploy as a **new** Worker named `pokecommand-full-staging`, not by modifying either existing Worker. Use the `account-staging` branch, repository root, no build directory, and deploy command:
+```sh
+node account-staging/build.mjs && npx --yes wrangler@4.171.1 deploy --config account-staging/wrangler.toml
+```
+
+Enable Cloudflare Access for **all traffic** on this Worker only. Allow only exact tester emails in the Access policy. Choose email one-time PIN and any other intended provider under the application's Authentication settings, not as separate policy Include rules. Do not add Everyone, Bypass or a Login Methods Include. Add Runtime variables `STAGING_ORIGIN` (the exact Worker HTTPS origin with no trailing slash) and `STAGING_ACCESS_AUD` (this new Access application's audience). Do not reuse the pilot audience. Preview URLs stay disabled. The Worker fails closed until configuration is complete. Use no real collections in hosted staging.

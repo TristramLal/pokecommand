@@ -1,0 +1,31 @@
+import {createStagingWorker, StagingCollection} from './worker.mjs';
+import {SHELL, ASSETS} from './bundle.mjs';
+const base = {
+  'cache-control':'private, no-store',
+  'x-content-type-options':'nosniff',
+  'x-robots-tag':'noindex, nofollow',
+  'referrer-policy':'same-origin'
+};
+const CSP = [
+  "default-src 'none'",
+  "script-src 'self' 'unsafe-inline' 'wasm-unsafe-eval' https://cdn.jsdelivr.net",
+  "style-src 'self' 'unsafe-inline'",
+  "img-src 'self' blob: data: https://raw.githubusercontent.com",
+  "media-src 'self' blob:",
+  "connect-src 'self' https://pogoapi.net https://pokelitee.github.io https://cdn.jsdelivr.net https://tessdata.projectnaptha.com",
+  "worker-src blob:",
+  "base-uri 'none'", "frame-ancestors 'none'", "form-action 'self'"
+].join('; ');
+function renderApp(account, {revision,snapshot}) {
+  const payload=JSON.stringify({account,revision,snapshot}).replace(/</g,'\\u003c');
+  return new Response(SHELL.replace('__STAGING_BOOT__',()=>payload), {headers:{
+    ...base,'content-type':'text/html; charset=utf-8','content-security-policy':CSP
+  }});
+}
+function asset(path) {
+  if (!Object.hasOwn(ASSETS,path)) return null;
+  return new Response(ASSETS[path],{headers:{...base,'content-type':path.endsWith('.svg')?
+      'image/svg+xml':'application/javascript; charset=utf-8'}});
+}
+export default createStagingWorker({renderApp,asset});
+export {StagingCollection};
