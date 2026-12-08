@@ -129,6 +129,24 @@
   }
   return result;
  }
+ // Recovery is additive and Pokémon-only. Never replace same-ID records or
+ // alter photos, team keys, hunts or other data from a backup preview.
+ function planPokemonRecovery(current,source){
+  checkRecords(current);checkRecords(source);
+  const existing=new Set(recordIds(current));
+  const incoming=indexRecords(source.pokemon,'Backup','Pokémon');
+  const add=[];
+  let skipped=0;
+  for(const [id,entry] of incoming){
+   if(existing.has(id)){skipped++;continue}
+   if(id.length>180||typeof entry.name!=='string'||!entry.name.trim()||entry.name.length>180||
+      Object.values(entry).some(v=>v!==null&&!['number','string','boolean'].includes(typeof v))){
+    throw Error('A Pokémon record in this backup is not safe to add.');
+   }
+   add.push(entry);
+  }
+  return {add,skipped};
+ }
  async function combine(primaryFile,secondaryFile){
   if(primaryFile.size+secondaryFile.size>48*1024*1024)throw Error('Choose two backups totaling 48 MB or less.');
   const primary=await preview(primaryFile),secondary=await preview(secondaryFile);
@@ -214,7 +232,7 @@
    teams:index.teams.filter(t=>matches([t.name,t.kind,t.lineupName,...t.members.map(m=>m.label)])),
   };
  }
- const api={legacySnapshot,build,preview,validate,combine,previewIndex,searchPreview};
+ const api={legacySnapshot,build,preview,validate,combine,planPokemonRecovery,previewIndex,searchPreview};
  if(typeof module==='object'&&module.exports)module.exports=api;
  else root.CollectionBackup=api;
 })(globalThis);

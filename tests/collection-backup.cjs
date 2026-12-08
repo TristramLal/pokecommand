@@ -44,11 +44,11 @@ test('handles corrupt files or blocked photo access without claiming success',as
 test('stable and beta load the backup API and stable precaches it',()=>{
  for(const file of ['index.html','beta/index.html']){
   const source=fs.readFileSync(path.join(__dirname,'..',file),'utf8');
-  assert.match(source,/src="\.\.??\/collection-backup\.js\?v=6"/);
+  assert.match(source,/src="\.\.??\/collection-backup\.js\?v=7"/);
   assert.match(source,/previewBackupFile\(this\)/);
   assert.match(source,/replace|replaces/i);
  }
- assert.match(fs.readFileSync(path.join(__dirname,'../sw.js'),'utf8'),/collection-backup\.js\?v=6/);
+ assert.match(fs.readFileSync(path.join(__dirname,'../sw.js'),'utf8'),/collection-backup\.js\?v=7/);
 });
 
 test('combines legacy and photo backups without changing them',async()=>{
@@ -184,4 +184,15 @@ test('legacy export uses newer saved records instead of stale tab changes',()=>{
  assert.throws(()=>legacySnapshot({saved:null,loaded,records:unsaved,readable:true}),/no longer available/);
  assert.throws(()=>legacySnapshot({saved:'{bad',loaded,records:unsaved,readable:true}),SyntaxError);
  assert.throws(()=>legacySnapshot({saved:'{bad',loaded:'{bad',records:unsaved,readable:false}),/could not be read/);
+});
+
+test('plans a Pokémon-only recovery that never replaces same-ID entries',()=>{
+ const current=structuredClone(records);
+ const source={...records,pokemon:[{id:'a',name:'Edited offline'},{id:'new',name:'Gengar',cp:2400,form:'Mega'}]};
+ const before=JSON.stringify(current);
+ assert.deepEqual(require('../collection-backup.js').planPokemonRecovery(current,source),
+  {add:[source.pokemon[1]],skipped:1});
+ assert.equal(JSON.stringify(current),before);
+ assert.throws(()=>require('../collection-backup.js').planPokemonRecovery(current,{...source,pokemon:[source.pokemon[1],source.pokemon[1]]}),/repeated/);
+ assert.throws(()=>require('../collection-backup.js').planPokemonRecovery(current,{...source,pokemon:[{id:'bad',name:'Gengar',cp:{malformed:1}}]}),/not safe/);
 });
