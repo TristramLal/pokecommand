@@ -1,6 +1,6 @@
 import {DurableObject} from 'cloudflare:workers';
 const LIMIT=1024*1024, STORAGE_CAP=400*1024*1024;
-const route='/v1/pokemon',probeRoute='/v1/verify';
+const route='/v1/pokemon';
 const isHex=s=>typeof s==='string'&&/^[0-9a-f]{64}$/.test(s);
 const isTag=s=>typeof s==='string'&&/^"[0-9a-f]{32}"$/.test(s);
 async function authMatches(header,digest){
@@ -61,20 +61,19 @@ export class PokemonBackupStore extends DurableObject{
  }
 }
 export default {async fetch(request,env){
- const origin=request.headers.get('Origin'),path=new URL(request.url).pathname;
- const probe=path===probeRoute&&Number.isFinite(Date.parse(env.PROBE_UNTIL))&&Date.now()<Date.parse(env.PROBE_UNTIL);
- if(!env.ALLOWED_ORIGIN||origin!==env.ALLOWED_ORIGIN||(path!==route&&!probe))return new Response(null,{status:404});
+ const origin=request.headers.get('Origin');
+ if(!env.ALLOWED_ORIGIN||origin!==env.ALLOWED_ORIGIN||new URL(request.url).pathname!==route)return new Response(null,{status:404});
  const headers={'Access-Control-Allow-Origin':origin,'Cache-Control':'no-store',Vary:'Origin'};
  const fail=status=>new Response(null,{status,headers});
  if(request.method==='OPTIONS')return new Response(null,{status:204,headers:{...headers,
   'Access-Control-Allow-Methods':'GET, PUT, OPTIONS','Access-Control-Allow-Headers':'Authorization, Content-Type, If-Match, If-None-Match'}});
- if(!await authMatches(request.headers.get('Authorization'),probe?env.PROBE_ACCESS_HASH:env.BACKUP_ACCESS_HASH))return fail(401);
+ if(!await authMatches(request.headers.get('Authorization'),env.BACKUP_ACCESS_HASH))return fail(401);
  if(request.method==='PUT'){
   if(request.headers.get('Content-Type')!=='application/octet-stream')return fail(415);
   const match=request.headers.get('If-Match'),none=request.headers.get('If-None-Match');
   if(!((match===null&&none==='*')||(isTag(match)&&none===null)))return fail(428);
  }else if(request.method!=='GET')return fail(405);
- const result=await env.COLLECTION.getByName(probe?'pokecommand-fixture-only-v1':'pokecommand-private-v1').fetch(request);
+ const result=await env.COLLECTION.getByName('pokecommand-private-v1').fetch(request);
  const response=new Headers(result.headers);
  for(const [key,value] of Object.entries(headers))response.set(key,value);
  response.set('Access-Control-Expose-Headers','ETag');

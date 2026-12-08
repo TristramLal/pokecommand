@@ -2,11 +2,10 @@ name = "pokecommand-collection-backup"
 main = "free-worker.mjs"
 compatibility_date = "2026-12-08"
 workers_dev = true
+preview_urls = false
 
 [vars]
 ALLOWED_ORIGIN = "https://tristramlal.github.io"
-PROBE_ACCESS_HASH = "5c79a05bf301b6358715925ddcb0a2e61aa95fbc9c9a2a81bc7605496071182f"
-PROBE_UNTIL = "2026-12-11T00:00:00Z"
 
 [[durable_objects.bindings]]
 name = "COLLECTION"
