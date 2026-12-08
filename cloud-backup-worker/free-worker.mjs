@@ -67,17 +67,20 @@ export class PokemonBackupStore extends DurableObject{
 export default {async fetch(request,env){
  const origin=request.headers.get('Origin');
  if(!env.ALLOWED_ORIGIN||origin!==env.ALLOWED_ORIGIN||new URL(request.url).pathname!==route)return new Response(null,{status:404});
- const headers={'Access-Control-Allow-Origin':origin,'Cache-Control':'no-store',Vary:'Origin','X-Poke-Backup-Setup':isHex(env.BACKUP_PAIRING_VERIFIER)?'paired-v2':'unpaired-v2'};
+ const headers={'Access-Control-Allow-Origin':origin,'Cache-Control':'no-store',Vary:'Origin','X-Poke-Backup-Setup':isHex(env.BACKUP_PAIRING_VERIFIER)||isHex(env.BACKUP_PAIRING_NEXT)?'paired-v2':'unpaired-v2','X-Poke-Backup-Replacement':isHex(env.BACKUP_PAIRING_NEXT)?'ready':'off'};
  const fail=status=>new Response(null,{status,headers});
  if(request.method==='OPTIONS')return new Response(null,{status:204,headers:{...headers,
   'Access-Control-Allow-Methods':'GET, PUT, OPTIONS','Access-Control-Allow-Headers':'Authorization, Content-Type, If-Match, If-None-Match'}});
- if(!await authMatches(request.headers.get('Authorization'),env.BACKUP_PAIRING_VERIFIER))return fail(401);
+ const credential=request.headers.get('Authorization');
+ const vault=await authMatches(credential,env.BACKUP_PAIRING_NEXT)?'pokecommand-private-v2':
+  await authMatches(credential,env.BACKUP_PAIRING_VERIFIER)?'pokecommand-private-v1':null;
+ if(!vault)return fail(401);
  if(request.method==='PUT'){
   if(request.headers.get('Content-Type')!=='application/octet-stream')return fail(415);
   const match=request.headers.get('If-Match'),none=request.headers.get('If-None-Match');
   if(!((match===null&&none==='*')||(isTag(match)&&none===null)))return fail(428);
  }else if(request.method!=='GET')return fail(405);
- const result=await env.COLLECTION.getByName('pokecommand-private-v1').fetch(request);
+ const result=await env.COLLECTION.getByName(vault).fetch(request);
  const response=new Headers(result.headers);
  for(const [key,value] of Object.entries(headers))response.set(key,value);
  response.set('Access-Control-Expose-Headers','ETag');
