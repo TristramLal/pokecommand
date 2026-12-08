@@ -25,6 +25,13 @@ assert.equal(artwork({name:'constructor'}),null);
 for(const source of ['index.html','beta/index.html','sw.js']){
  const html=fs.readFileSync(path.join(__dirname,'..',source),'utf8');
  assert.match(html,/pokemon-art-index\.js\?v=1/);
- assert.match(html,/pokemon-artwork\.js\?v=1/);
+ assert.match(html,/pokemon-artwork\.js\?v=2/);
 }
 console.log('Exact forms, shiny artwork, no guesses, and offline app-shell registration passed');
+const {dexNumber}=require('../pokemon-artwork.js');
+assert.equal(dexNumber('Crowned Shield Zamazenta'),889);
+assert.equal(dexNumber('Dawn Wings Necrozma'),800);
+assert.equal(dexNumber('Alolan Raichu'),26);
+assert.equal(dexNumber('Mega Mewtwo X'),150);
+assert.equal(dexNumber('Shadow Tornadus (Therian)'),641);
+assert.equal(dexNumber('custom unknown'),null);

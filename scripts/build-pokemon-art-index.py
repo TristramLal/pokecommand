@@ -18,7 +18,9 @@ for p in read('pokemon'):
  if not name or not asset(i):continue
  entry=dex.setdefault(key(name),[0,0,{}])
  pair=[asset(i),asset(i,True)]
- if p['is_default']=='1':entry[:2]=pair
+ if p['is_default']=='1':
+  assert i==n, f'Default sprite ID must match the national dex number: {name}'
+  entry[:2]=pair
  slug=species[n]
  suffix=p['identifier'][len(slug)+1:] if p['identifier'].startswith(slug+'-') else ''
  if suffix:entry[2][key(suffix)]=pair

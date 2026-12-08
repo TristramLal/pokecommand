@@ -8,8 +8,8 @@
  const key=value=>String(value??'').normalize('NFKD').toLowerCase().replace(/♀/g,'f').replace(/♂/g,'m').replace(/[^a-z0-9]/g,'');
  const own=(table,k)=>table&&Object.hasOwn(table,k)?table[k]:undefined;
  const variants=/^(His(uian|ui)|Alola(n)?|Galar(ian)?|Paldea(n)?|Mega(?: [XY])?|Gigantamax|Therian|Incarnate)\s+(.+)$/i;
- function artwork(p){
-  const raw=String(p?.name??'').trim(),flags=String(p?.flags??'');
+ function identify(value){
+  const raw=String(value??'').trim();
   const cleaned=raw.replace(/^(?:(?:shiny|shadow|dynamax)\s+)+/i,'');
   const subject=formSubject(cleaned);
   if(subject.conflict)return null;
@@ -20,7 +20,16 @@
    const prefix=species.match(variants);
    if(prefix){species=prefix.at(-1);const other=key(prefix[1]);if(implied&&implied!==other)return null;implied=other}
   }
-  const entry=own(entries,key(species));if(!entry)return null;
+  const entry=own(entries,key(species));
+  return entry?{entry,subject,implied}:null;
+ }
+ // The index builder checks the default sprite number equals the national
+ // Pokédex number; a negative value only selects the HOME art directory.
+ const dexNumber=name=>Math.abs(identify(name)?.entry[0]??0)||null;
+ function artwork(p){
+  const raw=String(p?.name??'').trim(),flags=String(p?.flags??'');
+  const match=identify(raw);if(!match)return null;
+  const {entry,subject,implied}=match;
   const form=entry[2];
   const lookup=id=>['','normal','standard','dynamax','shadow','purified'].includes(id)?entry:own(form,id);
   const explicit=key(subject.normalizeForm(p?.form));
@@ -34,5 +43,5 @@
   const set=art>0?'official-artwork':'home';
   return 'https://raw.githubusercontent.com/PokeAPI/sprites/'+pin+'/sprites/pokemon/other/'+set+'/'+(shiny?'shiny/':'')+Math.abs(art)+'.png';
  }
- if(common)module.exports={artwork};else root.PokemonArtwork={artwork};
+ if(common)module.exports={artwork,dexNumber};else root.PokemonArtwork={artwork,dexNumber};
 })(globalThis);

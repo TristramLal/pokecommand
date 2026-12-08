@@ -42,10 +42,10 @@ test('reports invalid saves without erasing a prior lineup and tolerates corrupt
 test('stable and beta keep separate keys and cache the shared party module',()=>{
  for(const file of ['index.html','beta/index.html']){
   const source=fs.readFileSync(path.join(__dirname,'..',file),'utf8');
-  assert.match(source,/raid-parties\.js\?v=5/);
+  assert.match(source,/raid-parties\.js\?v=6/);
   assert.ok(source.includes(file.startsWith('beta')?beta:prefix));
  }
- assert.match(fs.readFileSync(path.join(__dirname,'../sw.js'),'utf8'),/raid-parties\.js\?v=5/);
+ assert.match(fs.readFileSync(path.join(__dirname,'../sw.js'),'utf8'),/raid-parties\.js\?v=6/);
 });
 
 test('formats the exact boss and raid type, order, forms and missing members without private record fields',()=>{
@@ -110,4 +110,30 @@ test('searches lineups by exact display labels and member information, not priva
  assert.deepEqual(parties.searchLineups(list,live,'private-record-id'),[]);
  assert.deepEqual(parties.searchLineups(list,live,'mega'),[]);
  assert.deepEqual(parties.searchLineups(list,live,'   '),list);
+});
+
+test('GO search represents only the first six distinct confirmed counters and pairs species with its own CP',()=>{
+ const target=(id,dex,cp,group='Counters')=>({id,dex,cp,nickname:'Do not copy me & !25',counter:{group}});
+ const rows=[target('unknown',29,27,'Needs move info'),target('id-1',25,100),target('id-1',25,999),
+  target('id-2',25,200),target('id-3',26,100),target('id-4',150,300),target('id-5',888,400),
+  target('id-6',889,500),target('id-7',11,600)];
+ const {text,broad}=parties.goCounterSearch(rows,r=>r.dex);
+ const matches=(dex,cp)=>text.split('&').every(clause=>clause.split(',').some(t=>t===String(dex)||t==='cp'+cp));
+ assert.equal(broad,false);
+ assert.deepEqual(rows.slice(0,-1).filter(r=>matches(r.dex,r.cp)).map(r=>r.cp),[100,200,100,300,400,500]);
+ assert.equal(matches(26,200),false);
+ assert.equal(matches(150,100),false);
+ assert.equal(matches(11,600),false);
+ assert.doesNotMatch(text,/id|nickname|999/);
+ assert.equal(parties.goCounterSearch(rows.slice(0,7),r=>r.dex),null);
+});
+test('GO search includes species-only or CP-only when one input is missing',()=>{
+ const rows=Array.from({length:6},(_,i)=>({id:String(i),dex:i===0?null:100+i,cp:i===1?null:300+i,counter:{group:'Counters'}}));
+ const result=parties.goCounterSearch(rows,p=>p.dex);
+ assert.ok(result.broad);
+ assert.match(result.text,/^101,102,103,104,105,cp300&/);
+ assert.match(result.text,/cp305/);
+ assert.doesNotMatch(result.text,/undefined|NaN/);
+ rows[0].cp='cp300&!4*';
+ assert.equal(parties.goCounterSearch(rows,p=>p.dex).text,'');
 });
