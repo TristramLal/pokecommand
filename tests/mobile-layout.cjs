@@ -61,3 +61,41 @@ for(const file of ['index.html','beta/index.html']){
  assert.deepEqual(buttons.map(b=>b.attrs['aria-current']),[undefined,undefined,undefined,undefined,undefined,'page']);
 }
 console.log('Stable and beta mobile Today ordering, cached and empty states, and raid planner shortcuts passed');
+
+for(const [file,prefix] of [['index.html','pokecommand'],['beta/index.html','pokecommand-beta']]){
+ const profileHtml=require('node:fs').readFileSync(require('node:path').join(__dirname,'..',file),'utf8');
+ const legacy={trainer:' Old trainer ',pokemon:[{id:'unchanged',name:'Pikachu'}],hunts:[{id:'retained'}]};
+ const snapshot=JSON.stringify(legacy),store=new Map([[prefix+':data:v1',snapshot]]),profileKey=prefix+':trainer-profile:v1';
+ let deny=false;
+ const vm=require('node:vm'),assert=require('node:assert/strict');
+ const ctx=vm.createContext({data:legacy,localStorage:{getItem:key=>store.get(key)??null,setItem(key,value){
+  assert.equal(key,profileKey,'Profile edits cannot write to the collection or other storage');
+  if(deny)throw Error('quota');
+  store.set(key,value);
+ }}});
+ vm.runInContext(profileHtml.slice(profileHtml.indexOf('const TRAINER_PROFILE_KEY='),profileHtml.indexOf('function eventTimestamp(')),ctx);
+ const run=code=>vm.runInContext(code,ctx);
+ assert.equal(run('JSON.stringify(readTrainerProfile())'),'{"name":"Old trainer","level":null}');
+ assert.equal(run('trainerRaidNote()'),'');
+ for(const v of ['0','81','2.5','2e1','0x20','NaN'])assert.throws(()=>run('storeTrainerProfile("Wrong",'+JSON.stringify(v)+')'));
+ assert.equal(store.size,1,'No default profile written automatically');
+ for(const [level,expected] of [[30,'false,false,false'],[31,'true,false,false'],[69,'true,false,false'],[70,'true,true,true'],[79,'true,true,true'],[80,'true,true,false']]){
+  run('storeTrainerProfile(" New trainer ","'+level+'")');
+  assert.equal(run('readTrainerProfile().level'),level);
+  assert.equal(run('Object.values(trainerPerks(readTrainerProfile().level)).join()'),expected);
+ }
+ assert.equal(run('readTrainerProfile().name'),'New trainer');
+ assert.match(run('trainerRaidNote()'),/Eligible for Candy XL when offered/);
+ deny=true;
+ assert.throws(()=>run('storeTrainerProfile("Not saved","31")'));
+ assert.equal(run('readTrainerProfile().level'),80);
+ deny=false;
+ run('storeTrainerProfile("","")');
+ assert.equal(run('readTrainerProfile().name'),'');
+ assert.equal(run('readTrainerProfile().level'),null);
+ assert.equal(store.get(prefix+':data:v1'),snapshot);
+ assert.equal(JSON.stringify(legacy),snapshot);
+ store.set(profileKey,'{');
+ assert.equal(run('readTrainerProfile().name'),'Old trainer');
+}
+console.log('Trainer profile storage isolation, legacy fallback and perk thresholds passed');
