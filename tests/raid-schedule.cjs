@@ -267,3 +267,16 @@ for(const file of ['index.html','beta/index.html']){
  assert.deepEqual([updates,refreshes],[1,1],'Background tab remains quiet');
 }
 console.log('Visible raid schedule refresh is independent of keyboard focus');
+
+const pickerNow=Date.parse('2026-12-08T01:00:00Z');
+const pickerGroups=schedule.plannerChoices({checked:pickerNow,rows},pickerNow);
+const pickerNames=label=>pickerGroups.find(g=>g.label.startsWith(label))?.raids.map(r=>r.name)||[];
+assert.ok(pickerNames('Current').includes('Mega Slowbro'));
+assert.ok(pickerNames('Current').includes('Garchomp'));
+assert.ok(!pickerNames('Current').includes('Heatran'),'a date-only rotation is not current');
+assert.ok(pickerNames('Announced rotations').includes('Heatran'));
+assert.ok(pickerNames('Upcoming').includes('Armored Mewtwo'));
+assert.ok(pickerGroups.every(g=>g.raids.every(r=>r.kind!=='Max')));
+assert.deepEqual(schedule.plannerChoices(null,Date.parse('2027-03-01T00:00:00Z')),[]);
+assert.notEqual(schedule.plannerKey({name:'Tornadus',kind:'Shadow'}),schedule.plannerKey({name:'Tornadus',kind:'Standard'}));
+console.log('Boss picker preserves current, upcoming, rotation, and offline distinctions');

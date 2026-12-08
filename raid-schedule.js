@@ -149,6 +149,25 @@ const RaidSchedule=(()=>{
   return officialTimedLineups.filter(r=>r.end>now&&r.start<now+14*day&&(!filter||r.kind===filter))
    .map(r=>({...r,names:[...r.names]}));
  }
+ const plannerKey=raid=>JSON.stringify([raid.kind,raid.name.toLowerCase()]);
+ function plannerChoices(snapshot,now){
+  const timed=visible(snapshot,now,'').filter(r=>r.kind!=='Max');
+  for(const lineup of eventLineups(now,'')){
+   timed.push(...lineup.names.map(name=>({...lineup,name})));
+  }
+  const buckets=[
+   {label:'Current announced windows',raids:timed.filter(r=>r.kind!=='Shadow'&&r.start<=now)},
+   {label:'Upcoming announced windows',raids:timed.filter(r=>r.kind!=='Shadow'&&r.start>now)},
+   {label:'Shadow rotations · check Nearby',raids:timed.filter(r=>r.kind==='Shadow')},
+   {label:'Announced rotations · daily times unconfirmed',raids:rotations(now,'',snapshot).flatMap(r=>r.names.map(name=>({...r,name,shiny:rotationMemberShiny(r,name)})))}
+  ];
+  const seen=new Set();
+  return buckets.map(({label,raids})=>({label,raids:raids.filter(raid=>{
+   const key=plannerKey(raid);
+   if(seen.has(key))return false;
+   seen.add(key);return true;
+  })})).filter(group=>group.raids.length);
+ }
  // Exact GO forms only. Base stats and level multipliers verified against
  // Game Master snapshot 8e227be44f288d34463e23bf04e9b564d3c16f79.
  const catchReference={
@@ -276,6 +295,6 @@ const RaidSchedule=(()=>{
   if(role==='guard'||role==='spirit')return entries.filter(e=>e.max[role]!==null).sort((a,b)=>b.max[role]-a.max[role]||b.max.cp-a.max.cp);
   return [...entries].sort((a,b)=>Number(b.max.match)-Number(a.max.match)||Number(!!b.max.type)-Number(!!a.max.type)||b.max.cp-a.max.cp);
  }
- return {kinds,normalize,visible,hasShiny,rotations,rotationMemberShiny,eventLineups,catchCP,weak,time,doubleWeak,counterProfile,compareCounters,maxProfile,maxRoleRows};
+ return {kinds,normalize,visible,hasShiny,rotations,rotationMemberShiny,eventLineups,plannerKey,plannerChoices,catchCP,weak,time,doubleWeak,counterProfile,compareCounters,maxProfile,maxRoleRows};
 })();
 if(typeof module!=='undefined')module.exports=RaidSchedule;

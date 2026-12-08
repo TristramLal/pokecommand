@@ -1,6 +1,6 @@
 // Keep the new cache outside the prefix older Update buttons used to clear.
-const CACHE='pc-offline-live-v1331';
-const ASSETS=['./','./index.html','./manifest.webmanifest','./icon.svg','./bulk-import.js?v=132','./appraisal-scanner.js?v=130','./raid-schedule.js?v=1315','./collection-backup.js?v=5','./raid-parties.js?v=5'];
+const CACHE='pc-offline-live-v1332';
+const ASSETS=['./','./index.html','./manifest.webmanifest','./icon.svg','./bulk-import.js?v=132','./appraisal-scanner.js?v=130','./raid-schedule.js?v=1332','./collection-backup.js?v=5','./raid-parties.js?v=5'];
 const scope=new URL(self.registration.scope);
 self.addEventListener('install',e=>e.waitUntil(caches.open(CACHE).then(c=>c.addAll(ASSETS)).then(()=>self.skipWaiting())));
 self.addEventListener('activate',e=>e.waitUntil(
