@@ -36,6 +36,10 @@ for(const file of ['index.html','beta/index.html']){
  ]){const before={...p};assert.equal(form(p),want);assert.deepEqual(p,before);}
  assert.equal(ctx.collectionFormBadge(''),'');
  assert.match(ctx.collectionFormBadge('<form>'),/&lt;form&gt;/);
- assert.ok(html.includes("pokemonPhotoTile(p)+'<h3>'+esc(p.name)+pokeTileIVLabel(p)"));
+ assert.ok(html.includes("esc(p.name)+pokeTileIVLabel(p)"));
+ assert.match(html,/id="collectionImport"><summary>Import<\/summary>/);
+ assert.match(html,/aria-label="Collection layout"/);
+ assert.match(html,/collection-compact/);
+ assert.doesNotMatch(html,/Pokédex # unknown/);
 }
 console.log('Stable and beta collection tile form and IV labels passed');
