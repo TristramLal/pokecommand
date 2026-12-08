@@ -2,6 +2,7 @@
 (function(root){
  'use strict';
  const key=value=>String(value??'').normalize('NFC').toLowerCase().replace(/[^a-z0-9♀♂]+/g,' ').trim();
+ const moveKey=value=>String(value??'').normalize('NFC').toLowerCase().replace(/[^a-z0-9+]+/g,' ').trim().replace(/ +(?=\+)/g,'');
  const fields=['fast','charged','eliteFast','eliteCharged'];
  function exactForm(pokemon,records){
   const name=String(pokemon?.name??'').trim();
@@ -50,7 +51,7 @@
   const pool=(regular,legacy,kind)=>{
    const names=new Map();
    for(const [list,limited] of [[regular,false],[legacy,true]])for(const name of list){
-    const id=key(name);
+    const id=moveKey(name);
     if(!id||names.has(id))continue;
     const metric=moveRecord(record,stats,kind,name);
     names.set(id,{name,limited,metric});
@@ -69,7 +70,7 @@
    fast.every(a=>a.limited||usable(a.metric,'fast'))&&charged.every(a=>a.limited||usable(a.metric,'charged'));
   if(!complete||!(benchmark?.dps>0))return {status:'data',choices:selection.choices};
   const pairs=all.map(p=>({...p,percent:Math.round(1000*p.dps/benchmark.dps)/10}));
-  const selected=pairs.find(p=>key(p.fast)===key(pokemon.fast)&&key(p.charged)===key(pokemon.charged));
+  const selected=pairs.find(p=>moveKey(p.fast)===moveKey(pokemon.fast)&&moveKey(p.charged)===moveKey(pokemon.charged));
   return {status:'ready',choices:selection.choices,record,fast,charged,pairs,benchmark,selected};
  }
  // Narrow, verified supplement for source lag; never reclassify a move that
@@ -88,6 +89,15 @@
  }
  function moveRecord(record,stats,kind,name){
   const lookup=stats[kind]?.[name.trim().toLowerCase()];
+  // PoGoAPI gives the base, +, and ++ records the same name. Old caches
+  // retain the last row. Repair only the known Apex fingerprints; use a
+  // fresh canonical base row unchanged. See V0335/V0358 and V0360–V0363
+  // in the pinned Game Master above and https://pokemongo.com/news/apex-reveal.
+  if(kind==='charged'&&lookup&&lookup.energy===-100){
+   const id=moveKey(name);
+   if(id==='aeroblast'&&lookup.type==='Flying'&&lookup.duration===3500&&[200,225].includes(lookup.power))return {...lookup,power:180};
+   if(id==='sacred fire'&&lookup.type==='Fire'&&lookup.duration===2500&&[135,155].includes(lookup.power))return {...lookup,power:120};
+  }
   if(lookup)return lookup;
   if(kind==='charged'&&key(record.name)==='tinkaton'&&key(name)==='gigaton hammer'){
    // Pokémon GO's April 2026 announcement verifies Tinkaton and 300 raid power.
@@ -95,7 +105,13 @@
    return {type:'Steel',power:300,energy:-100,duration:3000};
   }
  }
- const api={key,exactForm,cyclePowerPerSecond,evaluate};
+ // Decode the distinct Apex IDs when refreshing the reference cache.
+ const chargedReferenceName=(name,id)=>{
+  if(moveKey(name)==='aeroblast')return ({360:'Aeroblast+',361:'Aeroblast++'})[id]??name;
+  if(moveKey(name)==='sacred fire')return ({362:'Sacred Fire+',363:'Sacred Fire++'})[id]??name;
+  return name;
+ };
+ const api={key,moveKey,chargedReferenceName,exactForm,cyclePowerPerSecond,evaluate};
  if(typeof module==='object'&&module.exports)module.exports=api;
  else root.RaidMovesets=api;
 })(globalThis);

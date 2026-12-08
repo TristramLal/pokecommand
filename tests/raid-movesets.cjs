@@ -38,6 +38,34 @@ test('never uses a move to infer the form and refuses conflicting exact forms',(
 });
 test('loads rating helper in stable and Beta and caches it in the stable worker',()=>{
  for(const source of ['index.html','beta/index.html','sw.js']){
-  assert.match(fs.readFileSync(path.join(__dirname,'..',source),'utf8'),/raid-movesets\.js\?v=1/);
+  assert.match(fs.readFileSync(path.join(__dirname,'..',source),'utf8'),/raid-movesets\.js\?v=2/);
  }
+});
+test('plain legendary moves do not use Apex stats or match a plus variant',()=>{
+ for(const [name,move,type,basePower,apexPower,duration] of [
+  ['Lugia','Aeroblast','Flying',180,225,3500],
+  ['Ho-Oh','Sacred Fire','Fire',120,155,2500],
+ ]){
+  const entry={...record,name,eliteCharged:[move]};
+  const base={type,power:basePower,energy:-100,duration};
+  // PoGoAPI labels the base, +, and ++ rows identically. A legacy
+  // name-only cache picks the last (++), not the ordinary move.
+  const cache={...stats,charged:{...stats.charged,[move.toLowerCase()]:{...base,power:apexPower}}};
+  const pokemon={name,fast:'Test Fast',charged:move};
+  const input={pokemon,species:[entry],types:[type],stats:cache};
+  const result=evaluate(input);
+  assert.equal(result.selected.dps,cyclePowerPerSecond(fast,base,[type]));
+  assert.equal(evaluate({...input,pokemon:{...pokemon,charged:move+'++'}}).selected,undefined);
+ }
+});
+test('canonicalizes known Apex reference rows without relabeling the plain moves',()=>{
+ const {chargedReferenceName}=require('../raid-movesets.js');
+ for(const [name,ids] of [['Aeroblast',[335,360,361]],['Sacred Fire',[358,362,363]]]){
+  const [plain,apex,purified]=ids;
+  assert.equal(chargedReferenceName(name,plain),name);
+  assert.equal(chargedReferenceName(name,apex),name+'+');
+  assert.equal(chargedReferenceName(name,purified),name+'++');
+  assert.equal(chargedReferenceName(name+'++',purified),name+'++');
+ }
+ assert.equal(chargedReferenceName('Fly',360),'Fly');
 });
