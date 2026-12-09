@@ -202,6 +202,44 @@ try:
                 second.get_by_role("button",name="Preview 42-photo sample").click()
                 expect(second.get_by_text("Nothing new to add:",exact=False)).to_be_visible()
                 assert second.evaluate("stageRevision")==revision+2
+                second.get_by_role("button",name="Close",exact=True).click()
+                second.evaluate("StagePhotoFixtures[0].type='image/jpeg'")
+                second.get_by_role("button",name="Preview mixed photo sample").click()
+                expect(second.get_by_text("This sample contains 1 unsupported or mismatched photo(s).",exact=False)).to_be_visible()
+                expect(second.get_by_role("button",name="Add sample items")).to_have_count(0)
+                assert second.evaluate("stageRevision")==revision+2
+                second.get_by_role("button",name="Close",exact=True).click()
+                second.evaluate("StagePhotoFixtures[0].type=''")
+                second.get_by_role("button",name="Preview mixed photo sample").click()
+                expect(second.get_by_text("Will add: 5 Pokémon, 5 photo(s), 0 hunt(s), 0 raid team(s).",exact=False)).to_be_visible()
+                second.get_by_role("button",name="Add sample items").click()
+                expect(second.get_by_text("Sample added. Reload staging",exact=False)).to_be_visible()
+                second.get_by_role("button",name="Reload staging").click()
+                expect(second.get_by_text("Private staging · synthetic data only")).to_be_visible()
+                assert second.evaluate("stageRevision")==revision+3
+                second.get_by_role("button",name="Pokémon",exact=True).click()
+                for n in (1,2,3,5):
+                    im=second.locator(f'img[data-saved-poke-photo="staging-format-sample-{n}"]')
+                    expect(im).to_be_visible()
+                    im.evaluate("(image)=>image.decode()")
+                # Chromium may not decode HEIC; verify its retained original independent of display.
+                exact_mixed="""async () => {
+                    const response=await fetch('/state',{headers:{'x-stage-account':stageAccount}});
+                    const {revision,snapshot}=await response.json();
+                    return revision===stageRevision && StagePhotoFixtures.every((p,i)=>{
+                        const actual=snapshot.photos.find(r=>r.id==='staging-format-sample-'+(i+1));
+                        return actual?.type===p.type && actual?.data===p.data;
+                    });
+                }"""
+                assert second.evaluate(exact_mixed)
+                assert second.evaluate("""async () => {
+                    const originals=await readBackupPhotos(StagePhotoFixtures.map((_,i)=>'staging-format-sample-'+(i+1)));
+                    return originals.every((p,i)=>p?.type===StagePhotoFixtures[i].type);
+                }""")
+                second.get_by_role("button",name="Save test snapshot").click()
+                expect(second.get_by_text("Test snapshot saved.",exact=True)).to_be_visible()
+                assert second.evaluate(exact_mixed)
+                print("Mixed-format sample: original bytes and MIME survived reload/save; mismatched type blocked before write.")
                 print("Generated sample imports: 42 distinct photo hashes and MIME preserved after reload, decoded images, scoped hunt/team and no duplicate write passed.")
             assert not errors,errors
             print(f"{width}px: authenticated two-way isolation, profile, hunts, team, decoded image, stale image write and offline Back passed.")

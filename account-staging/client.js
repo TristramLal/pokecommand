@@ -12,7 +12,13 @@ let stageRemoteIds = new Set(stageBoot.snapshot.photos.map(p=>p.id));
 const stageRemoteCache = new Map();
 const stageDecodePhoto = p => new Blob([Uint8Array.from(atob(p.data), c=>c.charCodeAt(0))], {type:p.type});
 async function stageLoadPhoto(id){
-  if(stagePhotos.has(id))return stagePhotos.get(id);
+  if(!stageValid||stageClosed||document.hidden)return;
+  if(stagePhotos.has(id)){
+    const original=stagePhotos.get(id);
+    const mime=StagePhotoFormat.inspect(original.type,new Uint8Array(await original.slice(0,StagePhotoFormat.headerBytes).arrayBuffer()));
+    if(!stageValid||stageClosed||document.hidden||stagePhotos.get(id)!==original)return;
+    return mime&&mime!==original.type?original.slice(0,original.size,mime):original;
+  }
   if(!stageRemoteIds.has(id) || !stageValid || stageClosed || document.hidden)return;
   const revision=stageRevision;
   if(!stageRemoteCache.has(id)){
@@ -177,7 +183,10 @@ async function stagePhotoSnapshot(revision,snapshot,entries,preserve){
     if(share<1024)throw Error('Too many photos for one test snapshot. Nothing was saved.');
   }
   for(const [i,[id,original]] of entries.entries()){
-    const selected=total>budget&&!preserve.has(id)?await stageFitImage(original,share):original;
+    const resize=total>budget&&!preserve.has(id);
+    if(resize&&!['image/png','image/jpeg','image/webp'].includes(original.type)&&original.size>share)
+      throw Error('The original test photos do not fit without conversion. Nothing was saved.');
+    const selected=resize?await stageFitImage(original,share):original;
     if(selected!==original)resized=true;
     const saved=envelope.snapshot.photos[i];
     saved.type=selected.type;saved.data=await encodeBackupPhoto(selected);

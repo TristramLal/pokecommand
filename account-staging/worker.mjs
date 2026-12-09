@@ -1,3 +1,4 @@
+import StagePhotoFormat from './photo-format.js';
 // Private synthetic-only full-app staging, separate from the account pilot and live backup.
 const UUID = /^[a-f0-9]{8}-(?:[a-f0-9]{4}-){3}[a-f0-9]{12}$/i;
 const MAX_BYTES = 1024 * 1024;
@@ -31,8 +32,8 @@ function validSnapshot(snapshot) {
   const ids = new Set((collection?.pokemon ?? []).map(record => record?.id)), seen = new Set();
   return Array.isArray(photos) && photos.length <= 300 && photos.every(p => {
     if (!isObject(p) || typeof p.id !== 'string' || !p.id || p.id.length > 200 || !ids.has(p.id) || seen.has(p.id) ||
-        !['image/jpeg','image/png','image/webp'].includes(p.type) || typeof p.data !== 'string' ||
-        !p.data || p.data.length % 4 !== 0 || !/^[A-Za-z0-9+/]+={0,2}$/.test(p.data)) return false;
+        typeof p.data !== 'string' || !p.data || p.data.length % 4 !== 0 ||
+        !/^[A-Za-z0-9+/]+={0,2}$/.test(p.data) || !StagePhotoFormat.encoded(p.type,p.data)) return false;
     seen.add(p.id);
     return true;
   });
@@ -131,8 +132,10 @@ export class StagingCollection {
       if (url.pathname === '/photo') {
         const photo = snapshot.photos.find(p => p.id === url.searchParams.get('id'));
         if (!photo) return problem('No saved photo for this test Pokémon.', 404);
+        const mime=StagePhotoFormat.encoded(photo.type,photo.data);
+        if(!mime)return problem('Saved test photo format cannot be displayed.', 415);
         return new Response(Uint8Array.from(atob(photo.data), c => c.charCodeAt(0)), {
-          headers:{...HEADERS,'content-type':photo.type}
+          headers:{...HEADERS,'content-type':mime}
         });
       }
       if (url.pathname === '/summary') snapshot.photos = snapshot.photos.map(({id,type}) => ({id,type}));

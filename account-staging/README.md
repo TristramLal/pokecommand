@@ -33,3 +33,6 @@ Under this Worker's **Settings → Builds → Branch control**, set its producti
 
 
 **Preview 42-photo sample** tests a scan-sized generated batch with a completed hunt and a six-member raid team. It uses the same add-only preview and revision-checked atomic save. Staging enforces a 1 MiB snapshot limit; the initial page loads photo metadata only. Photo bytes are requested as needed under the signed-in account and saved revision. If a synthetic snapshot still exceeds the limit, the existing snapshot remains intact. This is not a real backup upload or migration path.
+
+
+**Preview mixed photo sample** uses five synthetic raster files, not personal photos. It rehearses PNG with no MIME, a JPEG alias, WebP, AVIF and HEIC. Staging preserves the original bytes and MIME, and only serves a recognised raster content type. Files with unknown or inconsistent headers stop the entire rehearsal at preview. An unsupported browser can retain a HEIC original without displaying it; verify iPhone display separately. A passing sample does not enable real backup import or migration.

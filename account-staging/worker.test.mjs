@@ -105,3 +105,27 @@ test('staging shell omits photo data, and interrupted writes are invisible befor
   assert.deepEqual(await (await s.read(A,a)).json(),{revision:2,snapshot:next.snapshot});
   assert.equal((await s.put(A,a,next)).status,409);
 });
+
+test('mixed originals survive exact-byte readback with safe canonical photo content types',async()=>{
+  const {default: fixtures}=await import('./photo-fixtures.js');
+  const expected=['image/png','image/jpeg','image/avif','image/heic','image/webp'];
+  const s=setup(), a=await s.session(A);
+  const photos=fixtures.map((p,i)=>({...p,id:'format-'+i}));
+  const snapshot={...sample('Trainer A','Pikachu'),photos};
+  snapshot.collection.pokemon=photos.map(p=>({id:p.id,name:'Eevee'}));
+  assert.equal((await s.put(A,a,{revision:0,snapshot})).status,200);
+  const exact=await (await s.read(A,a)).json();
+  assert.deepEqual(exact,{revision:1,snapshot});
+  for(const [i,photo] of photos.entries()){
+    const res=await s.fetch('/photo?id='+photo.id+'&revision=1',A,{headers:{'x-stage-account':a}});
+    assert.equal(res.status,200);
+    assert.equal(res.headers.get('content-type'),expected[i]);
+    assert.equal(res.headers.get('x-content-type-options'),'nosniff');
+    assert.deepEqual(Buffer.from(await res.arrayBuffer()),Buffer.from(photo.data,'base64'));
+  }
+  for(const type of ['image/jpeg','image/svg+xml']){
+    const mismatched=photos.map(p=>p.id===photos[0].id?{...p,type}:p);
+    assert.equal((await s.put(A,a,{revision:1,snapshot:{...snapshot,photos:mismatched}})).status,400);
+    assert.deepEqual(await (await s.read(A,a)).json(),exact);
+  }
+});

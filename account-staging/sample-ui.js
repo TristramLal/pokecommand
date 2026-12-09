@@ -3,6 +3,7 @@
  const dialog=document.getElementById('stage-sample-dialog');
  const launch=document.getElementById('stage-sample-preview');
  const batchLaunch=document.getElementById('stage-batch-preview');
+ const mixedLaunch=document.getElementById('stage-mixed-preview');
  const detail=document.getElementById('stage-sample-detail');
  const issues=document.getElementById('stage-sample-issues');
  const apply=document.getElementById('stage-sample-apply');
@@ -46,19 +47,32 @@
   const backup=await CollectionBackup.build(records,()=>images,encodeBackupPhoto,teams);
   return CollectionBackup.preview(backup.file);
  }
+ function mixedFixture(){
+  const names=['PNG (no MIME)','JPEG (alias)','AVIF','HEIC','WebP'];
+  const pokemon=StagePhotoFixtures.map((_,i)=>({id:'staging-format-sample-'+(i+1),name:'Eevee',
+    nickname:'Format test: '+names[i],cp:100+i,atk:10,def:11,hp:12}));
+  return CollectionBackup.validate({format:'pokecommand-backup',version:3,
+    records:{version:1,trainer:'Sample trainer',pokemon,community:[],hunts:[]},teams:[],
+    photos:StagePhotoFixtures.map((p,i)=>({...p,id:pokemon[i].id}))});
+ }
  async function preview(batch){
   if(busy||dialog.open)return;
   candidate=null;issues.replaceChildren();apply.hidden=true;detail.textContent='Preparing the generated sample…';
   busy=true; dialog.showModal();
   try{
    stageReadable();
-   const [fixture,response]=await Promise.all([getFixture(batch),fetch('/state',{
+   const [fixture,response]=await Promise.all([batch==='mixed'?mixedFixture():getFixture(batch),fetch('/state',{
     cache:'no-store',redirect:'error',headers:{'x-stage-account':stageAccount},signal:AbortSignal.timeout(6000)
    })]);
    if(!response.ok)throw Error('Could not read the latest snapshot. Reopen staging before trying again.');
    const state=await response.json();
    stageReadable();
    if(state.revision!==stageRevision)throw Error('Another session saved newer data. Reopen staging before previewing.');
+   const unsupported=fixture.photos.filter(photo=>!StagePhotoFormat.encoded(photo.type,photo.data));
+   if(unsupported.length){
+    detail.textContent='This sample contains '+unsupported.length+' unsupported or mismatched photo(s). Nothing can be added; no saved data will change.';
+    return;
+   }
    const result=StageSampleImport.plan(state.snapshot,fixture,party=>RaidParties.keyFor('',party.boss,party.lineupName));
    const additions=Object.values(result.additions).some(Boolean);
    const proposed={revision:state.revision,snapshot:result.snapshot};
@@ -76,6 +90,7 @@
  }
  launch.addEventListener('click',()=>preview(false));
  batchLaunch.addEventListener('click',()=>preview(true));
+ mixedLaunch.addEventListener('click',()=>preview('mixed'));
  apply.addEventListener('click',async()=>{
   if(busy||!candidate)return;
   try{stageReadable()}catch(error){detail.textContent=error.message;return}
