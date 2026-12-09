@@ -1,7 +1,7 @@
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
 import {DatabaseSync} from 'node:sqlite';
-import worker,{StagingCollection} from './worker.mjs';
+import worker,{StagingCollection,createStagingWorker} from './worker.mjs';
 
 const origin = 'https://staging.example.test';
 const aud = 'staging-aud';
@@ -71,6 +71,37 @@ test('stale saves, cross-origin writes, and oversized requests preserve the save
   assert.equal((await s.put(A,a,{revision:0,snapshot:sample('Stale','Mew')})).status,409);
   assert.equal((await s.put(A,a,{revision:1,snapshot},{origin:'https://elsewhere.test'})).status,403);
   assert.equal((await s.put(A,a,{revision:1,snapshot:{...snapshot,photos:[{id:'unassociated',type:'image/png',data:'aGVs'}]}})).status,400);
-  assert.equal((await s.put(A,a,{revision:1,snapshot:{...snapshot,collection:{...snapshot.collection,large:'x'.repeat(513*1024)}}})).status,413);
+  assert.equal((await s.put(A,a,{revision:1,snapshot:{...snapshot,collection:{...snapshot.collection,large:'x'.repeat(1025*1024)}}})).status,413);
   assert.deepEqual(await (await s.read(A,a)).json(),{revision:1,snapshot});
+});
+
+test('staging shell omits photo data, and interrupted writes are invisible before a successful retry',async()=>{
+  const s=setup(), a=await s.session(A), b=await s.session(B);
+  const photo={id:'one',type:'image/png',data:'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+jT0YAAAAASUVORK5CYII='};
+  const snapshot={...sample('Trainer A','Pikachu'),photos:[photo]};
+  assert.equal((await s.put(A,a,{revision:0,snapshot})).status,200);
+  const next={revision:1,snapshot:{...snapshot,profile:{...snapshot.profile,level:42}}};
+  let sent=false;
+  const body=new ReadableStream({pull(stream){
+    if(sent)stream.error(Error('fixture disconnect'));
+    else{sent=true;stream.enqueue(new TextEncoder().encode(JSON.stringify(next).slice(0,25)))}
+  }});
+  const broken=await s.fetch('/state',A,{method:'PUT',duplex:'half',
+    headers:{'x-stage-account':a,origin,'content-type':'application/json'},body});
+  assert.equal(broken.status,400);
+  assert.deepEqual(await (await s.read(A,a)).json(),{revision:1,snapshot});
+  const web=createStagingWorker({renderApp:(account,data)=>Response.json({account,...data})});
+  const boot=await (await web.fetch(new Request(origin+'/'),s.env,ctx(A))).json();
+  assert.deepEqual(boot.snapshot.photos,[{id:'one',type:'image/png'}]);
+  const image=(user,account,revision)=>s.fetch('/photo?id=one&revision='+revision,user,{headers:{'x-stage-account':account}});
+  const response=await image(A,a,1);
+  assert.equal(response.headers.get('cache-control'),'private, no-store');
+  assert.equal(response.headers.get('content-type'),'image/png');
+  assert.deepEqual(Buffer.from(await response.arrayBuffer()),Buffer.from(photo.data,'base64'));
+  assert.equal((await image(B,a,1)).status,409);
+  assert.equal((await image(B,b,0)).status,404);
+  assert.equal((await s.put(A,a,next)).status,200);
+  assert.equal((await image(A,a,1)).status,409);
+  assert.deepEqual(await (await s.read(A,a)).json(),{revision:2,snapshot:next.snapshot});
+  assert.equal((await s.put(A,a,next)).status,409);
 });

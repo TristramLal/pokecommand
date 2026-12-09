@@ -30,3 +30,6 @@ Under this Worker's **Settings → Builds → Branch control**, set its producti
 ## Generated backup rehearsal
 
 **Preview sample backup** uses only the built-in fixture, with one Pokémon, appraisal-style PNG, completed hunt and named raid lineup. No upload picker or real-data restore is enabled. Save existing staging drafts first. Preview is read-only; **Add sample items** writes the reviewed revision once, without replacing saved records or changing existing photo bytes. If the combined data exceeds 512 KiB, no items are added. Reload to verify the photo and references, then preview again to check that there is nothing new to add. Trainer profiles and community data are deliberately not copied.
+
+
+**Preview 42-photo sample** tests a scan-sized generated batch with a completed hunt and a six-member raid team. It uses the same add-only preview and revision-checked atomic save. Staging enforces a 1 MiB snapshot limit; the initial page loads photo metadata only. Photo bytes are requested as needed under the signed-in account and saved revision. If a synthetic snapshot still exceeds the limit, the existing snapshot remains intact. This is not a real backup upload or migration path.

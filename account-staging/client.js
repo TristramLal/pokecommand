@@ -7,8 +7,39 @@ let stageClosed = false, stageCheck = 0, stageValid = false, stageSaving = false
 const stageCollectionKey = 'pokecommand:data:v1';
 const stageProfileKey = 'pokecommand:trainer-profile:v1';
 const stageTeamPrefix = 'pokecommand:raid-party:v1:';
-const stagePhotos = new Map(stageBoot.snapshot.photos.map(p => [p.id,
-  new Blob([Uint8Array.from(atob(p.data), ch => ch.charCodeAt(0))], {type:p.type})]));
+const stagePhotos = new Map();
+let stageRemoteIds = new Set(stageBoot.snapshot.photos.map(p=>p.id));
+const stageRemoteCache = new Map();
+const stageDecodePhoto = p => new Blob([Uint8Array.from(atob(p.data), c=>c.charCodeAt(0))], {type:p.type});
+async function stageLoadPhoto(id){
+  if(stagePhotos.has(id))return stagePhotos.get(id);
+  if(!stageRemoteIds.has(id) || !stageValid || stageClosed || document.hidden)return;
+  const revision=stageRevision;
+  if(!stageRemoteCache.has(id)){
+    const url='/photo?'+new URLSearchParams({id,revision});
+    const request=fetch(url,{cache:'no-store',redirect:'error',
+      headers:{'x-stage-account':stageAccount},signal:AbortSignal.timeout(6000)}
+    ).then(r=>{if(!r.ok)throw Error('Saved photo unavailable.');return r.blob()});
+    stageRemoteCache.set(id,request);
+    request.catch(()=>{if(stageRemoteCache.get(id)===request)stageRemoteCache.delete(id)});
+  }
+  const photo=await stageRemoteCache.get(id);
+  if(!stageValid||stageClosed||document.hidden||revision!==stageRevision)return;
+  return stagePhotos.get(id)??photo;
+}
+async function stageSavedPhotos(ids){
+  const needed = new Set([...stageRemoteIds].filter(id=>ids.has(id)&&!stagePhotos.has(id)));
+  if(!needed.size)return new Map();
+  const response=await fetch('/state',{cache:'no-store',redirect:'error',
+    headers:{'x-stage-account':stageAccount},signal:AbortSignal.timeout(10000)});
+  if(!response.ok)throw Error('Could not read saved test photos. Reload staging before trying again.');
+  const {revision,snapshot}=await response.json();
+  stageAssertActive();
+  if(revision!==stageRevision)throw Error('Another session saved newer data. Reload staging before trying again.');
+  const photos=new Map(snapshot.photos.filter(p=>needed.has(p.id)).map(p=>[p.id,stageDecodePhoto(p)]));
+  if(photos.size!==needed.size)throw Error('Some saved test photos could not be read. Nothing was saved.');
+  return photos;
+}
 function stageIsAccountKey(key) {
   return key === stageCollectionKey || key === stageProfileKey || key.startsWith(stageTeamPrefix);
 }
@@ -58,7 +89,7 @@ function stageCover(message = 'Checking this staging sign-in…'){
 function stageForget(){
   stageClosed=true; stageCheck++;
   stageCover('This staging session ended. Reopen staging to continue.');
-  stagePhotos.clear();
+  stagePhotos.clear();stageRemoteIds.clear();stageRemoteCache.clear();
   for(const id of ['view','modal','nav','headerTrainer','stage-sample-dialog'])document.getElementById(id)?.replaceChildren();
 }
 async function stageRecheck(){
@@ -98,7 +129,7 @@ addEventListener('beforeunload',event=>{
   if(!stageClosed&&stageDraft!==stageSaved){event.preventDefault();event.returnValue=''}
 });
 document.getElementById('stage-retry').addEventListener('click',stageRecheck);
-const stageSnapshotLimit = 512*1024;
+const stageSnapshotLimit = 1024*1024;
 const stageBytes = value => new TextEncoder().encode(value).byteLength;
 
 async function stageFitImage(blob,limit) {
@@ -125,7 +156,7 @@ async function stageFitImage(blob,limit) {
     throw Error('The test photos do not fit in one staging snapshot. Nothing was saved.');
   }finally{URL.revokeObjectURL(url)}
 }
-async function stagePhotoSnapshot(revision,snapshot,entries){
+async function stagePhotoSnapshot(revision,snapshot,entries,preserve){
   const envelope={revision,snapshot:{...snapshot,photos:entries.map(([id,blob])=>({id,type:blob.type,data:''}))}};
   const overhead=stageBytes(JSON.stringify(envelope));
   const encodedLength=size=>4*Math.ceil(size/3);
@@ -135,16 +166,18 @@ async function stagePhotoSnapshot(revision,snapshot,entries){
   // Keep original bytes when they already fit, and only resize larger photos if needed.
   let resized=false, share=0;
   if(total>budget){
-    let remaining=budget-16*entries.length, count=entries.length;
-    for(const size of entries.map(([,blob])=>encodedLength(blob.size)).sort((a,b)=>a-b)){
+    const fixed=entries.filter(([id])=>preserve.has(id)).reduce((n,[,blob])=>n+encodedLength(blob.size),0);
+    const mutable=entries.filter(([id])=>!preserve.has(id));
+    let remaining=budget-fixed-16*mutable.length, count=mutable.length;
+    for(const size of mutable.map(([,blob])=>encodedLength(blob.size)).sort((a,b)=>a-b)){
       if(size>Math.floor(remaining/count))break;
       remaining-=size;count--;
     }
     share=Math.floor(remaining/Math.max(1,count)/4)*3;
     if(share<1024)throw Error('Too many photos for one test snapshot. Nothing was saved.');
   }
-  for(const [i,[,original]] of entries.entries()){
-    const selected=total>budget?await stageFitImage(original,share):original;
+  for(const [i,[id,original]] of entries.entries()){
+    const selected=total>budget&&!preserve.has(id)?await stageFitImage(original,share):original;
     if(selected!==original)resized=true;
     const saved=envelope.snapshot.photos[i];
     saved.type=selected.type;saved.data=await encodeBackupPhoto(selected);
@@ -166,8 +199,11 @@ document.getElementById('stage-save').addEventListener('click',async()=>{
     const ids=new Set(collection?.pokemon.map(p=>p.id)??[]);
     const profile=JSON.parse(localStorage.getItem(stageProfileKey)||'null');
     const teams=RaidParties.list(localStorage,stageTeamPrefix);
+    const localPhotos=new Map([...stagePhotos].filter(([id])=>ids.has(id)));
+    const previous=await stageSavedPhotos(ids);
+    const combined=new Map([...previous,...localPhotos]);
     const {body, resized}=await stagePhotoSnapshot(stageRevision,{collection,profile,teams},
-      [...stagePhotos].filter(([id])=>ids.has(id)));
+      [...combined],new Set(previous.keys()));
     stageAssertActive();
     const response=await fetch('/state',{
       method:'PUT',cache:'no-store',redirect:'error',signal:AbortSignal.timeout(10000),
@@ -178,6 +214,8 @@ document.getElementById('stage-save').addEventListener('click',async()=>{
     const reply=await response.json();
     if(!response.ok)throw Error(response.status===413?'Test snapshot is too large. Try fewer or smaller synthetic images.':reply.error);
     stageRevision=reply.revision; stageSaved=draft;
+    stageRemoteIds=new Set(combined.keys());stageRemoteCache.clear();
+    for(const [id,blob] of localPhotos)if(stagePhotos.get(id)===blob)stagePhotos.delete(id);
     indicator.textContent=stageDraft===draft?(resized?'Test snapshot saved. Large test photos were resized.':'Test snapshot saved.'):'Saved. New changes are still unsaved.';
   }catch(error) {
     if(!stageClosed)indicator.textContent='Not saved: '+error.message;

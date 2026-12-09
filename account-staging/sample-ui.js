@@ -2,6 +2,7 @@
  'use strict';
  const dialog=document.getElementById('stage-sample-dialog');
  const launch=document.getElementById('stage-sample-preview');
+ const batchLaunch=document.getElementById('stage-batch-preview');
  const detail=document.getElementById('stage-sample-detail');
  const issues=document.getElementById('stage-sample-issues');
  const apply=document.getElementById('stage-sample-apply');
@@ -13,28 +14,45 @@
   if(stageSaving)throw Error('Wait for the current snapshot to finish saving.');
   if(stageDraft!==stageSaved)throw Error('Save or discard your current test changes before previewing a sample backup.');
  }
- async function getFixture(){
-  const pokemon={id:'staging-generated-eevee-v1',name:'Eevee',nickname:'Sample backup Eevee',cp:150,atk:10,def:11,hp:12};
-  const records={version:1,trainer:'Sample trainer (not imported)',pokemon:[pokemon],community:[],
-    hunts:[{id:'staging-generated-hunt-v1',name:'Sample backup hunt',normal:8,shiny:1,history:[],completedAt:'2026-12-01T00:00:00Z'}]};
-  const teams=[{boss:{name:'Mewtwo',kind:'Standard'},lineupName:'Sample backup team',members:[{id:pokemon.id,name:pokemon.name}]}];
+ async function makePhoto(index,batch){
   const canvas=document.createElement('canvas');canvas.width=160;canvas.height=128;
   const context=canvas.getContext('2d');
   context.fillStyle='#102239';context.fillRect(0,0,160,128);
-  context.fillStyle='#fff';context.font='14px system-ui';context.fillText('Sample appraisal',12,24);
-  context.fillStyle='#ffb96e';[70,78,86].forEach((length,i)=>context.fillRect(12,46+24*i,length,8));
+  context.fillStyle='#fff';context.font='14px system-ui';context.fillText(batch?'Sample appraisal '+(index+1):'Sample appraisal',12,24);
+  context.fillStyle='#ffb96e';[70+index,78,86].forEach((length,i)=>context.fillRect(12,46+(batch?20:24)*i,length,8));
+  if(batch){
+   const rows=context.createImageData(160,26);
+   let seed=index+427;
+   for(let i=0;i<rows.data.length;i+=4){
+    seed=(Math.imul(seed,1664525)+1013904223)>>>0;
+    rows.data[i]=(seed>>>16)&255;rows.data[i+1]=(seed>>>8)&255;rows.data[i+2]=seed&255;rows.data[i+3]=255;
+   }
+   context.putImageData(rows,0,102);
+  }
   const image=await new Promise(resolve=>canvas.toBlob(resolve,'image/png'));
   if(!image)throw Error('Could not create the test image.');
-  const backup=await CollectionBackup.build(records,()=>[image],encodeBackupPhoto,teams);
+  return image;
+ }
+ async function getFixture(batch){
+  const prefix=batch?'staging-scan-sample':'staging-generated';
+  const pokemon=Array.from({length:batch?42:1},(_,i)=>({id:batch?prefix+'-'+(i+1):prefix+'-eevee-v1',
+    name:'Eevee',nickname:batch?'Sample batch '+(i+1):'Sample backup Eevee',cp:150+i,atk:10,def:11,hp:12}));
+  const records={version:1,trainer:'Sample trainer (not imported)',pokemon,community:[],
+    hunts:[{id:prefix+'-hunt-v1',name:batch?'Sample batch hunt':'Sample backup hunt',normal:8,shiny:1,history:[],completedAt:'2026-12-01T00:00:00Z'}]};
+  const teams=[{boss:{name:'Mewtwo',kind:'Standard'},lineupName:batch?'Sample batch team':'Sample backup team',
+    members:pokemon.slice(0,6).map(({id,name})=>({id,name}))}];
+  const images=[];
+  for(let i=0;i<pokemon.length;i++)images.push(await makePhoto(i,batch));
+  const backup=await CollectionBackup.build(records,()=>images,encodeBackupPhoto,teams);
   return CollectionBackup.preview(backup.file);
  }
- launch.addEventListener('click',async()=>{
-  if(busy||mustReload)return;
+ async function preview(batch){
+  if(busy||dialog.open)return;
   candidate=null;issues.replaceChildren();apply.hidden=true;detail.textContent='Preparing the generated sample…';
   busy=true; dialog.showModal();
   try{
    stageReadable();
-   const [fixture,response]=await Promise.all([getFixture(),fetch('/state',{
+   const [fixture,response]=await Promise.all([getFixture(batch),fetch('/state',{
     cache:'no-store',redirect:'error',headers:{'x-stage-account':stageAccount},signal:AbortSignal.timeout(6000)
    })]);
    if(!response.ok)throw Error('Could not read the latest snapshot. Reopen staging before trying again.');
@@ -55,7 +73,9 @@
    if(additions&&fits){candidate=proposed;apply.hidden=false}
   }catch(error){detail.textContent=error.message}
   finally{busy=false}
- });
+ }
+ launch.addEventListener('click',()=>preview(false));
+ batchLaunch.addEventListener('click',()=>preview(true));
  apply.addEventListener('click',async()=>{
   if(busy||!candidate)return;
   try{stageReadable()}catch(error){detail.textContent=error.message;return}

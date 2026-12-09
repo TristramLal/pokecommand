@@ -1,6 +1,6 @@
 // Private synthetic-only full-app staging, separate from the account pilot and live backup.
 const UUID = /^[a-f0-9]{8}-(?:[a-f0-9]{4}-){3}[a-f0-9]{12}$/i;
-const MAX_BYTES = 512 * 1024;
+const MAX_BYTES = 1024 * 1024;
 const HEADERS = {
   'cache-control': 'private, no-store',
   'content-type': 'application/json; charset=utf-8',
@@ -30,7 +30,7 @@ function validSnapshot(snapshot) {
       (party.lineupName === undefined || (typeof party.lineupName === 'string' && party.lineupName.length <= 48)))) return false;
   const ids = new Set((collection?.pokemon ?? []).map(record => record?.id)), seen = new Set();
   return Array.isArray(photos) && photos.length <= 300 && photos.every(p => {
-    if (!isObject(p) || typeof p.id !== 'string' || !ids.has(p.id) || seen.has(p.id) ||
+    if (!isObject(p) || typeof p.id !== 'string' || !p.id || p.id.length > 200 || !ids.has(p.id) || seen.has(p.id) ||
         !['image/jpeg','image/png','image/webp'].includes(p.type) || typeof p.data !== 'string' ||
         !p.data || p.data.length % 4 !== 0 || !/^[A-Za-z0-9+/]+={0,2}$/.test(p.data)) return false;
     seen.add(p.id);
@@ -66,7 +66,7 @@ export function createStagingWorker({renderApp = null, asset = null} = {}) {
         return problem('Staging is not available on this address.', 503);
       if (ctx?.access?.aud !== env.STAGING_ACCESS_AUD) return problem('Sign-in required.', 403);
       try {
-        if (request.method === 'GET' && asset && url.pathname !== '/' && !['/state','/session'].includes(url.pathname)) {
+        if (request.method === 'GET' && asset && url.pathname !== '/' && !['/state','/session','/photo'].includes(url.pathname)) {
           const response = asset(url.pathname);
           if (response) return response;
         }
@@ -79,9 +79,19 @@ export function createStagingWorker({renderApp = null, asset = null} = {}) {
         if (request.method === 'GET' && url.pathname === '/session') return json({account});
         if (request.method === 'GET' && url.pathname === '/' && renderApp) {
           const store = env.STAGING_COLLECTIONS.get(env.STAGING_COLLECTIONS.idFromName('full-stage:v1:' + id));
-          const response = await store.fetch('https://staging-storage/state');
+          const response = await store.fetch('https://staging-storage/summary');
           if (!response.ok) return problem('Could not load this staging account.', 503);
           return renderApp(account, await response.json());
+        }
+        if (request.method === 'GET' && url.pathname === '/photo') {
+          if (request.headers.get('x-stage-account') !== account) return problem('The signed-in account changed. Reload staging.', 409);
+          const photoId = url.searchParams.get('id'), revision = url.searchParams.get('revision');
+          if (!photoId || photoId.length > 200 || !revision || !/^(0|[1-9]\d{0,15})$/.test(revision))
+            return problem('Invalid staging photo request.', 400);
+          const store = env.STAGING_COLLECTIONS.get(env.STAGING_COLLECTIONS.idFromName('full-stage:v1:' + id));
+          const target = new URL('https://staging-storage/photo');
+          target.search = new URLSearchParams({id:photoId, revision}).toString();
+          return store.fetch(target.href);
         }
         if (url.pathname !== '/state' || !['GET', 'PUT'].includes(request.method)) return problem('Not found.', 404);
         // The browser's boot identity is a stale-tab guard, never a storage selector.
@@ -112,12 +122,23 @@ export class StagingCollection {
     this.sql.exec('INSERT OR IGNORE INTO staging_v1 VALUES (1, 0, ?)', JSON.stringify(initial));
   }
   async fetch(request) {
-    if (new URL(request.url).pathname !== '/state') return problem('Not found.', 404);
-    if (request.method === 'GET') {
+    const url = new URL(request.url);
+    if (request.method === 'GET' && ['/state','/summary','/photo'].includes(url.pathname)) {
       const row = this.sql.exec('SELECT revision, snapshot FROM staging_v1 WHERE id=1').one();
-      return json({revision: row.revision, snapshot: JSON.parse(row.snapshot)});
+      if (url.pathname === '/photo' && String(row.revision) !== url.searchParams.get('revision'))
+        return problem('A newer staging copy was saved. Reload before viewing photos.', 409);
+      const snapshot = JSON.parse(row.snapshot);
+      if (url.pathname === '/photo') {
+        const photo = snapshot.photos.find(p => p.id === url.searchParams.get('id'));
+        if (!photo) return problem('No saved photo for this test Pokémon.', 404);
+        return new Response(Uint8Array.from(atob(photo.data), c => c.charCodeAt(0)), {
+          headers:{...HEADERS,'content-type':photo.type}
+        });
+      }
+      if (url.pathname === '/summary') snapshot.photos = snapshot.photos.map(({id,type}) => ({id,type}));
+      return json({revision: row.revision, snapshot});
     }
-    if (request.method === 'PUT') {
+    if (request.method === 'PUT' && url.pathname === '/state') {
       const {revision, snapshot} = await request.json();
       const update = this.sql.exec('UPDATE staging_v1 SET revision=revision+1, snapshot=? WHERE id=1 AND revision=? RETURNING revision', JSON.stringify(snapshot), revision).toArray();
       return update.length ? json({revision: update[0].revision}) : problem('A newer staging copy was saved. Reload before retrying.', 409);
