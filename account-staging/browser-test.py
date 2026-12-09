@@ -37,7 +37,22 @@ try:
             expect(page.get_by_text("Private staging · synthetic data only")).to_be_visible()
             expect(page.get_by_role("button",name="Trainer profile")).to_be_visible()
             assert page.evaluate("document.documentElement.scrollWidth <= innerWidth")
+            recovery = page.locator("#modal")
+            page.get_by_role("button", name="Settings").click()
+            for heading in ("Settings & backups", "Backup & recovery"):
+                expect(recovery.get_by_role("heading", name=heading, exact=True)).to_be_visible()
+                expect(recovery.get_by_role("heading", name="Generated backups only")).to_be_visible()
+                expect(recovery.get_by_text("Do not use your real PokéCommand backup here.", exact=False)).to_be_visible()
+                expect(recovery.locator('input[type="file"], [download], [data-backup-prepare], #photoBackupDownload, #combineDownload, #pokemonRecoveryAdd')).to_have_count(0)
+                expect(recovery.get_by_role("link", name="Open large backup rehearsal")).to_have_attribute("href", "/rehearsal/")
+                recovery.get_by_role("button", name="Go to sample backups").click()
+                expect(recovery).not_to_be_visible()
+                expect(page.get_by_role("button", name="Preview sample backup")).to_be_focused()
+                if heading == "Settings & backups":
+                    page.get_by_role("button", name="Pokémon", exact=True).click()
+                    page.get_by_role("button", name="Backup & recovery").click()
             if width==320:
+                page.get_by_role("button", name="Today", exact=True).click()
                 page.get_by_role("button", name="Trainer profile").click()
                 page.locator("#trainerProfileForm input").nth(0).fill("Ash Stage")
                 page.locator("#trainerProfileForm input").nth(1).fill("41")

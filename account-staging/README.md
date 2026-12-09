@@ -1,6 +1,6 @@
 # PokéCommand full-app account staging
 
-Synthetic data only. This isolated Worker is not the pilot, the live Pages app, or the collection-backup Worker. It does not migrate any of them. The staging app starts empty, keeps drafts in page memory, and persists a test snapshot per signed-in trainer only after **Save test snapshot**. Snapshots include collection records, trainer profile, hunt history, saved raid teams, and associated test photo bytes. The whole request is capped at 512 KiB. If originals do not fit, staging resizes large test photos on-device before uploading. It never silently omits a photo. If all records and usable images still do not fit, the entire save fails. This processing does not alter the original image or anything in the live app.
+Synthetic data only. This isolated Worker is not the pilot, the live Pages app, or the collection-backup Worker. It does not migrate any of them. The staging app starts empty, keeps drafts in page memory, and persists a test snapshot per signed-in trainer only after **Save test snapshot**. Snapshots include collection records, trainer profile, hunt history, saved raid teams, and associated test photo bytes. The whole request is capped at 1 MiB. If originals do not fit, staging resizes large test photos on-device before uploading. It never silently omits a photo. If all records and usable images still do not fit, the entire save fails. This processing does not alter the original image or anything in the live app.
 
 ## Local checks
 
@@ -12,7 +12,7 @@ python account-staging/browser-test.py
 npx --yes wrangler@4.171.1 deploy --dry-run --config account-staging/wrangler.toml
 ```
 
-The build derives the staging shell from the existing checked-out live app code without modifying it. It deliberately leaves out the PWA service worker, real restore, live encrypted backup and automatic scanner reporting. Test photo rendering, account switching in the same browser, late image writes, and offline Back before expanding access. This is not an assertion that the installed iPhone app or real backup migration works.
+The build derives the staging shell from the existing checked-out live app code without modifying it. It deliberately leaves out the PWA service worker, the live portable-backup controls, live encrypted backup and automatic scanner reporting. Test photo rendering, account switching in the same browser, late image writes, and offline Back before expanding access. This is not an assertion that the installed iPhone app or real backup migration works.
 
 ## Invite-only Cloudflare deployment
 
@@ -29,7 +29,9 @@ Under this Worker's **Settings → Builds → Branch control**, set its producti
 
 ## Generated backup rehearsal
 
-**Preview sample backup** uses only the built-in fixture, with one Pokémon, appraisal-style PNG, completed hunt and named raid lineup. No upload picker or real-data restore is enabled. Save existing staging drafts first. Preview is read-only; **Add sample items** writes the reviewed revision once, without replacing saved records or changing existing photo bytes. If the combined data exceeds 512 KiB, no items are added. Reload to verify the photo and references, then preview again to check that there is nothing new to add. Trainer profiles and community data are deliberately not copied.
+Both backup panels point to the built-in samples or the separate large rehearsal. Staging does not offer collection backup file pickers or downloads.
+
+**Preview sample backup** uses only the built-in fixture, with one Pokémon, appraisal-style PNG, completed hunt and named raid lineup. No upload picker or real-data restore is enabled. Save existing staging drafts first. Preview is read-only; **Add sample items** writes the reviewed revision once, without replacing saved records or changing existing photo bytes. If the combined data exceeds 1 MiB, no items are added. Reload to verify the photo and references, then preview again to check that there is nothing new to add. Trainer profiles and community data are deliberately not copied.
 
 
 **Preview 42-photo sample** tests a scan-sized generated batch with a completed hunt and a six-member raid team. It uses the same add-only preview and revision-checked atomic save. Staging enforces a 1 MiB snapshot limit; the initial page loads photo metadata only. Photo bytes are requested as needed under the signed-in account and saved revision. If a synthetic snapshot still exceeds the limit, the existing snapshot remains intact. This is not a real backup upload or migration path.
