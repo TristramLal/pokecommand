@@ -129,3 +129,32 @@ test('mixed originals survive exact-byte readback with safe canonical photo cont
     assert.deepEqual(await (await s.read(A,a)).json(),exact);
   }
 });
+
+test('synthetic rehearsal uses a separate trusted staging namespace and forwards no client context',async()=>{
+  const s=setup(), calls=[];
+  s.env.STAGING_REHEARSAL={
+    idFromName:name=>{calls.push(name);return name},
+    get:name=>({fetch:(url,init)=>{
+      calls.push({name,url,headers:Object.fromEntries(init.headers)});
+      return Response.json({synthetic:true});
+    }})
+  };
+  const res=await s.fetch('/rehearsal/session',A);
+  assert.equal(res.status,200);
+  const {tag}=await res.json();
+  const regular=await s.session(A);
+  assert.notEqual(tag,regular);
+  assert.equal((await s.fetch('/rehearsal/state',A,{headers:{'x-stage-account':regular}})).status,409);
+  assert.equal((await s.fetch('/rehearsal/state',B,{headers:{'x-stage-account':tag}})).status,409);
+  assert.equal((await s.fetch('/rehearsal/begin?revision=0',A,{method:'POST',headers:{
+    'x-stage-account':tag,origin:'https://unrelated.example.test'
+  }})).status,403);
+  assert.equal(calls.length,0);
+  const state=await s.fetch('/rehearsal/state',A,{headers:{
+    'x-stage-account':tag,cookie:'fixture=sample','x-client-claimed-account':'other'
+  }});
+  assert.equal(state.status,200);
+  assert.equal(s.names.length,0); // Existing snapshot store was never opened.
+  assert.equal(calls[0],'full-stage:synthetic-rehearsal:v1:'+A.user_uuid);
+  assert.deepEqual(calls[1],{name:calls[0],url:'https://rehearsal-storage/rehearsal/state',headers:{}});
+});

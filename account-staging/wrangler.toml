@@ -12,3 +12,12 @@ class_name = "StagingCollection"
 [[migrations]]
 tag = "full-staging-v1"
 new_sqlite_classes = ["StagingCollection"]
+
+
+[[durable_objects.bindings]]
+name = "STAGING_REHEARSAL"
+class_name = "StagingRehearsal"
+
+[[migrations]]
+tag = "synthetic-rehearsal-v2"
+new_sqlite_classes = ["StagingRehearsal"]

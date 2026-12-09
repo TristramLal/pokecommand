@@ -67,7 +67,7 @@ export function createStagingWorker({renderApp = null, asset = null} = {}) {
         return problem('Staging is not available on this address.', 503);
       if (ctx?.access?.aud !== env.STAGING_ACCESS_AUD) return problem('Sign-in required.', 403);
       try {
-        if (request.method === 'GET' && asset && url.pathname !== '/' && !['/state','/session','/photo'].includes(url.pathname)) {
+        if (request.method === 'GET' && asset && url.pathname !== '/' && !url.pathname.startsWith('/rehearsal/') && !['/state','/session','/photo'].includes(url.pathname)) {
           const response = asset(url.pathname);
           if (response) return response;
         }
@@ -77,6 +77,26 @@ export function createStagingWorker({renderApp = null, asset = null} = {}) {
           return problem('A signed-in trainer is required.', 403);
         const id = identity.user_uuid.toLowerCase();
         const account = hex(await crypto.subtle.digest('SHA-256', new TextEncoder().encode('full-stage:v1:' + id)));
+        if(url.pathname.startsWith('/rehearsal/')){
+          if(!env.STAGING_REHEARSAL)return problem('The sample rehearsal is unavailable.',503);
+          if(request.method==='GET'&&['/rehearsal/','/rehearsal/rehearsal.js'].includes(url.pathname))
+            return asset?.(url.pathname)??problem('Sample rehearsal page not found.',404);
+          const tag=hex(await crypto.subtle.digest('SHA-256',new TextEncoder().encode('full-stage:rehearsal:v1:'+id)));
+          if(request.method==='GET'&&url.pathname==='/rehearsal/session')return json({tag});
+          if(request.headers.get('x-stage-account')!==tag)return problem('The trainer changed. Reopen the rehearsal.',409);
+          if(request.method!=='GET'&&request.headers.get('origin')!==env.STAGING_ORIGIN)
+            return problem('This change must come from staging.',403);
+          const headers=new Headers();
+          for(const key of ['content-type','content-length']){
+            const value=request.headers.get(key);
+            if(value!==null)headers.set(key,value);
+          }
+          // Forward only body metadata. The public cookie, token and user-supplied headers stay at the Access boundary.
+          const source=env.STAGING_REHEARSAL.get(env.STAGING_REHEARSAL.idFromName('full-stage:synthetic-rehearsal:v1:'+id));
+          const destination=new URL('https://rehearsal-storage'+url.pathname+url.search);
+          return source.fetch(destination.href,{method:request.method,headers,
+            ...(request.body?{body:request.body,duplex:'half'}:{})});
+        }
         if (request.method === 'GET' && url.pathname === '/session') return json({account});
         if (request.method === 'GET' && url.pathname === '/' && renderApp) {
           const store = env.STAGING_COLLECTIONS.get(env.STAGING_COLLECTIONS.idFromName('full-stage:v1:' + id));

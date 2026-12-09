@@ -1,5 +1,8 @@
 import {createStagingWorker, StagingCollection} from './worker.mjs';
 import {SHELL, ASSETS} from './bundle.mjs';
+import {SampleCore} from './rehearsal/core.mjs';
+import {durableDriver} from './rehearsal/cloud-driver.mjs';
+import {createSyntheticRoute} from './rehearsal/route.mjs';
 const base = {
   'cache-control':'private, no-store',
   'x-content-type-options':'nosniff',
@@ -24,8 +27,15 @@ function renderApp(account, {revision,snapshot}) {
 }
 function asset(path) {
   if (!Object.hasOwn(ASSETS,path)) return null;
-  return new Response(ASSETS[path],{headers:{...base,'content-type':path.endsWith('.svg')?
-      'image/svg+xml':'application/javascript; charset=utf-8'}});
+  const page=path==='/rehearsal/';
+  return new Response(ASSETS[path],{headers:{...base,...(page?{'content-security-policy':CSP}:{}),
+    'content-type':page?'text/html; charset=utf-8':path.endsWith('.svg')?'image/svg+xml':'application/javascript; charset=utf-8'}});
 }
 export default createStagingWorker({renderApp,asset});
 export {StagingCollection};
+
+// Separate synthetic-only namespace. Its writes never reach the snapshot or live backup classes.
+export class StagingRehearsal {
+  constructor(state){this.route=createSyntheticRoute(new SampleCore(durableDriver(state.storage)));}
+  fetch(request){return this.route(request);}
+}

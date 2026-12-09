@@ -1,10 +1,13 @@
 import {readFile, writeFile} from 'node:fs/promises';
+import {fixedSpec} from './rehearsal/fixture.mjs';
 const root = new URL('../',import.meta.url);
 const read=name=>readFile(new URL(name,root),'utf8');
 const files = ['raid-schedule.js','collection-backup.js','raid-parties.js','raid-movesets.js','pokemon-art-index.js','pokemon-artwork.js','appraisal-scanner.js','bulk-import.js','icon.svg'];
 const assets=Object.fromEntries(await Promise.all(files.map(async name=>['/'+name,await read(name)])));
 for(const name of ['sample-import.js','sample-ui.js','client.js','photo-format.js','photo-fixtures.js'])
   assets['/stage-'+name]=await read('account-staging/'+name);
+assets['/rehearsal/']=await read('account-staging/rehearsal/rehearsal.html');
+assets['/rehearsal/rehearsal.js']=await read('account-staging/rehearsal/rehearsal.js');
 function replaceOnce(source,pattern,sub){
   const next=source.replace(pattern,sub);
   if(next===source)throw Error('Staging build cannot locate source anchor: '+pattern);
@@ -17,7 +20,7 @@ replace(/<link rel="apple-touch-icon"[^>]*>/,'');
 replace(/<script>\s*window\.safeAppUpdate[\s\S]*?<\/script>/,'');
 replace(/<script src="\.\/cloud-backup-core[^>]*><\/script><script src="\.\/cloud-backup-ui[^>]*><\/script>/,'');
 replace(/(<script src="\.\/pokemon-artwork[^>]*><\/script>)/,'$1<script id="stage-boot" type="application/json">__STAGING_BOOT__</script><script src="/stage-photo-format.js"></script><script src="/stage-client.js"></script>');
-replace(/<body>/,'<body><section id="stage-gate"><p id="stage-gate-text" role="status">Checking this staging sign-in…</p><button type="button" id="stage-retry">Try again</button> <a href="/">Reopen staging</a></section><aside id="stage-panel"><strong>Private staging · synthetic data only</strong><p>Use test Pokémon only. This copy is separate from the live app. Save a test snapshot before leaving.</p><button type="button" id="stage-save">Save test snapshot</button> <button type="button" id="stage-sample-preview">Preview sample backup</button> <button type="button" id="stage-batch-preview">Preview 42-photo sample</button> <button type="button" id="stage-mixed-preview">Preview mixed photo sample</button> <a id="stage-signout" href="/cdn-cgi/access/logout">Sign out</a><p id="stage-status" role="status"></p></aside>');
+replace(/<body>/,'<body><section id="stage-gate"><p id="stage-gate-text" role="status">Checking this staging sign-in…</p><button type="button" id="stage-retry">Try again</button> <a href="/">Reopen staging</a></section><aside id="stage-panel"><strong>Private staging · synthetic data only</strong><p>Use test Pokémon only. This copy is separate from the live app. Save a test snapshot before leaving.</p><button type="button" id="stage-save">Save test snapshot</button> <button type="button" id="stage-sample-preview">Preview sample backup</button> <button type="button" id="stage-batch-preview">Preview 42-photo sample</button> <button type="button" id="stage-mixed-preview">Preview mixed photo sample</button> <a href="/rehearsal/">Large backup rehearsal</a> <a id="stage-signout" href="/cdn-cgi/access/logout">Sign out</a><p id="stage-status" role="status"></p></aside>');
 replace('</body>','<dialog id="stage-sample-dialog"><h2>Generated sample backup</h2><p>Only the built-in test file is used. This does not open a live backup.</p><p id="stage-sample-detail" role="status"></p><ul id="stage-sample-issues"></ul><button type="button" id="stage-sample-apply" hidden>Add sample items</button> <button type="button" id="stage-sample-close">Close</button></dialog><script src="/stage-sample-import.js"></script><script src="/stage-photo-fixtures.js"></script><script src="/stage-sample-ui.js"></script></body>');
 replace('</style>','\nhtml:not([data-stage-open]) body>*:not(#stage-gate):not(script){display:none!important} html[data-stage-open] #stage-gate{display:none} #stage-panel,#stage-gate{margin:0 auto;padding:12px;max-width:900px;color:#eefcff;background:#172f48} #stage-panel a,#stage-gate a{color:#a6ecff} #stage-status{min-height:20px;margin:4px 0}\n</style>');
 replace(/<button[^>]*onclick="safeAppUpdate\(this\)"[^>]*>[\s\S]*?<\/button>/g,'');
@@ -52,4 +55,4 @@ assets['/bulk-import.js']=replaceOnce(assets['/bulk-import.js'],/const BULK_DIAG
 assets['/bulk-import.js']=replaceOnce(assets['/bulk-import.js'],/Anonymised recognition diagnostics are automatically submitted to private storage after scanning \(verification may be required\)\./,'Automatic reports are disabled in staging.');
 assets['/bulk-import.js']=replaceOnce(assets['/bulk-import.js'],'Diagnostic reporting will start after analysis.','Automatic reports are disabled in staging.');
 if(/serviceWorker|CLOUDFLARE_BACKUP|collection-backup\.tristram/.test(shell))throw Error('Live update or backup path present in staging shell.');
-await writeFile(new URL('./bundle.mjs',import.meta.url),'export const SHELL='+JSON.stringify(shell)+';\nexport const ASSETS='+JSON.stringify(assets)+';\n');
+await writeFile(new URL('./bundle.mjs',import.meta.url),'export const SHELL='+JSON.stringify(shell)+';\nexport const ASSETS='+JSON.stringify(assets)+';\nexport const REHEARSAL_SPEC='+JSON.stringify(fixedSpec())+';\n');

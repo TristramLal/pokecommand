@@ -36,3 +36,13 @@ Under this Worker's **Settings → Builds → Branch control**, set its producti
 
 
 **Preview mixed photo sample** uses five synthetic raster files, not personal photos. It rehearses PNG with no MIME, a JPEG alias, WebP, AVIF and HEIC. Staging preserves the original bytes and MIME, and only serves a recognised raster content type. Files with unknown or inconsistent headers stop the entire rehearsal at preview. An unsupported browser can retain a HEIC original without displaying it; verify iPhone display separately. A passing sample does not enable real backup import or migration.
+
+**Large backup rehearsal** is an invite-only, separate synthetic storage exercise.
+It uses the same staging Access sign-in, but never writes to the normal staging
+snapshot, existing backup vaults or the live app. It accepts only the built-in
+24 MiB sample with 48 generated HEIC appraisals, a completed hunt and a raid team
+(no user files). Pause and reopen to resume verified pieces, then explicitly
+publish. An incomplete or stale batch cannot replace a saved sample. The
+rehearsal uses a separate SQLite Durable Object binding; no existing namespace
+or data format is migrated. Authenticated browser fixtures test both storage
+surfaces and trainer isolation. This is not a real backup migration path.
