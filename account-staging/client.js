@@ -210,12 +210,18 @@ document.getElementById('stage-save').addEventListener('click',async()=>{
     const profile=JSON.parse(localStorage.getItem(stageProfileKey)||'null');
     const teams=RaidParties.list(localStorage,stageTeamPrefix);
     const localPhotos=new Map([...stagePhotos].filter(([id])=>ids.has(id)));
-    const previous=await stageSavedPhotos(ids);
-    const combined=new Map([...previous,...localPhotos]);
-    const {body, resized}=await stagePhotoSnapshot(stageRevision,{collection,profile,teams},
-      [...combined],new Set(previous.keys()));
+    let combined, body, resized=false;
+    if(stageBoot.chunked){
+      if(stagePhotos.size||[...stageRemoteIds].some(id=>!ids.has(id)))throw Error('Saved photos cannot be replaced or detached in this staging copy.');
+      combined=new Map([...stageRemoteIds].map(id=>[id,null]));
+      body=JSON.stringify({revision:stageRevision,snapshot:{collection,profile,teams,photos:[]}});
+    }else{
+      const previous=await stageSavedPhotos(ids);
+      combined=new Map([...previous,...localPhotos]);
+      ({body,resized}=await stagePhotoSnapshot(stageRevision,{collection,profile,teams},[...combined],new Set(previous.keys())));
+    }
     stageAssertActive();
-    const response=await fetch('/state',{
+    const response=await fetch(stageBoot.chunked?'/metadata':'/state',{
       method:'PUT',cache:'no-store',redirect:'error',signal:AbortSignal.timeout(10000),
       headers:{'content-type':'application/json','x-stage-account':stageAccount},
       body

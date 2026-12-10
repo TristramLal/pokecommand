@@ -9,7 +9,7 @@ const privacy={'cache-control':'private, no-store','x-content-type-options':'nos
 const json=(body,status=200)=>Response.json(body,{status,headers:privacy});
 const deny=(status,error)=>json({error},status);
 const safeInteger=s=>/^(0|[1-9]\d{0,15})$/.test(s??'')&&Number.isSafeInteger(Number(s));
-const readLimit=async request=>{
+export const readLimit=async request=>{
   const declared=request.headers.get('content-length');
   if(declared!==null&&(!safeInteger(declared)||Number(declared)>CHUNK))return null;
   if(!request.body)return null;
@@ -29,7 +29,7 @@ const readLimit=async request=>{
   }catch{return null;}
   finally{clearTimeout(timer);if(ended)reader.releaseLock();else void reader.cancel().catch(()=>{});}
 };
-async function isEmpty(request){
+export async function isEmpty(request){
  const length=request.headers.get('content-length');
  if(length!==null&&length!=='0')return false;
  if(!request.body)return true;

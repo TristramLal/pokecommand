@@ -1,0 +1,75 @@
+import {Buffer} from "node:buffer";
+import {createHash} from 'node:crypto';
+import PhotoFormat from '../photo-format.js';
+import Backup from '../../collection-backup.js';
+
+export const CHUNK=256*1024, RAW_LIMIT=24*1024*1024, PART_LIMIT=8*1024*1024;
+export const hash=v=>createHash('sha256').update(v).digest('hex');
+const digest=x=>typeof x==='string'&&/^[a-f0-9]{64}$/.test(x);
+const id=x=>typeof x==='string'&&x.length<=120&&x.trim()===x&&x.length>0;
+const eq=(a,b)=>a===b||Boolean(a&&b&&typeof a==='object'&&typeof b==='object'&&Array.isArray(a)===Array.isArray(b)&&
+ Object.keys(a).length===Object.keys(b).length&&Object.keys(a).every(k=>Object.hasOwn(b,k)&&eq(a[k],b[k])));
+const key=t=>JSON.stringify([t.boss.kind,t.boss.name.trim().toLowerCase(),...(t.lineupName?[t.lineupName.toLowerCase()]:[])]);
+const idx=(rows,select)=>{
+ const m=new Map();for(const r of rows){const k=select(r);if(!id(k)&&select!==key||m.has(k))throw Error('Missing or ambiguous IDs. Nothing was changed.');m.set(k,r);}
+ return m;
+};
+function safeDepth(v,depth=0){
+ if(!v||typeof v!=='object')return;
+ if(depth>=16)throw Error('Backup metadata is too deeply nested.');
+ for(const [k,x] of Object.entries(v)){
+  if(k==='__proto__'||k==='constructor'||k==='prototype')throw Error('Unsupported backup metadata.');
+  safeDepth(x,depth+1);
+ }
+}
+const fresh=()=>({version:1,trainer:'Trainer',pokemon:[],hunts:[],community:[]});
+export function planImport(snapshot, storedPhotos, value){
+ safeDepth(value);
+ if(!value||!Array.isArray(value.photos)||value.photos.length>300)throw Error('Invalid photo list.');
+ const {records,teams}=Backup.validate({format:'pokecommand-backup',version:3,records:value.records,teams:value.teams,photos:[]});
+ if(records.pokemon.length>300||records.hunts.length>300||teams.length>100)throw Error('Backup exceeds the staging entry limit.');
+ const original=snapshot.collection??fresh();
+ const next={...snapshot,collection:{...original,pokemon:[...original.pokemon],hunts:[...original.hunts]},teams:[...snapshot.teams]};
+ const added={pokemon:[],hunts:[],photos:[],teams:[]}, kept={pokemon:0,hunts:0,photos:0,teams:0}, conflict={...kept}, skipped={...kept};
+ const blocked=new Set();
+ for(const k of ['pokemon','hunts']){
+  const saved=idx(original[k],p=>p.id), incoming=idx(records[k],p=>p.id);
+  for(const [id,p] of incoming){
+   if(!saved.has(id)){
+    if(k==='pokemon'&&(typeof p.name!=='string'||!p.name.trim()||p.name.length>180))throw Error('A Pokémon name is invalid.');
+    next.collection[k].push(p);added[k].push(p);
+   }else if(eq(saved.get(id),p))kept[k]++;
+   else{conflict[k]++;if(k==='pokemon')blocked.add(id);}
+  }
+ }
+ const sourceIds=new Set(records.pokemon.map(p=>p.id)), linked=new Set(next.collection.pokemon.map(p=>p.id));
+ const old=idx([...snapshot.photos.map(p=>({id:p.id,type:p.type,sha:hash(Buffer.from(p.data,'base64'))})),...storedPhotos],p=>p.id);
+ const totalCap=[...storedPhotos].reduce((sum,p)=>sum+p.size,0)+snapshot.photos.reduce((sum,p)=>sum+Buffer.from(p.data,'base64').length,0);
+ let total=0,newBytes=0;
+ for(const [id,p] of idx(value.photos,p=>p?.id)){
+  if(!sourceIds.has(id)||!Number.isSafeInteger(p.size)||p.size<1||p.size>PART_LIMIT||!digest(p.sha)||
+    typeof p.type!=='string'||!/^[ -~]{0,150}$/.test(p.type)||!Array.isArray(p.chunks)||p.chunks.length!==Math.ceil(p.size/CHUNK)||!p.chunks.every(digest))
+   throw Error('A linked photo is missing or exceeds the supported size.');
+  total+=p.size;
+  if(blocked.has(id)||!linked.has(id))skipped.photos++;
+  else if(old.has(id)){if(old.get(id).type===p.type&&old.get(id).sha===p.sha)kept.photos++;else conflict.photos++;}
+  else{added.photos.push({id,type:p.type,size:p.size,sha:p.sha,chunks:p.chunks});newBytes+=p.size;}
+ }
+ const oldTeams=idx(snapshot.teams,key);
+ const dangling=new Set(snapshot.teams.flatMap(t=>t.members).map(m=>m.id).filter(x=>!original.pokemon.some(p=>p.id===x)));
+ if(added.pokemon.some(p=>dangling.has(p.id)))throw Error('An existing lineup links to a missing Pokémon. Nothing was changed.');
+ for(const t of teams){
+  const k=key(t);
+  if(oldTeams.has(k)){if(eq(oldTeams.get(k),t))kept.teams++;else conflict.teams++;}
+  else if(t.members.some(m=>!sourceIds.has(m.id)||blocked.has(m.id)||!linked.has(m.id)))skipped.teams++;
+  else{next.teams.push(t);added.teams.push(t);}
+ }
+ if(next.collection.pokemon.length>300||next.collection.hunts.length>300||next.teams.length>100||
+    old.size+added.photos.length>300||total>RAW_LIMIT||totalCap+newBytes>RAW_LIMIT||
+    Buffer.byteLength(JSON.stringify({...next,photos:[]}))>768*1024||Buffer.byteLength(JSON.stringify(next))>2*1024*1024)throw Error('The backup and destination together exceed the staging limit.');
+ return {next,added,counts:{added:Object.fromEntries(Object.entries(added).map(([k,v])=>[k,v.length])),
+  kept,conflict,skipped,notComparedCommunity:records.community.length}};
+}
+export function mimeOf(photo,first){
+ return PhotoFormat.inspect(photo.type,first.subarray(0,PhotoFormat.headerBytes));
+}

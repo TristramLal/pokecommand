@@ -1,0 +1,100 @@
+'use strict';
+const g=id=>document.getElementById(id), size=256*1024;
+const file=g('file'), status=g('status'), report=g('report'), prepare=g('prepare'), publish=g('publish'), cancel=g('cancel');
+const prefix='/private-import/';
+let account, epoch=0, current=null, busy=false;
+const hex=async bytes=>Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256',bytes)),b=>b.toString(16).padStart(2,'0')).join('');
+async function request(path,options={}){
+ const headers=new Headers(options.headers??{});
+ if(account)headers.set('x-stage-account',account);
+ const res=await fetch(path,{...options,headers,cache:'no-store',redirect:'error',signal:AbortSignal.timeout(18000)});
+ const data=await res.json();
+ if(!res.ok)throw Error(data.error??'Staging could not complete that step.');
+ return data;
+}
+const send=(path,body)=>request(prefix+path,{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify(body)});
+const still=index=>index===epoch;
+const labels={pokemon:'Pokémon',photos:'photos',hunts:'hunts',teams:'raid teams'};
+function display({counts,names}){
+ g('counts').replaceChildren();g('names').replaceChildren();
+ for(const [field,label] of Object.entries({added:'Would add',kept:'Already present and kept',conflict:'Conflicts kept as-is',skipped:'Skipped because links could not be resolved'})){
+  const p=document.createElement('p');p.textContent=label+': '+Object.keys(labels).map(k=>counts[field][k]+' '+labels[k]).join(', ');g('counts').append(p);
+ }
+ for(const k of Object.keys(labels))if(names[k].length){
+  const details=document.createElement('details'), summary=document.createElement('summary'), list=document.createElement('ul');
+  summary.textContent='Show '+names[k].length+' '+labels[k]+' to add';
+  for(const name of names[k]){const li=document.createElement('li');li.textContent=name;list.append(li);}
+  details.append(summary,list);g('names').append(details);
+ }
+ report.hidden=false;
+}
+file.onchange=async()=>{
+ const n=++epoch;current=null;report.hidden=prepare.hidden=publish.hidden=cancel.hidden=true;
+ const backup=file.files[0];if(!backup)return;
+ status.textContent='Checking the backup against private staging…';
+ try{
+  const source=await CollectionBackup.preview(backup);
+  const photos=[], blobs=new Map();
+  for(const p of source.photos){
+   if(!still(n))return;
+   if(p.data.length>Math.ceil((8*1024*1024)/3)*4)throw Error('A photo exceeds the 8 MiB per-photo limit.');
+   const bytes=Uint8Array.from(atob(p.data),c=>c.charCodeAt(0));
+   if(!StagePhotoFormat.inspect(p.type,bytes.subarray(0,StagePhotoFormat.headerBytes)))throw Error('An original photo has an unsupported or damaged header. Nothing was sent.');
+   const chunks=[];
+   for(let i=0;i<bytes.length;i+=size)chunks.push(await hex(bytes.subarray(i,i+size)));
+   photos.push({id:p.id,type:p.type,size:bytes.length,sha:await hex(bytes),chunks});blobs.set(p.id,new Blob([bytes]));
+  }
+  const {revision}=await request(prefix+'revision');
+  const body={revision,source:{records:{pokemon:source.records.pokemon,hunts:source.records.hunts,community:[]},teams:source.teams,photos}};
+  const result=await send('preview',body);
+  if(!still(n))return;
+  result.counts.notComparedCommunity=source.records.community.length;
+  current={body:{...body,review:result.review},blobs};
+  display(result);
+  prepare.hidden=!Object.values(result.counts.added).some(Boolean);
+  status.textContent=prepare.hidden?'Nothing new to add.':'Preview ready. Nothing was saved.';
+ }catch(e){if(still(n))status.textContent=e.message;}
+};
+prepare.onclick=async()=>{
+ if(busy||!current)return;
+ const run=current;busy=prepare.disabled=file.disabled=true;
+ publish.hidden=true;
+ try{
+  const {token,photoIds}=await send('begin',run.body);
+  run.token=token;cancel.hidden=false;let index=0;
+  for(const id of photoIds){
+   const blob=run.blobs.get(id);
+   if(!blob)throw Error('The reviewed photo is no longer available.');
+   status.textContent='Preparing original photo '+(++index)+' of '+photoIds.length+'… Nothing is published.';
+   for(let offset=0;offset<blob.size;offset+=size){
+    const query=new URLSearchParams({id,n:offset/size});
+    await request(prefix+'batch/'+token+'/part?'+query,{method:'POST',headers:{'content-type':'application/octet-stream'},body:blob.slice(offset,offset+size)});
+   }
+  }
+  prepare.hidden=true;publish.hidden=false;
+  status.textContent='Prepared and not yet saved to the collection. Confirm to add the reviewed items.';
+ }catch(e){status.textContent=e.message+' Retry preparation or choose the backup again.';}
+ finally{busy=prepare.disabled=false;file.disabled=Boolean(run.token);}
+};
+publish.onclick=async()=>{
+ if(busy||!current?.token)return;
+ busy=publish.disabled=file.disabled=true;
+ try{
+  const {revision}=await request(prefix+'batch/'+current.token+'/publish',{method:'POST'});
+  status.textContent='Added to private staging. Saved revision '+revision+'. The live app was not changed.';
+  current=null;prepare.hidden=publish.hidden=cancel.hidden=true;
+ }catch(e){status.textContent=e.message+' A retry will not duplicate saved items.';}
+ finally{busy=publish.disabled=false;file.disabled=Boolean(current?.token);}
+};
+cancel.onclick=async()=>{
+ if(busy||!current?.token)return;
+ busy=cancel.disabled=true;
+ try{
+  await request(prefix+'batch/'+current.token+'/cancel',{method:'POST'});
+  current=null;
+  file.value='';file.disabled=false;report.hidden=prepare.hidden=publish.hidden=cancel.hidden=true;
+  status.textContent='Pending import discarded. The saved collection was not changed.';
+ }catch(e){status.textContent=e.message;}
+ finally{busy=cancel.disabled=false;}
+};
+(async()=>{try{({account}=await request('/session'));await request(prefix+'revision');file.disabled=false;status.textContent='Select a backup to preview it.';}catch{status.textContent='The importer is unavailable. Reopen private staging.';}})();

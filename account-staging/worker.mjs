@@ -1,3 +1,5 @@
+import {ImportStore} from './importer/store.mjs';
+import {readLimit,isEmpty} from './rehearsal/route.mjs';
 import StagePhotoFormat from './photo-format.js';
 // Private synthetic-only full-app staging, separate from the account pilot and live backup.
 const UUID = /^[a-f0-9]{8}-(?:[a-f0-9]{4}-){3}[a-f0-9]{12}$/i;
@@ -67,7 +69,7 @@ export function createStagingWorker({renderApp = null, asset = null, renderCompa
         return problem('Staging is not available on this address.', 503);
       if (ctx?.access?.aud !== env.STAGING_ACCESS_AUD) return problem('Sign-in required.', 403);
       try {
-        if (request.method === 'GET' && asset && url.pathname !== '/' && !url.pathname.startsWith('/rehearsal/') && !url.pathname.startsWith('/import-lab/') && !['/state','/session','/photo'].includes(url.pathname)) {
+        if (request.method === 'GET' && asset && url.pathname !== '/' && !url.pathname.startsWith('/rehearsal/') && !url.pathname.startsWith('/import-lab/') && !url.pathname.startsWith('/private-import/') && !['/state','/session','/photo'].includes(url.pathname)) {
           const response = asset(url.pathname);
           if (response) return response;
         }
@@ -99,10 +101,29 @@ export function createStagingWorker({renderApp = null, asset = null, renderCompa
           return source.fetch(destination.href,{method:request.method,headers,
             ...(request.body?{body:request.body,duplex:'half'}:{})});
         }
+        if(url.pathname.startsWith('/private-import/')){
+          if(env.STAGING_IMPORT_ENABLED!=='true'||!env.STAGING_IMPORT_EMAIL)return problem('The importer is not enabled.',404);
+          if(identity.email.toLowerCase()!==env.STAGING_IMPORT_EMAIL.trim().toLowerCase())
+            return problem('The importer is not enabled for this account.',403);
+          if(request.method==='GET'&&['/private-import/','/private-import/app.js','/private-import/backup.js'].includes(url.pathname))
+            return asset?.(url.pathname)??problem('Importer unavailable.',404);
+          if(request.headers.get('x-stage-account')!==account)return problem('Account changed. Reopen staging.',409);
+          if(request.method==='GET'&&url.pathname==='/private-import/revision'){
+            const store=env.STAGING_COLLECTIONS.get(env.STAGING_COLLECTIONS.idFromName('full-stage:v1:'+id));
+            return store.fetch('https://staging-storage/import-revision');
+          }
+          if(request.method!=='POST'||request.headers.get('origin')!==env.STAGING_ORIGIN)return problem('Only this staging page can make that request.',403);
+          if(!/^\/private-import\/(preview|begin|batch\/[a-f0-9-]{36}\/(part|publish|cancel))$/.test(url.pathname))return problem('Not found.',404);
+          const store=env.STAGING_COLLECTIONS.get(env.STAGING_COLLECTIONS.idFromName('full-stage:v1:'+id));
+          const headers=new Headers();
+          for(const k of ['content-type','content-length'])if(request.headers.has(k))headers.set(k,request.headers.get(k));
+          return store.fetch('https://staging-storage'+url.pathname+url.search,{method:'POST',headers,
+            ...(request.body?{body:request.body,duplex:'half'}:{})});
+        }
         if (url.pathname === '/compare/') {
           if (request.method !== 'GET' || !renderComparison) return problem('Comparison is read only.', 405);
           const store = env.STAGING_COLLECTIONS.get(env.STAGING_COLLECTIONS.idFromName('full-stage:v1:' + id));
-          const response = await store.fetch('https://staging-storage/state');
+          const response = await store.fetch('https://staging-storage/compare-source');
           if (!response.ok) return problem('Could not load the saved destination snapshot.', 503);
           return renderComparison(identity.email, await response.json());
         }
@@ -123,7 +144,8 @@ export function createStagingWorker({renderApp = null, asset = null, renderCompa
           target.search = new URLSearchParams({id:photoId, revision}).toString();
           return store.fetch(target.href);
         }
-        if (url.pathname !== '/state' || !['GET', 'PUT'].includes(request.method)) return problem('Not found.', 404);
+        const metadata=url.pathname==='/metadata'&&request.method==='PUT';
+        if (!metadata && (url.pathname !== '/state' || !['GET', 'PUT'].includes(request.method))) return problem('Not found.', 404);
         // The browser's boot identity is a stale-tab guard, never a storage selector.
         if (request.headers.get('x-stage-account') !== account) return problem('The signed-in account changed. Reload staging.', 409);
         const store = env.STAGING_COLLECTIONS.get(env.STAGING_COLLECTIONS.idFromName('full-stage:v1:' + id));
@@ -135,7 +157,7 @@ export function createStagingWorker({renderApp = null, asset = null, renderCompa
             !Number.isSafeInteger(value.revision) || value.revision < 0 ||
             value.revision >= Number.MAX_SAFE_INTEGER || !validSnapshot(value.snapshot))
           return problem('Invalid staging snapshot.', 400);
-        return store.fetch('https://staging-storage/state', {method: 'PUT', body: JSON.stringify(value)});
+        return store.fetch('https://staging-storage'+(metadata?'/metadata':'/state'), {method: 'PUT', body: JSON.stringify(value)});
       } catch {
         return problem('Staging is temporarily unavailable.', 503);
       }
@@ -148,17 +170,63 @@ export default createStagingWorker();
 export class StagingCollection {
   constructor(state) {
     this.sql = state.storage.sql;
+    this.importer=new ImportStore(state.storage);
     this.sql.exec('CREATE TABLE IF NOT EXISTS staging_v1 (id INTEGER PRIMARY KEY CHECK(id=1), revision INTEGER NOT NULL, snapshot TEXT NOT NULL)');
     this.sql.exec('INSERT OR IGNORE INTO staging_v1 VALUES (1, 0, ?)', JSON.stringify(initial));
   }
+  async alarm(){await this.importer.cleanup();}
   async fetch(request) {
     const url = new URL(request.url);
-    if (request.method === 'GET' && ['/state','/summary','/photo'].includes(url.pathname)) {
+    if(url.origin!=='https://staging-storage')return problem('Not found.',404);
+    if(request.method==='GET'&&url.pathname==='/import-revision')return json({revision:this.importer.current().revision});
+    if(request.method==='POST'&&url.pathname.startsWith('/private-import/')){
+      try{
+        if(['/private-import/preview','/private-import/begin'].includes(url.pathname)){
+          const parsed=await boundedJSON(request);
+          if(parsed.error)return problem('Invalid import metadata.',parsed.error);
+          if(url.pathname.endsWith('/begin')){
+            const result=this.importer.begin(parsed.value);
+            await this.importer.scheduleCleanup();
+            return json(result);
+          }
+          const {counts,fingerprint,added}=this.importer.plan(parsed.value);
+          const names={
+            pokemon:added.pokemon.map(p=>String(p.nickname||p.name).slice(0,100)+(p.cp?' · CP '+String(p.cp).slice(0,8):'')),
+            hunts:added.hunts.map(h=>String(h.name||h.id).slice(0,100)),
+            teams:added.teams.map(t=>t.boss.name+(t.lineupName?' · '+t.lineupName:'')),
+            photos:added.photos.map(p=>String(parsed.value.source.records.pokemon.find(x=>x.id===p.id)?.name??p.id).slice(0,100))
+          };
+          return json({counts,review:fingerprint,names});
+        }
+        const route=/^\/private-import\/batch\/([a-f0-9-]{36})\/(part|publish|cancel)$/.exec(url.pathname);
+        if(!route||!UUID.test(route[1]))return problem('Not found.',404);
+        this.importer.init();
+        if(route[2]==='publish'||route[2]==='cancel'){
+          if(!await isEmpty(request))return problem('This step accepts the reviewed batch only.',400);
+          return json(route[2]==='cancel'?this.importer.cancel(route[1]):this.importer.publish(route[1]));
+        }
+        if(request.headers.get('content-type')!=='application/octet-stream'||!/^(0|[1-9]\d{0,2})$/.test(url.searchParams.get('n')??''))
+          return problem('Invalid photo part.',400);
+        const bytes=await readLimit(request);
+        if(!bytes)return problem('Incomplete or oversized photo part.',400);
+        return json(this.importer.part(route[1],url.searchParams.get('id'),Number(url.searchParams.get('n')),bytes));
+      }catch(e){
+        const status=e.status??400;
+        return problem(e.status?e.message:/^(A |An |Backup |The backup|Missing|Unsupported|Invalid|This |One )/.test(e.message)?e.message:'The import step was not accepted.',status);
+      }
+    }
+    if (request.method === 'GET' && ['/state','/summary','/photo','/compare-source'].includes(url.pathname)) {
       const row = this.sql.exec('SELECT revision, snapshot FROM staging_v1 WHERE id=1').one();
       if (url.pathname === '/photo' && String(row.revision) !== url.searchParams.get('revision'))
         return problem('A newer staging copy was saved. Reload before viewing photos.', 409);
       const snapshot = JSON.parse(row.snapshot);
+      const stored=this.importer.photoRows();
       if (url.pathname === '/photo') {
+        const id=url.searchParams.get('id');
+        if(stored.some(p=>p.id===id)){
+          const {p,body}=this.importer.bytes(id);
+          return new Response(body,{headers:{...HEADERS,'content-type':p.mime,'content-length':String(p.size)}});
+        }
         const photo = snapshot.photos.find(p => p.id === url.searchParams.get('id'));
         if (!photo) return problem('No saved photo for this test Pokémon.', 404);
         const mime=StagePhotoFormat.encoded(photo.type,photo.data);
@@ -167,11 +235,18 @@ export class StagingCollection {
           headers:{...HEADERS,'content-type':mime}
         });
       }
-      if (url.pathname === '/summary') snapshot.photos = snapshot.photos.map(({id,type}) => ({id,type}));
-      return json({revision: row.revision, snapshot});
+      if (url.pathname === '/summary') snapshot.photos = [...snapshot.photos,...stored].map(({id,type}) => ({id,type}));
+      if (url.pathname === '/compare-source') snapshot.photos.push(...stored.map(({id,type,sha})=>({id,type,sha})));
+      if (url.pathname === '/state' && stored.length) return problem('Photos are stored separately. Reload before editing.',409);
+      return json({revision: row.revision, snapshot,...(url.pathname==='/summary'&&stored.length?{chunked:true}:{})});
+    }
+    if (request.method === 'PUT' && url.pathname === '/metadata'){
+      const {revision,snapshot}=await request.json();
+      try{return json(this.importer.edit(revision,snapshot));}catch(e){return problem(e.status?e.message:'Could not save. Nothing was changed.',e.status??400);}
     }
     if (request.method === 'PUT' && url.pathname === '/state') {
       const {revision, snapshot} = await request.json();
+      if(this.importer.photoRows().length)return problem('Reload to edit without changing the saved photos.',409);
       const update = this.sql.exec('UPDATE staging_v1 SET revision=revision+1, snapshot=? WHERE id=1 AND revision=? RETURNING revision', JSON.stringify(snapshot), revision).toArray();
       return update.length ? json({revision: update[0].revision}) : problem('A newer staging copy was saved. Reload before retrying.', 409);
     }

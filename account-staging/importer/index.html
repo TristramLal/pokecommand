@@ -1,0 +1,20 @@
+<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Private staging importer</title>
+<style>
+body{font:1rem system-ui;background:#101d2c;color:#eef8ff;margin:0}main{max-width:38rem;margin:auto;padding:1rem}button,input{font:inherit;margin:.4rem 0;max-width:100%;padding:.5rem}button{color:inherit;background:#204666;border:1px solid #a7c9ec;border-radius:.4rem}a{color:#b8ddff}p,li{overflow-wrap:anywhere}details{margin:.8rem 0}label{display:block}
+</style>
+<main>
+<a href="/">Back to private staging</a>
+<h1>Import into private staging</h1>
+<p>This copy is separate from the live app. The preview sends collection details to private staging to check for conflicts, but it does not send photo bytes or make changes. Preparing the import sends the original photos to a pending batch. Nothing is added to your collection until you confirm. Existing entries are kept.</p>
+<label for="file">Choose a PokéCommand JSON backup</label>
+<input id="file" type="file" accept=".json,application/json" disabled>
+<p id="status" role="status" aria-live="polite">Checking sign-in…</p>
+<section id="report" hidden><h2>Review the additions</h2><div id="counts"></div><div id="names"></div>
+<p>Trainer profile and community meetups are not imported. Staging can preserve original photo bytes even if this browser cannot display an image.</p>
+</section>
+<button id="prepare" type="button" hidden>Prepare reviewed import</button>
+<button id="cancel" type="button" hidden>Discard pending import</button>
+<button id="publish" type="button" hidden>Confirm and add to staging</button>
+</main>
+<script src="/private-import/backup.js"></script><script src="/private-import/app.js"></script></html>

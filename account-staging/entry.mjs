@@ -21,15 +21,15 @@ const CSP = [
   "worker-src blob:",
   "base-uri 'none'", "frame-ancestors 'none'", "form-action 'self'"
 ].join('; ');
-function renderApp(account, {revision,snapshot}) {
-  const payload=JSON.stringify({account,revision,snapshot}).replace(/</g,'\\u003c');
+function renderApp(account, {revision,snapshot,chunked=false}) {
+  const payload=JSON.stringify({account,revision,snapshot,chunked}).replace(/</g,'\\u003c');
   return new Response(SHELL.replace('__STAGING_BOOT__',()=>payload), {headers:{
     ...base,'content-type':'text/html; charset=utf-8','content-security-policy':CSP
   }});
 }
 async function renderComparison(email,{revision,snapshot}) {
   const salt=CompareCore.randomSalt();
-  const index=await CompareCore.index(snapshot,salt,StagePhotoFormat);
+  const index=await CompareCore.index(snapshot,salt,StagePhotoFormat,false,true);
   const split=email.lastIndexOf('@');
   const label=split>0?email.slice(0,1)+'…'+email.slice(split):'Private staging account';
   const payload=JSON.stringify({label,revision,salt,index,at:Date.now()}).replace(/</g,'\\u003c');
@@ -41,8 +41,8 @@ async function renderComparison(email,{revision,snapshot}) {
 }
 function asset(path) {
   if (!Object.hasOwn(ASSETS,path)) return null;
-  const page=path==='/rehearsal/'||path==='/import-lab/';
-  return new Response(ASSETS[path],{headers:{...base,...(page?{'content-security-policy':CSP}:{}),
+  const page=path==='/rehearsal/'||path==='/import-lab/'||path==='/private-import/';
+  return new Response(ASSETS[path],{headers:{...base,...(page?{'content-security-policy':path==='/private-import/'?"default-src 'none'; script-src 'self'; style-src 'unsafe-inline'; connect-src 'self'; form-action 'none'; frame-ancestors 'none'; base-uri 'none'":CSP}:{}),
     'content-type':page?'text/html; charset=utf-8':path.endsWith('.svg')?'image/svg+xml':'application/javascript; charset=utf-8'}});
 }
 export default createStagingWorker({renderApp,asset,renderComparison});

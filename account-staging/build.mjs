@@ -17,6 +17,9 @@ assets['/import-lab/']=assets['/rehearsal/']
  .replace('</section>','<button id="edit" hidden>Rename sample hunt</button><p id="hunt"></p></section>')
  .replace('/rehearsal/rehearsal.js','/import-lab/rehearsal.js');
 assets['/import-lab/rehearsal.js']=assets['/rehearsal/rehearsal.js'];
+assets['/private-import/']=await read('account-staging/importer/index.html');
+assets['/private-import/app.js']=await read('account-staging/importer/app.js');
+assets['/private-import/backup.js']=(await read('collection-backup.js'))+'\n'+(await read('account-staging/photo-format.js'));
 function replaceOnce(source,pattern,sub){
   const next=source.replace(pattern,sub);
   if(next===source)throw Error('Staging build cannot locate source anchor: '+pattern);

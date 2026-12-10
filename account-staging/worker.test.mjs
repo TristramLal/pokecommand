@@ -182,3 +182,32 @@ test('import lab is private and chooses separate sample-only storage',async()=>{
   assert.deepEqual(calls,[{name:'full-stage:synthetic-import-lab:v1:'+A.user_uuid,url:'https://rehearsal-storage/import-lab/state'}]);
   assert.deepEqual(s.names,[]);
 });
+
+test('actual importer is disabled by default, and account/origin checks precede storage',async()=>{
+  const s=setup(), a=await s.session(A);
+  assert.equal((await s.fetch('/private-import/',A)).status,404);
+  assert.equal((await s.fetch('/private-import/preview',A,{method:'POST',headers:{origin,'x-stage-account':a}})).status,404);
+  s.env.STAGING_IMPORT_ENABLED='true';
+  s.env.STAGING_IMPORT_EMAIL=A.email;
+  assert.equal((await s.fetch('/private-import/revision',B,{headers:{'x-stage-account':a}})).status,403);
+  assert.equal((await s.fetch('/private-import/begin',A,{method:'POST',headers:{'x-stage-account':a,origin:'https://other.example'}})).status,403);
+  assert.deepEqual(s.names,[]);
+  assert.equal((await s.fetch('/private-import/revision',A,{headers:{'x-stage-account':a}})).status,200);
+});
+
+test('private plan keeps mismatches, profile and community and refuses ambiguous records',async()=>{
+ const {planImport,hash}=await import('./importer/plan.mjs');
+ const source={records:{pokemon:[{id:'one',name:'Pikachu'},{id:'two',name:'Eevee'}],hunts:[],community:[{id:'outside'}]},
+  teams:[{boss:{kind:'Standard',name:'Mewtwo'},members:[{id:'one',name:'Pikachu'}]}],
+  photos:[{id:'one',type:'image/png',size:1,sha:hash('a'),chunks:[hash('a')]}]};
+ const current=sample('Saved profile','Bulbasaur');
+ current.collection.community=[{id:'existing'}];
+ const p=planImport(current,[],source);
+ assert.deepEqual(p.added.pokemon,[source.records.pokemon[1]]);
+ assert.equal(p.counts.conflict.pokemon,1);
+ assert.equal(p.counts.skipped.photos,1);
+ assert.equal(p.counts.skipped.teams,1);
+ assert.deepEqual(p.next.profile,current.profile);
+ assert.deepEqual(p.next.collection.community,current.collection.community);
+ assert.throws(()=>planImport(current,[],{...source,records:{...source.records,pokemon:[source.records.pokemon[0],source.records.pokemon[0]]}}),/ambiguous/);
+});

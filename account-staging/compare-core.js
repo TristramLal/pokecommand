@@ -18,7 +18,7 @@
  const randomSalt=()=>hex(crypto.getRandomValues(new Uint8Array(16)));
  const hex=x=>Array.from(x,v=>v.toString(16).padStart(2,'0')).join('');
  const hash=async (...parts)=>hex(new Uint8Array(await crypto.subtle.digest('SHA-256',encoder.encode(canonical(parts)))));
- async function index(snapshot,salt,photoFormat,source=false){
+ async function index(snapshot,salt,photoFormat,source=false,trustedStored=false){
   const {pokemon=[],hunts=[]}=snapshot.collection??{}, teams=snapshot.teams??[], photos=snapshot.photos??[];
   const pokemonIds=validateGroup(pokemon,p=>p?.id,limits.pokemon);
   validateGroup(hunts,h=>h?.id,limits.hunts);
@@ -29,6 +29,10 @@
   const images=[];
   for(const p of photos){
    if(!pokemonIds.has(p.id))throw Error('A photo is not linked to a Pokémon. The preview stopped.');
+   if(trustedStored&&!source&&p.data===undefined&&typeof p.sha==='string'&&/^[a-f0-9]{64}$/.test(p.sha)){
+    images.push({id:await id('pokemon',p.id),value:await hash(salt,'photo',p.type,p.sha)});
+    continue;
+   }
    if(source && p.data.length /4*3 - (p.data.endsWith('==')?2:p.data.endsWith('=')?1:0)>8*1024*1024)
     throw Error('A photo exceeds the tested 8 MiB per-photo limit.');
    if(!photoFormat.encoded(p.type,p.data))throw Error('An appraisal photo has an unsupported or mismatched header. The preview stopped.');
