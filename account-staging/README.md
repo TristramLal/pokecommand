@@ -48,3 +48,9 @@ publish. An incomplete or stale batch cannot replace a saved sample. The
 rehearsal uses a separate SQLite Durable Object binding; no existing namespace
 or data format is migrated. Authenticated browser fixtures test both storage
 surfaces and trainer isolation. This is not a real backup migration path.
+
+**Try read-only destination preview** is separate from the import rehearsal.
+It compares a generated portable v2 backup to one of two fictional destinations.
+The counts distinguish entries already present, ID conflicts and possible
+repeat scans without removing matching entries. The dialog has no file input
+or write control and clears when the page is covered or the session ends.

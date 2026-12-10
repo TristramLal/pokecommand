@@ -54,3 +54,6 @@ test('refuses ambiguous destination IDs instead of silently combining them',()=>
  const state={...current,collection:{...current.collection,pokemon:[old,old]}};
  assert.throws(()=>plan(state,source(),key),/duplicate Pokémon/);
 });
+
+// Keep the sample destination preview in the existing staging CI suite.
+require("./destination-preview.test.cjs");

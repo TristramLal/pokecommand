@@ -89,6 +89,7 @@ stageBoot.snapshot = null;
 
 function stageCover(message = 'Checking this staging sign-in…'){
   stageValid=false;
+  document.dispatchEvent(new Event('stage-cover'));
   document.documentElement.removeAttribute('data-stage-open');
   document.getElementById('stage-gate-text').textContent=message;
 }
@@ -96,7 +97,7 @@ function stageForget(){
   stageClosed=true; stageCheck++;
   stageCover('This staging session ended. Reopen staging to continue.');
   stagePhotos.clear();stageRemoteIds.clear();stageRemoteCache.clear();
-  for(const id of ['view','modal','nav','headerTrainer','stage-sample-dialog'])document.getElementById(id)?.replaceChildren();
+  for(const id of ['view','modal','nav','headerTrainer','stage-sample-dialog','stage-destination-dialog'])document.getElementById(id)?.replaceChildren();
 }
 async function stageRecheck(){
   if(stageClosed||document.hidden)return;
