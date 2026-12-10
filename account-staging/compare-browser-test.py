@@ -34,6 +34,7 @@ with Popen(['node','account-staging/browser-server.mjs']) as server:
                 page=ctx.new_page(); errors=[]; requests=[]
                 page.on('pageerror',lambda e:errors.append(str(e)))
                 page.on('request',lambda req:requests.append((req.method,req.url)))
+                page.clock.install()
                 response=page.goto(base+'/compare/')
                 assert response.ok
                 html=response.text()
@@ -56,6 +57,29 @@ with Popen(['node','account-staging/browser-server.mjs']) as server:
                 expect(page.locator('#results')).to_be_hidden()
                 expect(page.locator('#source')).to_be_disabled()
                 assert len(requests)==1 and not errors,(requests,errors)
+                for index in range(2):
+                    ctx.set_offline(False)
+                    timer_page=ctx.new_page()
+                    timer_page.clock.install()
+                    timer_page.on('pageerror',lambda e:errors.append(str(e)))
+                    timer_page.on('request',lambda req:requests.append((req.method,req.url)))
+                    timer_page.goto(base+'/compare/')
+                    ctx.set_offline(True)
+                    timer_page.locator('#source').set_input_files(blob)
+                    expect(timer_page.locator('#results')).to_be_visible()
+                    count=len(requests)
+                    timer_page.evaluate("dispatchEvent(new Event('focus'));document.dispatchEvent(new Event('visibilitychange'))")
+                    expect(timer_page.locator('#results')).to_be_visible()
+                    if index==0:
+                        timer_page.clock.fast_forward(16*60*1000)
+                    else:
+                        timer_page.clock.set_system_time(int(timer_page.evaluate('Date.now()'))+16*60*1000)
+                        timer_page.evaluate("document.dispatchEvent(new Event('visibilitychange'));dispatchEvent(new Event('focus'))")
+                    expect(timer_page.locator('#results')).to_be_hidden()
+                    expect(timer_page.locator('#source')).to_be_disabled()
+                    expect(timer_page.get_by_role('status')).to_contain_text('Refresh the destination snapshot')
+                    assert len(requests)==count and not errors,(requests,errors)
+                    timer_page.close()
                 ctx.set_offline(False)
                 latest=ctx.request.get(base+'/state',headers={'x-stage-account':account}).json()
                 assert latest['revision']==(1 if user=='A' else 0)

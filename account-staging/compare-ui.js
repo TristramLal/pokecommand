@@ -2,7 +2,8 @@
  'use strict';
  const el=id=>document.getElementById(id);
  const node=el('comparison-snapshot');
- let snapshot=JSON.parse(node.textContent), generation=0;
+ let snapshot=JSON.parse(node.textContent), generation=0, expiryTimer;
+ const expiresAt=snapshot.at+15*60*1000;
  node.remove();
  const picker=el('source');
  const account=snapshot.label;
@@ -16,10 +17,19 @@
   for(const id of ['adds','already','conflicts','unlinked','matches'])el(id).textContent='';
  }
  function expire(){
-  snapshot=null;clear();picker.disabled=true;el('account').textContent='';el('capture').textContent='';
+  clearTimeout(expiryTimer);snapshot=null;clear();picker.disabled=true;el('account').textContent='';el('capture').textContent='';
   el('status').textContent='Refresh the destination snapshot before comparing.';
  }
- const current=()=>Boolean(snapshot)&&Date.now()-snapshot.at<=15*60*1000;
+ const current=()=>Boolean(snapshot)&&Date.now()<expiresAt;
+ function checkExpiry(){
+  clearTimeout(expiryTimer);
+  if(!snapshot)return;
+  if(!current()){expire();return}
+  expiryTimer=setTimeout(checkExpiry,expiresAt-Date.now()+1);
+ }
+ addEventListener('focus',checkExpiry);
+ document.addEventListener('visibilitychange',()=>{if(!document.hidden)checkExpiry()});
+ checkExpiry();
  el('clear').addEventListener('click',()=>{clear();if(current())el('status').textContent='Choose the JSON you already downloaded.';else expire()});
  addEventListener('pagehide',expire);
  addEventListener('pageshow',event=>{if(event.persisted)expire()});
