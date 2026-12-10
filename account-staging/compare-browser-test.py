@@ -1,0 +1,65 @@
+"""Local fake signed-in A/B identities only. The actual buyer never uploads a file."""
+from subprocess import Popen
+from time import sleep
+from urllib.request import urlopen
+from urllib.error import HTTPError
+from playwright.sync_api import sync_playwright, expect
+import os, json
+
+base='http://127.0.0.1:8794'
+pokemon=[{'id':'shared','name':'Eevee','cp':100,'atk':0,'def':15,'hp':15},
+         {'id':'made-up-source','name':'Eevee','cp':100,'atk':0,'def':15,'hp':15}]
+source={'format':'pokecommand-backup','version':2,'records':{'version':1,'pokemon':pokemon,'hunts':[],'community':[]},'photos':[],'teams':[]}
+blob={'name':'fixture.json','mimeType':'application/json','buffer':json.dumps(source).encode()}
+with Popen(['node','account-staging/browser-server.mjs']) as server:
+    try:
+        for _ in range(90):
+            try: urlopen(base+'/compare/',timeout=.3)
+            except HTTPError as e:
+                assert e.code==403
+                break
+            except OSError: sleep(.05)
+        else: raise AssertionError('Fixture not ready')
+        with sync_playwright() as pw:
+            browser=pw.chromium.launch(executable_path=os.environ.get('CHROMIUM_PATH') or None,args=['--no-sandbox'])
+            for user,width,wanted in [('A',320,'1 Pokémon'),('B',1050,'2 Pokémon')]:
+                ctx=browser.new_context(viewport={'width':width,'height':780},has_touch=width<500,is_mobile=width<500)
+                ctx.add_cookies([{'name':'fixture','value':user,'url':base}])
+                account=ctx.request.get(base+'/session').json()['account']
+                if user=='A':
+                    state={'revision':0,'snapshot':{'collection':{'version':1,'pokemon':[pokemon[0]],'hunts':[],'community':[{'name':'NOT_FOR_HTML'}]},'profile':{'version':1,'name':'SECRET_PROFILE','level':40},'photos':[],'teams':[]}}
+                    wr=ctx.request.put(base+'/state',data=state,headers={'Origin':base,'x-stage-account':account})
+                    assert wr.ok,wr.text()
+                assert ctx.request.post(base+'/compare/',data={'would':'send'}).status==405
+                page=ctx.new_page(); errors=[]; requests=[]
+                page.on('pageerror',lambda e:errors.append(str(e)))
+                page.on('request',lambda req:requests.append((req.method,req.url)))
+                response=page.goto(base+'/compare/')
+                assert response.ok
+                html=response.text()
+                assert not any(s in html for s in ['NOT_FOR_HTML','SECRET_PROFILE', '"name":"Eevee"',account])
+                assert "connect-src 'none'" in response.headers['content-security-policy']
+                assert "form-action 'none'" in response.headers['content-security-policy']
+                assert len(requests)==1,requests
+                ctx.set_offline(True)
+                page.locator('#source').set_input_files(blob)
+                expect(page.locator('#adds')).to_contain_text(wanted)
+                expect(page.locator('#matches')).to_have_text(('1' if user=='A' else '0')+' possible repeat scan(s), still counted as additions.')
+                assert len(requests)==1,requests
+                assert page.evaluate('document.documentElement.scrollWidth <= innerWidth')
+                page.locator('#clear').click()
+                expect(page.locator('#results')).to_be_hidden()
+                page.locator('#source').set_input_files(blob)
+                expect(page.locator('#results')).to_be_visible()
+                page.evaluate("dispatchEvent(new PageTransitionEvent('pagehide',{persisted:true}))")
+                page.evaluate("dispatchEvent(new PageTransitionEvent('pageshow',{persisted:true}))")
+                expect(page.locator('#results')).to_be_hidden()
+                expect(page.locator('#source')).to_be_disabled()
+                assert len(requests)==1 and not errors,(requests,errors)
+                ctx.set_offline(False)
+                latest=ctx.request.get(base+'/state',headers={'x-stage-account':account}).json()
+                assert latest['revision']==(1 if user=='A' else 0)
+                ctx.close()
+            browser.close()
+        print('PASS: private A/B comparison, 320/1050px, offline file selection, no source HTTP requests, unchanged state and Back clears result.')
+    finally: server.terminate()

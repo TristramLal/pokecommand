@@ -1,0 +1,34 @@
+<!doctype html>
+<html lang="en-AU">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>PokéCommand | Compare a backup</title>
+<style>
+:root{color-scheme:dark;font:16px system-ui;background:#101e2a;color:#f4f8fa}
+body{margin:auto;padding:1.25rem;max-width:45rem;line-height:1.5}
+h1{margin:.25rem 0}.eyebrow{color:#a2e6de;font-weight:700}
+section{background:#172f48;padding:1rem;border-radius:12px;margin:1rem 0}
+label{display:block;font-weight:700;margin-bottom:.4rem}
+input,button{font:inherit;box-sizing:border-box;max-width:100%;min-height:44px}
+button{padding:.3rem .8rem}a{color:#a8edff}dd{margin:0 0 .7rem}
+</style>
+</head>
+<body>
+<p class="eyebrow">POKÉCOMMAND · READ ONLY</p>
+<h1>Compare a backup</h1>
+<p>Compare your saved JSON with the signed-in <strong>private staging account</strong>, not the live app. Your backup stays on this device. This page cannot transfer anything or change either collection.</p>
+<p id="account"></p>
+<p id="capture"></p>
+<section><label for="source">Choose your PokéCommand backup from Files</label>
+<input id="source" type="file" accept=".json,application/json"> <button type="button" id="clear">Clear</button>
+<p id="status" role="status">Choose the JSON you already downloaded.</p></section>
+<section id="results" hidden aria-labelledby="result-title">
+<h2 id="result-title">Comparison results</h2>
+<dl><dt>Would add</dt><dd id="adds"></dd><dt>Already present</dt><dd id="already"></dd><dt>Conflicts kept as-is</dt><dd id="conflicts"></dd><dt>Skipped due to missing or conflicting linked Pokémon</dt><dd id="unlinked"></dd></dl>
+<p id="matches"></p>
+<p>Matching appraisal stats do not prove two Pokémon are the same. Trainer name, level and meetups are not part of this comparison. Image headers are checked, not whether each image opens.</p>
+</section>
+<p><a href="/compare/">Refresh destination snapshot</a> · <a href="/">Back to private staging</a></p>
+<script id="comparison-snapshot" type="application/json">__COMPARISON_SNAPSHOT__</script>
+<script>__COMPARISON_SCRIPT__</script>
+</body></html>

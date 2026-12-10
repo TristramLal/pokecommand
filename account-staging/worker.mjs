@@ -59,7 +59,7 @@ async function boundedJSON(request) {
 }
 
 // Supply an identity-neutral app renderer only after the staging integration is tested.
-export function createStagingWorker({renderApp = null, asset = null} = {}) {
+export function createStagingWorker({renderApp = null, asset = null, renderComparison = null} = {}) {
   return {
     async fetch(request, env, ctx) {
       const url = new URL(request.url);
@@ -96,6 +96,13 @@ export function createStagingWorker({renderApp = null, asset = null} = {}) {
           const destination=new URL('https://rehearsal-storage'+url.pathname+url.search);
           return source.fetch(destination.href,{method:request.method,headers,
             ...(request.body?{body:request.body,duplex:'half'}:{})});
+        }
+        if (url.pathname === '/compare/') {
+          if (request.method !== 'GET' || !renderComparison) return problem('Comparison is read only.', 405);
+          const store = env.STAGING_COLLECTIONS.get(env.STAGING_COLLECTIONS.idFromName('full-stage:v1:' + id));
+          const response = await store.fetch('https://staging-storage/state');
+          if (!response.ok) return problem('Could not load the saved destination snapshot.', 503);
+          return renderComparison(identity.email, await response.json());
         }
         if (request.method === 'GET' && url.pathname === '/session') return json({account});
         if (request.method === 'GET' && url.pathname === '/' && renderApp) {

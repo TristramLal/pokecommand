@@ -57,3 +57,4 @@ test('refuses ambiguous destination IDs instead of silently combining them',()=>
 
 // Keep the sample destination preview in the existing staging CI suite.
 require("./destination-preview.test.cjs");
+require("./compare.test.cjs");

@@ -54,3 +54,11 @@ It compares a generated portable v2 backup to one of two fictional destinations.
 The counts distinguish entries already present, ID conflicts and possible
 repeat scans without removing matching entries. The dialog has no file input
 or write control and clears when the page is covered or the session ends.
+
+**Compare your backup (read only)** opens a separate authenticated page for
+the user to compare a local backup against the saved private staging account.
+The page captures a revision once and carries only salted comparison hashes,
+not account records or media. The source picker works entirely in memory.
+The page blocks browser connections and form submissions, has no upload or
+import feature, and clears when navigated away from. This is not a migration
+or a guarantee that a saved revision is still current.

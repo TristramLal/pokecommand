@@ -1,5 +1,7 @@
 import {createStagingWorker, StagingCollection} from './worker.mjs';
-import {SHELL, ASSETS} from './bundle.mjs';
+import {SHELL, ASSETS, COMPARE_PAGE, COMPARE_HASH} from './bundle.mjs';
+import StagePhotoFormat from './photo-format.js';
+import CompareCore from './compare-core.js';
 import {SampleCore} from './rehearsal/core.mjs';
 import {durableDriver} from './rehearsal/cloud-driver.mjs';
 import {createSyntheticRoute} from './rehearsal/route.mjs';
@@ -25,13 +27,25 @@ function renderApp(account, {revision,snapshot}) {
     ...base,'content-type':'text/html; charset=utf-8','content-security-policy':CSP
   }});
 }
+async function renderComparison(email,{revision,snapshot}) {
+  const salt=CompareCore.randomSalt();
+  const index=await CompareCore.index(snapshot,salt,StagePhotoFormat);
+  const split=email.lastIndexOf('@');
+  const label=split>0?email.slice(0,1)+'…'+email.slice(split):'Private staging account';
+  const payload=JSON.stringify({label,revision,salt,index,at:Date.now()}).replace(/</g,'\\u003c');
+  return new Response(COMPARE_PAGE.replace('__COMPARISON_SNAPSHOT__',()=>payload),{headers:{
+    ...base,'content-type':'text/html; charset=utf-8',
+    'content-security-policy':"default-src 'none'; script-src 'sha256-"+COMPARE_HASH+"'; style-src 'unsafe-inline'; connect-src 'none'; form-action 'none'; base-uri 'none'; frame-ancestors 'none'",
+    'cross-origin-opener-policy':'same-origin',
+  }});
+}
 function asset(path) {
   if (!Object.hasOwn(ASSETS,path)) return null;
   const page=path==='/rehearsal/';
   return new Response(ASSETS[path],{headers:{...base,...(page?{'content-security-policy':CSP}:{}),
     'content-type':page?'text/html; charset=utf-8':path.endsWith('.svg')?'image/svg+xml':'application/javascript; charset=utf-8'}});
 }
-export default createStagingWorker({renderApp,asset});
+export default createStagingWorker({renderApp,asset,renderComparison});
 export {StagingCollection};
 
 // Separate synthetic-only namespace. Its writes never reach the snapshot or live backup classes.
