@@ -6,7 +6,8 @@ from playwright.sync_api import sync_playwright, expect
 
 root=Path(__file__).resolve().parent
 site='http://127.0.0.1:8794'
-proc=subprocess.Popen(['node',str(root/'browser-server.mjs')],env={**os.environ,'PC_ENABLE_IMPORT':'1'})
+test_mode=os.environ.get('PC_TEST_IMPORT_MODE','1')
+proc=subprocess.Popen(['node',str(root/'browser-server.mjs')],env={**os.environ,'PC_ENABLE_IMPORT':test_mode})
 try:
     for _ in range(80):
         try: urlopen(site+'/private-import/',timeout=.3)
@@ -54,6 +55,13 @@ try:
             expect(page.get_by_text('Would add: 47 Pokémon, 44 photos, 1 hunts, 1 raid teams',exact=True)).to_be_visible(timeout=30000)
             expect(page.get_by_text('Conflicts kept as-is: 1 Pokémon',exact=False)).to_be_visible()
             assert base.get(site+'/state',headers=headers).json()=={'revision':1,'snapshot':snapshot}
+            if test_mode=='preview':
+                expect(page.get_by_role('status')).to_contain_text('Saving is disabled.')
+                expect(page.get_by_role('button',name='Prepare reviewed import')).to_be_hidden()
+                assert base.post(site+'/private-import/begin',headers=headers,data={}).status==403
+                assert base.get(site+'/state',headers=headers).json()=={'revision':1,'snapshot':snapshot}
+                print('PASS: hosted-style preview only; prepare hidden, direct prepare denied, collection untouched.')
+                raise SystemExit(0)
             interrupted=[]
             def abort_once(route):
                 if interrupted: route.continue_()

@@ -102,7 +102,8 @@ export function createStagingWorker({renderApp = null, asset = null, renderCompa
             ...(request.body?{body:request.body,duplex:'half'}:{})});
         }
         if(url.pathname.startsWith('/private-import/')){
-          if(env.STAGING_IMPORT_ENABLED!=='true'||!env.STAGING_IMPORT_EMAIL)return problem('The importer is not enabled.',404);
+          const previewOnly=env.STAGING_IMPORT_ENABLED==='preview';
+          if((!previewOnly&&env.STAGING_IMPORT_ENABLED!=='true')||!env.STAGING_IMPORT_EMAIL)return problem('The importer is not enabled.',404);
           if(identity.email.toLowerCase()!==env.STAGING_IMPORT_EMAIL.trim().toLowerCase())
             return problem('The importer is not enabled for this account.',403);
           if(request.method==='GET'&&['/private-import/','/private-import/app.js','/private-import/backup.js'].includes(url.pathname))
@@ -110,9 +111,12 @@ export function createStagingWorker({renderApp = null, asset = null, renderCompa
           if(request.headers.get('x-stage-account')!==account)return problem('Account changed. Reopen staging.',409);
           if(request.method==='GET'&&url.pathname==='/private-import/revision'){
             const store=env.STAGING_COLLECTIONS.get(env.STAGING_COLLECTIONS.idFromName('full-stage:v1:'+id));
-            return store.fetch('https://staging-storage/import-revision');
+            const snapshot=await store.fetch('https://staging-storage/import-revision');
+            if(!snapshot.ok)return problem('Could not read the staging revision.',503);
+            return json({...await snapshot.json(),previewOnly});
           }
           if(request.method!=='POST'||request.headers.get('origin')!==env.STAGING_ORIGIN)return problem('Only this staging page can make that request.',403);
+          if(previewOnly&&url.pathname!=='/private-import/preview')return problem('Only preview is enabled. No backup can be saved.',403);
           if(!/^\/private-import\/(preview|begin|batch\/[a-f0-9-]{36}\/(part|publish|cancel))$/.test(url.pathname))return problem('Not found.',404);
           const store=env.STAGING_COLLECTIONS.get(env.STAGING_COLLECTIONS.idFromName('full-stage:v1:'+id));
           const headers=new Headers();

@@ -35,7 +35,7 @@ function fixtureBinding(ctor){
     return {fetch:(url,init)=>stores.get(name).fetch(new Request(url,init))};
   }};
 }
-const env={...(process.env.PC_ENABLE_IMPORT==='1'?{STAGING_IMPORT_ENABLED:'true',STAGING_IMPORT_EMAIL:'A@example.test'}:{}), STAGING_ORIGIN:origin,STAGING_ACCESS_AUD:audience,STAGING_COLLECTIONS:fixtureBinding(StagingCollection),
+const env={...(['1','preview'].includes(process.env.PC_ENABLE_IMPORT)?{STAGING_IMPORT_ENABLED:process.env.PC_ENABLE_IMPORT==='1'?'true':'preview',STAGING_IMPORT_EMAIL:'A@example.test'}:{}), STAGING_ORIGIN:origin,STAGING_ACCESS_AUD:audience,STAGING_COLLECTIONS:fixtureBinding(StagingCollection),
  STAGING_REHEARSAL:fixtureBinding(StagingRehearsal)};
 createServer(async (incoming,outgoing)=>{
   const raw=new URL(incoming.url,origin);

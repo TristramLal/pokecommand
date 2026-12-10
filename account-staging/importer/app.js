@@ -2,7 +2,7 @@
 const g=id=>document.getElementById(id), size=256*1024;
 const file=g('file'), status=g('status'), report=g('report'), prepare=g('prepare'), publish=g('publish'), cancel=g('cancel');
 const prefix='/private-import/';
-let account, epoch=0, current=null, busy=false;
+let account, previewOnly=false, epoch=0, current=null, busy=false;
 const hex=async bytes=>Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256',bytes)),b=>b.toString(16).padStart(2,'0')).join('');
 async function request(path,options={}){
  const headers=new Headers(options.headers??{});
@@ -51,8 +51,9 @@ file.onchange=async()=>{
   result.counts.notComparedCommunity=source.records.community.length;
   current={body:{...body,review:result.review},blobs};
   display(result);
-  prepare.hidden=!Object.values(result.counts.added).some(Boolean);
-  status.textContent=prepare.hidden?'Nothing new to add.':'Preview ready. Nothing was saved.';
+  const hasAdditions=Object.values(result.counts.added).some(Boolean);
+  prepare.hidden=previewOnly||!hasAdditions;
+  status.textContent=!hasAdditions?'Nothing new to add.':previewOnly?'Preview ready. Saving is disabled. Nothing was added.':'Preview ready. Nothing was saved.';
  }catch(e){if(still(n))status.textContent=e.message;}
 };
 prepare.onclick=async()=>{
@@ -97,4 +98,6 @@ cancel.onclick=async()=>{
  }catch(e){status.textContent=e.message;}
  finally{busy=cancel.disabled=false;}
 };
-(async()=>{try{({account}=await request('/session'));await request(prefix+'revision');file.disabled=false;status.textContent='Select a backup to preview it.';}catch{status.textContent='The importer is unavailable. Reopen private staging.';}})();
+(async()=>{try{({account}=await request('/session'));({previewOnly}=await request(prefix+'revision'));file.disabled=false;
+if(previewOnly)g('privacy').textContent='Preview only. This sends collection details to your private staging account for comparison. Photo bytes stay on this device. Saving is disabled.';
+status.textContent='Select a backup to preview it.';}catch{status.textContent='The importer is unavailable. Reopen private staging.';}})();

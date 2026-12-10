@@ -211,3 +211,24 @@ test('private plan keeps mismatches, profile and community and refuses ambiguous
  assert.deepEqual(p.next.collection.community,current.collection.community);
  assert.throws(()=>planImport(current,[],{...source,records:{...source.records,pokemon:[source.records.pokemon[0],source.records.pokemon[0]]}}),/ambiguous/);
 });
+
+test('preview-only account cannot prepare, upload, cancel or publish any batch',async()=>{
+  const s=setup(), a=await s.session(A);
+  s.env.STAGING_IMPORT_ENABLED='preview';
+  s.env.STAGING_IMPORT_EMAIL=A.email;
+  const headers={'x-stage-account':a,origin,'content-type':'application/json'};
+  const gate=await s.fetch('/private-import/revision',A,{headers});
+  assert.deepEqual(await gate.json(),{revision:0,previewOnly:true});
+  const n=s.names.length;
+  for(const path of ['begin','batch/550e8400-e29b-41d4-a716-446655440000/part','batch/550e8400-e29b-41d4-a716-446655440000/cancel','batch/550e8400-e29b-41d4-a716-446655440000/publish']){
+   const res=await s.fetch('/private-import/'+path,A,{headers,method:'POST',body:'{}'});
+   assert.equal(res.status,403);
+  }
+  assert.equal(s.names.length,n);
+  const {review,counts}=await (await s.fetch('/private-import/preview',A,{headers,method:'POST',body:JSON.stringify({
+   revision:0,source:{records:{pokemon:[{id:'one',name:'Pikachu'}],hunts:[],community:[]},teams:[],photos:[]}
+  })})).json();
+  assert.equal(counts.added.pokemon,1);
+  assert.match(review,/^[a-f0-9]{64}$/);
+  assert.equal((await (await s.read(A,a)).json()).revision,0);
+});
