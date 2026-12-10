@@ -40,7 +40,7 @@ const env={...(['1','preview'].includes(process.env.PC_ENABLE_IMPORT)?{STAGING_I
 createServer(async (incoming,outgoing)=>{
   const raw=new URL(incoming.url,origin);
   // Synthetic local identities only. This server only listens on loopback.
-  const name=/(?:^|; )fixture=([AB])(?:;|$)/.exec(incoming.headers.cookie??'')?.[1];
+  const name=/(?:^|; )fixture=([ABC])(?:;|$)/.exec(incoming.headers.cookie??'')?.[1];
   if(raw.pathname==='/cdn-cgi/access/logout'){
     outgoing.writeHead(200,{'set-cookie':'fixture=; Path=/; Max-Age=0','content-type':'text/plain'}).end('Signed out of the fixture.');
     return;
@@ -49,9 +49,9 @@ createServer(async (incoming,outgoing)=>{
   for await(const part of incoming)parts.push(part);
   const request=new Request(raw,{method:incoming.method,headers:incoming.headers,...(parts.length&&{body:Buffer.concat(parts)})});
   const ctx=name?{access:{aud:audience,getIdentity:async()=>({
-    email:name+'@example.test',user_uuid:'550e8400-e29b-41d4-a716-44665544000'+({A:0,B:1}[name])
+    email:name+'@example.test',user_uuid:'550e8400-e29b-41d4-a716-44665544000'+({A:0,B:1,C:2}[name])
   })}}:undefined;
-  const response=await worker.fetch(request,env,ctx);
+  const response=await worker.fetch(request,name==='C'&&process.env.PC_ENABLE_RECOVERY_FIXTURE==='1'?{...env,STAGING_IMPORT_EMAIL:'C@example.test'}:env,ctx);
   outgoing.writeHead(response.status,Object.fromEntries(response.headers));
   outgoing.end(Buffer.from(await response.arrayBuffer()));
 }).listen(8794,'127.0.0.1');

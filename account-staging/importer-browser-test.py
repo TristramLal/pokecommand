@@ -7,7 +7,7 @@ from playwright.sync_api import sync_playwright, expect
 root=Path(__file__).resolve().parent
 site='http://127.0.0.1:8794'
 test_mode=os.environ.get('PC_TEST_IMPORT_MODE','1')
-proc=subprocess.Popen(['node',str(root/'browser-server.mjs')],env={**os.environ,'PC_ENABLE_IMPORT':test_mode})
+proc=subprocess.Popen(['node',str(root/'browser-server.mjs')],env={**os.environ,'PC_ENABLE_IMPORT':test_mode,'PC_ENABLE_RECOVERY_FIXTURE':'1'})
 try:
     for _ in range(80):
         try: urlopen(site+'/private-import/',timeout=.3)
@@ -127,6 +127,89 @@ try:
             b=base.get(site+'/session').json()['account']
             assert base.get(site+'/photo?id=batch00&revision=0',headers={'x-stage-account':b}).status==404
             print('PASS: 47/44 add-only import, conflict protection, explicit publish, interrupt/retry, original bytes, ordinary edit and separate accounts')
+            context.add_cookies([{'name':'fixture','value':'A','url':site}])
+            page.goto(site+'/')
+            expect(page.get_by_text('Private staging · synthetic data only')).to_be_visible()
+            page.get_by_role('button',name='Pokémon',exact=True).click()
+            page.get_by_role('button',name='+ Add Pokémon').click()
+            form=page.locator('#editform')
+            form.locator('[name=name]').fill('Charmander')
+            png=base64.b64decode(fixtures[0]['data'])
+            form.locator('[name=stageAppraisal]').set_input_files({'name':'add.png','mimeType':'image/png','buffer':png})
+            form.get_by_role('button',name='Save',exact=True).click()
+            page.wait_for_function("stagePhotos.size===1")
+            new_id=page.evaluate("data.pokemon.find(p=>p.name==='Charmander').id")
+            page.route('**/photo-save/batch/*/publish',hide_result)
+            lost.clear()
+            page.get_by_role('button',name='Save test snapshot').click()
+            expect(page.locator('#stage-status')).to_contain_text('Save not confirmed')
+            assert lost==[{'revision':4}]
+            page.get_by_role('button',name='Save test snapshot').click()
+            expect(page.locator('#stage-status')).to_have_text('Test snapshot saved.')
+            assert base.get(site+'/photo',headers=headers,params={'id':new_id,'revision':4}).body()==png
+            page.reload()
+            expect(page.get_by_text('Private staging · synthetic data only')).to_be_visible()
+            stale=context.new_page()
+            stale.goto(site+'/')
+            expect(stale.get_by_text('Private staging · synthetic data only')).to_be_visible()
+            page.bring_to_front()
+            page.evaluate("editPokemon('batch00')")
+            form=page.locator('#editform')
+            replacement=base64.b64decode(fixtures[1]['data'])
+            form.locator('[name=stageAppraisal]').set_input_files({'name':'replace.jpg','mimeType':'image/jpeg','buffer':replacement})
+            form.get_by_role('button',name='Save',exact=True).click()
+            page.wait_for_function("stagePhotos.has('batch00')")
+            interruptions=[]
+            def interrupted_edit(route):
+                if interruptions: route.continue_()
+                else: interruptions.append(True);route.abort()
+            page.route('**/photo-save/batch/*/part?*',interrupted_edit)
+            page.get_by_role('button',name='Save test snapshot').click()
+            expect(page.locator('#stage-status')).to_contain_text('Save not confirmed')
+            assert base.get(site+'/photo',headers=headers,params={'id':'batch00','revision':4}).body()==base64.b64decode(photos[0]['data'])
+            page.get_by_role('button',name='Save test snapshot').click()
+            expect(page.locator('#stage-status')).to_have_text('Test snapshot saved.')
+            page.reload()
+            expect(page.get_by_text('Private staging · synthetic data only')).to_be_visible()
+            assert base.get(site+'/photo',headers=headers,params={'id':'batch00','revision':5}).body()==replacement
+            for photo in photos[1:44]:
+                img=base.get(site+'/photo',headers=headers,params={'id':photo['id'],'revision':5})
+                assert img.ok and img.body()==base64.b64decode(photo['data'])
+            assert base.get(site+'/photo',headers=headers,params={'id':new_id,'revision':5}).body()==png
+            stale.bring_to_front()
+            expect(stale.get_by_text('Private staging · synthetic data only')).to_be_visible()
+            stale.evaluate("editPokemon('batch00')")
+            stale.locator('[name=stageAppraisal]').set_input_files({'name':'stale.png','mimeType':'image/png','buffer':png})
+            stale.locator('#editform').get_by_role('button',name='Save',exact=True).click()
+            stale.wait_for_function("stagePhotos.has('batch00')")
+            stale.get_by_role('button',name='Save test snapshot').click()
+            expect(stale.locator('#stage-status')).to_contain_text('Another session saved newer data')
+            assert base.get(site+'/photo',headers=headers,params={'id':'batch00','revision':5}).body()==replacement
+            stale.close()
+            page.bring_to_front()
+            page.get_by_role('button',name='Prepare staging backup').click()
+            download_link=page.get_by_role('link',name='Download staging JSON')
+            expect(download_link).to_be_visible(timeout=45000)
+            with page.expect_download(timeout=45000) as download:
+                download_link.click()
+            exported=json.loads(Path(download.value.path()).read_bytes())
+            assert set(p['id'] for p in exported['photos'])=={'collision',new_id,*[p['id'] for p in photos[:44]]}
+            assert next(x for x in exported['photos'] if x['id']=='batch01')['type']=='image/heif'
+            context.add_cookies([{'name':'fixture','value':'C','url':site}])
+            fresh=base.get(site+'/session').json()['account']
+            fresh_headers={'x-stage-account':fresh,'origin':site}
+            assert base.post(site+'/photo-save/begin',headers=headers,data={}).status==409
+            page.goto(site+'/private-import/')
+            page.locator('#file').set_input_files({'name':'staging.json','mimeType':'application/json','buffer':json.dumps(exported).encode()})
+            expect(page.get_by_text('Would add: 50 Pokémon, 46 photos, 1 hunts, 2 raid teams')).to_be_visible(timeout=45000)
+            page.get_by_role('button',name='Prepare reviewed import').click()
+            expect(page.get_by_text('Prepared and not yet saved',exact=False)).to_be_visible(timeout=60000)
+            page.get_by_role('button',name='Confirm and add to staging').click()
+            expect(page.get_by_text('Saved revision 1.',exact=False)).to_be_visible()
+            for photo in exported['photos']:
+                restored=base.get(site+'/photo',headers=fresh_headers,params={'id':photo['id'],'revision':1})
+                assert restored.ok and restored.body()==base64.b64decode(photo['data'])
+            print('PASS: appraisal attachment and replacement, interrupted save, lost response retry, original bytes after refresh and backup recovery into a clean account')
         browser.close()
 finally:
     proc.terminate();proc.wait(timeout=5)

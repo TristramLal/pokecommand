@@ -70,6 +70,30 @@ export function planImport(snapshot, storedPhotos, value){
  return {next,added,counts:{added:Object.fromEntries(Object.entries(added).map(([k,v])=>[k,v.length])),
   kept,conflict,skipped,notComparedCommunity:records.community.length}};
 }
+export function planPhotoEdit(snapshot, stored, proposed, photos) {
+ safeDepth(proposed);
+ const linked=new Set(proposed.collection?.pokemon.map(x=>x.id)??[]);
+ if(!stored.length||linked.size!==proposed.collection?.pokemon.length||
+    ![...stored,...snapshot.photos].every(p=>linked.has(p.id))||
+    !Array.isArray(photos)||!photos.length||photos.length>300)
+  throw Error('This save would detach an appraisal or has invalid Pokémon links.');
+ const old=idx([...snapshot.photos,...stored],p=>p.id);
+ const changed=[...idx(photos,p=>p?.id)].map(([id,p])=>{
+  if(!linked.has(id)||!Number.isSafeInteger(p.size)||p.size<1||p.size>PART_LIMIT||!digest(p.sha)||
+     typeof p.type!=='string'||!/^[ -~]{0,150}$/.test(p.type)||!Array.isArray(p.chunks)||
+     p.chunks.length!==Math.ceil(p.size/CHUNK)||!p.chunks.every(digest))
+   throw Error('An appraisal is missing, unsupported, or too large.');
+  return {id,type:p.type,size:p.size,sha:p.sha,chunks:p.chunks};
+ });
+ const replacements=new Set(changed.map(p=>p.id));
+ const next={...proposed,photos:snapshot.photos.filter(p=>!replacements.has(p.id))};
+ const retained=stored.filter(p=>!replacements.has(p.id)).reduce((n,p)=>n+p.size,0)+
+  next.photos.reduce((n,p)=>n+Buffer.from(p.data,'base64').length,0);
+ if(retained+changed.reduce((n,p)=>n+p.size,0)>RAW_LIMIT||new Set([...old.keys(),...replacements]).size>300||
+    Buffer.byteLength(JSON.stringify({...next,photos:[]}))>768*1024||Buffer.byteLength(JSON.stringify(next))>2*1024*1024)
+  throw Error('The saved photos or collection would exceed the staging limit.');
+ return {next,changed};
+}
 export function mimeOf(photo,first){
  return PhotoFormat.inspect(photo.type,first.subarray(0,PhotoFormat.headerBytes));
 }

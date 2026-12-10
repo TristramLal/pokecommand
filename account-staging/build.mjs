@@ -32,7 +32,7 @@ replace(/<link rel="apple-touch-icon"[^>]*>/,'');
 replace(/<script>\s*window\.safeAppUpdate[\s\S]*?<\/script>/,'');
 replace(/<script src="\.\/cloud-backup-core[^>]*><\/script><script src="\.\/cloud-backup-ui[^>]*><\/script>/,'');
 replace(/(<script src="\.\/pokemon-artwork[^>]*><\/script>)/,'$1<script id="stage-boot" type="application/json">__STAGING_BOOT__</script><script src="/stage-photo-format.js"></script><script src="/stage-client.js"></script>');
-replace(/<body>/,'<body><section id="stage-gate"><p id="stage-gate-text" role="status">Checking this staging sign-in…</p><button type="button" id="stage-retry">Try again</button> <a href="/">Reopen staging</a></section><aside id="stage-panel"><strong>Private staging · synthetic data only</strong><p>Use test Pokémon only. This copy is separate from the live app. Save a test snapshot before leaving.</p><button type="button" id="stage-save">Save test snapshot</button> <button type="button" id="stage-sample-preview">Preview sample backup</button> <button type="button" id="stage-batch-preview">Preview 42-photo sample</button> <button type="button" id="stage-mixed-preview">Preview mixed photo sample</button> <button type="button" id="stage-destination-preview">Try read-only destination preview</button> <a href="/rehearsal/">Large backup rehearsal</a> <a href="/import-lab/">Large backup import lab</a> <a href="/compare/">Compare your backup (read only)</a> <a id="stage-signout" href="/cdn-cgi/access/logout">Sign out</a><p id="stage-status" role="status"></p></aside>');
+replace(/<body>/,'<body><section id="stage-gate"><p id="stage-gate-text" role="status">Checking this staging sign-in…</p><button type="button" id="stage-retry">Try again</button> <a href="/">Reopen staging</a></section><aside id="stage-panel"><strong>Private staging · synthetic data only</strong><p>Use test Pokémon only. This copy is separate from the live app. Save a test snapshot before leaving.</p><button type="button" id="stage-save">Save test snapshot</button> <button type="button" id="stage-export" hidden>Prepare staging backup</button> <a id="stage-export-link" hidden>Download staging JSON</a> <button type="button" id="stage-sample-preview">Preview sample backup</button> <button type="button" id="stage-batch-preview">Preview 42-photo sample</button> <button type="button" id="stage-mixed-preview">Preview mixed photo sample</button> <button type="button" id="stage-destination-preview">Try read-only destination preview</button> <a href="/rehearsal/">Large backup rehearsal</a> <a href="/import-lab/">Large backup import lab</a> <a href="/compare/">Compare your backup (read only)</a> <a id="stage-signout" href="/cdn-cgi/access/logout">Sign out</a><p id="stage-status" role="status"></p></aside>');
 replace('</body>','<dialog id="stage-sample-dialog"><h2>Generated sample backup</h2><p>Only the built-in test file is used. This does not open a live backup.</p><p id="stage-sample-detail" role="status"></p><ul id="stage-sample-issues"></ul><button type="button" id="stage-sample-apply" hidden>Add sample items</button> <button type="button" id="stage-sample-close">Close</button></dialog><dialog id="stage-destination-dialog" aria-labelledby="stage-destination-title"><h2 id="stage-destination-title">Read-only destination preview</h2><p>Both sides use generated examples, not your backup or account. Nothing can be imported from this preview.</p><label for="stage-destination-scenario">Sample destination</label> <select id="stage-destination-scenario"><option value="overlap">Has some saved Pokémon</option><option value="empty">No saved Pokémon</option></select><dl id="stage-destination-report" aria-live="polite"><dt>Would add</dt><dd data-additions></dd><dt>Pokémon already present</dt><dd data-already></dd><dt>Conflicts with saved items (kept as-is)</dt><dd data-conflicts></dd><dt>Possible repeat scans (still counted as additions)</dt><dd data-matches></dd></dl><p>Matching appraisal stats don’t prove two Pokémon are the same. The destination trainer profile and meetups stay as they are.</p><button type="button" id="stage-destination-close">Close</button></dialog><script src="/stage-sample-import.js"></script><script src="/stage-photo-fixtures.js"></script><script src="/stage-sample-ui.js"></script><script src="/stage-destination-preview.js"></script></body>');
 replace('</style>','\nhtml:not([data-stage-open]) body>*:not(#stage-gate):not(script){display:none!important} html[data-stage-open] #stage-gate{display:none} #stage-panel,#stage-gate{margin:0 auto;padding:12px;max-width:900px;color:#eefcff;background:#172f48} #stage-panel a,#stage-gate a{color:#a6ecff} #stage-status{min-height:20px;margin:4px 0} #stage-destination-dialog{box-sizing:border-box;width:min(92vw,34rem);max-height:85vh;overflow:auto} #stage-destination-report dt{margin-top:10px;font-weight:700} #stage-destination-report dd{margin:2px 0 0}\n</style>');
 replace(/<button[^>]*onclick="safeAppUpdate\(this\)"[^>]*>[\s\S]*?<\/button>/g,'');
@@ -41,10 +41,14 @@ replace(/const KEY='pokecommand:data:v1';const defaults=\(\)=>\(.*?\);let/, "con
 replace(/const PHOTO_DB=.*?async function showPokemonPhotos\(\)\{/, `const photoUrls=new Map();
 async function savePokemonPhoto(id,file){
  stageAssertActive();
- const mime=StagePhotoFormat.inspect(file.type,new Uint8Array(await file.slice(0,StagePhotoFormat.headerBytes).arrayBuffer()));
- stageAssertActive();
- if(!mime)throw Error('Unsupported staging photo format. Nothing was changed.');
- stagePhotos.set(id,file);stageDirty();
+ stageReadingPhoto++;
+ try{
+  if(stageBoot.chunked&&file.size>8*1024*1024)throw Error('This appraisal exceeds the 8 MiB per-photo limit.');
+  const mime=StagePhotoFormat.inspect(file.type,new Uint8Array(await file.slice(0,StagePhotoFormat.headerBytes).arrayBuffer()));
+  stageAssertActive();
+  if(!mime)throw Error('Unsupported staging photo format. The original was kept.');
+  stagePhotos.set(id,file);stageDirty();
+ }finally{stageReadingPhoto--;}
 }
 async function showPokemonPhotos(){`);
 replace(/ let db;\s*try\{\s*db=await photoDatabase\(\);\s*const images=new Map\(\);[\s\S]*?const photo=images.get\(id\),art=node.dataset.pokeArt;/, ` try{
@@ -55,6 +59,13 @@ replace(/ let db;\s*try\{\s*db=await photoDatabase\(\);\s*const images=new Map\(
    if(!node.isConnected||!stageValid||stageClosed)continue;`);
 replace(/\}catch\(e\)\{console.warn\('Pokémon photos unavailable',e\)\}finally\{if\(db\)db.close\(\)\}/,"}catch(e){console.warn('Pokémon photos unavailable',e)}");
 replace(/image.onerror=\(\)=>\{if\(image.isConnected\)image.replaceWith\(node\)\};/, "image.onerror=()=>{if(image.isConnected){if(photo){node.textContent='Saved appraisal not supported by this browser';node.removeAttribute('data-poke-photo');}image.replaceWith(node)}};");
+// A photo can be attached without re-running OCR or overwriting the saved Pokémon details.
+replace(/(function editPokemon\(id\)\{[^\n]+?)(,f=>\{let obj=\{id:id\|\|uid\(\)\};[^\n]+?)(else data\.pokemon\.push\(obj\))(\}\);const form=)/,
+ (all,start,changes,push,finish)=> start+`+(stageBoot.chunked?'<label>Appraisal photo (optional)<input type="file" name="stageAppraisal" accept="image/*,.heic,.heif,.avif"></label>':'')`+changes+push+`;
+  const photo=f.get('stageAppraisal');
+  if(photo?.size)return ()=>savePokemonPhoto(obj.id,photo).then(()=>render()).catch(error=>{
+   if(!stageClosed)document.getElementById('stage-status').textContent='Appraisal not attached: '+error.message;
+  });`+finish);
 replace(/async function readBackupPhotos\(ids\)\{[\s\S]*?\n\}\nfunction encodeBackupPhoto/, 'async function readBackupPhotos(ids){const saved=await stageSavedPhotos(new Set(ids));return ids.map(id=>stagePhotos.get(id)??saved.get(id));}\nfunction encodeBackupPhoto');
 replace(/const privateCloudEndpoint=.*?;/,"const privateCloudEndpoint='';");
 replace(/const pokemonCloud=createPokémonCloudControls\([\s\S]*?\);\npokemonCloud\?\.start\(\);/,'const pokemonCloud=null;');

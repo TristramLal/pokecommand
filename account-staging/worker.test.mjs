@@ -232,3 +232,33 @@ test('preview-only account cannot prepare, upload, cancel or publish any batch',
   assert.match(review,/^[a-f0-9]{64}$/);
   assert.equal((await (await s.read(A,a)).json()).revision,0);
 });
+
+test('ordinary chunked photo saves are same-origin and account-bound even while backup importing is preview-only',async()=>{
+ const s=setup(),a=await s.session(A);
+ s.env.STAGING_IMPORT_ENABLED='preview';s.env.STAGING_IMPORT_EMAIL=A.email;
+ const headers={'x-stage-account':a,origin,'content-type':'application/json'};
+ assert.equal((await s.fetch('/photo-save/begin',B,{method:'POST',headers,body:'{}'})).status,409);
+ assert.equal((await s.fetch('/photo-save/begin',A,{method:'POST',headers:{...headers,origin:'https://elsewhere.test'},body:'{}'})).status,403);
+ assert.equal((await s.fetch('/saved-revision',B,{headers})).status,409);
+ assert.deepEqual(s.names,[]);
+ assert.equal((await s.fetch('/photo-save/begin',A,{method:'POST',headers,body:'{}'})).status,400);
+ assert.deepEqual(await (await s.fetch('/saved-revision',A,{headers})).json(),{revision:0});
+});
+
+test('photo edits replace only selected originals and reject detached, oversized, or ambiguous links',async()=>{
+ const {planPhotoEdit,hash,PART_LIMIT}=await import('./importer/plan.mjs');
+ const current=sample('Trainer','Pikachu');
+ current.collection.pokemon.push({id:'two',name:'Eevee'},{id:'three',name:'Mew'});
+ current.photos.push({id:'two',type:'image/png',data:'Ym9keQ=='});
+ const stored=[{id:'one',size:20000,type:'image/heic'}];
+ const next={...current,photos:[]};
+ const photo=id=>({id,type:'image/png',size:4,sha:hash('body'),chunks:[hash('body')]});
+ assert.deepEqual(planPhotoEdit(current,stored,next,[photo('two'),photo('three')]),{
+  next,changed:[photo('two'),photo('three')]
+ });
+ assert.deepEqual(planPhotoEdit(current,stored,next,[photo('one')]).next.photos,current.photos);
+ assert.throws(()=>planPhotoEdit(current,stored,next,[photo('unknown')]),/appraisal/);
+ assert.throws(()=>planPhotoEdit(current,stored,next,[photo('two'),photo('two')]),/ambiguous/);
+ assert.throws(()=>planPhotoEdit(current,stored,next,[{...photo('one'),size:PART_LIMIT+1}]),/too large/);
+ assert.throws(()=>planPhotoEdit(current,stored,{...next,collection:{...next.collection,pokemon:next.collection.pokemon.slice(1)}},[photo('three')]),/detach/);
+});

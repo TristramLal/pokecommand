@@ -9,6 +9,8 @@ const stageProfileKey = 'pokecommand:trainer-profile:v1';
 const stageTeamPrefix = 'pokecommand:raid-party:v1:';
 const stagePhotos = new Map();
 let stageRemoteIds = new Set(stageBoot.snapshot.photos.map(p=>p.id));
+const stageRemoteTypes=new Map(stageBoot.snapshot.photos.map(p=>[p.id,p.type]));
+let stagePendingPhotoSave=null,stageReadingPhoto=0;
 const stageRemoteCache = new Map();
 const stageDecodePhoto = p => new Blob([Uint8Array.from(atob(p.data), c=>c.charCodeAt(0))], {type:p.type});
 async function stageLoadPhoto(id){
@@ -36,6 +38,21 @@ async function stageLoadPhoto(id){
 async function stageSavedPhotos(ids){
   const needed = new Set([...stageRemoteIds].filter(id=>ids.has(id)&&!stagePhotos.has(id)));
   if(!needed.size)return new Map();
+  if(stageBoot.chunked){
+    const revision=stageRevision, photos=new Map();
+    for(const id of needed){
+      stageAssertActive();
+      const response=await fetch('/photo?'+new URLSearchParams({id,revision}),{
+        cache:'no-store',redirect:'error',headers:{'x-stage-account':stageAccount},signal:AbortSignal.timeout(12000)});
+      if(!response.ok)throw Error('A saved appraisal could not be read. Reload staging and retry.');
+      const photo=await response.blob(), type=stageRemoteTypes.get(id);
+      stageAssertActive();
+      if(stageRevision!==revision||!photo.size||typeof type!=='string')
+        throw Error('Staging changed. Reload and prepare a fresh backup.');
+      photos.set(id,photo.slice(0,photo.size,type));
+    }
+    return photos;
+  }
   const response=await fetch('/state',{cache:'no-store',redirect:'error',
     headers:{'x-stage-account':stageAccount},signal:AbortSignal.timeout(10000)});
   if(!response.ok)throw Error('Could not read saved test photos. Reload staging before trying again.');
@@ -53,6 +70,7 @@ function stageAssertActive(){
   if (stageClosed || !stageValid || document.hidden || stageImportPending) throw Error('Staging session is locked. Resume it before editing.');
 }
 function stageDirty(){
+  stageClearExport();
   stageDraft++;
   document.getElementById('stage-status').textContent = 'Unsaved staging changes.';
 }
@@ -95,8 +113,9 @@ function stageCover(message = 'Checking this staging sign-in…'){
 }
 function stageForget(){
   stageClosed=true; stageCheck++;
+  stageClearExport();
   stageCover('This staging session ended. Reopen staging to continue.');
-  stagePhotos.clear();stageRemoteIds.clear();stageRemoteCache.clear();
+  stagePhotos.clear();stageRemoteIds.clear();stageRemoteTypes.clear();stageRemoteCache.clear();stagePendingPhotoSave=null;
   for(const id of ['view','modal','nav','headerTrainer','stage-sample-dialog','stage-destination-dialog'])document.getElementById(id)?.replaceChildren();
 }
 async function stageRecheck(){
@@ -196,12 +215,92 @@ async function stagePhotoSnapshot(revision,snapshot,entries,preserve){
   if(stageBytes(body)>stageSnapshotLimit)throw Error('The test snapshot is too large. Nothing was saved.');
   return {body,resized};
 }
+const stagePartSize=256*1024;
+const stageDigest=async buffer=>Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256',buffer)),v=>v.toString(16).padStart(2,'0')).join('');
+async function stageMakePhotoSave(revision,draft,snapshot,localPhotos){
+  const photos=[];
+  for(const [id,blob] of localPhotos){
+    if(!blob.size||blob.size>8*1024*1024)throw Error('An appraisal exceeds the 8 MiB per-photo limit.');
+    const chunks=[];
+    for(let offset=0;offset<blob.size;offset+=stagePartSize){
+      stageAssertActive();
+      chunks.push(await stageDigest(await blob.slice(offset,offset+stagePartSize).arrayBuffer()));
+    }
+    photos.push({id,type:blob.type,size:blob.size,sha:await stageDigest(await blob.arrayBuffer()),chunks});
+  }
+  return {body:JSON.stringify({revision,snapshot,photos}),draft,localPhotos};
+}
+async function stageSendPhotoSave(run,indicator){
+  const request=async (path,type,body)=>{
+    stageAssertActive();
+    const response=await fetch('/photo-save/'+path,{method:'POST',cache:'no-store',redirect:'error',
+      signal:AbortSignal.timeout(18000),headers:{'x-stage-account':stageAccount,...(type?{'content-type':type}:{})},body});
+    const reply=await response.json();
+    if(!response.ok)throw Object.assign(Error(reply.error),{status:response.status});
+    stageAssertActive();
+    return reply;
+  };
+  if(!run.token){
+    const start=await request('begin','application/json',run.body);
+    if(start.revision!==undefined)return start;
+    run.token=start.token;
+  }
+  if(!run.uploaded){
+    let i=0;
+    for(const [id,blob] of run.localPhotos){
+      indicator.textContent='Saving original appraisal '+(++i)+' of '+run.localPhotos.size+'…';
+      for(let offset=0;offset<blob.size;offset+=stagePartSize){
+        const query=new URLSearchParams({id,n:offset/stagePartSize});
+        await request('batch/'+run.token+'/part?'+query,'application/octet-stream',blob.slice(offset,offset+stagePartSize));
+      }
+    }
+    run.uploaded=true;
+  }
+  return request('batch/'+run.token+'/publish');
+}
+const stageExport=document.getElementById('stage-export'), stageExportLink=document.getElementById('stage-export-link');
+let stageExportUrl=null;
+function stageClearExport(){
+ if(stageExportUrl)URL.revokeObjectURL(stageExportUrl);
+ stageExportUrl=null;stageExportLink.hidden=true;stageExportLink.removeAttribute('href');
+}
+stageExport.hidden=!stageBoot.chunked;
+stageExportLink.addEventListener('click',e=>{try{stageAssertActive()}catch{e.preventDefault();stageClearExport()}});
+if(stageBoot.chunked)for(const id of ['stage-sample-preview','stage-batch-preview','stage-mixed-preview'])
+ document.getElementById(id).hidden=true;
+stageExport.addEventListener('click',async()=>{
+  const indicator=document.getElementById('stage-status');
+  try{
+    stageAssertActive();
+    if(stageSaving||stageDraft!==stageSaved)throw Error('Save your staging changes before making a backup.');
+    stageClearExport();stageExport.disabled=true;
+    const revision=stageRevision, draft=stageSaved;
+    indicator.textContent='Preparing a backup of the saved staging copy…';
+    const records=JSON.parse(localStorage.getItem(stageCollectionKey)||'null');
+    const {file,photoCount}=await CollectionBackup.build(records,async ids=>{
+      const saved=await stageSavedPhotos(new Set(ids));return ids.map(id=>saved.get(id));
+    },encodeBackupPhoto,RaidParties.list(localStorage,stageTeamPrefix));
+    stageAssertActive();
+    // The final check also covers a cross-tab save after the last photo was fetched.
+    const check=await fetch('/saved-revision',{cache:'no-store',redirect:'error',headers:{'x-stage-account':stageAccount},signal:AbortSignal.timeout(6000)});
+    if(!check.ok||(await check.json()).revision!==revision)throw Error('A newer staging copy exists. Reload before making a backup.');
+    stageAssertActive();
+    if(stageDraft!==draft||stageRevision!==revision||photoCount!==stageRemoteIds.size)
+      throw Error('Staging changed. Save and try again.');
+    const url=URL.createObjectURL(file);stageExportUrl=url;
+    stageExportLink.href=url;stageExportLink.download='pokecommand-private-staging-r'+revision+'.json';stageExportLink.hidden=false;
+    setTimeout(()=>{if(stageExportUrl===url)stageClearExport()},5*60*1000);
+    indicator.textContent='Staging backup ready: '+photoCount+' original appraisals. Trainer profile not included.';
+  }catch(e){if(!stageClosed)indicator.textContent='No backup downloaded: '+e.message;}
+  finally{stageExport.disabled=false;}
+});
 document.getElementById('stage-save').addEventListener('click',async()=>{
   const indicator=document.getElementById('stage-status'), button=document.getElementById('stage-save');
   if(stageSaving)return;
   let draft;
   try {
     stageAssertActive();
+    if(stageReadingPhoto)throw Error('Wait for the appraisal to finish loading, then use Save test snapshot again.');
     stageSaving=true; button.disabled=true;
     draft=stageDraft;
     indicator.textContent='Saving the test snapshot…';
@@ -209,17 +308,27 @@ document.getElementById('stage-save').addEventListener('click',async()=>{
     const ids=new Set(collection?.pokemon.map(p=>p.id)??[]);
     const profile=JSON.parse(localStorage.getItem(stageProfileKey)||'null');
     const teams=RaidParties.list(localStorage,stageTeamPrefix);
-    const localPhotos=new Map([...stagePhotos].filter(([id])=>ids.has(id)));
-    let combined, body, resized=false;
+    let localPhotos=new Map([...stagePhotos].filter(([id])=>ids.has(id)));
+    let combined, body, reply, resized=false;
     if(stageBoot.chunked){
-      if(stagePhotos.size||[...stageRemoteIds].some(id=>!ids.has(id)))throw Error('Saved photos cannot be replaced or detached in this staging copy.');
+      if([...stageRemoteIds].some(id=>!ids.has(id)))throw Error('This edit would detach a saved appraisal. Nothing was saved.');
+      const snapshot={collection,profile,teams,photos:[]};
       combined=new Map([...stageRemoteIds].map(id=>[id,null]));
-      body=JSON.stringify({revision:stageRevision,snapshot:{collection,profile,teams,photos:[]}});
+      if(stagePendingPhotoSave||localPhotos.size){
+        if(!stagePendingPhotoSave)stagePendingPhotoSave=await stageMakePhotoSave(stageRevision,draft,snapshot,localPhotos);
+        const run=stagePendingPhotoSave;
+        draft=run.draft; localPhotos=run.localPhotos;
+        for(const [id,blob] of localPhotos)combined.set(id,blob);
+        reply=await stageSendPhotoSave(run,indicator);
+        stagePendingPhotoSave=null;
+        for(const [id,blob] of localPhotos)stageRemoteTypes.set(id,blob.type);
+      }else body=JSON.stringify({revision:stageRevision,snapshot});
     }else{
       const previous=await stageSavedPhotos(ids);
       combined=new Map([...previous,...localPhotos]);
       ({body,resized}=await stagePhotoSnapshot(stageRevision,{collection,profile,teams},[...combined],new Set(previous.keys())));
     }
+    if(!reply){
     stageAssertActive();
     const response=await fetch(stageBoot.chunked?'/metadata':'/state',{
       method:'PUT',cache:'no-store',redirect:'error',signal:AbortSignal.timeout(10000),
@@ -227,13 +336,15 @@ document.getElementById('stage-save').addEventListener('click',async()=>{
       body
     });
     if(stageClosed)return;
-    const reply=await response.json();
+    reply=await response.json();
     if(!response.ok)throw Error(response.status===413?'Test snapshot is too large. Try fewer or smaller synthetic images.':reply.error);
+    }
     stageRevision=reply.revision; stageSaved=draft;
     stageRemoteIds=new Set(combined.keys());stageRemoteCache.clear();
     for(const [id,blob] of localPhotos)if(stagePhotos.get(id)===blob)stagePhotos.delete(id);
     indicator.textContent=stageDraft===draft?(resized?'Test snapshot saved. Large test photos were resized.':'Test snapshot saved.'):'Saved. New changes are still unsaved.';
   }catch(error) {
-    if(!stageClosed)indicator.textContent='Not saved: '+error.message;
+    if(stagePendingPhotoSave&&!stagePendingPhotoSave.token&&error.status>=400&&error.status<500)stagePendingPhotoSave=null;
+    if(!stageClosed)indicator.textContent=(stagePendingPhotoSave?'Save not confirmed. Retry Save test snapshot: ':'Not saved: ')+error.message;
   }finally{stageSaving=false;button.disabled=false}
 });

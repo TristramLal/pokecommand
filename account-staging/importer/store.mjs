@@ -1,6 +1,6 @@
 import {randomUUID,createHash} from 'node:crypto';
 import {Buffer} from 'node:buffer';
-import {CHUNK,hash,mimeOf,planImport} from './plan.mjs';
+import {CHUNK,hash,mimeOf,planImport,planPhotoEdit} from './plan.mjs';
 
 const HOUR=3600000;
 const base=x=>Number.isSafeInteger(x)&&x>=0;
@@ -16,7 +16,8 @@ export class ImportStore {
   for(const ddl of [
    'CREATE TABLE IF NOT EXISTS stage_import_batch (token TEXT PRIMARY KEY, base INTEGER NOT NULL, fingerprint TEXT NOT NULL, next TEXT NOT NULL, photos TEXT NOT NULL, expires INTEGER NOT NULL, published INTEGER)',
    'CREATE TABLE IF NOT EXISTS stage_import_part (token TEXT NOT NULL REFERENCES stage_import_batch(token) ON DELETE CASCADE, id TEXT NOT NULL, n INTEGER NOT NULL, bytes BLOB NOT NULL, PRIMARY KEY(token,id,n))',
-   'CREATE TABLE IF NOT EXISTS stage_import_photo (id TEXT PRIMARY KEY, token TEXT NOT NULL REFERENCES stage_import_batch(token), type TEXT NOT NULL, mime TEXT NOT NULL, size INTEGER NOT NULL, sha TEXT NOT NULL)'
+   'CREATE TABLE IF NOT EXISTS stage_import_photo (id TEXT PRIMARY KEY, token TEXT NOT NULL REFERENCES stage_import_batch(token), type TEXT NOT NULL, mime TEXT NOT NULL, size INTEGER NOT NULL, sha TEXT NOT NULL)',
+   'CREATE TABLE IF NOT EXISTS stage_photo_retired (token TEXT NOT NULL, id TEXT NOT NULL, expires INTEGER NOT NULL, PRIMARY KEY(token,id))'
   ]) this.sql.exec(ddl);
  }
  one(q,...a){return this.sql.exec(q,...a).toArray()[0]}
@@ -63,16 +64,46 @@ export class ImportStore {
    return {token,photoIds:added.photos.map(p=>p.id)};
   });
  }
+ beginPhotoEdit(body){
+  this.init();
+  return this.storage.transactionSync(()=>{
+   const now=Date.now();
+   const fingerprint='edit:'+hash(JSON.stringify(body));
+   const earlier=this.one('SELECT token,published FROM stage_import_batch WHERE base=? AND fingerprint=?',body.revision,fingerprint);
+   if(earlier?.published!=null)return {token:earlier.token,revision:earlier.published};
+   const current=this.current();
+   if(body.revision!==current.revision)throw fail(409,'Another session saved newer data. Reload staging before trying again.');
+   this.prune(now);
+   const {next,changed}=planPhotoEdit(current.snapshot,this.photoRows(),body.snapshot,body.photos);
+   const pending=this.one('SELECT token,fingerprint FROM stage_import_batch WHERE base=? AND published IS NULL',body.revision);
+   if(pending?.fingerprint===fingerprint)return {token:pending.token};
+   if(pending)throw fail(409,'Another save is pending. Retry that save or wait for it to expire.');
+   if(this.one('SELECT COUNT(*) AS n FROM stage_import_batch WHERE published IS NULL').n>=2)
+    throw fail(409,'An earlier unfinished save is still expiring.');
+   const token=randomUUID();
+   this.sql.exec('INSERT INTO stage_import_batch VALUES(?,?,?,?,?,?,NULL)',token,body.revision,fingerprint,JSON.stringify(next),JSON.stringify(changed),now+HOUR);
+   return {token};
+  });
+ }
+ assertPhotoBatch(token,edit){
+  const row=this.batch(token);
+  if(row.fingerprint.startsWith('edit:')!==edit)throw fail(404,'That save is not available here.');
+ }
  prune(now=Date.now()){
+  // Keep a previous original briefly for photo reads already in progress.
+  this.sql.exec('DELETE FROM stage_import_part WHERE EXISTS (SELECT 1 FROM stage_photo_retired r WHERE r.token=stage_import_part.token AND r.id=stage_import_part.id AND r.expires<=?)',now);
+  this.sql.exec('DELETE FROM stage_photo_retired WHERE expires<=?',now);
+  this.sql.exec("DELETE FROM stage_import_batch WHERE published IS NOT NULL AND expires<=? AND NOT EXISTS (SELECT 1 FROM stage_import_part p WHERE p.token=stage_import_batch.token) AND NOT EXISTS (SELECT 1 FROM stage_import_photo f WHERE f.token=stage_import_batch.token)",now);
   this.sql.exec('DELETE FROM stage_import_part WHERE token IN (SELECT token FROM stage_import_batch WHERE published IS NULL AND expires<=?)',now);
   this.sql.exec('DELETE FROM stage_import_batch WHERE published IS NULL AND expires<=?',now);
  }
  async scheduleCleanup(){
   if(typeof this.storage.setAlarm!=='function')return;
-  const deadline=this.one('SELECT MIN(expires) AS earliest FROM stage_import_batch WHERE published IS NULL')?.earliest;
+  const deadline=this.one('SELECT MIN(expires) AS earliest FROM (SELECT expires FROM stage_import_batch WHERE published IS NULL UNION ALL SELECT expires FROM stage_photo_retired)')?.earliest;
   if(deadline!==null&&deadline!==undefined)await this.storage.setAlarm(deadline);
  }
  async cleanup(){
+  this.init();
   this.storage.transactionSync(()=>this.prune());
   await this.scheduleCleanup();
  }
@@ -81,10 +112,11 @@ export class ImportStore {
   if(!row||(row.published===null&&row.expires<=Date.now()))throw fail(404,'This import is no longer available.');
   return row;
  }
- cancel(token){
+ cancel(token,edit=false){
   return this.storage.transactionSync(()=>{
-   const row=this.one('SELECT published FROM stage_import_batch WHERE token=?',token);
+   const row=this.one('SELECT published,fingerprint FROM stage_import_batch WHERE token=?',token);
    if(!row)return {cancelled:true};
+   if(row.fingerprint.startsWith('edit:')!==edit)throw fail(404,'That save is not available here.');
    if(row.published!==null)throw fail(409,'This import was already published. Refresh to see it.');
    this.sql.exec('DELETE FROM stage_import_part WHERE token=?',token);
    this.sql.exec('DELETE FROM stage_import_batch WHERE token=?',token);
@@ -118,6 +150,13 @@ export class ImportStore {
      seen.update(chunk);bytes+=chunk.length;
     }
     if(!mime||bytes!==p.size||seen.digest('hex')!==p.sha)throw fail(400,'Photo verification failed. No items were added.');
+    if(b.fingerprint.startsWith('edit:')){
+     const prior=this.one('SELECT token FROM stage_import_photo WHERE id=?',p.id);
+     if(prior){
+      this.sql.exec('INSERT INTO stage_photo_retired VALUES(?,?,?)',prior.token,p.id,Date.now()+HOUR);
+      this.sql.exec('DELETE FROM stage_import_photo WHERE id=?',p.id);
+     }
+    }
     this.sql.exec('INSERT INTO stage_import_photo VALUES(?,?,?,?,?,?)',p.id,token,p.type,mime,p.size,p.sha);
    }
    const updated=this.one('UPDATE staging_v1 SET revision=revision+1,snapshot=? WHERE id=1 AND revision=? RETURNING revision',b.next,b.base);

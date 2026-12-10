@@ -124,12 +124,27 @@ export function createStagingWorker({renderApp = null, asset = null, renderCompa
           return store.fetch('https://staging-storage'+url.pathname+url.search,{method:'POST',headers,
             ...(request.body?{body:request.body,duplex:'half'}:{})});
         }
+        if(url.pathname.startsWith('/photo-save/')){
+          if(request.headers.get('x-stage-account')!==account)return problem('The signed-in account changed. Reload staging.',409);
+          if(request.method!=='POST'||request.headers.get('origin')!==env.STAGING_ORIGIN)return problem('Only this staging page can make that request.',403);
+          if(!/^\/photo-save\/(begin|batch\/[a-f0-9-]{36}\/(part|publish))$/.test(url.pathname))return problem('Not found.',404);
+          const store=env.STAGING_COLLECTIONS.get(env.STAGING_COLLECTIONS.idFromName('full-stage:v1:'+id));
+          const headers=new Headers();
+          for(const k of ['content-type','content-length'])if(request.headers.has(k))headers.set(k,request.headers.get(k));
+          return store.fetch('https://staging-storage'+url.pathname+url.search,{method:'POST',headers,
+            ...(request.body?{body:request.body,duplex:'half'}:{})});
+        }
         if (url.pathname === '/compare/') {
           if (request.method !== 'GET' || !renderComparison) return problem('Comparison is read only.', 405);
           const store = env.STAGING_COLLECTIONS.get(env.STAGING_COLLECTIONS.idFromName('full-stage:v1:' + id));
           const response = await store.fetch('https://staging-storage/compare-source');
           if (!response.ok) return problem('Could not load the saved destination snapshot.', 503);
           return renderComparison(identity.email, await response.json());
+        }
+        if(request.method==='GET'&&url.pathname==='/saved-revision'){
+          if(request.headers.get('x-stage-account')!==account)return problem('The signed-in account changed. Reload staging.',409);
+          const store=env.STAGING_COLLECTIONS.get(env.STAGING_COLLECTIONS.idFromName('full-stage:v1:'+id));
+          return store.fetch('https://staging-storage/import-revision');
         }
         if (request.method === 'GET' && url.pathname === '/session') return json({account});
         if (request.method === 'GET' && url.pathname === '/' && renderApp) {
@@ -183,8 +198,19 @@ export class StagingCollection {
     const url = new URL(request.url);
     if(url.origin!=='https://staging-storage')return problem('Not found.',404);
     if(request.method==='GET'&&url.pathname==='/import-revision')return json({revision:this.importer.current().revision});
-    if(request.method==='POST'&&url.pathname.startsWith('/private-import/')){
+    const photoSave=url.pathname.startsWith('/photo-save/');
+    if(request.method==='POST'&&(photoSave||url.pathname.startsWith('/private-import/'))){
       try{
+        if(url.pathname==='/photo-save/begin'){
+          const parsed=await boundedJSON(request), v=parsed.value;
+          if(parsed.error)return problem('Invalid photo-save metadata.',parsed.error);
+          if(!isObject(v)||Object.keys(v).sort().join(',')!=='photos,revision,snapshot'||!Number.isSafeInteger(v.revision)||
+             v.revision<0||v.revision>=Number.MAX_SAFE_INTEGER||!validSnapshot(v.snapshot)||v.snapshot.photos.length)
+            return problem('Invalid photo-save snapshot.',400);
+          const result=this.importer.beginPhotoEdit(v);
+          await this.importer.scheduleCleanup();
+          return json(result);
+        }
         if(['/private-import/preview','/private-import/begin'].includes(url.pathname)){
           const parsed=await boundedJSON(request);
           if(parsed.error)return problem('Invalid import metadata.',parsed.error);
@@ -202,12 +228,16 @@ export class StagingCollection {
           };
           return json({counts,review:fingerprint,names});
         }
-        const route=/^\/private-import\/batch\/([a-f0-9-]{36})\/(part|publish|cancel)$/.exec(url.pathname);
+        const route=/^\/(?:private-import|photo-save)\/batch\/([a-f0-9-]{36})\/(part|publish|cancel)$/.exec(url.pathname);
         if(!route||!UUID.test(route[1]))return problem('Not found.',404);
         this.importer.init();
+        if(photoSave||route[2]!=='cancel')this.importer.assertPhotoBatch(route[1],photoSave);
         if(route[2]==='publish'||route[2]==='cancel'){
           if(!await isEmpty(request))return problem('This step accepts the reviewed batch only.',400);
-          return json(route[2]==='cancel'?this.importer.cancel(route[1]):this.importer.publish(route[1]));
+          if(route[2]==='cancel')return json(this.importer.cancel(route[1], false));
+          const result=this.importer.publish(route[1]);
+          await this.importer.scheduleCleanup();
+          return json(result);
         }
         if(request.headers.get('content-type')!=='application/octet-stream'||!/^(0|[1-9]\d{0,2})$/.test(url.searchParams.get('n')??''))
           return problem('Invalid photo part.',400);
@@ -216,7 +246,7 @@ export class StagingCollection {
         return json(this.importer.part(route[1],url.searchParams.get('id'),Number(url.searchParams.get('n')),bytes));
       }catch(e){
         const status=e.status??400;
-        return problem(e.status?e.message:/^(A |An |Backup |The backup|Missing|Unsupported|Invalid|This |One )/.test(e.message)?e.message:'The import step was not accepted.',status);
+        return problem(e.status?e.message:/^(A |An |Backup |The backup|The saved |Missing|Unsupported|Invalid|This |One )/.test(e.message)?e.message:'The import step was not accepted.',status);
       }
     }
     if (request.method === 'GET' && ['/state','/summary','/photo','/compare-source'].includes(url.pathname)) {
