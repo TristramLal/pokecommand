@@ -132,6 +132,21 @@ export class SampleCore {
       return b.base+1;
     });
   }
+  // Fixed synthetic action only. No browser-supplied metadata or photo writes.
+  renameLabHunt(expected){
+    return this.driver.transaction(()=>{
+      const current=this.read();
+      const match=current.metadata.hunts.find(h=>h.id==='import-lab-hunt');
+      if(match?.name==='Renamed sample hunt' && current.revision===expected+1)return current.revision;
+      if(current.revision!==expected)reject('stale revision');
+      if(!match||match.name!=='Sample hunt')reject('sample edit unavailable');
+      const metadata={...current.metadata,hunts:current.metadata.hunts.map(h=>
+        h.id===match.id?{...h,name:'Renamed sample hunt'}:h)};
+      const result=this.execute('UPDATE state SET revision=revision+1,metadata=? WHERE id=1 AND revision=?',JSON.stringify(metadata),expected);
+      if(result.changes!==1)reject('stale revision');
+      return expected+1;
+    });
+  }
   getPhoto(key){
     const p=this.query('SELECT token FROM photos WHERE key=?',key);
     if(!p)return null;

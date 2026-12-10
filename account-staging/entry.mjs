@@ -41,7 +41,7 @@ async function renderComparison(email,{revision,snapshot}) {
 }
 function asset(path) {
   if (!Object.hasOwn(ASSETS,path)) return null;
-  const page=path==='/rehearsal/';
+  const page=path==='/rehearsal/'||path==='/import-lab/';
   return new Response(ASSETS[path],{headers:{...base,...(page?{'content-security-policy':CSP}:{}),
     'content-type':page?'text/html; charset=utf-8':path.endsWith('.svg')?'image/svg+xml':'application/javascript; charset=utf-8'}});
 }

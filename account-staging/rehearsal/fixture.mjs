@@ -21,3 +21,23 @@ export function fixtureChunk(index,seq){
   if(seq===0){ image.copy(bytes);bytes.writeUInt32BE(size-image.length,image.length);bytes.write('free',image.length+4,'ascii'); }
   return bytes;
 }
+
+const labKey=i=>'import-lab-sample-'+(i+1);
+function labImage(i){
+  const image=Buffer.from(photos[3].data,'base64'), size=i===43?287026:229873+i%3;
+  const bytes=Buffer.alloc(size,i+1);image.copy(bytes);
+  bytes.writeUInt32BE(size-image.length,image.length);bytes.write('free',image.length+4,'ascii');
+  return bytes;
+}
+export function importLabSpec(){
+  const specs=Array.from({length:44},(_,i)=>manifestPhoto(labKey(i),'image/heif',labImage(i)));
+  return {specs,addition:{
+    pokemon:Array.from({length:47},(_,i)=>({id:labKey(i),name:'Eevee',cp:100+i})),
+    hunts:[{id:'import-lab-hunt',name:'Sample hunt',normal:61,shiny:6,completed:true}],
+    teams:[{id:'import-lab-team',boss:'Mewtwo',kind:'Standard',lineupName:'Sample team',memberIds:specs.slice(0,6).map(x=>x.key)}]
+  }};
+}
+export function importLabChunk(i,seq){
+  const image=labImage(i);
+  return image.subarray(seq*CHUNK,(seq+1)*CHUNK);
+}

@@ -62,3 +62,9 @@ not account records or media. The source picker works entirely in memory.
 The page blocks browser connections and form submissions, has no upload or
 import feature, and clears when navigated away from. This is not a migration
 or a guarantee that a saved revision is still current.
+
+### Large backup import lab
+
+`/import-lab/` is a private, generated-only import-and-edit test, separate from both the regular staging collection and the original 24 MiB rehearsal. It transfers a fixed 47-Pokémon / 44-HEIC batch, a hunt and a team; only exact generated chunks may be written. Publish after all parts verify. The built-in **Rename sample hunt** action changes only metadata at the reviewed revision and permits an exact retry when the first response is lost. No file picker, arbitrary record edits, live collection access, or real backup transfer is provided.
+
+To run the mobile and desktop lab checks locally, build staging, then run `python account-staging/import-lab-browser-test.py` in the local Playwright test environment.

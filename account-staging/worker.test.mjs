@@ -158,3 +158,27 @@ test('synthetic rehearsal uses a separate trusted staging namespace and forwards
   assert.equal(calls[0],'full-stage:synthetic-rehearsal:v1:'+A.user_uuid);
   assert.deepEqual(calls[1],{name:calls[0],url:'https://rehearsal-storage/rehearsal/state',headers:{}});
 });
+
+test('import lab is private and chooses separate sample-only storage',async()=>{
+  const s=setup(), calls=[];
+  s.env.STAGING_REHEARSAL={
+    idFromName:name=>name,
+    get:name=>({fetch:(url)=>{calls.push({name,url});return Response.json({fixture:true});}})
+  };
+  const lab='/import-lab/';
+  for(const path of [lab,lab+'rehearsal.js',lab+'session'])
+    assert.equal((await worker.fetch(new Request(origin+path),s.env)).status,403);
+  const {tag:a}=await (await s.fetch(lab+'session',A)).json();
+  const {tag:b}=await (await s.fetch(lab+'session',B)).json();
+  const {tag:old}=await (await s.fetch('/rehearsal/session',A)).json();
+  assert.equal(new Set([a,b,old,await s.session(A)]).size,4);
+  const call=(path, tag, user=A, other={})=>s.fetch(path,user,{...other,headers:{'x-stage-account':tag,...other.headers}});
+  assert.equal((await call(lab+'state',a,B)).status,409);
+  assert.equal((await call(lab+'state',old)).status,409);
+  assert.equal((await call('/rehearsal/state',a)).status,409);
+  assert.equal((await call(lab+'rename-sample-hunt?revision=1',a,A,{method:'POST',headers:{origin:'https://elsewhere.test'}})).status,403);
+  assert.equal(calls.length,0);
+  assert.equal((await call(lab+'state',a)).status,200);
+  assert.deepEqual(calls,[{name:'full-stage:synthetic-import-lab:v1:'+A.user_uuid,url:'https://rehearsal-storage/import-lab/state'}]);
+  assert.deepEqual(s.names,[]);
+});

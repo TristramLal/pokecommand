@@ -3,7 +3,12 @@ const get=id=>document.getElementById(id);
 const [status,saved,progress,count,start,pause,resume,publish]=
  ['status','saved','progress','count','start','pause','resume','publish'].map(get);
 let tag=null,state=null,batch=null,done=0,mode='loading',controller=null,epoch=0;
-const alreadyPresent=()=>Boolean(state?.photos?.some(p=>p.key==='full-size-sample-1'));
+const lab=location.pathname==='/import-lab/';
+const prefix=lab?'/import-lab/':'/rehearsal/';
+const parts=Number(progress.max), edit=get('edit'), hunt=get('hunt');
+const labHunt=()=>state?.metadata?.hunts?.find(h=>h.id==='import-lab-hunt');
+let editRevision=null;
+const alreadyPresent=()=>Boolean(state?.photos?.some(p=>p.key===(lab?'import-lab-sample-1':'full-size-sample-1')));
 function setMode(next,message){
   mode=next;status.textContent=message;
   start.disabled=!tag||mode!=='ready'||alreadyPresent();
@@ -11,12 +16,12 @@ function setMode(next,message){
   resume.hidden=mode!=='paused';
   publish.hidden=mode!=='verified';
   progress.value=done;
-  count.textContent=done+' of 96 parts verified';
+  count.textContent=done+' of '+parts+' parts verified';
 }
 async function call(path,options={}){
   const headers=new Headers(options.headers??{});
   if(tag)headers.set('x-stage-account',tag);
-  const r=await fetch('/rehearsal/'+path,{...options,headers,cache:'no-store',redirect:'error'});
+  const r=await fetch(prefix+path,{...options,headers,cache:'no-store',redirect:'error'});
   if(!r.ok){
     const failure=await r.json();
     throw Error(failure.error??'Rehearsal request failed.');
@@ -26,6 +31,7 @@ async function call(path,options={}){
 function lock(){
   epoch++;controller?.abort();controller=null;batch=null;tag=null;state=null;done=0;
   saved.textContent='No saved state loaded.';
+  if(edit){edit.hidden=true;editRevision=null;hunt.textContent='';}
   setMode('locked','Fixture sign-in changed. Reopen this page to continue.');
 }
 async function verify(){
@@ -39,6 +45,11 @@ async function loadState(){
   if(!tag)return;
   state=result;
   saved.textContent='Saved revision '+state.revision+' · '+state.photos.length+' sample photos';
+  if(edit){
+    const current=labHunt();
+    edit.hidden=current?.name!=='Sample hunt';
+    hunt.textContent=current?'Completed hunt: '+current.name+' · '+state.metadata.pokemon.length+' Pokémon · '+state.metadata.teams.length+' raid team':'';
+  }
 }
 async function upload(){
   if(!batch)return;
@@ -46,10 +57,12 @@ async function upload(){
   const run=++epoch;
   setMode('uploading','Transferring the sample. Nothing has been published.');
   try{
-    while(done<96){
-      const i=Math.floor(done/2), seq=done%2;
+    const pieces=current.specs.flatMap((p,i)=>p.chunks.map((_,seq)=>({i,seq,id:p.key})));
+    if(pieces.length!==parts)throw Error('Unexpected fixture size.');
+    while(done<parts){
+      const {i,seq,id}=pieces[done];
       const payload=await (await call('fixture?i='+i+'&seq='+seq,{signal})).arrayBuffer();
-      const lookup='batch/'+current.token+'/chunk?'+new URLSearchParams({id:current.specs[i].key,seq});
+      const lookup='batch/'+current.token+'/chunk?'+new URLSearchParams({id,seq});
       await call(lookup,{method:'PUT',signal,headers:{'content-type':'application/octet-stream'},body:payload});
       if(run!==epoch||signal.aborted)return;
       done++;setMode('uploading','Transferring the sample. Nothing has been published.');
@@ -82,6 +95,19 @@ publish.onclick=async()=>{
     if(tag){batch=null;setMode('published','Sample published. No duplicates were added.');}
   }catch(e){if(mode!=='locked')setMode('verified','No confirmed result yet. Retry publish safely. '+e.message);}
 };
+if(edit)edit.onclick=async()=>{
+  if(!tag||edit.disabled||!labHunt())return;
+  editRevision??=state.revision;
+  edit.disabled=true;
+  setMode('editing','Saving the sample hunt name without rewriting photos…');
+  try{
+    await call('rename-sample-hunt?revision='+editRevision,{method:'POST'});
+    await loadState();
+    if(tag){editRevision=null;setMode('published','Sample edit saved. Photos were not rewritten.');}
+  }catch(e){
+    if(tag)setMode('published','No confirmed edit yet. Retry safely, or reload to see saved state. '+e.message);
+  }finally{edit.disabled=false;}
+};
 addEventListener('focus',()=>{void verify();});
 (async()=>{
   try{
@@ -94,7 +120,7 @@ addEventListener('focus',()=>{void verify();});
     if(!tag)return;
     if(pending){
       batch=pending;done=pending.parts;
-      setMode(done===96?'verified':'paused',done===96?'All parts verified. Publish when ready.':
+      setMode(done===parts?'verified':'paused',done===parts?'All parts verified. Publish when ready.':
         'Unfinished sample found. Resume to continue; nothing was published.');
     }else setMode('ready','Ready to transfer the built-in sample.');
 
