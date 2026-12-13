@@ -277,9 +277,10 @@ stageExport.addEventListener('click',async()=>{
     const revision=stageRevision, draft=stageSaved;
     indicator.textContent='Preparing a backup of the saved staging copy…';
     const records=JSON.parse(localStorage.getItem(stageCollectionKey)||'null');
+    const profile=JSON.parse(localStorage.getItem(stageProfileKey)||'null');
     const {file,photoCount}=await CollectionBackup.build(records,async ids=>{
       const saved=await stageSavedPhotos(new Set(ids));return ids.map(id=>saved.get(id));
-    },encodeBackupPhoto,RaidParties.list(localStorage,stageTeamPrefix));
+    },encodeBackupPhoto,RaidParties.list(localStorage,stageTeamPrefix),profile??undefined);
     stageAssertActive();
     // The final check also covers a cross-tab save after the last photo was fetched.
     const check=await fetch('/saved-revision',{cache:'no-store',redirect:'error',headers:{'x-stage-account':stageAccount},signal:AbortSignal.timeout(6000)});
@@ -290,7 +291,7 @@ stageExport.addEventListener('click',async()=>{
     const url=URL.createObjectURL(file);stageExportUrl=url;
     stageExportLink.href=url;stageExportLink.download='pokecommand-private-staging-r'+revision+'.json';stageExportLink.hidden=false;
     setTimeout(()=>{if(stageExportUrl===url)stageClearExport()},5*60*1000);
-    indicator.textContent='Staging backup ready: '+photoCount+' original appraisals. Trainer profile not included.';
+    indicator.textContent='Staging backup ready: '+photoCount+' original appraisals, '+records.community.length+' meetups. '+(profile?'Trainer profile included.':'No trainer profile was saved.');
   }catch(e){if(!stageClosed)indicator.textContent='No backup downloaded: '+e.message;}
   finally{stageExport.disabled=false;}
 });

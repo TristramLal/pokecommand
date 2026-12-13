@@ -224,7 +224,8 @@ export class StagingCollection {
             pokemon:added.pokemon.map(p=>String(p.nickname||p.name).slice(0,100)+(p.cp?' · CP '+String(p.cp).slice(0,8):'')),
             hunts:added.hunts.map(h=>String(h.name||h.id).slice(0,100)),
             teams:added.teams.map(t=>t.boss.name+(t.lineupName?' · '+t.lineupName:'')),
-            photos:added.photos.map(p=>String(parsed.value.source.records.pokemon.find(x=>x.id===p.id)?.name??p.id).slice(0,100))
+            photos:added.photos.map(p=>String(parsed.value.source.records.pokemon.find(x=>x.id===p.id)?.name??p.id).slice(0,100)),
+            ...(added.profile?{profile:added.profile.map(p=>p.name||'Trainer profile'),community:added.community.map(m=>m.name||m.id)}:{})
           };
           return json({counts,review:fingerprint,names});
         }

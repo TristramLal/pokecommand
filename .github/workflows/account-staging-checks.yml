@@ -1,9 +1,10 @@
 name: Account staging checks
 on:
   push:
-    branches: [account-staging]
+    branches: [account-staging, staging-recovery-draft]
     paths:
       - 'account-staging/**'
+      - 'collection-backup.js'
       - '.github/workflows/account-staging-checks.yml'
 permissions:
   contents: read
@@ -16,5 +17,5 @@ jobs:
         with:
           node-version: '24'
       - run: node account-staging/build.mjs
-      - run: node --test account-staging/worker.test.mjs account-staging/sample-import.test.cjs
+      - run: node --test account-staging/worker.test.mjs account-staging/sample-import.test.cjs account-staging/importer/recovery.test.mjs
       - run: for f in tests/*.cjs beta/tests.cjs; do node "$f" || exit; done

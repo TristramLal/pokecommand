@@ -17,7 +17,7 @@ try:
         except OSError: time.sleep(.05)
     else: raise AssertionError('Fixture not available')
     with sync_playwright() as p:
-        browser=p.chromium.launch(executable_path='/tmp/chromium',args=['--no-sandbox','--disable-dev-shm-usage'])
+        browser=p.chromium.launch(executable_path=os.environ.get('PC_CHROMIUM','/tmp/chromium'),args=['--no-sandbox','--disable-dev-shm-usage'])
         context=browser.new_context(viewport={'width':320,'height':820},has_touch=True,is_mobile=True)
         context.add_cookies([{'name':'fixture','value':'A','url':site}])
         base=context.request
@@ -30,7 +30,7 @@ try:
         old={'id':'collision','name':'Pikachu','nickname':'Keep this','cp':301}
         keep_photo={'id':old['id'],'type':'image/png','data':fixtures[0]['data']}
         keep_team={'boss':{'kind':'Standard','name':'Mewtwo'},'members':[{'id':old['id'],'name':'Pikachu'}],'lineupName':'Existing team'}
-        meet={'id':'stage-meet','name':'Keep this meetup'}
+        meet={'id':'stage-meet','name':'Keep this meetup','date':'2027-01-02T14:00','place':'Sample park','notes':'Sample only'}
         snapshot={'collection':{**blank,'pokemon':[old],'community':[meet]},'photos':[keep_photo],
                   'profile':{'version':1,'name':'Test trainer','level':42},'teams':[keep_team]}
         assert base.put(site+'/state',headers=headers,data={'revision':0,'snapshot':snapshot}).ok
@@ -193,6 +193,8 @@ try:
             with page.expect_download(timeout=45000) as download:
                 download_link.click()
             exported=json.loads(Path(download.value.path()).read_bytes())
+            assert exported['stagingProfile']==snapshot['profile']
+            assert exported['records']['community']==[meet]
             assert set(p['id'] for p in exported['photos'])=={'collision',new_id,*[p['id'] for p in photos[:44]]}
             assert next(x for x in exported['photos'] if x['id']=='batch01')['type']=='image/heif'
             context.add_cookies([{'name':'fixture','value':'C','url':site}])
@@ -200,8 +202,19 @@ try:
             fresh_headers={'x-stage-account':fresh,'origin':site}
             assert base.post(site+'/photo-save/begin',headers=headers,data={}).status==409
             page.goto(site+'/private-import/')
-            page.locator('#file').set_input_files({'name':'staging.json','mimeType':'application/json','buffer':json.dumps(exported).encode()})
-            expect(page.get_by_text('Would add: 50 Pokémon, 46 photos, 1 hunts, 2 raid teams')).to_be_visible(timeout=45000)
+            datafile={'name':'staging.json','mimeType':'application/json','buffer':json.dumps(exported).encode()}
+            with page.expect_request(lambda r:r.url.endswith('/private-import/preview')) as preview:
+                page.locator('#file').set_input_files(datafile)
+            payload=preview.value.post_data_json['source']
+            assert 'profile' not in payload and payload['records']['community']==[]
+            expect(page.get_by_text('Would add: 50 Pokémon, 46 photos, 1 hunts, 2 raid teams',exact=True)).to_be_visible(timeout=45000)
+            page.locator('#include-recovery').check()
+            expect(page.locator('#report')).to_be_hidden()
+            with page.expect_request(lambda r:r.url.endswith('/private-import/preview')) as preview:
+                page.locator('#file').set_input_files(datafile)
+            payload=preview.value.post_data_json['source']
+            assert payload['profile']==snapshot['profile'] and payload['records']['community']==[meet]
+            expect(page.get_by_text('Would add: 50 Pokémon, 46 photos, 1 hunts, 2 raid teams, 1 trainer profiles, 1 meetups',exact=True)).to_be_visible(timeout=45000)
             page.get_by_role('button',name='Prepare reviewed import').click()
             expect(page.get_by_text('Prepared and not yet saved',exact=False)).to_be_visible(timeout=60000)
             page.get_by_role('button',name='Confirm and add to staging').click()
@@ -209,6 +222,11 @@ try:
             for photo in exported['photos']:
                 restored=base.get(site+'/photo',headers=fresh_headers,params={'id':photo['id'],'revision':1})
                 assert restored.ok and restored.body()==base64.b64decode(photo['data'])
+            page.goto(site+'/')
+            expect(page.get_by_text('Private staging · synthetic data only')).to_be_visible()
+            assert page.evaluate("JSON.parse(localStorage.getItem(stageProfileKey))")==snapshot['profile']
+            assert page.evaluate("data.community")==[meet]
+            print('PASS: opted-in trainer profile and meetup round-trip, defaults do not send those details')
             print('PASS: appraisal attachment and replacement, interrupted save, lost response retry, original bytes after refresh and backup recovery into a clean account')
         browser.close()
 finally:

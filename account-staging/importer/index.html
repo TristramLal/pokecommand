@@ -7,11 +7,12 @@ body{font:1rem system-ui;background:#101d2c;color:#eef8ff;margin:0}main{max-widt
 <a href="/">Back to private staging</a>
 <h1>Import into private staging</h1>
 <p id="privacy">This copy is separate from the live app. The preview sends collection details to private staging to check for conflicts, but it does not send photo bytes or make changes. Preparing the import sends the original photos to a pending batch. Nothing is added to your collection until you confirm. Existing entries are kept.</p>
+<label><input id="include-recovery" type="checkbox" disabled> Include trainer profile and meetup details in the private staging preview</label>
 <label for="file">Choose a PokéCommand JSON backup</label>
 <input id="file" type="file" accept=".json,application/json" disabled>
 <p id="status" role="status" aria-live="polite">Checking sign-in…</p>
 <section id="report" hidden><h2>Review the additions</h2><div id="counts"></div><div id="names"></div>
-<p>Trainer profile and community meetups are not imported. Staging can preserve original photo bytes even if this browser cannot display an image.</p>
+<p><span id="recovery-note"></span> Staging can preserve original photo bytes even if this browser cannot display an image.</p>
 </section>
 <button id="prepare" type="button" hidden>Prepare reviewed import</button>
 <button id="cancel" type="button" hidden>Discard pending import</button>

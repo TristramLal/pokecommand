@@ -47,3 +47,16 @@ test('missing profile does not clear a destination and invalid inputs fail close
  }
  assert.deepEqual(saved.profile,profile);
 });
+
+test('staging file preserves recovery fields without changing legacy files',async()=>{
+ const {default:Backup}=await import('../../collection-backup.js');
+ const plain=await Backup.build(source.records,()=>[],()=>{},[]);
+ assert.equal(Object.hasOwn(await Backup.preview(plain.file),'stagingProfile'),false);
+ const exported=await Backup.build(source.records,()=>[],()=>{},[],profile);
+ const checked=await Backup.preview(exported.file);
+ assert.deepEqual(checked.records.community,[meetup]);
+ assert.deepEqual(checked.stagingProfile,profile);
+ const restored=planImport(blank,[],{...source,records:checked.records,profile:checked.stagingProfile});
+ assert.deepEqual(restored.next.collection.community,[meetup]);
+ assert.deepEqual(restored.next.profile,profile);
+});
