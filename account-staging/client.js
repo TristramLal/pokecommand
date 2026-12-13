@@ -264,7 +264,7 @@ function stageClearExport(){
  if(stageExportUrl)URL.revokeObjectURL(stageExportUrl);
  stageExportUrl=null;stageExportLink.hidden=true;stageExportLink.removeAttribute('href');
 }
-stageExport.hidden=!stageBoot.chunked;
+stageExport.hidden=stageRevision===0;
 stageExportLink.addEventListener('click',e=>{try{stageAssertActive()}catch{e.preventDefault();stageClearExport()}});
 if(stageBoot.chunked)for(const id of ['stage-sample-preview','stage-batch-preview','stage-mixed-preview'])
  document.getElementById(id).hidden=true;
@@ -276,7 +276,8 @@ stageExport.addEventListener('click',async()=>{
     stageClearExport();stageExport.disabled=true;
     const revision=stageRevision, draft=stageSaved;
     indicator.textContent='Preparing a backup of the saved staging copy…';
-    const records=JSON.parse(localStorage.getItem(stageCollectionKey)||'null');
+    const records=JSON.parse(localStorage.getItem(stageCollectionKey)||'null')??
+      {version:1,trainer:'Trainer',pokemon:[],hunts:[],community:[]};
     const profile=JSON.parse(localStorage.getItem(stageProfileKey)||'null');
     const {file,photoCount}=await CollectionBackup.build(records,async ids=>{
       const saved=await stageSavedPhotos(new Set(ids));return ids.map(id=>saved.get(id));
@@ -340,7 +341,7 @@ document.getElementById('stage-save').addEventListener('click',async()=>{
     reply=await response.json();
     if(!response.ok)throw Error(response.status===413?'Test snapshot is too large. Try fewer or smaller synthetic images.':reply.error);
     }
-    stageRevision=reply.revision; stageSaved=draft;
+    stageRevision=reply.revision; stageSaved=draft;stageExport.hidden=false;
     stageRemoteIds=new Set(combined.keys());stageRemoteCache.clear();
     for(const [id,blob] of localPhotos)if(stagePhotos.get(id)===blob)stagePhotos.delete(id);
     indicator.textContent=stageDraft===draft?(resized?'Test snapshot saved. Large test photos were resized.':'Test snapshot saved.'):'Saved. New changes are still unsaved.';

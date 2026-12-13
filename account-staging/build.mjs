@@ -72,7 +72,7 @@ replace(/const pokemonCloud=createPokémonCloudControls\([\s\S]*?\);\npokemonClo
 replace(/async function restore\(file\)\{[^\n]+?(?=async function requestPortrait)/,"async function restore(){alert('Real backup import is disabled in staging.');}");
 // Both recovery entry points use this renderer. Real backup files never belong in staging.
 replace(/function backupControls\(advanced=true\)\{[\s\S]*?(?=\nfunction combineControls)/,`function backupControls(){
- return '<h3>Generated backups only</h3><p class="notice">Do not use your real PokéCommand backup here. This staging copy cannot open or download collection backups.</p>'+
+ return '<h3>Generated backups only</h3><p class="notice">Do not use your real PokéCommand backup here. To export your saved staging copy, use Prepare staging backup at the top of the page.</p>'+
   '<p>Use a generated sample to test backup recovery, or open the separate 24 MiB rehearsal.</p>'+
   '<p><button type="button" class="secondary" onclick="document.getElementById(\\'modal\\').close();document.getElementById(\\'stage-sample-preview\\').focus()">Go to sample backups</button> <a href="/rehearsal/">Open large backup rehearsal</a></p>';
 }`);

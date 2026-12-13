@@ -25,6 +25,31 @@ try:
         headers={'x-stage-account':account,'origin':site}
         assert base.get(site+'/private-import/revision').json()['error'].startswith('Account changed')
         blank={'version':1,'trainer':'Test trainer','pokemon':[],'hunts':[],'community':[]}
+        # A photo-free account should still be able to export its saved profile.
+        profile_context=browser.new_context(viewport={'width':320,'height':820},has_touch=True,is_mobile=True)
+        profile_context.add_cookies([{'name':'fixture','value':'B','url':site}])
+        profile_page=profile_context.new_page()
+        profile_page.route('https://**',lambda route:route.abort())
+        profile_page.goto(site+'/')
+        export=profile_page.get_by_role('button',name='Prepare staging backup')
+        expect(export).to_be_hidden()
+        profile_page.get_by_role('button',name='Trainer profile',exact=True).click()
+        profile_page.locator('[name=trainerName]').fill('Profile only test')
+        profile_page.locator('[name=trainerLevel]').fill('31')
+        profile_page.locator('#trainerProfileForm').get_by_role('button',name='Save profile').click()
+        profile_page.get_by_role('button',name='Save test snapshot').click()
+        expect(profile_page.locator('#stage-status')).to_have_text('Test snapshot saved.')
+        expect(export).to_be_visible()
+        export.click()
+        link=profile_page.get_by_role('link',name='Download staging JSON')
+        expect(link).to_be_visible()
+        with profile_page.expect_download() as profile_download:
+            link.click()
+        profile_backup=json.loads(Path(profile_download.value.path()).read_bytes())
+        assert profile_backup['stagingProfile']=={'version':1,'name':'Profile only test','level':31}
+        assert profile_backup['photos']==[] and profile_backup['records']['pokemon']==[]
+        profile_context.close()
+        print('PASS: saved photo-free profile exports a staging backup')
         fixtures=json.loads(subprocess.check_output(['node','-e',"console.log(JSON.stringify(require(process.argv[1])))",str(root/'rehearsal/photo-fixtures.cjs')]))
         heic=base64.b64decode(fixtures[3]['data'])
         old={'id':'collision','name':'Pikachu','nickname':'Keep this','cp':301}
