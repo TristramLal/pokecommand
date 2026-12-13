@@ -22,6 +22,29 @@ function safeDepth(v,depth=0){
   safeDepth(x,depth+1);
  }
 }
+// Recovery is explicitly opt-in. Legacy previews retain their original scope.
+function addRecovery(original,snapshot,records,profile,next,added,kept,conflict){
+ const validMeetup=m=>typeof m.id==='string'&&/^[A-Za-z0-9_.-]{1,120}$/.test(m.id)&&
+  Object.keys(m).sort().join(',')==='date,id,name,notes,place'&&
+  [['name',180],['date',40],['place',300],['notes',4000]].every(([k,max])=>typeof m[k]==='string'&&m[k].length<=max);
+ if(records.community.length>300||!records.community.every(validMeetup))throw Error('A meetup is invalid or exceeds the staging limit.');
+ const saved=idx(original.community,m=>m.id);
+ next.collection.community=[...original.community];
+ for(const [id,meetup] of idx(records.community,m=>m.id)){
+  if(!saved.has(id)){next.collection.community.push(meetup);added.community.push(meetup);}
+  else if(eq(saved.get(id),meetup))kept.community++;
+  else conflict.community++;
+ }
+ if(next.collection.community.length>300)throw Error('The meetups exceed the staging entry limit.');
+ if(profile===undefined||profile===null)return;
+ if(!profile||Object.keys(profile).sort().join(',')!=='level,name,version'||profile.version!==1||
+    typeof profile.name!=='string'||profile.name.length>48||
+    !(profile.level===null||(Number.isInteger(profile.level)&&profile.level>=1&&profile.level<=80)))
+  throw Error('The trainer profile is invalid.');
+ if(snapshot.profile===null){next.profile=profile;added.profile.push(profile);}
+ else if(eq(snapshot.profile,profile))kept.profile++;
+ else conflict.profile++;
+}
 const fresh=()=>({version:1,trainer:'Trainer',pokemon:[],hunts:[],community:[]});
 export function planImport(snapshot, storedPhotos, value){
  safeDepth(value);
@@ -31,6 +54,10 @@ export function planImport(snapshot, storedPhotos, value){
  const original=snapshot.collection??fresh();
  const next={...snapshot,collection:{...original,pokemon:[...original.pokemon],hunts:[...original.hunts]},teams:[...snapshot.teams]};
  const added={pokemon:[],hunts:[],photos:[],teams:[]}, kept={pokemon:0,hunts:0,photos:0,teams:0}, conflict={...kept}, skipped={...kept};
+ if(value.recoverProfileAndMeetups===true){
+  for(const k of ['community','profile']){added[k]=[];kept[k]=conflict[k]=skipped[k]=0;}
+  addRecovery(original,snapshot,records,value.profile,next,added,kept,conflict);
+ }
  const blocked=new Set();
  for(const k of ['pokemon','hunts']){
   const saved=idx(original[k],p=>p.id), incoming=idx(records[k],p=>p.id);
@@ -68,7 +95,7 @@ export function planImport(snapshot, storedPhotos, value){
     old.size+added.photos.length>300||total>RAW_LIMIT||totalCap+newBytes>RAW_LIMIT||
     Buffer.byteLength(JSON.stringify({...next,photos:[]}))>768*1024||Buffer.byteLength(JSON.stringify(next))>2*1024*1024)throw Error('The backup and destination together exceed the staging limit.');
  return {next,added,counts:{added:Object.fromEntries(Object.entries(added).map(([k,v])=>[k,v.length])),
-  kept,conflict,skipped,notComparedCommunity:records.community.length}};
+  kept,conflict,skipped,notComparedCommunity:value.recoverProfileAndMeetups===true?0:records.community.length}};
 }
 export function planPhotoEdit(snapshot, stored, proposed, photos) {
  safeDepth(proposed);
