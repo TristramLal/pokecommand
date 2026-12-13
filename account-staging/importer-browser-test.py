@@ -17,7 +17,7 @@ try:
         except OSError: time.sleep(.05)
     else: raise AssertionError('Fixture not available')
     with sync_playwright() as p:
-        browser=p.chromium.launch(executable_path=os.environ.get('PC_CHROMIUM','/tmp/chromium'),args=['--no-sandbox','--disable-dev-shm-usage'])
+        browser=p.chromium.launch(executable_path=os.environ.get('PC_CHROMIUM','/tmp/chromium') or None,args=['--no-sandbox','--disable-dev-shm-usage'])
         context=browser.new_context(viewport={'width':320,'height':820},has_touch=True,is_mobile=True)
         context.add_cookies([{'name':'fixture','value':'A','url':site}])
         base=context.request

@@ -19,3 +19,23 @@ jobs:
       - run: node account-staging/build.mjs
       - run: node --test account-staging/worker.test.mjs account-staging/sample-import.test.cjs account-staging/importer/recovery.test.mjs
       - run: for f in tests/*.cjs beta/tests.cjs; do node "$f" || exit; done
+  recovery-browser:
+    if: github.ref_name == 'staging-recovery-draft'
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: python -m pip install playwright==1.62.0
+      - run: python -m playwright install --with-deps chromium --only-shell
+      - run: node account-staging/build.mjs
+      - name: Synthetic recovery and preview-only boundary
+        run: |
+          export PC_CHROMIUM=
+          python account-staging/importer-browser-test.py
+          PC_TEST_IMPORT_MODE=preview python account-staging/importer-browser-test.py
