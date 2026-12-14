@@ -1,0 +1,25 @@
+name: Beta profile export browser check
+on:
+  push:
+    branches: [beta-profile-backup-draft]
+permissions:
+  contents: read
+jobs:
+  profile-export:
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/checkout@v4
+        with:
+          ref: b54651ccbb09df5c0e1c35827dd1ef2ac1707379
+          path: staging-baseline
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: python -m pip install playwright==1.62.0
+      - run: python -m playwright install --with-deps chromium --only-shell
+      - run: python beta/profile-export-browser.py
