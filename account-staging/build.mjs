@@ -83,6 +83,8 @@ replace(/Saved on this device only\. No Pokémon GO sign-in needed\./,'Use Save 
 assets['/bulk-import.js']=replaceOnce(assets['/bulk-import.js'],/const BULK_DIAG_ENDPOINT[\s\S]*?(?=\nfunction bulkStatus)/,'async function bulkAutoReport(){}');
 assets['/bulk-import.js']=replaceOnce(assets['/bulk-import.js'],/Anonymised recognition diagnostics are automatically submitted to private storage after scanning \(verification may be required\)\./,'Automatic reports are disabled in staging.');
 assets['/bulk-import.js']=replaceOnce(assets['/bulk-import.js'],'Diagnostic reporting will start after analysis.','Automatic reports are disabled in staging.');
+if(/pokecommand-diagnostics\.|BULK_DIAG_ENDPOINT|bulkTurnstileToken|challenges\.cloudflare\.com\/turnstile/i.test(assets['/bulk-import.js']))
+ throw Error('Automatic scan reporting or its verification script is present in the private build.');
 if(/serviceWorker|CLOUDFLARE_BACKUP|collection-backup\.tristram/.test(shell))throw Error('Live update or backup path present in staging shell.');
 const compareScript=(await Promise.all(['collection-backup.js','account-staging/photo-format.js','account-staging/compare-core.js','account-staging/compare-ui.js'].map(read))).join('\n');
 if(/<\/script/i.test(compareScript))throw Error('Comparison script must not close its containing element.');

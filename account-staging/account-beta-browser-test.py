@@ -8,8 +8,8 @@ from playwright.sync_api import sync_playwright,expect
 
 url='http://127.0.0.1:8794'
 
-def png_noise():
-    rng=random.Random(13057)
+def png_noise(seed=13057):
+    rng=random.Random(seed)
     width=640
     row_size=width*3
     scan=b''.join(b'\0'+rng.randbytes(row_size) for _ in range(width))
@@ -250,6 +250,123 @@ try:
     confirmed.close()
     again.bring_to_front()
     print('PASS: a dropped request can retry once; an incorrect confirmation never advances the local save revision')
+    photo_context,photo_editor=device('A')
+    photo_editor.goto(url+'/?collection=1')
+    photo_editor.get_by_role('button',name='Pokémon',exact=True).click()
+    replacement=png_noise(13058)
+    assert replacement!=original
+    photo_editor.evaluate('id=>editPokemon(id)',ident)
+    replacement_form=photo_editor.locator('#editform')
+    replacement_form.locator('[name=stageAppraisal]').set_input_files({'name':'replacement.png','mimeType':'image/png','buffer':replacement})
+    replacement_form.get_by_role('button',name='Save',exact=True).click()
+    photo_editor.wait_for_function('id=>stagePhotos.has(id)',arg=ident)
+    lost_publish=[]
+    def drop_photo_confirmation(route):
+       response=route.fetch()
+       assert response.ok
+       lost_publish.append(response.json()['revision'])
+       route.abort()
+    photo_editor.route('**/photo-save/batch/*/publish',drop_photo_confirmation,times=1)
+    photo_editor.get_by_role('button',name='Save to account').click()
+    expect(photo_editor.locator('#stage-status')).to_contain_text('Save not confirmed')
+    assert lost_publish==[6] and photo_editor.evaluate('stageRevision')==5
+    reader,photo_view=device('A')
+    photo_view.goto(url+'/?collection=1')
+    photo_view.get_by_role('button',name='Pokémon',exact=True).click()
+    expect(photo_view.get_by_role('heading',name='Eevee · Account fixture')).to_have_count(1)
+    assert photo_view.evaluate('stageRevision')==6
+    new_photo=reader.request.get(url+'/photo',params={'id':ident,'revision':6},headers=scope)
+    assert new_photo.ok and new_photo.body()==replacement
+    reader.close()
+    photo_editor.bring_to_front()
+    photo_editor.get_by_role('button',name='Save to account').click()
+    expect(photo_editor.locator('#stage-status')).to_have_text('Account collection saved.')
+    assert photo_editor.evaluate('stageRevision')==6
+    assert photo_context.request.get(url+'/saved-revision',headers=scope).json()['revision']==6
+    assert photo_context.request.get(url+'/photo',params={'id':ident,'revision':6},headers=scope).body()==replacement
+    photo_context.close()
+    again.bring_to_front()
+    print('PASS: a replaced photo survives lost final acknowledgement and idempotent retry without another revision')
+    full_context,full=device('A')
+    full.goto(url+'/?collection=1')
+    full.get_by_role('button',name='Trainer profile',exact=True).click()
+    profile_form=full.locator('#trainerProfileForm')
+    expect(profile_form).to_contain_text('then Save to account to see it on your other devices')
+    profile_form.locator('[name=trainerName]').fill('Cross-device fixture')
+    profile_form.locator('[name=trainerLevel]').fill('42')
+    profile_form.get_by_role('button',name='Save profile').click()
+    full.evaluate('editHunt()')
+    hunt_form=full.locator('dialog[open] form')
+    hunt_form.locator('[name=name]').fill('Fixture hunt')
+    hunt_form.locator('[name=normal]').fill('8')
+    hunt_form.locator('[name=shiny]').fill('1')
+    hunt_form.get_by_role('button',name='Save',exact=True).click()
+    full.evaluate('editMeetup()')
+    meetup_form=full.locator('dialog[open] form')
+    meetup_form.locator('[name=name]').fill('Fixture meetup')
+    meetup_form.locator('[name=date]').fill('2027-01-02T14:00')
+    meetup_form.locator('[name=place]').fill('Sample park')
+    meetup_form.get_by_role('button',name='Save',exact=True).click()
+    full.evaluate("id=>RaidParties.save(localStorage,PARTIES_KEY,{name:'Fixture boss',kind:'Standard'},[id],data.pokemon,'Fixture team')",ident)
+    def all_account_items(p):
+       return p.evaluate("""()=>({
+         profile:readTrainerProfile(),hunts:data.hunts,meetups:data.community,
+         teams:RaidParties.list(localStorage,PARTIES_KEY)
+       })""")
+    expected_details=all_account_items(full)
+    assert expected_details['profile']['name']=='Cross-device fixture' and expected_details['profile']['level']==42
+    assert expected_details['hunts'][0]['normal']==8 and expected_details['hunts'][0]['shiny']==1
+    assert expected_details['meetups'][0]['name']=='Fixture meetup' and expected_details['meetups'][0]['date']=='2027-01-02T14:00'
+    assert expected_details['teams'][0]['lineupName']=='Fixture team'
+    receiver,other_phone=device('A')
+    other_phone.goto(url+'/?collection=1')
+    before_sync=all_account_items(other_phone)
+    assert before_sync['profile']['level'] is None
+    assert not before_sync['hunts'] and not before_sync['meetups'] and not before_sync['teams']
+    full.bring_to_front()
+    full.get_by_role('button',name='Save to account').click()
+    expect(full.locator('#stage-status')).to_have_text('Account collection saved.')
+    assert full.evaluate('stageRevision')==7
+    other_phone.bring_to_front()
+    other_phone.get_by_role('button',name='Check for saved changes').click()
+    other_phone.wait_for_function('stageRevision===7')
+    assert all_account_items(other_phone)==expected_details
+    assert receiver.request.get(url+'/photo',params={'id':ident,'revision':7},headers=scope).body()==replacement
+    other_phone.get_by_role('button',name='Prepare account backup').click()
+    expect(other_phone.locator('#stage-status')).to_contain_text('Account backup ready:')
+    with other_phone.expect_download() as complete_download:
+       other_phone.get_by_role('link',name='Download account JSON').click()
+    assert complete_download.value.suggested_filename=='pokecommand-account-r7.json'
+    full_bytes=Path(complete_download.value.path()).read_bytes()
+    full_backup=json.loads(full_bytes)
+    assert full_backup['stagingProfile']=={'version':1,**expected_details['profile']}
+    assert full_backup['records']['hunts']==expected_details['hunts']
+    assert full_backup['records']['community']==expected_details['meetups']
+    assert full_backup['teams']==expected_details['teams']
+    assert len(full_backup['photos'])==1 and base64.b64decode(full_backup['photos'][0]['data'])==replacement
+    cross=receiver.new_page()
+    cross.goto(url+'/compare/')
+    expect(cross.locator('#capture')).to_contain_text('Saved destination revision 7')
+    requests_after_open=[]
+    cross.on('request',lambda req:requests_after_open.append(req.method))
+    backup_file={'name':'generated-account-r7.json','mimeType':'application/json','buffer':full_bytes}
+    receiver.set_offline(True)
+    cross.locator('#source').set_input_files(backup_file)
+    expect(cross.locator('#already')).to_contain_text('5 Pokémon, 1 appraisal photo, 1 hunt, 1 raid team')
+    expect(cross.locator('#already')).not_to_contain_text('trainer profile')
+    cross.get_by_label('Also compare trainer profile and meetups').check()
+    cross.locator('#source').set_input_files(backup_file)
+    expect(cross.locator('#already')).to_have_text('5 Pokémon, 1 appraisal photo, 1 hunt, 1 raid team, 1 trainer profile, 1 meetup')
+    for outcome in ['#adds','#conflicts']:
+       expect(cross.locator(outcome)).to_have_text('0 Pokémon, 0 appraisal photos, 0 hunts, 0 raid teams, 0 trainer profiles, 0 meetups')
+    assert not requests_after_open
+    receiver.set_offline(False)
+    assert receiver.request.get(url+'/saved-revision',headers=scope).json()['revision']==7
+    print('PASS: the synced phone exports a full account backup, then compares all six groups offline with no changes')
+    full_context.close()
+    receiver.close()
+    again.bring_to_front()
+    print('PASS: trainer profile, hunt, team and meetup sync to a second session without copying or touching the photo')
     expect(again.get_by_role('link',name='Return to local PokéCommand')).to_have_attribute('href','https://tristramlal.github.io/pokecommand/')
     again.once('dialog',lambda dialog:dialog.accept())
     with again.expect_response('**/cdn-cgi/access/logout'):
@@ -262,6 +379,20 @@ try:
     other.goto(url+'/?collection=1')
     other.get_by_role('button',name='Pokémon',exact=True).click()
     expect(other.get_by_text('0 of 0 Pokémon')).to_be_visible()
+    other_details=all_account_items(other)
+    assert other_details['profile']['level'] is None and not other_details['hunts'] and not other_details['teams'] and not other_details['meetups']
+    scanner_requests=[]
+    other.on('request',lambda req:scanner_requests.append((req.method,req.url)))
+    other.evaluate('''async()=>{
+      bulkGuide();
+      await bulkAutoReport([{kind:'sample',text:'Generated diagnostic fixture'}]);
+    }''')
+    expect(other.get_by_role('heading',name='🎥 Bulk appraisal importer')).to_be_visible()
+    expect(other.locator('#bulkDiagStatus')).to_have_text('Automatic reports are disabled in staging.')
+    assert not any(method!='GET' or 'diagnostic' in request_url or 'turnstile' in request_url for method,request_url in scanner_requests)
+    other.get_by_role('button',name='Cancel / close').click()
+    assert b.request.get(url+'/saved-revision',headers={'x-stage-account':b.request.get(url+'/session').json()['account']}).json()['revision']==0
+    print('PASS: a fresh invited account has automatic scan reporting off and sends no diagnostic data')
     assert b.request.get(url+'/private-import/').status==404
     assert b.request.get(url+'/compare/').status==200
     other.goto(url+'/compare/')

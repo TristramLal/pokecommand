@@ -116,7 +116,9 @@ export function planPhotoEdit(snapshot, stored, proposed, photos,{allowFirst=fal
  const next={...proposed,photos:snapshot.photos.filter(p=>!replacements.has(p.id))};
  const retained=stored.filter(p=>!replacements.has(p.id)).reduce((n,p)=>n+p.size,0)+
   next.photos.reduce((n,p)=>n+Buffer.from(p.data,'base64').length,0);
- if(retained+changed.reduce((n,p)=>n+p.size,0)>RAW_LIMIT||new Set([...old.keys(),...replacements]).size>300||
+ if(retained+changed.reduce((n,p)=>n+p.size,0)>RAW_LIMIT)
+  throw Error('The saved photos would exceed the 24 MiB limit. Your last saved collection is unchanged.');
+ if(new Set([...old.keys(),...replacements]).size>300||
     Buffer.byteLength(JSON.stringify({...next,photos:[]}))>768*1024||Buffer.byteLength(JSON.stringify(next))>2*1024*1024)
   throw Error('The saved photos or collection would exceed the staging limit.');
  return {next,changed};

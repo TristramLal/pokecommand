@@ -52,6 +52,8 @@ export function createAccountBeta(app){
     .replace('Checking this staging sign-in…','Checking your account sign-in…')
     .replace('Reopen staging</a>','Reopen account beta</a>')
     .replace('Save test snapshot</button>','Save to account</button>')
+    .replace('Use Save test snapshot to keep this staging profile.',
+             'Select Save profile, then Save to account to see it on your other devices. No Pokémon GO sign-in needed.')
     .replace('Prepare staging backup</button>','Prepare account backup</button>')
     .replace('Download staging JSON</a>','Download account JSON</a>')
     .replace(' <a href="/compare/">Compare your backup (read only)</a>','')
@@ -62,6 +64,9 @@ export function createAccountBeta(app){
   if(request.method==='GET'&&url.pathname==='/stage-client.js'&&response.ok){
    const body=(await response.text()).replaceAll('Save test snapshot','Save to account')
     .replaceAll('Test snapshot saved.','Account collection saved.')
+    .replaceAll('pokecommand-private-staging-r','pokecommand-account-r')
+    .replaceAll('Preparing a backup of the saved staging copy…','Preparing a backup of the saved account…')
+    .replaceAll('Staging backup ready:','Account backup ready:')
     .replaceAll('Checking this staging sign-in…','Checking your account sign-in…')
     .replaceAll('This staging session ended. Reopen staging to continue.','This account session ended. Reopen account beta to continue.')
     .replaceAll('Staging is locked while offline or signed out. Reopen staging or try again.','Your account is locked while offline or signed out. Reopen account beta or try again.')

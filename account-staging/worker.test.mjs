@@ -262,3 +262,24 @@ test('photo edits replace only selected originals and reject detached, oversized
  assert.throws(()=>planPhotoEdit(current,stored,next,[{...photo('one'),size:PART_LIMIT+1}]),/too large/);
  assert.throws(()=>planPhotoEdit(current,stored,{...next,collection:{...next.collection,pokemon:next.collection.pokemon.slice(1)}},[photo('three')]),/detach/);
 });
+
+test('the private account photo limit admits exactly 24 MiB and counts replacements only once',async()=>{
+ const {planPhotoEdit,hash,PART_LIMIT,RAW_LIMIT,CHUNK}=await import('./importer/plan.mjs');
+ const current=sample('Sample Trainer','Pikachu');
+ for(const id of ['two','three','four'])current.collection.pokemon.push({id,name:'Eevee'});
+ const proposed=structuredClone(current);
+ const checksum=hash('synthetic descriptor fixture');
+ const photo=(id,size)=>({id,type:'image/png',size,sha:checksum,chunks:Array(Math.ceil(size/CHUNK)).fill(checksum)});
+ const three=['one','two','three'].map(id=>photo(id,PART_LIMIT));
+ assert.equal(three.reduce((sum,p)=>sum+p.size,0),RAW_LIMIT);
+ assert.equal(planPhotoEdit(current,[],proposed,three,{allowFirst:true}).changed.length,3);
+ assert.throws(()=>planPhotoEdit(current,[],proposed,[...three,photo('four',1)],{allowFirst:true}),/24 MiB limit\. Your last saved collection is unchanged/);
+ const stored=three.map(({chunks,...row})=>row);
+ const original=structuredClone(stored);
+ assert.equal(planPhotoEdit(current,stored,proposed,[photo('one',PART_LIMIT)],{allowFirst:true}).changed[0].size,PART_LIMIT);
+ assert.throws(()=>planPhotoEdit(current,stored,proposed,[photo('four',1)],{allowFirst:true}),/exceed/);
+ const result=planPhotoEdit(current,stored,proposed,[photo('one',PART_LIMIT-1),photo('four',1)],{allowFirst:true});
+ assert.deepEqual(result.changed.map(p=>[p.id,p.size]),[['one',PART_LIMIT-1],['four',1]]);
+ assert.deepEqual(stored,original);
+ assert.deepEqual(current,proposed);
+});
