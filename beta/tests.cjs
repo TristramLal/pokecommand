@@ -2043,3 +2043,18 @@ console.log('Strict bulk import numeric regression passed');
  assert.deepEqual(JSON.parse(storage.get('beta-records')),records);
  console.log('Beta profile export preserves older backups, records, photos, teams and app-copy isolation');
 })().catch(e=>{console.error(e);process.exitCode=1});
+
+{
+ const shell=fs.readFileSync(__dirname+'/index.html','utf8');
+ const begin=shell.indexOf('function accountBetaEntry()');
+ const end=shell.indexOf('function settings()',begin);
+ const context=vm.createContext({});
+ vm.runInContext(shell.slice(begin,end),context);
+ const html=context.accountBetaEntry();
+ assert.match(html,/https:\/\/pokecommand-phone-pilot\.tristram-b30\.workers\.dev\/" target="_blank" rel="noopener noreferrer"/);
+ assert.match(html,/Opening the account beta does not copy, replace or upload/);
+ assert.match(html,/use sample data only/);
+ assert.doesNotMatch(html,/onclick|<form|<script/i);
+ assert.match(shell,/function settings\(\)\{modal\('Settings & backups',accountBetaEntry\(\)/);
+ console.log('Invite-only sample entry is a simple link from Settings, not a collection transfer');
+}
