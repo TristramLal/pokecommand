@@ -109,6 +109,14 @@ function stageCover(message = 'Checking this staging sign-in…'){
   stageValid=false;
   document.dispatchEvent(new Event('stage-cover'));
   document.documentElement.removeAttribute('data-stage-open');
+  const reopen=document.getElementById('account-beta-reopen');
+  if(reopen){
+    const offline=!navigator.onLine&&!stageClosed;
+    reopen.hidden=offline;
+    if(offline)message=stageDraft!==stageSaved
+      ? 'You’re offline. Keep this tab open so you don’t lose your unsaved edits. Reconnect, then try again and Save to account.'
+      : 'You’re offline. Reconnect and try again to open your account collection.';
+  }
   document.getElementById('stage-gate-text').textContent=message;
 }
 function stageForget(){
