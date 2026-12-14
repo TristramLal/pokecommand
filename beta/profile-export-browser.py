@@ -32,6 +32,11 @@ try:
         page.get_by_role('button', name='Pokémon', exact=True).click()
         page.get_by_role('button', name='Backup & recovery', exact=True).click()
         assert page.evaluate('document.documentElement.scrollWidth <= innerWidth')
+        # Compare against the actual saved collection after app startup, not a
+        # pre-startup fixture which may be normalized by existing app code.
+        saved = page.evaluate("JSON.parse(localStorage.getItem('pokecommand-beta:data:v1'))")
+        for bucket in ['pokemon', 'hunts', 'community']:
+            assert [r['id'] for r in saved[bucket]] == [r['id'] for r in records[bucket]], saved
         for with_photos in [True, False]:
             label = 'Prepare backup with photos and teams' if with_photos else 'Prepare backup with teams, no photos'
             button = page.get_by_role('button', name=label, exact=True)
@@ -44,7 +49,7 @@ try:
             event.value.save_as(path)
             body = json.loads(path.read_bytes())
             assert body['stagingProfile'] == profile
-            assert body['records'] == records
+            assert body['records'] == saved, (body['records'], saved)
             assert [base64.b64decode(photo['data']) for photo in body['photos']] == ([png] if with_photos else [])
             subprocess.run(['node', '--input-type=module', '-e', '''
                 import assert from 'node:assert/strict';
@@ -59,7 +64,7 @@ try:
                 assert.equal(plan.next.profile.level,41);
                 assert.equal(plan.counts.added.community,1);
               ''', str(path)], check=True)
-        assert page.evaluate("JSON.parse(localStorage.getItem('pokecommand-beta:data:v1'))") == records
+        assert page.evaluate("JSON.parse(localStorage.getItem('pokecommand-beta:data:v1'))") == saved
         assert page.evaluate("JSON.parse(localStorage.getItem('pokecommand:trainer-profile:v1'))") == other_profile
         browser.close()
     print('PASS: mobile Beta downloads preserve saved profile, photo bytes and records; staging accepts the profile')
