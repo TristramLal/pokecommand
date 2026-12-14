@@ -1972,3 +1972,55 @@ console.log('Strict bulk import numeric regression passed');
  assert.equal(status.textContent,'Selection cleared.');
  console.log('Select all ready uses current validated fields and never imports automatically');
 }
+
+(async()=>{
+ const html=fs.readFileSync(__dirname+'/index.html','utf8');
+ const begin=html.indexOf('function betaBackupProfile('),end=html.indexOf('function backupBrowseControls()',begin);
+ const CollectionBackup=require('../collection-backup.js');
+ const records={trainer:'Legacy fallback',pokemon:[{id:'sample1',name:'Eevee'}],hunts:[{id:'hunt1',name:'Sample'}],
+   community:[{id:'meetup1',name:'Sample meetup',date:'2027-01-02T14:00',place:'Sample park',notes:''}]};
+ const teams=[{boss:{kind:'Standard',name:'Mewtwo'},members:[{id:'sample1',name:'Eevee'}]}];
+ const profile={version:1,name:'Sample Trainer',level:41};
+ const photo=Buffer.from([1,2,3,4,5]);
+ const storage=new Map([['beta-records',JSON.stringify(records)],['beta-trainer',JSON.stringify(profile)],
+   ['pokecommand:trainer-profile:v1',JSON.stringify({version:1,name:'Other app copy',level:55})]]);
+ let download=null,photoReads=0,editDuringRead=false;
+ const status={textContent:''},link={hidden:true,hasAttribute(){return Boolean(this.href)},removeAttribute(){delete this.href}};
+ const dialog={open:true,querySelector:k=>k==='#photoBackupStatus'?status:link,querySelectorAll:()=>[button],addEventListener(){}};
+ const button={isConnected:true,closest:()=>dialog};
+ const context=vm.createContext({Blob,MAX_TRAINER_LEVEL:80,trainerName:x=>x.trim().slice(0,48),
+  localStorage:{getItem:k=>storage.get(k)??null},KEY:'beta-records',TRAINER_PROFILE_KEY:'beta-trainer',PARTIES_KEY:'beta-teams',
+  RaidParties:{list:()=>teams},CollectionBackup,data:records,
+  URL:{createObjectURL:f=>{download=f;return 'blob:sample'},revokeObjectURL(){}},
+  readBackupPhotos:async ids=>{photoReads++;assert.deepEqual(ids,['sample1']);if(editDuringRead)storage.set('beta-trainer',JSON.stringify({...profile,level:42}));return [new Blob([photo],{type:'image/png'})]},
+  encodeBackupPhoto:async blob=>Buffer.from(await blob.arrayBuffer()).toString('base64')});
+ vm.runInContext(html.slice(begin,end),context);
+ await context.preparePhotoBackup(button,true);
+ assert.equal(link.hidden,false);
+ assert.match(link.download,/^pokecommand-beta-collection-.+\.json$/);
+ assert.match(status.textContent,/Saved trainer profile included/);
+ const full=JSON.parse(await download.text());
+ assert.deepEqual(full.stagingProfile,profile);
+ assert.deepEqual(full.records,records);
+ assert.deepEqual(full.teams,teams);
+ assert.deepEqual(Buffer.from(full.photos[0].data,'base64'),photo);
+ assert.deepEqual((await CollectionBackup.preview(download)).records,records);
+ await context.preparePhotoBackup(button,false);
+ const noPhotos=JSON.parse(await download.text());
+ assert.deepEqual(noPhotos.stagingProfile,profile);
+ assert.deepEqual(noPhotos.photos,[]);
+ assert.equal(photoReads,1);
+ storage.delete('beta-trainer');
+ await context.preparePhotoBackup(button,false);
+ assert.equal(Object.hasOwn(JSON.parse(await download.text()),'stagingProfile'),false);
+ storage.set('beta-trainer','{');
+ await context.preparePhotoBackup(button,false);
+ assert.equal(Object.hasOwn(JSON.parse(await download.text()),'stagingProfile'),false);
+ storage.set('beta-trainer',JSON.stringify(profile));
+ editDuringRead=true;
+ await context.preparePhotoBackup(button,true);
+ assert.equal(link.hidden,true);
+ assert.match(status.textContent,/profile changed during export/);
+ assert.deepEqual(JSON.parse(storage.get('beta-records')),records);
+ console.log('Beta profile export preserves older backups, records, photos, teams and app-copy isolation');
+})().catch(e=>{console.error(e);process.exitCode=1});
