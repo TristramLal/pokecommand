@@ -9,7 +9,7 @@ from tempfile import TemporaryDirectory
 site = ThreadingHTTPServer(('127.0.0.1', 0), SimpleHTTPRequestHandler)
 origin = f'http://127.0.0.1:{site.server_port}'
 Thread(target=site.serve_forever, daemon=True).start()
-records = {'version': 1, 'trainer': 'Legacy name', 'pokemon': [{'id': 'fixture-mon', 'name': 'Eevee'}],
+records = {'version': 1, 'trainer': 'Legacy name', 'pokemon': [{'id': 'fixture-mon', 'name': 'Eevee', 'dexNumber': 133}],
            'hunts': [{'id': 'fixture-hunt', 'name': 'Sample hunt'}],
            'community': [{'id': 'fixture-meetup', 'name': 'Sample meetup', 'date': '2027-01-02T14:00',
                           'place': 'Sample park', 'notes': ''}]}
