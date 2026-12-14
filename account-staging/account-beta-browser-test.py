@@ -200,8 +200,60 @@ try:
     after_discard=a2.request.get(url+'/photo',params={'id':ident,'revision':2},headers=scope)
     assert after_discard.ok and after_discard.body()==original
     print('PASS: after discarding the stale tab, reopening shows only latest saved records and exact original photo')
+    # The server may commit a save even when the confirmation never reaches this phone.
+    lost_reply=[]
+    def drop_confirmation(route):
+       result=route.fetch()
+       lost_reply.append(result.json()['revision'])
+       route.abort()
+    add_fixture(again,'Charmander','Confirmation lost')
+    again.route('**/metadata',drop_confirmation,times=1)
+    again.get_by_role('button',name='Save to account').click()
+    expect(again.locator('#stage-status')).to_contain_text('Save not confirmed. The server may have saved this edit.',timeout=3500)
+    assert lost_reply==[3] and again.evaluate('stageRevision')==2
+    confirmed,verified=device('A')
+    verified.goto(url+'/?collection=1')
+    verified.get_by_role('button',name='Pokémon',exact=True).click()
+    expect(verified.get_by_role('heading',name='Charmander · Confirmation lost')).to_be_visible()
+    assert verified.evaluate('stageRevision')==3
+    assert confirmed.request.get(url+'/photo',params={'id':ident,'revision':3},headers=scope).body()==original
+    again.bring_to_front()
+    again.get_by_role('button',name='Save to account').click()
+    expect(again.locator('#stage-status')).to_contain_text('newer')
+    assert a2.request.get(url+'/saved-revision',headers=scope).json()['revision']==3
+    print('PASS: a lost success response does not claim failure or create a duplicate on a stale retry')
+    # Dropping the outbound request looks identical to a lost acknowledgement, but a retry can now succeed.
+    verified.bring_to_front()
+    add_fixture(verified,'Squirtle','Retry after connection loss')
+    verified.route('**/metadata',lambda route:route.abort(),times=1)
+    verified.get_by_role('button',name='Save to account').click()
+    expect(verified.locator('#stage-status')).to_contain_text('Save not confirmed.')
+    expect(verified.get_by_role('link',name='Open saved account in a new tab')).to_be_visible()
+    assert confirmed.request.get(url+'/saved-revision',headers=scope).json()['revision']==3
+    verified.get_by_role('button',name='Save to account').click()
+    expect(verified.locator('#stage-status')).to_have_text('Account collection saved.')
+    assert verified.evaluate('stageRevision')==4
+    expect(verified.get_by_role('heading',name='Squirtle · Retry after connection loss')).to_have_count(1)
+    expect(verified.get_by_role('link',name='Open saved account in a new tab')).to_be_hidden()
+    # An HTTP success that does not confirm the expected revision is not proof of a save.
+    def wrong_revision(route):
+       actual=route.fetch()
+       assert actual.ok and actual.json()['revision']==5
+       route.fulfill(status=200,json={'revision':52})
+    add_fixture(verified,'Caterpie','Wrong reply revision')
+    verified.route('**/metadata',wrong_revision,times=1)
+    verified.get_by_role('button',name='Save to account').click()
+    expect(verified.locator('#stage-status')).to_contain_text('Save not confirmed.')
+    assert verified.evaluate('stageRevision')==4
+    assert confirmed.request.get(url+'/saved-revision',headers=scope).json()['revision']==5
+    assert confirmed.request.get(url+'/photo',params={'id':ident,'revision':5},headers=scope).body()==original
+    confirmed.close()
+    again.bring_to_front()
+    print('PASS: a dropped request can retry once; an incorrect confirmation never advances the local save revision')
     expect(again.get_by_role('link',name='Return to local PokéCommand')).to_have_attribute('href','https://tristramlal.github.io/pokecommand/')
-    again.locator('#stage-signout').click()
+    again.once('dialog',lambda dialog:dialog.accept())
+    with again.expect_response('**/cdn-cgi/access/logout'):
+       again.locator('#stage-signout').click()
     assert a2.request.get(url+'/compare/').status==403
     a2.close()
     print('PASS: pause blocked authenticated reads and writes; reopening retained exact revision and photo; sign-out blocked new reads')

@@ -332,7 +332,7 @@ stageExport.addEventListener('click',async()=>{
 document.getElementById('stage-save').addEventListener('click',async()=>{
   const indicator=document.getElementById('stage-status'), button=document.getElementById('stage-save');
   if(stageSaving)return;
-  let draft;
+  let draft, metadataUnconfirmed=false;
   try {
     stageAssertActive();
     if(stageReadingPhoto)throw Error('Wait for the appraisal to finish loading, then use Save test snapshot again.');
@@ -365,14 +365,19 @@ document.getElementById('stage-save').addEventListener('click',async()=>{
     }
     if(!reply){
     stageAssertActive();
+    // A dropped response is not proof that the Worker rejected the write.
+    metadataUnconfirmed=stageBoot.chunked;
     const response=await fetch(stageBoot.chunked?'/metadata':'/state',{
       method:'PUT',cache:'no-store',redirect:'error',signal:AbortSignal.timeout(10000),
       headers:{'content-type':'application/json','x-stage-account':stageAccount},
       body
     });
     if(stageClosed)return;
+    if(response.status>=400&&response.status<500&&response.status!==408)metadataUnconfirmed=false;
     reply=await response.json();
     if(!response.ok)throw Error(response.status===413?'Test snapshot is too large. Try fewer or smaller synthetic images.':reply.error);
+    if(metadataUnconfirmed&&reply?.revision!==stageRevision+1)throw Error('The save confirmation did not include the expected revision.');
+    metadataUnconfirmed=false;
     }
     stageRevision=reply.revision; stageSaved=draft;stageExport.hidden=false;
     if(stageDraft===stageSaved)stageDraftReview(false);
@@ -383,7 +388,9 @@ document.getElementById('stage-save').addEventListener('click',async()=>{
     if(stagePendingPhotoSave&&!stagePendingPhotoSave.token&&error.status>=400&&error.status<500)stagePendingPhotoSave=null;
     if(!stageClosed){
       stageDraftReview(stageDraft!==stageSaved);
-      indicator.textContent=(stagePendingPhotoSave?'Save not confirmed. Retry Save test snapshot: ':'Not saved: ')+error.message;
+      indicator.textContent=metadataUnconfirmed?
+        'Save not confirmed. The server may have saved this edit. Check the saved copy before retrying.':
+        (stagePendingPhotoSave?'Save not confirmed. Retry Save test snapshot: ':'Not saved: ')+error.message;
     }
   }finally{stageSaving=false;button.disabled=false}
 });
