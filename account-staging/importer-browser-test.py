@@ -150,7 +150,11 @@ try:
             context.add_cookies([{'name':'fixture','value':'B','url':site}])
             assert base.get(site+'/private-import/revision',headers=headers).status==403
             b=base.get(site+'/session').json()['account']
-            assert base.get(site+'/photo?id=batch00&revision=0',headers={'x-stage-account':b}).status==404
+            # The profile-only export saved B once. Ask for B's current revision
+            # so the missing-photo check tests isolation, not stale-revision rejection.
+            b_state=base.get(site+'/state',headers={'x-stage-account':b}).json()
+            assert b_state['revision']==1 and b_state['snapshot']['profile']==profile_backup['stagingProfile']
+            assert base.get(site+'/photo',headers={'x-stage-account':b},params={'id':'batch00','revision':b_state['revision']}).status==404
             print('PASS: 47/44 add-only import, conflict protection, explicit publish, interrupt/retry, original bytes, ordinary edit and separate accounts')
             context.add_cookies([{'name':'fixture','value':'A','url':site}])
             page.goto(site+'/')
