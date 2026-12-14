@@ -12,7 +12,7 @@ function worker(fetch){
  const events={},deleted=[];
  const cache={match:async req=>req==='./index.html'?shell:req.url===origin+'raid-parties.js?v=7'?script:undefined};
  const caches={open:async name=>{assert.match(name,/^pc-offline-live-/);return cache},
-  keys:async()=>['pc-offline-live-v1356','pc-offline-live-v1330','pokecommand-live-v1330','unrelated'],
+  keys:async()=>['pc-offline-live-v1358','pc-offline-live-v1357','pc-offline-live-v1356','pc-offline-live-v1330','pokecommand-live-v1330','unrelated'],
   delete:async name=>deleted.push(name)};
  const self={registration:{scope:origin},clients:{claim:async()=>{}},addEventListener:(type,listener)=>{events[type]=listener}};
  vm.runInNewContext(read('sw.js'),{self,caches,URL,Response,fetch});
@@ -35,7 +35,7 @@ test('retains the previous app for server errors and removes only obsolete app c
  const w=worker(async()=>unavailable);
  assert.equal(await w.request('','navigate'),shell);
  assert.equal(await w.request('unknown.js'),unavailable);
- assert.deepEqual(await w.activate(),['pc-offline-live-v1330','pokecommand-live-v1330']);
+ assert.deepEqual(await w.activate(),['pc-offline-live-v1357','pc-offline-live-v1356','pc-offline-live-v1330','pokecommand-live-v1330']);
 });
 test('Update leaves Cache Storage alone and checks for a real network response in both builds',()=>{
  for(const file of ['index.html','beta/index.html']){
@@ -74,4 +74,14 @@ test('production backup is opt-in and Beta has no production endpoint',()=>{
  assert.match(read('index.html'),/const privateCloudEndpoint='https:\/\/pokecommand-collection-backup\.tristram-b30\.workers\.dev\/v1\/pokemon'/);
  assert.match(read('beta/index.html'),/const privateCloudEndpoint=''/);
  for(const f of ['cloud-backup-core.js?v=1','cloud-backup-ui.js?v=3'])assert.ok(read('sw.js').includes(f),f);
+});
+test('live cross-device sign-in is an optional link in Settings, without a shared opener or a referrer',()=>{
+ const source=read('index.html');
+ const entry=source.match(/function optionalAccountEntry\(\)\{([^]*?)\n\}/)?.[1];
+ assert.ok(entry);
+ assert.match(entry,/Sign in to sync \(invite only\)/);
+ assert.match(entry,/href="https:\/\/pokecommand-invite-account-beta\.tristram-b30\.workers\.dev\/" target="_blank" rel="noopener noreferrer"/);
+ assert.match(source,/function settings\(\)\{modal\('Settings & backups',optionalAccountEntry\(\)\+/);
+ assert.equal(source.split('pokecommand-invite-account-beta.tristram-b30.workers.dev').length,2);
+ assert.doesNotMatch(read('sw.js'),/pokecommand-invite-account-beta/);
 });

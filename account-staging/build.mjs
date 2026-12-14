@@ -123,6 +123,11 @@ replace(/async function readBackupPhotos\(ids\)\{[\s\S]*?\n\}\nfunction encodeBa
 replace(/const privateCloudEndpoint=.*?;/,"const privateCloudEndpoint='';");
 replace(/const pokemonCloud=createPokémonCloudControls\([\s\S]*?\);\npokemonCloud\?\.start\(\);/,'const pokemonCloud=null;');
 replace(/async function restore\(file\)\{[^\n]+?(?=async function requestPortrait)/,"async function restore(){alert('Real backup import is disabled in staging.');}");
+// Do not show the local app's optional launcher after opening the account itself.
+if(shell.includes('function optionalAccountEntry(){')){
+ replace(/function optionalAccountEntry\(\)\{[\s\S]*?\n\}/,'');
+ replace("modal('Settings & backups',optionalAccountEntry()+","modal('Settings & backups',");
+}
 // Both recovery entry points use this renderer. Real backup files never belong in staging.
 replace(/function backupControls\(advanced=true\)\{[\s\S]*?(?=\nfunction combineControls)/,`function backupControls(){
  return '<h3>Generated backups only</h3><p class="notice">Do not use your real PokéCommand backup here. To export your saved staging copy, use Prepare staging backup at the top of the page.</p>'+
@@ -130,8 +135,8 @@ replace(/function backupControls\(advanced=true\)\{[\s\S]*?(?=\nfunction combine
   '<p><button type="button" class="secondary" onclick="document.getElementById(\\'modal\\').close();document.getElementById(\\'stage-sample-preview\\').focus()">Go to sample backups</button> <a href="/rehearsal/">Open large backup rehearsal</a></p>';
 }`);
 replace(/function preparePokemonRecovery\([^\n]+\{[\s\S]*?(?=\nasync function)/,'function preparePokemonRecovery(){}\n');
-replace('Version 0.13.56','Staging · 0.13.56');
-replace(/<meta name="pokecommand-build" content="[^"]+"/,'<meta name="pokecommand-build" content="staging-0.13.56"');
+replace(/Version (0\.13\.[0-9]+)/,'Staging · $1');
+replace(/<meta name="pokecommand-build" content="(0\.13\.[0-9]+)"/,'<meta name="pokecommand-build" content="staging-$1"');
 replace(/Saved on this device only\. No Pokémon GO sign-in needed\./,'Use Save test snapshot to keep this staging profile.');
 assets['/bulk-import.js']=replaceOnce(assets['/bulk-import.js'],/const BULK_DIAG_ENDPOINT[\s\S]*?(?=\nfunction bulkStatus)/,'async function bulkAutoReport(){}');
 assets['/bulk-import.js']=replaceOnce(assets['/bulk-import.js'],/Anonymised recognition diagnostics are automatically submitted to private storage after scanning \(verification may be required\)\./,'Automatic reports are disabled in staging.');

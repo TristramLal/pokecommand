@@ -69,8 +69,16 @@ function stageIsAccountKey(key) {
 function stageAssertActive(){
   if (stageClosed || !stageValid || document.hidden || stageImportPending) throw Error('Staging session is locked. Resume it before editing.');
 }
+const stageAccountToggle=document.getElementById('stage-account-toggle');
+function stageSetPanel(open){
+  if(!stageAccountToggle)return;
+  document.getElementById('stage-panel').hidden=!open;
+  stageAccountToggle.setAttribute('aria-expanded',String(open));
+}
+stageAccountToggle?.addEventListener('click',()=>stageSetPanel(stageAccountToggle.getAttribute('aria-expanded')!=='true'));
 function stageDirty(){
   stageClearExport();
+  stageSetPanel(true);
   stageDraft++;
   document.getElementById('stage-status').textContent = 'Unsaved staging changes.';
 }

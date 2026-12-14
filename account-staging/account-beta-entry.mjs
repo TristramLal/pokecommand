@@ -46,6 +46,10 @@ export function createAccountBeta(app){
   }
   if(request.method==='GET'&&url.pathname==='/'&&response.ok){
    const body=(await response.text())
+    .replace(/(<aside id="stage-panel">[^]*?<\/aside>)(<header>[^]*?<\/header>)/,(_,panel,header)=>
+      header.replace(/Staging · (0\.13\.[0-9]+)/,'Version $1')
+        .replace('<div class="header-actions">','<div class="header-actions"><button id="stage-account-toggle" type="button" class="secondary" aria-controls="stage-panel" aria-expanded="false">Account</button>')+
+      panel.replace('<aside id="stage-panel">','<aside id="stage-panel" hidden>'))
     .replace('Private staging · synthetic data only','Invite-only account beta')
     .replace('Use test Pokémon only. This copy is separate from the live app. Save a test snapshot before leaving.',
              'This is your separate account collection. Your device-local collection is unchanged.')
@@ -58,7 +62,11 @@ export function createAccountBeta(app){
     .replace('Download staging JSON</a>','Download account JSON</a>')
     .replace(' <a href="/compare/">Compare your backup (read only)</a>','')
     .replace('<p id="stage-status"', '<p><a href="/">Account beta welcome</a> · <a href="https://tristramlal.github.io/pokecommand/" rel="noreferrer">Return to local PokéCommand</a></p><p id="stage-draft-review" hidden><a href="/?collection=1" target="_blank" rel="noopener noreferrer">Open saved account in a new tab</a>. Keep this tab open to refer to your unsaved edits. Closing or reloading it discards them. Opening the saved account does not copy or merge them.</p><p id="stage-status"')
-    .replace('</style>','#stage-sample-preview,#stage-batch-preview,#stage-mixed-preview,#stage-destination-preview,a[href="/rehearsal/"],a[href="/import-lab/"]{display:none!important}</style>');
+    .replace('<h3>Generated backups only</h3>','<h3>Invite-only account</h3>')
+    .replace('Do not use your real PokéCommand backup here. To export your saved staging copy, use Prepare staging backup at the top of the page.','This is separate from your offline collection. Open Account to save, check your other devices or download an account backup.')
+    .replace('Use a generated sample to test backup recovery, or open the separate 24 MiB rehearsal.','Existing device collections are not copied automatically.')
+    .replace(/<p><button[^>]*>Go to sample backups<\/button> <a href="\/rehearsal\/">Open large backup rehearsal<\/a><\/p>/,'')
+    .replace('</style>','#stage-panel[hidden]{display:none} #stage-sample-preview,#stage-batch-preview,#stage-mixed-preview,#stage-destination-preview,a[href="/rehearsal/"],a[href="/import-lab/"]{display:none!important}</style>');
    return new Response(body,{status:response.status,headers:response.headers});
   }
   if(request.method==='GET'&&url.pathname==='/stage-client.js'&&response.ok){

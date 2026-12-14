@@ -37,10 +37,24 @@ try:
        c.route('**/*',lambda r:r.continue_() if r.request.url.startswith(url+'/') else r.abort())
        c.add_cookies([{'name':'fixture','value':person,'url':url}])
        return c,c.new_page()
+    def account_panel(page):
+       toggle=page.get_by_role('button',name='Account',exact=True)
+       if toggle.get_attribute('aria-expanded')!='true':
+          toggle.click()
     a,first=device('A')
     first.goto(url+'/')
     expect(first.get_by_text('Nothing is copied or uploaded by signing in.',exact=False)).to_be_visible()
     first.get_by_role('link',name='Open my account collection').click()
+    expect(first.locator('#appVersionBadge')).to_have_text('Version 0.13.58')
+    expect(first.locator('#stage-panel')).to_be_hidden()
+    expect(first.get_by_role('button',name='Account',exact=True)).to_be_visible()
+    first.get_by_role('button',name='⚙ Settings',exact=True).click()
+    menu=first.get_by_role('dialog')
+    expect(menu.get_by_role('heading',name='Invite-only account')).to_be_visible()
+    expect(menu.get_by_text('Generated backups only')).to_have_count(0)
+    expect(menu.get_by_role('link',name='Open large backup rehearsal')).to_have_count(0)
+    expect(menu.get_by_role('link',name='Open invite-only sign-in')).to_have_count(0)
+    menu.get_by_role('button',name='Close',exact=True).click()
     first.get_by_role('button',name='Pokémon',exact=True).click()
     expect(first.get_by_text('0 of 0 Pokémon')).to_be_visible()
     expect(first.get_by_role('button',name='Preview sample backup')).to_be_hidden()
@@ -85,6 +99,7 @@ try:
     account=a2.request.get(url+'/session').json()['account']
     actual=a2.request.get(url+'/photo',params={'id':ident,'revision':1},headers={'x-stage-account':account})
     assert actual.ok and hashlib.sha256(actual.body()).digest()==hashlib.sha256(original).digest()
+    account_panel(second)
     second.get_by_role('button',name='Prepare account backup').click()
     with second.expect_download() as download:
        second.get_by_role('link',name='Download account JSON').click()
@@ -364,10 +379,12 @@ try:
     other_phone.bring_to_front()
     # Observe the actual refresh instead of polling with JS eval under the private CSP.
     with other_phone.expect_navigation(wait_until='domcontentloaded') as account_refresh:
+       account_panel(other_phone)
        other_phone.get_by_role('button',name='Check for saved changes').click()
     assert account_refresh.value.ok and other_phone.evaluate('()=>stageRevision')==7
     assert all_account_items(other_phone)==expected_details
     assert receiver.request.get(url+'/photo',params={'id':ident,'revision':7},headers=scope).body()==replacement
+    account_panel(other_phone)
     other_phone.get_by_role('button',name='Prepare account backup').click()
     expect(other_phone.locator('#stage-status')).to_contain_text('Account backup ready:')
     with other_phone.expect_download() as complete_download:
@@ -403,6 +420,7 @@ try:
     receiver.close()
     again.bring_to_front()
     print('PASS: trainer profile, hunt, team and meetup sync to a second session without copying or touching the photo')
+    account_panel(again)
     expect(again.get_by_role('link',name='Return to local PokéCommand')).to_have_attribute('href','https://tristramlal.github.io/pokecommand/')
     again.once('dialog',lambda dialog:dialog.accept())
     with again.expect_response('**/cdn-cgi/access/logout'):
