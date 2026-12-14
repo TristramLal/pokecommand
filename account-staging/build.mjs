@@ -39,16 +39,20 @@ replace(/<button[^>]*onclick="safeAppUpdate\(this\)"[^>]*>[\s\S]*?<\/button>/g,'
 replace(/if\('serviceWorker'in navigator\)navigator\.serviceWorker\.register.*?;\n/,'\n');
 replace(/const KEY='pokecommand:data:v1';const defaults=\(\)=>\(.*?\);let/, "const KEY='pokecommand:data:v1';const defaults=()=>({version:1,trainer:'Trainer',hunts:[],pokemon:[],community:[]});let");
 replace(/const PHOTO_DB=.*?async function showPokemonPhotos\(\)\{/, `const photoUrls=new Map();
-async function savePokemonPhoto(id,file){
+async function validatePokemonPhoto(file){
  stageAssertActive();
  stageReadingPhoto++;
  try{
   if(stageBoot.chunked&&file.size>8*1024*1024)throw Error('This appraisal exceeds the 8 MiB per-photo limit.');
   const mime=StagePhotoFormat.inspect(file.type,new Uint8Array(await file.slice(0,StagePhotoFormat.headerBytes).arrayBuffer()));
   stageAssertActive();
-  if(!mime)throw Error('Unsupported staging photo format. The original was kept.');
-  stagePhotos.set(id,file);stageDirty();
+  if(!mime)throw Error('Unsupported photo format. The original was kept.');
  }finally{stageReadingPhoto--;}
+}
+async function savePokemonPhoto(id,file){
+ await validatePokemonPhoto(file);
+ stageAssertActive();
+ stagePhotos.set(id,file);stageDirty();
 }
 async function showPokemonPhotos(){`);
 replace(/ let db;\s*try\{\s*db=await photoDatabase\(\);\s*const images=new Map\(\);[\s\S]*?const photo=images.get\(id\),art=node.dataset.pokeArt;/, ` try{
@@ -66,6 +70,38 @@ replace(/(function editPokemon\(id\)\{[^\n]+?)(,f=>\{let obj=\{id:id\|\|uid\(\)\
   if(photo?.size)return ()=>savePokemonPhoto(obj.id,photo).then(()=>render()).catch(error=>{
    if(!stageClosed)document.getElementById('stage-status').textContent='Appraisal not attached: '+error.message;
   });`+finish);
+// The Pokémon tile opens the inline editor, not the Add Pokémon form.
+replace(/^function showPokemonDetail\(id\)\{[^\n]+/m,line=>{
+ const photoPicker="'<div id=\"detailPhotoPicker\" hidden><label for=\"detailAppraisal\">Change appraisal photo (optional)</label><input id=\"detailAppraisal\" type=\"file\" accept=\"image/*,.heic,.heif,.avif\"><p class=\"muted\">Choose a photo, then tap Save changes and Save to account.</p><p id=\"detailPhotoStatus\" role=\"status\"></p></div>'";
+ line=replaceOnce(line,"+pokemonPhotoTile(p)+'</div><p", "+pokemonPhotoTile(p)+'</div>'+(document.getElementById('account-beta-reopen')?"+photoPicker+":'')+'<p");
+ line=replaceOnce(line,"let editing=false;function toggle(on){editing=on;",`const picker=d.querySelector('#detailPhotoPicker'),fileInput=d.querySelector('#detailAppraisal'),photoStatus=d.querySelector('#detailPhotoStatus');
+ const detailSave=d.querySelector('#detailSave');
+ let editing=false;function toggle(on){editing=on;
+  if(picker){picker.hidden=!on;if(!on){fileInput.value='';photoStatus.textContent='';}}
+ `);
+ line=replaceOnce(line,"d.querySelector('#detailSave').addEventListener('click',()=>{","detailSave.addEventListener('click',async()=>{");
+ line=replaceOnce(line,"if(!collectionCanWrite())return;Object.assign(p,saveAutomaticTyping({...p,...changes},p));if(!save())return;",`if(!collectionCanWrite())return;
+ const file=fileInput?.files[0];
+ if(file){
+  detailSave.disabled=true;photoStatus.textContent='Checking the selected photo…';
+  try{
+   await validatePokemonPhoto(file);
+   if(!d.open||!editing||!fileInput.isConnected||fileInput.files[0]!==file)return;
+   stageAssertActive();
+  }catch(error){
+   if(photoStatus.isConnected&&editing)photoStatus.textContent=error.message;
+   return;
+  }finally{detailSave.disabled=false;}
+ }
+ Object.assign(p,saveAutomaticTyping({...p,...changes},p));if(!save())return;
+ if(file){
+  stagePhotos.set(id,file);stageDirty();
+  d.querySelector('#detailPhoto').innerHTML=pokemonPhotoTile(p);
+  render();
+ }
+ `);
+ return line;
+});
 replace(/async function readBackupPhotos\(ids\)\{[\s\S]*?\n\}\nfunction encodeBackupPhoto/, 'async function readBackupPhotos(ids){const saved=await stageSavedPhotos(new Set(ids));return ids.map(id=>stagePhotos.get(id)??saved.get(id));}\nfunction encodeBackupPhoto');
 replace(/const privateCloudEndpoint=.*?;/,"const privateCloudEndpoint='';");
 replace(/const pokemonCloud=createPokémonCloudControls\([\s\S]*?\);\npokemonCloud\?\.start\(\);/,'const pokemonCloud=null;');
