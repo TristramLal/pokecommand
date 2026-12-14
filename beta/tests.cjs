@@ -1984,7 +1984,7 @@ console.log('Strict bulk import numeric regression passed');
  const photo=Buffer.from([1,2,3,4,5]);
  const storage=new Map([['beta-records',JSON.stringify(records)],['beta-trainer',JSON.stringify(profile)],
    ['pokecommand:trainer-profile:v1',JSON.stringify({version:1,name:'Other app copy',level:55})]]);
- let download=null,photoReads=0,editDuringRead=false;
+ let download=null,photoReads=0,editDuringRead=false,photoFixture=photo;
  const status={textContent:''},link={hidden:true,hasAttribute(){return Boolean(this.href)},removeAttribute(){delete this.href}};
  const dialog={open:true,querySelector:k=>k==='#photoBackupStatus'?status:link,querySelectorAll:()=>[button],addEventListener(){}};
  const button={isConnected:true,closest:()=>dialog};
@@ -1992,13 +1992,16 @@ console.log('Strict bulk import numeric regression passed');
   localStorage:{getItem:k=>storage.get(k)??null},KEY:'beta-records',TRAINER_PROFILE_KEY:'beta-trainer',PARTIES_KEY:'beta-teams',
   RaidParties:{list:()=>teams},CollectionBackup,data:records,
   URL:{createObjectURL:f=>{download=f;return 'blob:sample'},revokeObjectURL(){}},
-  readBackupPhotos:async ids=>{photoReads++;assert.deepEqual(ids,['sample1']);if(editDuringRead)storage.set('beta-trainer',JSON.stringify({...profile,level:42}));return [new Blob([photo],{type:'image/png'})]},
+  readBackupPhotos:async ids=>{photoReads++;assert.deepEqual(ids,['sample1']);if(editDuringRead)storage.set('beta-trainer',JSON.stringify({...profile,level:42}));return [new Blob([photoFixture],{type:'image/png'})]},
   encodeBackupPhoto:async blob=>Buffer.from(await blob.arrayBuffer()).toString('base64')});
  vm.runInContext(html.slice(begin,end),context);
  await context.preparePhotoBackup(button,true);
  assert.equal(link.hidden,false);
  assert.match(link.download,/^pokecommand-beta-collection-.+\.json$/);
  assert.match(status.textContent,/Saved trainer profile included/);
+ assert.match(status.textContent,/Original photos: less than 0.01 MiB/);
+ assert.match(status.textContent,/Whether this fits depends on the photos already saved/);
+ assert.doesNotMatch(status.textContent,/exceeds the 8 MiB/);
  const full=JSON.parse(await download.text());
  assert.deepEqual(full.stagingProfile,profile);
  assert.deepEqual(full.records,records);
@@ -2010,6 +2013,22 @@ console.log('Strict bulk import numeric regression passed');
  assert.deepEqual(noPhotos.stagingProfile,profile);
  assert.deepEqual(noPhotos.photos,[]);
  assert.equal(photoReads,1);
+ assert.doesNotMatch(status.textContent,/Private staging|Original photos/);
+ const mib=1024*1024;
+ photoFixture=Buffer.alloc(8*mib,17);
+ await context.preparePhotoBackup(button,true);
+ assert.equal(link.hidden,false);
+ assert.match(status.textContent,/Original photos: 8.00 MiB/);
+ assert.doesNotMatch(status.textContent,/exceeds the 8 MiB/);
+ photoFixture=Buffer.alloc(8*mib+1,29);
+ await context.preparePhotoBackup(button,true);
+ assert.equal(link.hidden,false);
+ assert.match(status.textContent,/One original exceeds the 8 MiB per-photo limit/);
+ assert.match(status.textContent,/You can still download this backup/);
+ assert.deepEqual(Buffer.from(JSON.parse(await download.text()).photos[0].data,'base64'),photoFixture);
+ assert.match(context.betaStagingPhotoNote(24*mib,0),/24.00 MiB.+Whether this fits depends/);
+ assert.match(context.betaStagingPhotoNote(20*mib,2),/Some originals exceed/);
+ photoFixture=photo;
  storage.delete('beta-trainer');
  await context.preparePhotoBackup(button,false);
  assert.equal(Object.hasOwn(JSON.parse(await download.text()),'stagingProfile'),false);
