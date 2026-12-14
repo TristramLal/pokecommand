@@ -1,7 +1,7 @@
 (function(root){
  'use strict';
  const encoder=new TextEncoder();
- const limits={pokemon:300,hunts:300,teams:100,photos:300};
+ const limits={pokemon:300,hunts:300,teams:100,photos:300,community:300};
  const norm=v=>String(v??'').trim().toLowerCase();
  const canonical=x=>x===null||typeof x!=='object'?JSON.stringify(x):Array.isArray(x)?
   '['+x.map(canonical).join(',')+']':'{'+Object.keys(x).sort().map(k=>JSON.stringify(k)+':'+canonical(x[k])).join(',')+'}';
@@ -18,7 +18,7 @@
  const randomSalt=()=>hex(crypto.getRandomValues(new Uint8Array(16)));
  const hex=x=>Array.from(x,v=>v.toString(16).padStart(2,'0')).join('');
  const hash=async (...parts)=>hex(new Uint8Array(await crypto.subtle.digest('SHA-256',encoder.encode(canonical(parts)))));
- async function index(snapshot,salt,photoFormat,source=false,trustedStored=false){
+ async function index(snapshot,salt,photoFormat,source=false,trustedStored=false,includeExtra=false){
   const {pokemon=[],hunts=[]}=snapshot.collection??{}, teams=snapshot.teams??[], photos=snapshot.photos??[];
   const pokemonIds=validateGroup(pokemon,p=>p?.id,limits.pokemon);
   validateGroup(hunts,h=>h?.id,limits.hunts);
@@ -53,10 +53,26 @@
        ||new Set(m.map(x=>x.id)).size!==m.length)throw Error('A raid team has invalid members. The preview stopped.');
    result.teams[i].members=await Promise.all(m.map(p=>id('pokemon',p.id)));
   }
+  if(includeExtra){
+   try{
+    const community=snapshot.collection?.community??[];
+    validateGroup(community,x=>x?.id,limits.community);
+    if(snapshot.profile!=null&&(snapshot.profile.version!==1||typeof snapshot.profile.name!=='string'||
+      snapshot.profile.name.length>48||!(snapshot.profile.level===null||
+      (Number.isInteger(snapshot.profile.level)&&snapshot.profile.level>=1&&snapshot.profile.level<=80))))
+     throw Error('This trainer profile is not in a supported backup format.');
+    result.community=await rows('meetup',community,x=>x.id);
+    result.profile=snapshot.profile==null?[]:await rows('profile',[snapshot.profile],()=>'trainer');
+   }catch(error){
+    if(!trustedStored||source)throw error;
+    delete result.community;delete result.profile;
+    result.extraUnavailable=true;
+   }
+  }
   return result;
  }
- function compare(incoming,destination){
-  const counts=()=>({pokemon:0,photos:0,hunts:0,teams:0});
+ function compare(incoming,destination,includeExtra=false){
+  const counts=()=>({pokemon:0,photos:0,hunts:0,teams:0,...(includeExtra?{profile:0,community:0}:{})});
   const adds=counts(),already=counts(),conflicts=counts(),unlinked=counts();
   const groups=Object.fromEntries(Object.keys(adds).map(k=>[k,new Map(destination[k].map(x=>[x.id,x]))]));
   const sourceIds=new Set(incoming.pokemon.map(x=>x.id)), available=new Set(groups.pokemon.keys()), blocked=new Set();
@@ -79,6 +95,9 @@
   for(const t of incoming.teams){
    if(!groups.teams.has(t.id)&&t.members.some(k=>blocked.has(k)||!sourceIds.has(k)||!available.has(k))){unlinked.teams++;continue}
    compareRow('teams',t);
+  }
+  if(includeExtra){
+   for(const k of ['profile','community'])for(const row of incoming[k])compareRow(k,row);
   }
   return {adds,already,conflicts,unlinked,possibleMatches};
  }

@@ -38,3 +38,10 @@ test('ambiguous source, bad image and a destination dangling team fail safely',a
  const src=await core.index(snap([mon('p',1)]),salt,formats,true);
  assert.throws(()=>core.compare(src,dst),/existing destination team/);
 });
+test('extended migration comparison is opt-in and older malformed destination extras do not break other groups',async()=>{
+ const old=snap([mon('a',100)]);
+ const destination=await core.index(old,salt,formats,false,true,true);
+ assert.equal(destination.extraUnavailable,true);
+ assert.deepEqual(core.compare(await core.index(snap([mon('b',130)]),salt,formats,true),destination).adds,{pokemon:1,photos:0,hunts:0,teams:0});
+ await assert.rejects(core.index(old,salt,formats,true,false,true),/Missing or repeated IDs/);
+});

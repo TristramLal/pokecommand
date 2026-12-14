@@ -29,7 +29,7 @@ function renderApp(account, {revision,snapshot,chunked=false}) {
 }
 async function renderComparison(email,{revision,snapshot}) {
   const salt=CompareCore.randomSalt();
-  const index=await CompareCore.index(snapshot,salt,StagePhotoFormat,false,true);
+  const index=await CompareCore.index(snapshot,salt,StagePhotoFormat,false,true,true);
   const split=email.lastIndexOf('@');
   const label=split>0?email.slice(0,1)+'…'+email.slice(split):'Private staging account';
   const payload=JSON.stringify({label,revision,salt,index,at:Date.now()}).replace(/</g,'\\u003c');

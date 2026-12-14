@@ -27,7 +27,7 @@ with Popen(['node','account-staging/browser-server.mjs']) as server:
                 ctx.add_cookies([{'name':'fixture','value':user,'url':base}])
                 account=ctx.request.get(base+'/session').json()['account']
                 if user=='A':
-                    state={'revision':0,'snapshot':{'collection':{'version':1,'pokemon':[pokemon[0]],'hunts':[],'community':[{'name':'NOT_FOR_HTML'}]},'profile':{'version':1,'name':'SECRET_PROFILE','level':40},'photos':[],'teams':[]}}
+                    state={'revision':0,'snapshot':{'collection':{'version':1,'pokemon':[pokemon[0]],'hunts':[],'community':[{'id':'fixture-meet','name':'NOT_FOR_HTML','date':'2026-12-24T10:00','place':'Fixture','notes':''}]},'profile':{'version':1,'name':'SECRET_PROFILE','level':40},'photos':[],'teams':[]}}
                     wr=ctx.request.put(base+'/state',data=state,headers={'Origin':base,'x-stage-account':account})
                     assert wr.ok,wr.text()
                 assert ctx.request.post(base+'/compare/',data={'would':'send'}).status==405
@@ -49,6 +49,15 @@ with Popen(['node','account-staging/browser-server.mjs']) as server:
                 assert len(requests)==1,requests
                 assert page.evaluate('document.documentElement.scrollWidth <= innerWidth')
                 page.locator('#clear').click()
+                expect(page.locator('#results')).to_be_hidden()
+                page.get_by_label('Also compare trainer profile and meetups').check()
+                enriched={**source,'stagingProfile':{'version':1,'name':'Incoming Sample','level':41},
+                          'records':{**source['records'],'community':[{'id':'fixture-meet','name':'Changed','date':'2026-12-24T10:00','place':'Fixture','notes':''}]}}
+                page.locator('#source').set_input_files({**blob,'buffer':json.dumps(enriched).encode()})
+                field='#conflicts' if user=='A' else '#adds'
+                expect(page.locator(field)).to_contain_text('1 trainer profile, 1 meetup')
+                assert len(requests)==1,requests
+                page.get_by_label('Also compare trainer profile and meetups').uncheck()
                 expect(page.locator('#results')).to_be_hidden()
                 page.locator('#source').set_input_files(blob)
                 expect(page.locator('#results')).to_be_visible()
