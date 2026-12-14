@@ -79,13 +79,28 @@ try:
             page.locator('#file').set_input_files(f.name)
             expect(page.get_by_text('Would add: 47 Pokémon, 44 photos, 1 hunts, 1 raid teams',exact=True)).to_be_visible(timeout=30000)
             expect(page.get_by_text('Conflicts kept as-is: 1 Pokémon',exact=False)).to_be_visible()
+            added_bytes=sum(len(base64.b64decode(p['data'])) for p in photos[:44])
+            fmt=lambda n: str(round(n/(1024*1024),2)).rstrip('0').rstrip('.') if n>=1024*1024/100 else 'less than 0.01'
+            remaining=24*1024*1024-len(base64.b64decode(keep_photo['data']))-added_bytes
+            expect(page.locator('#photo-capacity')).to_have_text('Original photo storage: less than 0.01 MiB already saved, '+fmt(added_bytes)+' MiB would be added. '+fmt(remaining)+' MiB would remain after import. This preview saves nothing.')
             assert base.get(site+'/state',headers=headers).json()=={'revision':1,'snapshot':snapshot}
             if test_mode=='preview':
                 expect(page.get_by_role('status')).to_contain_text('Saving is disabled.')
                 expect(page.get_by_role('button',name='Prepare reviewed import')).to_be_hidden()
                 assert base.post(site+'/private-import/begin',headers=headers,data={}).status==403
                 assert base.get(site+'/state',headers=headers).json()=={'revision':1,'snapshot':snapshot}
-                print('PASS: hosted-style preview only; prepare hidden, direct prepare denied, collection untouched.')
+                # A backup can fit by itself yet still exceed the destination capacity.
+                n=8*1024*1024-len(heic)
+                original=base64.b64encode(heic+n.to_bytes(4,'big')+b'free'+bytes(n-8)).decode()
+                cap_records=[{'id':f'cap{i}','name':'Eevee'} for i in range(3)]
+                cap_file={'format':'pokecommand-backup','version':3,
+                   'records':{**blank,'pokemon':cap_records},'teams':[],
+                   'photos':[{'id':p['id'],'type':'image/heif','data':original} for p in cap_records]}
+                page.locator('#file').set_input_files({'name':'full.json','mimeType':'application/json','buffer':json.dumps(cap_file).encode()})
+                expect(page.locator('#status')).to_contain_text('The backup would exceed the 24 MiB staging limit with the originals already saved here.',timeout=45000)
+                expect(page.get_by_role('button',name='Prepare reviewed import')).to_be_hidden()
+                assert base.get(site+'/state',headers=headers).json()=={'revision':1,'snapshot':snapshot}
+                print('PASS: hosted-style preview only; clear over-capacity explanation; no save controls or data changes.')
                 raise SystemExit(0)
             interrupted=[]
             def abort_once(route):
@@ -147,6 +162,7 @@ try:
             page.goto(site+'/private-import/')
             page.locator('#file').set_input_files(f.name)
             expect(page.get_by_text('Nothing new to add.',exact=True)).to_be_visible(timeout=30000)
+            expect(page.locator('#photo-capacity')).to_contain_text('0 MiB would be added.')
             context.add_cookies([{'name':'fixture','value':'B','url':site}])
             assert base.get(site+'/private-import/revision',headers=headers).status==403
             b=base.get(site+'/session').json()['account']

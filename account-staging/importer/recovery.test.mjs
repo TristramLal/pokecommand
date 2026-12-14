@@ -60,3 +60,17 @@ test('staging file preserves recovery fields without changing legacy files',asyn
  assert.deepEqual(restored.next.collection.community,[meetup]);
  assert.deepEqual(restored.next.profile,profile);
 });
+
+test('preview counts only new original bytes and rejects insufficient photo storage without writing',()=>{
+ const mib=1024*1024,sha='a'.repeat(64);
+ const photo=(id,size)=>({id,size,type:'image/png',sha,chunks:Array(Math.ceil(size/(256*1024))).fill(sha)});
+ const mons=['old-a','old-b','old-c','new'].map(id=>({id,name:'Eevee'}));
+ const previous={...blank,collection:{...records,pokemon:mons.slice(0,3)}};
+ const saved=[photo('old-a',8*mib),photo('old-b',8*mib),photo('old-c',6*mib)];
+ const add=(size)=>({...source,records:{...records,pokemon:[mons[0],mons[3]]},photos:[saved[0],photo('new',size)]});
+ const exact=planImport(previous,saved,add(2*mib));
+ assert.deepEqual(exact.photoCapacity,{savedBytes:22*mib,newBytes:2*mib,limitBytes:24*mib});
+ assert.equal(exact.counts.kept.photos,1);
+ assert.throws(()=>planImport(previous,saved,add(2*mib+1)),/backup would exceed the 24 MiB staging limit/);
+ assert.deepEqual(previous.collection.pokemon,mons.slice(0,3));
+});

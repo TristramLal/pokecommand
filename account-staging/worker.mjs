@@ -219,7 +219,7 @@ export class StagingCollection {
             await this.importer.scheduleCleanup();
             return json(result);
           }
-          const {counts,fingerprint,added}=this.importer.plan(parsed.value);
+          const {counts,fingerprint,added,photoCapacity}=this.importer.plan(parsed.value);
           const names={
             pokemon:added.pokemon.map(p=>String(p.nickname||p.name).slice(0,100)+(p.cp?' · CP '+String(p.cp).slice(0,8):'')),
             hunts:added.hunts.map(h=>String(h.name||h.id).slice(0,100)),
@@ -227,7 +227,7 @@ export class StagingCollection {
             photos:added.photos.map(p=>String(parsed.value.source.records.pokemon.find(x=>x.id===p.id)?.name??p.id).slice(0,100)),
             ...(added.profile?{profile:added.profile.map(p=>p.name||'Trainer profile'),community:added.community.map(m=>m.name||m.id)}:{})
           };
-          return json({counts,review:fingerprint,names});
+          return json({counts,review:fingerprint,names,photoCapacity});
         }
         const route=/^\/(?:private-import|photo-save)\/batch\/([a-f0-9-]{36})\/(part|publish|cancel)$/.exec(url.pathname);
         if(!route||!UUID.test(route[1]))return problem('Not found.',404);

@@ -155,6 +155,33 @@ addEventListener('beforeunload',event=>{
   if(!stageClosed&&stageDraft!==stageSaved){event.preventDefault();event.returnValue=''}
 });
 document.getElementById('stage-retry').addEventListener('click',stageRecheck);
+const stageCheckSaved = document.getElementById('stage-check-saved');
+stageCheckSaved.addEventListener('click',async()=>{
+  const indicator=document.getElementById('stage-status');
+  const ensureClean=()=>{
+    stageAssertActive();
+    if(stageSaving||stageReadingPhoto||stagePendingPhotoSave||stageDraft!==stageSaved)
+      throw Error('Unsaved staging changes are still here. Save or finish them before checking for another device’s changes.');
+  };
+  try{
+    ensureClean();
+    stageCheckSaved.disabled=true;
+    const revision=stageRevision,draft=stageDraft;
+    indicator.textContent='Checking for saved staging changes…';
+    const response=await fetch('/saved-revision',{cache:'no-store',redirect:'error',
+      headers:{'x-stage-account':stageAccount},signal:AbortSignal.timeout(6000)});
+    if(!response.ok)throw Error('Could not check the saved staging copy. Nothing was changed.');
+    const latest=(await response.json()).revision;
+    ensureClean();
+    if(stageRevision!==revision||stageDraft!==draft)throw Error('Staging changed during the check. Try again.');
+    if(!Number.isSafeInteger(latest)||latest<revision)throw Error('Could not verify the saved staging copy. Nothing was changed.');
+    if(latest===revision){indicator.textContent='You have the latest saved staging copy.';return;}
+    indicator.textContent='Opening the newer saved staging copy…';
+    location.reload();
+  }catch(error){if(!stageClosed)indicator.textContent=error.message;}
+  finally{stageCheckSaved.disabled=false;}
+});
+
 const stageSnapshotLimit = 1024*1024;
 const stageBytes = value => new TextEncoder().encode(value).byteLength;
 

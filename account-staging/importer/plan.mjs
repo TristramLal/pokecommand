@@ -91,10 +91,12 @@ export function planImport(snapshot, storedPhotos, value){
   else if(t.members.some(m=>!sourceIds.has(m.id)||blocked.has(m.id)||!linked.has(m.id)))skipped.teams++;
   else{next.teams.push(t);added.teams.push(t);}
  }
+ if(total>RAW_LIMIT)throw Error('The backup originals exceed the 24 MiB staging limit. Nothing was added.');
+ if(totalCap+newBytes>RAW_LIMIT)throw Error('The backup would exceed the 24 MiB staging limit with the originals already saved here. Nothing was added. Keep your full backup; you can preview a separate photo-free copy.');
  if(next.collection.pokemon.length>300||next.collection.hunts.length>300||next.teams.length>100||
-    old.size+added.photos.length>300||total>RAW_LIMIT||totalCap+newBytes>RAW_LIMIT||
+    old.size+added.photos.length>300||
     Buffer.byteLength(JSON.stringify({...next,photos:[]}))>768*1024||Buffer.byteLength(JSON.stringify(next))>2*1024*1024)throw Error('The backup and destination together exceed the staging limit.');
- return {next,added,counts:{added:Object.fromEntries(Object.entries(added).map(([k,v])=>[k,v.length])),
+ return {next,added,photoCapacity:{savedBytes:totalCap,newBytes,limitBytes:RAW_LIMIT},counts:{added:Object.fromEntries(Object.entries(added).map(([k,v])=>[k,v.length])),
   kept,conflict,skipped,notComparedCommunity:value.recoverProfileAndMeetups===true?0:records.community.length}};
 }
 export function planPhotoEdit(snapshot, stored, proposed, photos) {

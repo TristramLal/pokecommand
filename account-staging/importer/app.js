@@ -15,7 +15,18 @@ async function request(path,options={}){
 }
 const send=(path,body)=>request(prefix+path,{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify(body)});
 const still=index=>index===epoch;
-function display({counts,names},include){
+function sizeLabel(bytes){
+ const mib=bytes/(1024*1024);
+ return (bytes&&mib<.01?'less than 0.01':Number(mib.toFixed(2)))+' MiB';
+}
+function display({counts,names,photoCapacity},include){
+ const capacity=g('photo-capacity');
+ capacity.hidden=!photoCapacity;
+ if(photoCapacity){
+  const {savedBytes,newBytes,limitBytes}=photoCapacity;
+  capacity.textContent='Original photo storage: '+sizeLabel(savedBytes)+' already saved, '+sizeLabel(newBytes)+
+   ' would be added. '+sizeLabel(limitBytes-savedBytes-newBytes)+' would remain after import. This preview saves nothing.';
+ }
  const labels={pokemon:'Pokémon',photos:'photos',hunts:'hunts',teams:'raid teams',...(include?{profile:'trainer profiles',community:'meetups'}:{})};
  g('recovery-note').textContent=include?'A saved trainer profile and existing meetups are never overwritten.':'Trainer profile and meetup details were not sent or compared.';
  g('counts').replaceChildren();g('names').replaceChildren();
