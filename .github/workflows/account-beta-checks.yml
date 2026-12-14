@@ -1,7 +1,7 @@
 name: Private account beta checks
 on:
   push:
-    branches: [invite-account-beta]
+    branches: [invite-account-beta, account-beta-ux-rc]
 permissions:
   contents: read
 jobs:

@@ -49,17 +49,27 @@ export function createAccountBeta(app){
     .replace('Private staging · synthetic data only','Invite-only account beta')
     .replace('Use test Pokémon only. This copy is separate from the live app. Save a test snapshot before leaving.',
              'This is your separate account collection. Your device-local collection is unchanged.')
+    .replace('Checking this staging sign-in…','Checking your account sign-in…')
+    .replace('Reopen staging</a>','Reopen account beta</a>')
     .replace('Save test snapshot</button>','Save to account</button>')
     .replace('Prepare staging backup</button>','Prepare account backup</button>')
     .replace('Download staging JSON</a>','Download account JSON</a>')
     .replace(' <a href="/compare/">Compare your backup (read only)</a>','')
-    .replace('<p id="stage-status"', '<p><a href="/">Account beta welcome</a> · <a href="https://tristramlal.github.io/pokecommand/" rel="noreferrer">Return to local PokéCommand</a></p><p id="stage-status"')
+    .replace('<p id="stage-status"', '<p><a href="/">Account beta welcome</a> · <a href="https://tristramlal.github.io/pokecommand/" rel="noreferrer">Return to local PokéCommand</a></p><p id="stage-draft-review" hidden><a href="/?collection=1" target="_blank" rel="noopener noreferrer">Open saved account in a new tab</a>. Keep this tab open to refer to your unsaved edits. Closing or reloading it discards them. Opening the saved account does not copy or merge them.</p><p id="stage-status"')
     .replace('</style>','#stage-sample-preview,#stage-batch-preview,#stage-mixed-preview,#stage-destination-preview,a[href="/rehearsal/"],a[href="/import-lab/"]{display:none!important}</style>');
    return new Response(body,{status:response.status,headers:response.headers});
   }
   if(request.method==='GET'&&url.pathname==='/stage-client.js'&&response.ok){
    const body=(await response.text()).replaceAll('Save test snapshot','Save to account')
-    .replaceAll('Test snapshot saved.','Account collection saved.');
+    .replaceAll('Test snapshot saved.','Account collection saved.')
+    .replaceAll('Checking this staging sign-in…','Checking your account sign-in…')
+    .replaceAll('This staging session ended. Reopen staging to continue.','This account session ended. Reopen account beta to continue.')
+    .replaceAll('Staging is locked while offline or signed out. Reopen staging or try again.','Your account is locked while offline or signed out. Reopen account beta or try again.')
+    .replaceAll('Leave staging without saving your test changes?','Leave the account beta without saving your changes?')
+    .replaceAll('Unsaved staging changes are still here. Save or finish them before checking for another device’s changes.','Your unsaved edits are still here. Open the saved account in a new tab to see the latest save without closing this draft.')
+    .replaceAll('Checking for saved staging changes…','Checking for saved account changes…')
+    .replaceAll('You have the latest saved staging copy.','You have the latest saved account collection.')
+    .replaceAll('Opening the newer saved staging copy…','Opening the newer saved account collection…');
    return new Response(body,{status:response.status,headers:response.headers});
   }
   return response;

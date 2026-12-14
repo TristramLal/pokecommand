@@ -141,8 +141,67 @@ try:
     original_again=a2.request.get(url+'/photo',params={'id':ident,'revision':1},headers=scope)
     assert original_again.ok and original_again.body()==original
     second.goto(url+'/?collection=1')
-    expect(second.get_by_role('link',name='Return to local PokéCommand')).to_have_attribute('href','https://tristramlal.github.io/pokecommand/')
-    second.locator('#stage-signout').click()
+    second.get_by_role('button',name='Pokémon',exact=True).click()
+    writer,fresher=device('A')
+    fresher.goto(url+'/?collection=1')
+    fresher.get_by_role('button',name='Pokémon',exact=True).click()
+    def add_fixture(page,species,nickname):
+       page.get_by_role('button',name='+ Add Pokémon').click()
+       form=page.locator('#editform')
+       form.locator('[name=name]').fill(species)
+       form.locator('[name=nickname]').fill(nickname)
+       form.get_by_role('button',name='Save',exact=True).click()
+       expect(page.get_by_role('heading',name=f'{species} · {nickname}')).to_be_visible()
+    link=second.get_by_role('link',name='Open saved account in a new tab')
+    expect(link).to_be_hidden()
+    add_fixture(second,'Pikachu','Unsaved device edit')
+    add_fixture(fresher,'Bulbasaur','Newer saved edit')
+    fresher.get_by_role('button',name='Save to account').click()
+    expect(fresher.locator('#stage-status')).to_have_text('Account collection saved.')
+    assert fresher.evaluate('stageRevision')==2
+    second.bring_to_front()
+    second.get_by_role('button',name='Check for saved changes').click()
+    expect(second.locator('#stage-status')).to_contain_text('Your unsaved edits are still here')
+    expect(second.get_by_role('heading',name='Pikachu · Unsaved device edit')).to_be_visible()
+    second.get_by_role('button',name='Save to account').click()
+    expect(second.locator('#stage-status')).to_contain_text('newer')
+    expect(second.get_by_role('heading',name='Pikachu · Unsaved device edit')).to_be_visible()
+    assert second.evaluate('stageRevision')==1
+    assert a2.request.get(url+'/saved-revision',headers=scope).json()['revision']==2
+    expect(link).to_be_visible()
+    expect(second.locator('#stage-draft-review')).to_contain_text('Closing or reloading it discards them.')
+    checked=[]
+    a2.on('request',lambda req: checked.append(req.method))
+    with second.expect_popup() as new_tab:
+       link.click()
+    catchup=new_tab.value
+    assert catchup.evaluate('window.opener===null')
+    catchup.get_by_role('button',name='Pokémon',exact=True).click()
+    expect(catchup.get_by_role('heading',name='Bulbasaur · Newer saved edit')).to_be_visible()
+    expect(catchup.get_by_role('heading',name='Pikachu · Unsaved device edit')).to_have_count(0)
+    retained=a2.request.get(url+'/photo',params={'id':ident,'revision':2},headers=scope)
+    assert retained.ok and retained.body()==original
+    assert checked and set(checked)=={'GET'},checked
+    catchup.close()
+    second.bring_to_front()
+    expect(second.get_by_role('heading',name='Pikachu · Unsaved device edit')).to_be_visible()
+    assert second.evaluate('stageRevision')==1
+    writer.close()
+    print('PASS: a stale device note cannot overwrite a newer edit; refresh preserves the unsaved draft and the saved photo is byte-exact')
+    # Simulate the stale tab being discarded: only the last saved account should survive.
+    second.close(run_before_unload=False)
+    again=a2.new_page()
+    again.clock.set_system_time(int(time.time()*1000))
+    again.goto(url+'/?collection=1')
+    again.get_by_role('button',name='Pokémon',exact=True).click()
+    expect(again.get_by_role('heading',name='Bulbasaur · Newer saved edit')).to_be_visible()
+    expect(again.get_by_role('heading',name='Pikachu · Unsaved device edit')).to_have_count(0)
+    assert again.evaluate('stageRevision')==2
+    after_discard=a2.request.get(url+'/photo',params={'id':ident,'revision':2},headers=scope)
+    assert after_discard.ok and after_discard.body()==original
+    print('PASS: after discarding the stale tab, reopening shows only latest saved records and exact original photo')
+    expect(again.get_by_role('link',name='Return to local PokéCommand')).to_have_attribute('href','https://tristramlal.github.io/pokecommand/')
+    again.locator('#stage-signout').click()
     assert a2.request.get(url+'/compare/').status==403
     a2.close()
     print('PASS: pause blocked authenticated reads and writes; reopening retained exact revision and photo; sign-out blocked new reads')

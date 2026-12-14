@@ -8,3 +8,21 @@ This candidate is not the Pages beta, the existing sample phone pilot, or privat
 4. If verification fails or there is a report of cross-account visibility or missing data, pause the account beta by setting `ACCOUNT_BETA_ENABLED=false` and confirm requests fail closed. Keep Access and the account storage intact. Do not delete, rename, or recreate the binding or revert to a different data namespace. The existing local PokéCommand stays available. Reopen only after confirming the fix against the same isolated store. People should keep their manual backup rather than depend on this beta as the only copy.
 
 The read-only backup preview uses the saved account's revision; it never sends the chosen file, creates an import, or changes either collection. This checklist does not authorise a later public sign-in option or a transfer of existing collections.
+
+## Before inviting a new person
+
+Keep the current two logins and the shared pilot policy unchanged until an exact
+new email is approved. For the account beta only, prepare a dedicated Access
+policy with the exact approved addresses and a matching Worker allowlist.
+Attach and verify that policy only on the account beta before enabling a new
+user; do not edit the policy currently shared by the other pilots. If the
+two allowlists disagree, require a match in both rather than granting broader
+access. Do not send an invitation or enable signup without approval. A new
+user should see an empty account, not sample or existing account data. Revoking
+Access and Worker allowlist membership should stop reads and writes without
+deleting data. Leave migration and the public Sign in entry out of this change.
+
+For real device handoff, keep one backup off the device and check that the
+intended account and the original app are clearly labelled. Before promising
+hosted photo preservation, verify an original generated photo survives save,
+reopen and export on the deployed Worker, in addition to the loopback tests.

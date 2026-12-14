@@ -156,12 +156,18 @@ addEventListener('beforeunload',event=>{
 });
 document.getElementById('stage-retry').addEventListener('click',stageRecheck);
 const stageCheckSaved = document.getElementById('stage-check-saved');
+function stageDraftReview(show) {
+  const review=document.getElementById('stage-draft-review');
+  if(review)review.hidden=!show; // Only the isolated account beta renders this link.
+}
 stageCheckSaved.addEventListener('click',async()=>{
   const indicator=document.getElementById('stage-status');
   const ensureClean=()=>{
     stageAssertActive();
-    if(stageSaving||stageReadingPhoto||stagePendingPhotoSave||stageDraft!==stageSaved)
+    if(stageSaving||stageReadingPhoto||stagePendingPhotoSave||stageDraft!==stageSaved){
+      stageDraftReview(stageDraft!==stageSaved);
       throw Error('Unsaved staging changes are still here. Save or finish them before checking for another device’s changes.');
+    }
   };
   try{
     ensureClean();
@@ -369,11 +375,15 @@ document.getElementById('stage-save').addEventListener('click',async()=>{
     if(!response.ok)throw Error(response.status===413?'Test snapshot is too large. Try fewer or smaller synthetic images.':reply.error);
     }
     stageRevision=reply.revision; stageSaved=draft;stageExport.hidden=false;
+    if(stageDraft===stageSaved)stageDraftReview(false);
     stageRemoteIds=new Set(combined.keys());stageRemoteCache.clear();
     for(const [id,blob] of localPhotos)if(stagePhotos.get(id)===blob)stagePhotos.delete(id);
     indicator.textContent=stageDraft===draft?(resized?'Test snapshot saved. Large test photos were resized.':'Test snapshot saved.'):'Saved. New changes are still unsaved.';
   }catch(error) {
     if(stagePendingPhotoSave&&!stagePendingPhotoSave.token&&error.status>=400&&error.status<500)stagePendingPhotoSave=null;
-    if(!stageClosed)indicator.textContent=(stagePendingPhotoSave?'Save not confirmed. Retry Save test snapshot: ':'Not saved: ')+error.message;
+    if(!stageClosed){
+      stageDraftReview(stageDraft!==stageSaved);
+      indicator.textContent=(stagePendingPhotoSave?'Save not confirmed. Retry Save test snapshot: ':'Not saved: ')+error.message;
+    }
   }finally{stageSaving=false;button.disabled=false}
 });
