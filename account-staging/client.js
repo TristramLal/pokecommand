@@ -80,7 +80,9 @@ function stageDirty(){
   stageClearExport();
   stageSetPanel(true);
   stageDraft++;
-  document.getElementById('stage-status').textContent = 'Unsaved staging changes.';
+  document.getElementById('stage-status').textContent = stageAccountToggle
+    ? 'Changes aren’t synced yet. Tap Save to account to sync.'
+    : 'Unsaved staging changes.';
 }
 function stageMemory(isAccountStore){
   const map = new Map();

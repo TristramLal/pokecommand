@@ -279,6 +279,7 @@ try:
     change_photo.set_input_files({'name':'wrong.png','mimeType':'image/png','buffer':b'not a supported image'})
     details.get_by_role('button',name='Save changes',exact=True).click()
     expect(details.locator('#detailPhotoStatus')).to_contain_text('The original was kept.')
+    expect(details.get_by_text('Changes aren’t synced yet.',exact=False)).to_have_count(0)
     assert photo_editor.evaluate('stageDraft===stageSaved && stagePhotos.size===0')
     change_photo.set_input_files({'name':'replacement.png','mimeType':'image/png','buffer':replacement})
     details.get_by_role('button',name='Cancel editing',exact=True).click()
@@ -290,7 +291,10 @@ try:
     details.get_by_role('button',name='Save changes',exact=True).click()
     expect(change_photo).to_be_hidden()
     photo_editor.wait_for_function('id=>stagePhotos.has(id)',arg=ident)
+    expect(details.locator('#detailNotice')).to_have_text('Changes aren’t synced yet. Close this window, then tap Save to account.')
+    assert photo_editor.evaluate('stageRevision')==5
     details.get_by_role('button',name='Close',exact=True).click()
+    expect(photo_editor.locator('#stage-status')).to_have_text('Changes aren’t synced yet. Tap Save to account to sync.')
     lost_publish=[]
     def drop_photo_confirmation(route):
        response=route.fetch()

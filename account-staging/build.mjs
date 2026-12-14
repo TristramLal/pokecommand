@@ -117,6 +117,7 @@ replace(/^function showPokemonDetail\(id\)\{[^\n]+/m,line=>{
   render();
  }
  `);
+ line=replaceOnce(line,"toggle(false)});d.querySelector('#detailDelete')","toggle(false);if(picker)d.querySelector('#detailNotice').textContent='Changes aren’t synced yet. Close this window, then tap Save to account.'});d.querySelector('#detailDelete')");
  return line;
 });
 replace(/async function readBackupPhotos\(ids\)\{[\s\S]*?\n\}\nfunction encodeBackupPhoto/, 'async function readBackupPhotos(ids){const saved=await stageSavedPhotos(new Set(ids));return ids.map(id=>stagePhotos.get(id)??saved.get(id));}\nfunction encodeBackupPhoto');
