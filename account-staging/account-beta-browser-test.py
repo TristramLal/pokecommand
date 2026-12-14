@@ -328,8 +328,10 @@ try:
     expect(full.locator('#stage-status')).to_have_text('Account collection saved.')
     assert full.evaluate('stageRevision')==7
     other_phone.bring_to_front()
-    other_phone.get_by_role('button',name='Check for saved changes').click()
-    other_phone.wait_for_function('stageRevision===7')
+    # Observe the actual refresh instead of polling with JS eval under the private CSP.
+    with other_phone.expect_navigation(wait_until='domcontentloaded') as account_refresh:
+       other_phone.get_by_role('button',name='Check for saved changes').click()
+    assert account_refresh.value.ok and other_phone.evaluate('()=>stageRevision')==7
     assert all_account_items(other_phone)==expected_details
     assert receiver.request.get(url+'/photo',params={'id':ident,'revision':7},headers=scope).body()==replacement
     other_phone.get_by_role('button',name='Prepare account backup').click()
