@@ -293,6 +293,24 @@ try:
     assert photo_view.evaluate('stageRevision')==6
     new_photo=reader.request.get(url+'/photo',params={'id':ident,'revision':6},headers=scope)
     assert new_photo.ok and new_photo.body()==replacement
+    # A temporary read failure is not proof that the app lost the stored photo.
+    reads_blocked=[]
+    def no_photo_read(route):
+       reads_blocked.append(route.request.method)
+       route.fulfill(status=503,body='Transient test response')
+    photo_view.route('**/photo?*',no_photo_read)
+    photo_view.reload()
+    photo_view.get_by_role('button',name='Pokémon',exact=True).click()
+    photo_view.get_by_role('heading',name='Eevee · Account fixture',exact=True).click()
+    read_detail=photo_view.get_by_role('dialog')
+    expect(read_detail.get_by_text('Saved appraisal couldn’t load.')).to_be_visible()
+    expect(read_detail.locator('img[data-saved-poke-photo]')).to_have_count(0)
+    photo_view.unroute('**/photo?*',no_photo_read)
+    read_detail.get_by_role('button',name='Retry photo').click()
+    expect(read_detail.locator('img[data-saved-poke-photo]')).to_be_visible()
+    assert reads_blocked and set(reads_blocked)=={'GET'}
+    assert reader.request.get(url+'/saved-revision',headers=scope).json()['revision']==6
+    print('PASS: reopening can show a saved photo read error without losing data; Retry photo restores the preview without another save')
     reader.close()
     photo_editor.bring_to_front()
     photo_editor.get_by_role('button',name='Save to account').click()
