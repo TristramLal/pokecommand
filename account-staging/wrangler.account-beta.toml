@@ -1,0 +1,14 @@
+name = "pokecommand-invite-account-beta"
+main = "account-beta-entry.mjs"
+compatibility_date = "2026-12-08"
+workers_dev = false
+preview_urls = false
+keep_vars = true
+
+[[durable_objects.bindings]]
+name = "ACCOUNT_BETA_COLLECTIONS"
+class_name = "AccountBetaCollection"
+
+[[migrations]]
+tag = "account-beta-v1"
+new_sqlite_classes = ["AccountBetaCollection"]

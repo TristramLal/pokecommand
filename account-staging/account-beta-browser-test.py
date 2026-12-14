@@ -1,0 +1,168 @@
+"""Generated identities against the unpublished account beta, on loopback only."""
+import os, subprocess, time, random, struct, zlib, hashlib, base64
+from pathlib import Path
+from tempfile import TemporaryDirectory
+from urllib.error import HTTPError
+from urllib.request import urlopen
+from playwright.sync_api import sync_playwright,expect
+
+url='http://127.0.0.1:8794'
+
+def png_noise():
+    rng=random.Random(13057)
+    width=640
+    row_size=width*3
+    scan=b''.join(b'\0'+rng.randbytes(row_size) for _ in range(width))
+    def chunk(tag,data):
+        return struct.pack('>I',len(data))+tag+data+struct.pack('>I',zlib.crc32(tag+data))
+    sig=b'\x89PNG\r\n\x1a\n'
+    return sig+chunk(b'IHDR',struct.pack('>IIBBBBB',width,width,8,2,0,0,0))+chunk(b'IDAT',zlib.compress(scan))+chunk(b'IEND',b'')
+original=png_noise()
+assert 1024*1024<len(original)<8*1024*1024
+paused=TemporaryDirectory(prefix='pokecommand-account-rehearsal-')
+pause_file=Path(paused.name)/'paused'
+p=subprocess.Popen(['node','account-staging/browser-server.mjs'],env={**os.environ,'PC_ACCOUNT_BETA_FIXTURE':'1','PC_ACCOUNT_BETA_PAUSE_FILE':str(pause_file)})
+try:
+ for _ in range(80):
+    try: urlopen(url+'/',timeout=.3)
+    except HTTPError as r:
+       assert r.code==403
+       break
+    except OSError: time.sleep(.05)
+ else: raise AssertionError('Fixture did not start.')
+ with sync_playwright() as w:
+    browser=w.chromium.launch(executable_path=os.environ.get('PC_CHROMIUM') or None)
+    def device(person):
+       c=browser.new_context(viewport={'width':320,'height':780},has_touch=True,is_mobile=True)
+       c.route('**/*',lambda r:r.continue_() if r.request.url.startswith(url+'/') else r.abort())
+       c.add_cookies([{'name':'fixture','value':person,'url':url}])
+       return c,c.new_page()
+    a,first=device('A')
+    first.goto(url+'/')
+    expect(first.get_by_text('Nothing is copied or uploaded by signing in.',exact=False)).to_be_visible()
+    first.get_by_role('link',name='Open my account collection').click()
+    first.get_by_role('button',name='Pokémon',exact=True).click()
+    expect(first.get_by_text('0 of 0 Pokémon')).to_be_visible()
+    expect(first.get_by_role('button',name='Preview sample backup')).to_be_hidden()
+    first.get_by_role('button',name='+ Add Pokémon').click()
+    edit=first.locator('#editform')
+    edit.locator('[name=name]').fill('Eevee')
+    edit.locator('[name=nickname]').fill('Account fixture')
+    edit.locator('[name=stageAppraisal]').set_input_files({'name':'synthetic-full-size.png','mimeType':'image/png','buffer':original})
+    edit.get_by_role('button',name='Save',exact=True).click()
+    assert first.evaluate('stageRevision')==0
+    first.wait_for_function('()=>stagePhotos.size===1')
+    interruptions=[]
+    def interrupt(route):
+       if not interruptions:
+          interruptions.append(route.request.url)
+          route.abort()
+       else: route.continue_()
+    first.route('**/photo-save/batch/*/part?*',interrupt)
+    save=first.get_by_role('button',name='Save to account')
+    save.click()
+    expect(first.locator('#stage-status')).to_contain_text('Save not confirmed')
+    assert interruptions and first.evaluate('stageRevision')==0
+    fresh,empty=device('A')
+    empty.goto(url+'/?collection=1')
+    empty.get_by_role('button',name='Pokémon',exact=True).click()
+    expect(empty.get_by_text('0 of 0 Pokémon')).to_be_visible()
+    fresh.close()
+    first.bring_to_front()
+    expect(save).to_be_visible()
+    save.click()
+    expect(first.get_by_text('Account collection saved.',exact=True)).to_be_visible(timeout=30000)
+    assert first.evaluate('stageRevision')==1
+    a.close()
+    a2,second=device('A')
+    second.goto(url+'/?collection=1')
+    second.get_by_role('button',name='Pokémon',exact=True).click()
+    expect(second.get_by_role('heading',name='Eevee · Account fixture')).to_be_visible()
+    image=second.locator('img[data-saved-poke-photo]')
+    expect(image).to_be_visible()
+    assert image.evaluate('async im=>{await im.decode();return im.naturalWidth}')==640
+    ident=second.evaluate('data.pokemon[0].id')
+    account=a2.request.get(url+'/session').json()['account']
+    actual=a2.request.get(url+'/photo',params={'id':ident,'revision':1},headers={'x-stage-account':account})
+    assert actual.ok and hashlib.sha256(actual.body()).digest()==hashlib.sha256(original).digest()
+    second.get_by_role('button',name='Prepare account backup').click()
+    with second.expect_download() as download:
+       second.get_by_role('link',name='Download account JSON').click()
+    import json
+    recovered=json.loads(Path(download.value.path()).read_bytes())
+    assert base64.b64decode(recovered['photos'][0]['data'])==original
+    preview=a2.new_page()
+    requests=[]
+    preview.on('request',lambda req:requests.append((req.method,req.url)))
+    preview.clock.install()
+    preview.goto(url+'/')
+    with preview.expect_navigation() as navigation:
+       preview.get_by_role('link',name='Preview an existing backup (read only)').click()
+    response=navigation.value
+    assert response.ok and "connect-src 'none'" in response.headers['content-security-policy']
+    expect(preview.get_by_text('Nothing can be uploaded, imported, or changed here.',exact=False)).to_be_visible()
+    imported={**recovered,'stagingProfile':{'version':1,'name':'Backup fixture','level':42}}
+    file={'name':'generated-backup.json','mimeType':'application/json','buffer':json.dumps(imported).encode()}
+    request_count=len(requests)
+    a2.set_offline(True)
+    preview.get_by_label('Also compare trainer profile and meetups').check()
+    preview.locator('#source').set_input_files(file)
+    expect(preview.locator('#already')).to_contain_text('1 Pokémon, 1 appraisal photo')
+    expect(preview.locator('#adds')).to_contain_text('1 trainer profile')
+    preview.get_by_role('button',name='Clear').click()
+    expect(preview.locator('#results')).to_be_hidden()
+    preview.locator('#source').set_input_files(file)
+    expect(preview.locator('#results')).to_be_visible()
+    preview.clock.fast_forward(16*60*1000)
+    expect(preview.locator('#source')).to_be_disabled()
+    expect(preview.locator('#results')).to_be_hidden()
+    assert len(requests)==request_count,requests
+    a2.set_offline(False)
+    preview.get_by_role('link',name='Leave preview and return to account beta').click()
+    revision=a2.request.get(url+'/saved-revision',headers={'x-stage-account':account})
+    assert revision.ok and revision.json()['revision']==1
+    preview.close()
+    retry,reopened=device('A')
+    reopened.goto(url+'/compare/')
+    reopened.get_by_label('Also compare trainer profile and meetups').check()
+    reopened.locator('#source').set_input_files(file)
+    expect(reopened.locator('#adds')).to_contain_text('1 trainer profile')
+    expect(reopened.locator('#already')).to_contain_text('1 Pokémon, 1 appraisal photo')
+    retry.close()
+    assert a2.request.post(url+'/compare/',data={'fixture':1}).status==405
+    print('PASS: offline backup comparison matched exact photo and existing record, listed missing profile, cleared and expired with no requests or saved changes')
+    scope={'x-stage-account':account}
+    pause_file.touch()
+    for path in ['/', '/?collection=1', '/compare/', '/saved-revision', '/stage-client.js']:
+       assert a2.request.get(url+path,headers=scope).status==503
+    assert a2.request.put(url+'/metadata',data={'revision':1,'snapshot':{'collection':{}}},headers={**scope,'Origin':url}).status==503
+    pause_file.unlink()
+    assert a2.request.get(url+'/saved-revision',headers=scope).json()['revision']==1
+    original_again=a2.request.get(url+'/photo',params={'id':ident,'revision':1},headers=scope)
+    assert original_again.ok and original_again.body()==original
+    second.goto(url+'/?collection=1')
+    expect(second.get_by_role('link',name='Return to local PokéCommand')).to_have_attribute('href','https://tristramlal.github.io/pokecommand/')
+    second.locator('#stage-signout').click()
+    assert a2.request.get(url+'/compare/').status==403
+    a2.close()
+    print('PASS: pause blocked authenticated reads and writes; reopening retained exact revision and photo; sign-out blocked new reads')
+    print('PASS: first photo save resumed after interruption; original 1+ MiB bytes matched on the second session and in account backup')
+    b,other=device('B')
+    other.goto(url+'/?collection=1')
+    other.get_by_role('button',name='Pokémon',exact=True).click()
+    expect(other.get_by_text('0 of 0 Pokémon')).to_be_visible()
+    assert b.request.get(url+'/private-import/').status==404
+    assert b.request.get(url+'/compare/').status==200
+    other.goto(url+'/compare/')
+    expect(other.locator('#capture')).to_contain_text('Saved destination revision 0')
+    b.close()
+    c,denied=device('C')
+    response=denied.goto(url+'/?collection=1')
+    assert response.status==403 and c.request.get(url+'/compare/').status==403
+    expect(denied.get_by_text('This sign-in is not on the invite list.')).to_be_visible()
+    browser.close()
+    print('PASS: opt-in, isolated empty new account, same-account save visible on second browser, denied non-invite and no real import route')
+finally:
+ p.terminate()
+ p.wait(timeout=8)
+ paused.cleanup()

@@ -1,7 +1,9 @@
 // Local-only browser test harness. This file is not imported by the Worker entry.
 import {createServer} from 'node:http';
+import {existsSync} from 'node:fs';
 import {DatabaseSync} from 'node:sqlite';
 import worker,{StagingCollection,StagingRehearsal} from './entry.mjs';
+import accounts,{AccountBetaCollection} from './account-beta-entry.mjs';
 
 const origin='http://127.0.0.1:8794', audience='local-staging-fixture';
 function sqliteFixture(){
@@ -37,6 +39,8 @@ function fixtureBinding(ctor){
 }
 const env={...(['1','preview'].includes(process.env.PC_ENABLE_IMPORT)?{STAGING_IMPORT_ENABLED:process.env.PC_ENABLE_IMPORT==='1'?'true':'preview',STAGING_IMPORT_EMAIL:'A@example.test'}:{}), STAGING_ORIGIN:origin,STAGING_ACCESS_AUD:audience,STAGING_COLLECTIONS:fixtureBinding(StagingCollection),
  STAGING_REHEARSAL:fixtureBinding(StagingRehearsal)};
+const useAccounts=process.env.PC_ACCOUNT_BETA_FIXTURE==='1';
+const accountEnv={ACCOUNT_BETA_ENABLED:'true',ACCOUNT_BETA_ORIGIN:origin,ACCOUNT_BETA_AUD:audience,ACCOUNT_BETA_ALLOWED_EMAILS:'A@example.test,B@example.test',ACCOUNT_BETA_COLLECTIONS:fixtureBinding(AccountBetaCollection)};
 createServer(async (incoming,outgoing)=>{
   const raw=new URL(incoming.url,origin);
   // Synthetic local identities only. This server only listens on loopback.
@@ -51,7 +55,10 @@ createServer(async (incoming,outgoing)=>{
   const ctx=name?{access:{aud:audience,getIdentity:async()=>({
     email:name+'@example.test',user_uuid:'550e8400-e29b-41d4-a716-44665544000'+({A:0,B:1,C:2}[name])
   })}}:undefined;
-  const response=await worker.fetch(request,name==='C'&&process.env.PC_ENABLE_RECOVERY_FIXTURE==='1'?{...env,STAGING_IMPORT_EMAIL:'C@example.test'}:env,ctx);
+  // Toggling this loopback-only switch changes availability without recreating storage.
+  const pauseFile=process.env.PC_ACCOUNT_BETA_PAUSE_FILE;
+  const options=pauseFile&&existsSync(pauseFile)?{...accountEnv,ACCOUNT_BETA_ENABLED:'false'}:accountEnv;
+  const response=useAccounts?await accounts.fetch(request,options,ctx):await worker.fetch(request,name==='C'&&process.env.PC_ENABLE_RECOVERY_FIXTURE==='1'?{...env,STAGING_IMPORT_EMAIL:'C@example.test'}:env,ctx);
   outgoing.writeHead(response.status,Object.fromEntries(response.headers));
   outgoing.end(Buffer.from(await response.arrayBuffer()));
 }).listen(8794,'127.0.0.1');

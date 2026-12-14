@@ -97,10 +97,10 @@ export function planImport(snapshot, storedPhotos, value){
  return {next,added,counts:{added:Object.fromEntries(Object.entries(added).map(([k,v])=>[k,v.length])),
   kept,conflict,skipped,notComparedCommunity:value.recoverProfileAndMeetups===true?0:records.community.length}};
 }
-export function planPhotoEdit(snapshot, stored, proposed, photos) {
+export function planPhotoEdit(snapshot, stored, proposed, photos,{allowFirst=false}={}) {
  safeDepth(proposed);
  const linked=new Set(proposed.collection?.pokemon.map(x=>x.id)??[]);
- if(!stored.length||linked.size!==proposed.collection?.pokemon.length||
+ if((!allowFirst&&!stored.length)||linked.size!==proposed.collection?.pokemon.length||
     ![...stored,...snapshot.photos].every(p=>linked.has(p.id))||
     !Array.isArray(photos)||!photos.length||photos.length>300)
   throw Error('This save would detach an appraisal or has invalid Pokémon links.');

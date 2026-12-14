@@ -7,7 +7,8 @@ const base=x=>Number.isSafeInteger(x)&&x>=0;
 const fail=(status,message)=>Object.assign(Error(message),{status});
 const exact=(a,b)=>JSON.stringify(a)===JSON.stringify(b);
 export class ImportStore {
- constructor(storage){
+ constructor(storage,{originalsOnly=false}={}){
+  this.originalsOnly=originalsOnly;
   this.storage=storage;
   this.sql=storage.sql;
   // initialise only on importer use; regular read/write lazily inspects any existing sidecar
@@ -74,7 +75,7 @@ export class ImportStore {
    const current=this.current();
    if(body.revision!==current.revision)throw fail(409,'Another session saved newer data. Reload staging before trying again.');
    this.prune(now);
-   const {next,changed}=planPhotoEdit(current.snapshot,this.photoRows(),body.snapshot,body.photos);
+   const {next,changed}=planPhotoEdit(current.snapshot,this.photoRows(),body.snapshot,body.photos,{allowFirst:this.originalsOnly});
    const pending=this.one('SELECT token,fingerprint FROM stage_import_batch WHERE base=? AND published IS NULL',body.revision);
    if(pending?.fingerprint===fingerprint)return {token:pending.token};
    if(pending)throw fail(409,'Another save is pending. Retry that save or wait for it to expire.');
@@ -172,12 +173,14 @@ export class ImportStore {
    const current=this.current();
    if(current.revision!==revision)throw fail(409,'A newer staging copy was saved. Reload before retrying.');
    const refs=this.photoRows();
-   if(!refs.length)throw fail(409,'Reload the staging collection before editing.');
-   if(!proposed||!exact(proposed.photos,[])||!proposed.collection||!refs.every(p=>proposed.collection.pokemon.some(x=>x.id===p.id))||
-      !current.snapshot.photos.every(p=>proposed.collection.pokemon.some(x=>x.id===p.id)))
+   if(!refs.length&&!this.originalsOnly)throw fail(409,'Reload the staging collection before editing.');
+   if(!proposed||!exact(proposed.photos,[])||(!proposed.collection&&!this.originalsOnly)||
+      ![...refs,...current.snapshot.photos].every(p=>proposed.collection?.pokemon.some(x=>x.id===p.id)))
      throw fail(400,'This edit would detach a saved photo. Nothing was saved.');
+   const serialized=JSON.stringify({...proposed,photos:current.snapshot.photos});
+   if(this.originalsOnly&&Buffer.byteLength(serialized)>768*1024)throw fail(413,'Collection metadata exceeds the account beta limit. Nothing was saved.');
    const updated=this.one('UPDATE staging_v1 SET revision=revision+1,snapshot=? WHERE id=1 AND revision=? RETURNING revision',
-    JSON.stringify({...proposed,photos:current.snapshot.photos}),revision);
+    serialized,revision);
    if(!updated)throw fail(409,'Reload before retrying.');
    return updated;
   });

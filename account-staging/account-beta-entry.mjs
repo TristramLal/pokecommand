@@ -1,0 +1,68 @@
+import staging,{StagingCollection} from './entry.mjs';
+export class AccountBetaCollection extends StagingCollection {
+ constructor(state){super(state,{originalsOnly:true});}
+}
+
+const headers={'cache-control':'private, no-store','x-content-type-options':'nosniff','x-robots-tag':'noindex, nofollow','referrer-policy':'no-referrer'};
+const send=(body,status=200,html=false)=>new Response(body,{status,headers:{...headers,
+ 'content-type':html?'text/html; charset=utf-8':'text/plain; charset=utf-8',
+ ...(html?{'content-security-policy':"default-src 'none'; style-src 'unsafe-inline'; frame-ancestors 'none'; base-uri 'none'; form-action 'none'"}:{})}});
+const welcome='<!doctype html><html lang="en-AU"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>PokéCommand account beta</title><style>body{background:#172f48;color:#eef8ff;font:1.05rem/1.6 system-ui;max-width:33rem;margin:auto;padding:1.2rem}a{color:#a7f2ec}</style><h1>Invite-only account beta</h1><p>This is a separate account collection. Your original PokéCommand and its offline collection stay on your device. Nothing is copied or uploaded by signing in. A new account starts empty.</p><p><a href="/?collection=1">Open my account collection</a></p><p><a href="/compare/">Preview an existing backup (read only)</a></p><p><a href="https://tristramlal.github.io/pokecommand/" rel="noreferrer">Return to local PokéCommand</a></p></html>';
+export function createAccountBeta(app){
+ return {async fetch(request,env,ctx){
+  const url=new URL(request.url);
+  const allow=new Set(String(env.ACCOUNT_BETA_ALLOWED_EMAILS??'').split(',').map(s=>s.trim().toLowerCase()).filter(s=>/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(s)));
+  if(env.ACCOUNT_BETA_ENABLED!=='true'||!allow.size||url.origin!==env.ACCOUNT_BETA_ORIGIN||
+     !env.ACCOUNT_BETA_AUD||!env.ACCOUNT_BETA_COLLECTIONS)
+   return send('The invite-only account beta is not available.',503);
+  if(ctx?.access?.aud!==env.ACCOUNT_BETA_AUD)return send('Sign in again to open your account collection.',403);
+  let id;
+  try{id=await ctx.access.getIdentity()}catch{return send('Sign in again to open your account collection.',403)}
+  if(!id?.user_uuid||typeof id.email!=='string'||!allow.has(id.email.toLowerCase())||id.service_token_id||id.service_token_status)
+   return send('This sign-in is not on the invite list.',403);
+  if(/^\/(?:private-import|rehearsal|import-lab)(?:\/|$)/.test(url.pathname))
+   return send('Backup transfers and sample labs are not enabled in the account beta.',404);
+  const comparing=url.pathname==='/compare/';
+  if(comparing&&request.method!=='GET')return send('Backup preview is read only.',405);
+  if(request.method==='GET'&&url.pathname==='/'&&url.searchParams.get('collection')!=='1')
+   return send(welcome,200,true); // A sign-in/landing view does not touch account storage.
+  const store=env.ACCOUNT_BETA_COLLECTIONS;
+  const scopes={idFromName:name=>store.idFromName('account-beta-v1:'+name),get:key=>store.get(key)};
+  const response=await app.fetch(request,{STAGING_ORIGIN:env.ACCOUNT_BETA_ORIGIN,
+   STAGING_ACCESS_AUD:env.ACCOUNT_BETA_AUD,STAGING_COLLECTIONS:scopes},ctx);
+  if(comparing&&response.ok){
+   // Keep the original hashed script intact, and refuse to render without its offline policy.
+   if(!response.headers.get('content-security-policy')?.includes("connect-src 'none'"))
+    return send('The offline backup preview is not available.',503);
+   const raw=await response.text();
+   const marker=raw.indexOf('<script id="comparison-snapshot"');
+   if(marker<0)return send('The offline backup preview is not available.',503);
+   const body=raw.slice(0,marker)
+    .replace('Compare your saved JSON with the signed-in <strong>private staging account</strong>, not the live app. Your backup stays on this device. This page cannot transfer anything or change either collection.',
+     'Preview your saved JSON against the <strong>account beta collection</strong>. Your backup stays on this device. Nothing can be uploaded, imported, or changed here. You can clear the results or leave at any time.')
+    .replace('Would add','Not in the saved account')
+    .replace('Back to private staging','Leave preview and return to account beta')+raw.slice(marker);
+   return new Response(body,{status:response.status,headers:response.headers});
+  }
+  if(request.method==='GET'&&url.pathname==='/'&&response.ok){
+   const body=(await response.text())
+    .replace('Private staging · synthetic data only','Invite-only account beta')
+    .replace('Use test Pokémon only. This copy is separate from the live app. Save a test snapshot before leaving.',
+             'This is your separate account collection. Your device-local collection is unchanged.')
+    .replace('Save test snapshot</button>','Save to account</button>')
+    .replace('Prepare staging backup</button>','Prepare account backup</button>')
+    .replace('Download staging JSON</a>','Download account JSON</a>')
+    .replace(' <a href="/compare/">Compare your backup (read only)</a>','')
+    .replace('<p id="stage-status"', '<p><a href="/">Account beta welcome</a> · <a href="https://tristramlal.github.io/pokecommand/" rel="noreferrer">Return to local PokéCommand</a></p><p id="stage-status"')
+    .replace('</style>','#stage-sample-preview,#stage-batch-preview,#stage-mixed-preview,#stage-destination-preview,a[href="/rehearsal/"],a[href="/import-lab/"]{display:none!important}</style>');
+   return new Response(body,{status:response.status,headers:response.headers});
+  }
+  if(request.method==='GET'&&url.pathname==='/stage-client.js'&&response.ok){
+   const body=(await response.text()).replaceAll('Save test snapshot','Save to account')
+    .replaceAll('Test snapshot saved.','Account collection saved.');
+   return new Response(body,{status:response.status,headers:response.headers});
+  }
+  return response;
+ }};
+}
+export default createAccountBeta(staging);

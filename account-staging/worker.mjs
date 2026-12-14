@@ -187,9 +187,10 @@ export function createStagingWorker({renderApp = null, asset = null, renderCompa
 export default createStagingWorker();
 
 export class StagingCollection {
-  constructor(state) {
+  constructor(state,{originalsOnly=false}={}) {
     this.sql = state.storage.sql;
-    this.importer=new ImportStore(state.storage);
+    this.originalsOnly=originalsOnly;
+    this.importer=new ImportStore(state.storage,{originalsOnly});
     this.sql.exec('CREATE TABLE IF NOT EXISTS staging_v1 (id INTEGER PRIMARY KEY CHECK(id=1), revision INTEGER NOT NULL, snapshot TEXT NOT NULL)');
     this.sql.exec('INSERT OR IGNORE INTO staging_v1 VALUES (1, 0, ?)', JSON.stringify(initial));
   }
@@ -273,13 +274,14 @@ export class StagingCollection {
       if (url.pathname === '/summary') snapshot.photos = [...snapshot.photos,...stored].map(({id,type}) => ({id,type}));
       if (url.pathname === '/compare-source') snapshot.photos.push(...stored.map(({id,type,sha})=>({id,type,sha})));
       if (url.pathname === '/state' && stored.length) return problem('Photos are stored separately. Reload before editing.',409);
-      return json({revision: row.revision, snapshot,...(url.pathname==='/summary'&&stored.length?{chunked:true}:{})});
+      return json({revision: row.revision, snapshot,...(url.pathname==='/summary'&&(stored.length||this.originalsOnly)?{chunked:true}:{})});
     }
     if (request.method === 'PUT' && url.pathname === '/metadata'){
       const {revision,snapshot}=await request.json();
       try{return json(this.importer.edit(revision,snapshot));}catch(e){return problem(e.status?e.message:'Could not save. Nothing was changed.',e.status??400);}
     }
     if (request.method === 'PUT' && url.pathname === '/state') {
+      if(this.originalsOnly)return problem('Use the original-photo account save path.',409);
       const {revision, snapshot} = await request.json();
       if(this.importer.photoRows().length)return problem('Reload to edit without changing the saved photos.',409);
       const update = this.sql.exec('UPDATE staging_v1 SET revision=revision+1, snapshot=? WHERE id=1 AND revision=? RETURNING revision', JSON.stringify(snapshot), revision).toArray();
