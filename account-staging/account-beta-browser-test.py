@@ -242,6 +242,8 @@ try:
     second.get_by_role('button',name='Pokémon',exact=True).click()
     expect(second.get_by_role('heading',name='Eevee · Account fixture')).to_be_visible()
     saved_eevee=second.get_by_role('heading',name='Eevee · Account fixture',exact=True)
+    expect(second.locator('#myPokemonSyncStatus')).to_have_text('Saved to account')
+    assert second.evaluate('stageLastSaveAt') is None
     dex_search=second.get_by_role('searchbox',name='Search collection',exact=True)
     second.evaluate('()=>{dexMap={...dexMap,eevee:133}; render()}')
     expect(saved_eevee.locator('..').get_by_text('#0133',exact=True)).to_be_visible()
@@ -383,6 +385,7 @@ try:
     assert catchup.evaluate('window.opener===null')
     catchup.get_by_role('button',name='Pokémon',exact=True).click()
     expect(catchup.get_by_role('heading',name='Bulbasaur · Newer saved edit')).to_be_visible()
+    expect(catchup.locator('#myPokemonSyncStatus')).to_have_text('Saved to account')
     expect(catchup.get_by_role('heading',name='Pikachu · Unsaved device edit')).to_have_count(0)
     retained=a2.request.get(url+'/photo',params={'id':ident,'revision':2},headers=scope)
     assert retained.ok and retained.body()==original
@@ -392,6 +395,7 @@ try:
     expect(second.get_by_role('heading',name='Pikachu · Unsaved device edit')).to_be_visible()
     assert second.evaluate('stageRevision')==1
     writer.close()
+    expect(second.locator('#myPokemonSyncStatus')).to_have_text('Unsaved in this tab · Not synced to your other devices')
     print('PASS: a stale device note cannot overwrite a newer edit; refresh preserves the unsaved draft and the saved photo is byte-exact')
     # Simulate the stale tab being discarded: only the last saved account should survive.
     second.close(run_before_unload=False)
@@ -647,6 +651,8 @@ try:
     other.get_by_role('button',name='Pokémon',exact=True).click()
     expect(other.get_by_text('0 of 0 Pokémon')).to_be_visible()
     collection_search=other.get_by_role('searchbox',name='Search collection',exact=True)
+    expect(other.locator('#myPokemonSyncStatus')).to_have_text('No account save yet')
+    print('PASS: account sync status follows the saved revision without sharing confirmation times or drafts across tabs or accounts')
     collection_search.fill('Fixture Eevee')
     other.locator('.filter-panel > summary').click()
     other.get_by_label('Sort by').select_option('cpHigh')
