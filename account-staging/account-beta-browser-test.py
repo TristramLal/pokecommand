@@ -48,6 +48,32 @@ try:
     expect(first.locator('#appVersionBadge')).to_have_text('Version 0.13.58')
     expect(first.locator('#stage-panel')).to_be_hidden()
     expect(first.get_by_role('button',name='Account',exact=True)).to_be_visible()
+    # Signed-in events use the same visual cards and never write account data.
+    event_url='https://pokelitee.github.io/leak-duck/events.json'
+    event_start='2026-12-16T18:00:00'
+    event_end='2026-12-16T19:00:00'
+    def event_fixture(title,slug):
+       return {'title':title,'start_time':event_start,'end_time':event_end,'is_local_time':True,
+               'article_url':'https://leekduck.com/events/'+slug+'/'}
+    first.route(event_url+'*',lambda route:route.fulfill(json={
+       'Raid Hour':[event_fixture('Fixture Ho-Oh Raid Hour','fixture-ho-oh')],
+       'Timed Research':[event_fixture('Fixture Timed Research','fixture-research')]
+    }))
+    first.clock.set_fixed_time('2026-12-15T11:00:00+10:00')
+    first.get_by_role('button',name='Today',exact=True).click()
+    with first.expect_response(lambda response:response.url.startswith(event_url) and response.ok):
+       first.get_by_role('button',name='Refresh events',exact=True).click()
+    expect(first.locator('.event-highlight .event-art svg')).to_have_count(1)
+    expect(first.get_by_role('heading',name='Fixture Ho-Oh Raid Hour')).to_be_visible()
+    first.get_by_role('button',name='News',exact=True).click()
+    expect(first.get_by_role('heading',name='News & events',exact=True)).to_be_visible()
+    expect(first.get_by_role('link',name='Details: Fixture Timed Research')).to_be_visible()
+    expect(first.locator('[data-event-art="research"] .event-art svg')).to_have_count(1)
+    assert first.evaluate('stageDraft')==0
+    first.get_by_role('button',name='Today',exact=True).click()
+    first.clock.set_fixed_time(time.time())
+    print('PASS: invite-only Today and News render event imagery and headings without changing account data')
+
     first.get_by_role('button',name='⚙ Settings',exact=True).click()
     menu=first.get_by_role('dialog')
     expect(menu.get_by_role('heading',name='Invite-only account')).to_be_visible()
@@ -510,6 +536,46 @@ try:
     expect(still_saved.get_by_role('heading',name='Pikachu · Reconnect fixture')).to_be_visible()
     expect(still_saved.get_by_role('heading',name='Eevee · Unsaved close fixture')).to_have_count(0)
     print('PASS: closing an unsaved online tab leaves only the confirmed save on both phones')
+    reopened.bring_to_front()
+    reopened.evaluate('''encoded=>{
+      const bytes=Uint8Array.from(atob(encoded),c=>c.charCodeAt(0));
+      bulkGuide();
+      bulkState.rows=[{name:'Wooloo',cp:'386',atk:'9',def:'11',hp:'12',
+                       time:0,blob:new Blob([bytes],{type:'image/png'}),include:false}];
+      bulkReview();
+    }''',base64.b64encode(original).decode('ascii'))
+    expect(reopened.get_by_text('Imports are added as unsaved changes.',exact=False)).to_be_visible()
+    reopened.get_by_role('button',name='Select all ready').click()
+    prompts=[]
+    def record_import(dialog):
+       prompts.append(dialog.message)
+       dialog.accept()
+    reopened.on('dialog',record_import)
+    reopened.get_by_role('button',name='Import selected Pokémon').click()
+    expect(reopened.locator('#modal')).to_be_hidden()
+    reopened.remove_listener('dialog',record_import)
+    assert len(prompts)==2 and 'Added to your unsaved account changes: 1 Pokémon.' in prompts[1]
+    assert 'Tap Save to account' in prompts[1] and 'Closing this tab first will lose these imports.' in prompts[1]
+    assert 'could not be saved' not in prompts[1]
+    expect(reopened.get_by_role('button',name='View Wooloo details',exact=True)).to_be_visible()
+    assert reopened.evaluate('stageRevision')==1
+    still_saved.bring_to_front()
+    still_saved.reload()
+    still_saved.get_by_role('button',name='Pokémon',exact=True).click()
+    expect(still_saved.get_by_role('button',name='View Wooloo details',exact=True)).to_have_count(0)
+    assert still_saved.evaluate('stageRevision')==1
+    reopened.bring_to_front()
+    reopened.get_by_role('button',name='Save to account').click()
+    expect(reopened.locator('#stage-status')).to_have_text('Account collection saved.')
+    assert reopened.evaluate('stageRevision')==2
+    imported_id=reopened.evaluate("()=>data.pokemon.find(p=>p.name==='Wooloo').id")
+    still_saved.bring_to_front()
+    still_saved.reload()
+    still_saved.get_by_role('button',name='Pokémon',exact=True).click()
+    expect(still_saved.get_by_role('button',name='View Wooloo details',exact=True)).to_be_visible()
+    b_scope={'x-stage-account':witness.request.get(url+'/session').json()['account']}
+    assert witness.request.get(url+'/photo',params={'id':imported_id,'revision':2},headers=b_scope).body()==original
+    print('PASS: a bulk import is explained as an unsynced draft and its original image syncs only after explicit account save')
     witness.close()
     b.close()
     c,denied=device('C')

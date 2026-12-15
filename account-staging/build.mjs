@@ -142,6 +142,17 @@ replace(/Saved on this device only\. No Pokémon GO sign-in needed\./,'Use Save 
 assets['/bulk-import.js']=replaceOnce(assets['/bulk-import.js'],/const BULK_DIAG_ENDPOINT[\s\S]*?(?=\nfunction bulkStatus)/,'async function bulkAutoReport(){}');
 assets['/bulk-import.js']=replaceOnce(assets['/bulk-import.js'],/Anonymised recognition diagnostics are automatically submitted to private storage after scanning \(verification may be required\)\./,'Automatic reports are disabled in staging.');
 assets['/bulk-import.js']=replaceOnce(assets['/bulk-import.js'],'Diagnostic reporting will start after analysis.','Automatic reports are disabled in staging.');
+// Account bulk imports modify the in-tab draft; saving an account is still explicit.
+const accountBulkDraft="typeof stageAccountToggle!=='undefined'&&Boolean(stageAccountToggle)";
+assets['/bulk-import.js']=replaceOnce(assets['/bulk-import.js'],
+ 'No existing Pokémon will be overwritten.</p>',
+ "No existing Pokémon will be overwritten.</p>'+("+accountBulkDraft+"?'<p class=\"notice\">Imports are added as unsaved changes. Tap Save to account to sync them to your other devices.</p>':'')+'");
+assets['/bulk-import.js']=replaceOnce(assets['/bulk-import.js'],
+ "alert('Imported '+added.length+' Pokémon.'",
+ "alert(("+accountBulkDraft+"?'Added to your unsaved account changes: ':'Imported ')+added.length+' Pokémon.'");
+assets['/bulk-import.js']=replaceOnce(assets['/bulk-import.js'],
+ "+' Review their details in your collection.');",
+ "+("+accountBulkDraft+"?' Tap Save to account and wait for confirmation. Closing this tab first will lose these imports.':' Review their details in your collection.'));");
 if(/pokecommand-diagnostics\.|BULK_DIAG_ENDPOINT|bulkTurnstileToken|challenges\.cloudflare\.com\/turnstile/i.test(assets['/bulk-import.js']))
  throw Error('Automatic scan reporting or its verification script is present in the private build.');
 if(/serviceWorker|CLOUDFLARE_BACKUP|collection-backup\.tristram/.test(shell))throw Error('Live update or backup path present in staging shell.');

@@ -37,7 +37,7 @@ for(const file of ['index.html','beta/index.html']){
  assert.equal(nodes.liveEvents.hidden,true);
  context.tab='News';context.renderLiveEvents();
  assert.match(nodes.liveEvents.innerHTML,/Could not load events: Offline/);
- assert.match(source,/id="todayEvent".*Welcome back,.*id="liveEvents" hidden/);
+ assert.match(source,file==='index.html'?/id="todayEvent".*id="liveEvents" hidden.*Welcome back,/:/id="todayEvent".*Welcome back,.*id="liveEvents" hidden/);
  assert.match(source,/raidViews=\{schedule:'Schedule',build:'Build Team',saved:'Saved Teams'\}/);
  assert.match(source,/id="raidView-build" hidden/);
  assert.match(source,/id="raidMode-max" hidden/);
