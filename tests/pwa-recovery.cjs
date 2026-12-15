@@ -11,14 +11,18 @@ const script=new Response('cached script');
 function worker(fetch){
  const events={},deleted=[];
  const dex=new Response('{"version":1}');
- const cache={match:async req=>req==='./index.html'?shell:req.url===origin+'raid-parties.js?v=7'?script:req.url===origin+'pokedex-data.json?v=1'?dex:undefined};
+ const art=new Response('<svg xmlns="http://www.w3.org/2000/svg"></svg>',{headers:{'Content-Type':'image/svg+xml'}});
+ const added=[];
+
+ const cache={addAll:async paths=>added.push(...paths),match:async req=>req==='./index.html'?shell:req.url===origin+'raid-parties.js?v=7'?script:req.url===origin+'pokedex-data.json?v=1'?dex:req.url===origin+'weekend-clone.svg?v=1'?art:undefined};
  const caches={open:async name=>{assert.match(name,/^pc-offline-live-/);return cache},
   keys:async()=>['pc-offline-live-v1380','pc-offline-live-v1379','pc-offline-live-v1378','pc-offline-live-v1377','pc-offline-live-v1376','pc-offline-live-v1375','pc-offline-live-v1374','pc-offline-live-v1373','pc-offline-live-v1372','pc-offline-live-v1371','pc-offline-live-v1370','pc-offline-live-v1369','pc-offline-live-v1368','pc-offline-live-v1367','pc-offline-live-v1366','pc-offline-live-v1365','pc-offline-live-v1364','pc-offline-live-v1363','pc-offline-live-v1362','pc-offline-live-v1361','pc-offline-live-v1360','pc-offline-live-v1359','pc-offline-live-v1358','pc-offline-live-v1357','pc-offline-live-v1356','pc-offline-live-v1330','pokecommand-live-v1330','unrelated'],
   delete:async name=>deleted.push(name)};
- const self={registration:{scope:origin},clients:{claim:async()=>{}},addEventListener:(type,listener)=>{events[type]=listener}};
+ const self={registration:{scope:origin},skipWaiting:async()=>{},clients:{claim:async()=>{}},addEventListener:(type,listener)=>{events[type]=listener}};
  vm.runInNewContext(read('sw.js'),{self,caches,URL,Response,fetch});
  return {
   request:(route,mode='cors')=>{let result;events.fetch({request:{url:origin+route,method:'GET',mode},respondWith:r=>result=r});return result},
+  install:async()=>{let complete;events.install({waitUntil:p=>complete=p});await complete;return added},
   activate:async()=>{let complete;events.activate({waitUntil:p=>complete=p});await complete;return deleted}
  };
 }
@@ -39,6 +43,17 @@ test('retains the previous app for server errors and removes only obsolete app c
  assert.equal(await w.request('','navigate'),shell);
  assert.equal(await w.request('unknown.js'),unavailable);
  assert.deepEqual(await w.activate(),['pc-offline-live-v1379','pc-offline-live-v1378','pc-offline-live-v1377','pc-offline-live-v1376','pc-offline-live-v1375','pc-offline-live-v1374','pc-offline-live-v1373','pc-offline-live-v1372','pc-offline-live-v1371','pc-offline-live-v1370','pc-offline-live-v1369','pc-offline-live-v1368','pc-offline-live-v1367','pc-offline-live-v1366','pc-offline-live-v1365','pc-offline-live-v1364','pc-offline-live-v1363','pc-offline-live-v1362','pc-offline-live-v1361','pc-offline-live-v1360','pc-offline-live-v1359','pc-offline-live-v1358','pc-offline-live-v1357','pc-offline-live-v1356','pc-offline-live-v1330','pokecommand-live-v1330']);
+});
+test('install caches the official weekend poster and event script for a cold offline reopen',async()=>{
+ const w=worker(()=>Promise.reject(Error('offline')));
+ const installed=await w.install();
+ assert.ok(installed.includes('./index.html'));
+ assert.ok(installed.includes('./raid-schedule.js?v=1361'),'The official event must not depend on the community feed offline');
+ assert.ok(installed.includes('./weekend-clone.svg?v=1'),'Poster must be precached with the shell');
+ const response=await w.request('weekend-clone.svg?v=1');
+ assert.equal(response.headers.get('content-type'),'image/svg+xml');
+ assert.match(await response.text(),/^<svg/);
+ assert.equal((await w.request('weekend-clone.svg?v=2')).type,'error','An unknown poster version must not silently return cached HTML');
 });
 test('Update leaves Cache Storage alone and checks for a real network response in both builds',()=>{
  for(const file of ['index.html','beta/index.html']){
