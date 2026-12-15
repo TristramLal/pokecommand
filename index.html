@@ -662,12 +662,13 @@ const huntSuggestionSources=Object.freeze({
  wildIV:'https://pokemongohub.net/post/featured/researching-iv-mechanics-distribution-pokemon-go/',
  floor:'https://pokemongohub.net/post/guide/pokemon-go-iv-guide-explained/'
 });
-let suggestionGoal='shiny',huntSuggestionLimit=6;
+let suggestionGoal='shiny',huntSuggestionLimit=6,huntSuggestionsNowOnly=false;
+function huntSuggestionIsCurrent(option,now){return !option.rotation&&option.start<=now&&now<option.end}
 function huntSpotlight(event){
  if(!newsEventNorm(event?.category).includes('spotlight hour')||!Array.isArray(event.wild))return [];
  return event.wild.filter(row=>row&&typeof row.name==='string'&&row.name.length<=80);
 }
-function huntSuggestionData(schedule,feed,now,goal){
+function huntSuggestionData(schedule,feed,now,goal,nowOnly=false){
  if(!['shiny','hundo'].includes(goal)||!Number.isFinite(now)||!schedule)return [];
  const list=[],day=86400000;
  function add(name,start,end,kind,den,odds,note,source,url,rotation=false,cp=null){
@@ -704,10 +705,10 @@ function huntSuggestionData(schedule,feed,now,goal){
    }
   }
  }
- const rank=r=>r.rotation?1:r.start<=now?0:1;
+ const rank=r=>huntSuggestionIsCurrent(r,now)?0:1;
  list.sort((a,b)=>b.den-a.den||rank(a)-rank(b)||a.start-b.start||a.name.localeCompare(b.name,'en-AU')||a.kind.localeCompare(b.kind));
  const seen=new Set();
- return list.filter(r=>{const key=r.name.toLowerCase()+'|'+r.kind;if(seen.has(key))return false;seen.add(key);return true;});
+ return list.filter(r=>{if(nowOnly&&!huntSuggestionIsCurrent(r,now))return false;const key=r.name.toLowerCase()+'|'+r.kind;if(seen.has(key))return false;seen.add(key);return true;});
 }
 function huntSuggestionLink(url){
  try{const u=new URL(url);return u.protocol==='https:'&&!u.username&&!u.password&&['pokemongo.com','www.pokemongo.com','leekduck.com','www.leekduck.com','www.reddit.com','pokemongohub.net','db.pokemongohub.net'].includes(u.hostname)?u.href:'';}catch{return ''}
@@ -719,7 +720,7 @@ function suggestionSavedHunt(option,id){
  return {id,name:option.name,goal:option.goal,normal:0,shiny:0,hundo:0,shundo:0,history:[],suggestedEncounter:option.kind};
 }
 function currentHuntSuggestions(now=Date.now()){
- return huntSuggestionData(typeof RaidSchedule==='undefined'?null:RaidSchedule,eventFeed,now,suggestionGoal);
+ return huntSuggestionData(typeof RaidSchedule==='undefined'?null:RaidSchedule,eventFeed,now,suggestionGoal,huntSuggestionsNowOnly);
 }
 function setHuntSuggestionGoal(goal){if(!['shiny','hundo'].includes(goal))return;if(suggestionGoal!==goal)huntSuggestionLimit=6;suggestionGoal=goal;paintHuntSuggestions();document.querySelector('[data-hunt-suggestion-goal="'+goal+'"]')?.focus({preventScroll:true})}
 function paintHuntSuggestions(){
@@ -730,30 +731,32 @@ function paintHuntSuggestions(){
  const sources=(title,url)=>{const href=huntSuggestionLink(url);return href?'<a href="'+esc(href)+'" target="_blank" rel="noopener noreferrer">'+title+'</a>':''};
  const rows=filtered.slice(0,huntSuggestionLimit).map(option=>{
   const title=esc(option.name),when=option.rotation?(option.kind==='Shadow raid'?'Check Nearby for daily availability':'Rotation window; check Nearby')+' · '+esc(raidRotationDate.format(option.start)+' to '+raidRotationDate.format(option.end-1)):
-   (option.start<=now?'Current window · ':'Upcoming · ')+(option.kind==='Spotlight Hour'?eventRange(option.start,option.end):esc(raidCompactWindow(option.start,option.end))+' AEST');
+   (huntSuggestionIsCurrent(option,now)?'Current window · ':'Upcoming · ')+(option.kind==='Spotlight Hour'?eventRange(option.start,option.end):esc(raidCompactWindow(option.start,option.end))+' AEST');
   const cp=option.goal==='hundo'&&option.cp?.normal?'<p class="muted">Hundo CP: '+option.cp.normal+' · '+option.cp.boosted+' weather boosted</p>':'';
   return '<article class="hunt-suggestion"><div><h4>'+title+'</h4><p class="muted">'+esc(option.kind)+' · <strong>'+esc(option.odds)+'</strong></p><p class="muted">'+when+'</p>'+cp+'</div>'+
    '<button type="button" class="secondary" data-start-suggested-hunt="'+esc(option.key)+'" aria-label="Start '+title+' '+huntGoals[option.goal]+' hunt">Start hunt</button>'+
    '<details><summary>Odds and sources</summary><p>'+esc(option.note)+'</p><p>'+sources('Odds reference',option.source)+(huntSuggestionLink(option.url)?' · '+sources('Event source',option.url):'')+'</p></details></article>';
  }).join('');
- const html='<h3>Suggested hunts</h3><p class="muted">Rarest first within each goal. Odds depend on how you encounter the Pokémon.</p><div class="row" role="group" aria-label="Suggested hunt goal">'+['shiny','hundo'].map(k=>'<button type="button" class="secondary" data-hunt-suggestion-goal="'+k+'" aria-pressed="'+(k===suggestionGoal)+'">'+huntGoals[k]+'</button>').join('')+'</div>'+
-  (rows?'<div class="hunt-suggestions-list">'+rows+'</div>':'<p class="muted">'+(eventFeedPending?'Checking announced encounters…':all.length?'All matching suggestions already have an active hunt.':'No sourced matches right now. You can still start a hunt manually.')+'</p>')+
+ const html='<h3>Suggested hunts</h3><p class="muted">Rarest first within each goal. Odds depend on how you encounter the Pokémon.</p><div class="row" role="group" aria-label="Suggested hunt goal">'+['shiny','hundo'].map(k=>'<button type="button" class="secondary" data-hunt-suggestion-goal="'+k+'" aria-pressed="'+(k===suggestionGoal)+'">'+huntGoals[k]+'</button>').join('')+'<button type="button" class="secondary" id="huntSuggestionsNow" aria-pressed="'+huntSuggestionsNowOnly+'">Running now</button></div>'+
+  (huntSuggestionsNowOnly?'<p class="muted">Timed events only. Raid rotations with no confirmed daily window are hidden.</p>':'')+
+  (rows?'<div class="hunt-suggestions-list">'+rows+'</div>':'<p class="muted">'+(eventFeedPending?'Checking announced encounters…':all.length?'All matching suggestions already have an active hunt.':huntSuggestionsNowOnly?'No matching timed events are running now. Turn off Running now to see upcoming events and rotations.':'No sourced matches right now. You can still start a hunt manually.')+'</p>')+
   (filtered.length>huntSuggestionLimit?'<button type="button" class="secondary" id="moreHuntSuggestions">Show more suggestions</button> ':'')+
   '<button type="button" class="secondary" id="refreshHuntSuggestions">Refresh suggestions</button>';
  if(slot.huntSuggestionMarkup===html)return;
  const focused=slot.contains(document.activeElement)?document.activeElement:null;
  const activeGoal=focused?.dataset.huntSuggestionGoal;
  const activeStart=focused?.dataset.startSuggestedHunt;
- const refresh=focused?.id==='refreshHuntSuggestions';
+ const controlId=['refreshHuntSuggestions','huntSuggestionsNow'].includes(focused?.id)?focused.id:null;
  const disclosures=new Set([...slot.querySelectorAll('details[open]')].map(e=>e.parentElement.querySelector('[data-start-suggested-hunt]')?.dataset.startSuggestedHunt));
  slot.huntSuggestionMarkup=html;slot.innerHTML=html;
  slot.querySelectorAll('[data-hunt-suggestion-goal]').forEach(b=>b.onclick=()=>setHuntSuggestionGoal(b.dataset.huntSuggestionGoal));
  slot.querySelectorAll('[data-start-suggested-hunt]').forEach(b=>b.onclick=()=>startSuggestedHunt(b.dataset.startSuggestedHunt));
  const more=slot.querySelector('#moreHuntSuggestions');
  if(more)more.onclick=()=>{const start=huntSuggestionLimit;huntSuggestionLimit+=6;paintHuntSuggestions();slot.querySelectorAll('[data-start-suggested-hunt]')[start]?.focus({preventScroll:true});};
+ slot.querySelector('#huntSuggestionsNow').onclick=()=>{huntSuggestionsNowOnly=!huntSuggestionsNowOnly;huntSuggestionLimit=6;paintHuntSuggestions();slot.querySelector('#huntSuggestionsNow')?.focus({preventScroll:true});};
  slot.querySelector('#refreshHuntSuggestions').onclick=()=>refreshLiveEvents(true);
  slot.querySelectorAll('details').forEach(d=>{if(disclosures.has(d.parentElement.querySelector('[data-start-suggested-hunt]')?.dataset.startSuggestedHunt))d.open=true});
- if(refresh)slot.querySelector('#refreshHuntSuggestions')?.focus({preventScroll:true});
+ if(controlId)slot.querySelector('#'+controlId)?.focus({preventScroll:true});
  else if(activeGoal||activeStart)[...slot.querySelectorAll('[data-hunt-suggestion-goal],[data-start-suggested-hunt]')].find(b=>b.dataset.huntSuggestionGoal===activeGoal&&activeGoal||b.dataset.startSuggestedHunt===activeStart&&activeStart)?.focus({preventScroll:true});
 }
 function startSuggestedHunt(key){

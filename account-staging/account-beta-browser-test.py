@@ -683,6 +683,14 @@ try:
     suggested=still_saved.locator('#huntSuggestions')
     suggested.get_by_role('button',name='Hundo',exact=True).click()
     start=suggested.get_by_role('button',name='Start Armored Mewtwo Hundo hunt',exact=True)
+    running=suggested.get_by_role('button',name='Running now',exact=True)
+    expect(running).to_have_attribute('aria-pressed','false')
+    running.click()
+    expect(running).to_have_attribute('aria-pressed','true')
+    expect(start).to_have_count(0)
+    expect(suggested).to_contain_text('Timed events only')
+    running.click()
+    expect(running).to_have_attribute('aria-pressed','false')
     for _ in range(5):
        if start.count():break
        more=suggested.get_by_role('button',name='Show more suggestions',exact=True)
