@@ -1,3 +1,4 @@
+const vm=require('node:vm');
 const assert=require('node:assert/strict');
 const {test}=require('node:test');
 const fs=require('node:fs');
@@ -162,3 +163,32 @@ test('a short collection returns only usable owned entries without duplicate or 
  assert.deepEqual(parties.recommendRaidLineup([],['Water'],[]),[]);
  assert.equal(parties.goCounterSearch([],p=>p.dex),null);
 });
+
+for(const filename of ['index.html','beta/index.html']){
+ const html=fs.readFileSync(path.join(__dirname,'..',filename),'utf8');
+ const first=html.indexOf('function raidCoverageReadiness(');
+ // Some account branches retain a historical beta shell.
+ if(first<0&&filename==='beta/index.html'&&!html.includes('raidCoverageReadinessHTML'))continue;
+ const last=html.indexOf('function team(){',first);
+ assert.ok(first>=0&&last>first,filename+' must include the readiness helper');
+ const ctx=vm.createContext({RaidMovesets:require('../raid-movesets.js'),esc:s=>String(s).replace(/</g,'&lt;')});
+ vm.runInContext(html.slice(first,last),ctx);
+ const p={id:'sample',name:'Houndoom',nickname:'<Sample>',cp:2400,fast:'Fire Fang',charged:'Flamethrower',typing:{types:['Dark','Fire']},counter:{known:2}};
+ const owned={name:'Houndoom',form:'Normal',fast:['Fire Fang','Snarl'],charged:['Flamethrower','Foul Play','Elite fixture'],
+  eliteFast:[],eliteCharged:['Elite fixture']};
+ const ready=(rows,lo=()=>owned)=>ctx.raidCoverageReadiness(rows,['Dark','Bug'],['Dark'],lo,(p,slot,move)=>move==='Flamethrower'||move==='Fire Fang'?'Fire':'Dark');
+ const testRows=[{kind:'cp',p},{kind:'moves',p:{...p,id:'another'}}];
+ const coverage=ready(testRows);
+ assert.equal(coverage.confirmed,1);
+ assert.equal(coverage.unverified,1);
+ assert.equal(coverage.empty,4);
+ assert.equal(coverage.next.move,'Foul Play');
+ assert.equal(coverage.next.slot,'charged');
+ assert.match(ctx.raidCoverageReadinessHTML(coverage),/1 of 6.*1 backup.*4 empty slots.*&lt;Sample>.*Foul Play.*before using a TM/);
+ assert.equal(ready(testRows,()=>null).next.kind,'search','Absent exact form must not recommend a move');
+ assert.equal(ready([{kind:'cp',p:{...p,counter:{known:1}}}]).next.kind,'record','Unknown typing should be checked before move change');
+ assert.notEqual(ready([{kind:'cp',p:{...p,charged:'Elite fixture'}}]).next.slot,'charged','Do not propose replacing a limited move');
+ assert.equal(ready(Array.from({length:6},(_,i)=>({kind:'moves',p:{...p,id:'confirmed-'+i}}))).next,null);
+ assert.equal(p.charged,'Flamethrower','Suggestions do not modify recorded attacks');
+}
+console.log('Raid readiness distinguishes gaps from unknowns and excludes limited move substitutions');
