@@ -10,7 +10,7 @@ h1{margin:.25rem 0}.eyebrow{color:#a2e6de;font-weight:700}
 section{background:#172f48;padding:1rem;border-radius:12px;margin:1rem 0}
 label{display:block;font-weight:700;margin-bottom:.4rem}
 input,button{font:inherit;box-sizing:border-box;max-width:100%;min-height:44px}
-button{padding:.3rem .8rem}a{color:#a8edff}dd{margin:0 0 .7rem}
+.backup-password-dialog{color:#eefcff;background:#172f48;border:1px solid #698da3;border-radius:10px;width:min(420px,90vw);max-height:86vh}.backup-password-dialog input{display:block;width:100%;margin-bottom:.5rem}.backup-password-dialog .row{display:flex;gap:.5rem;flex-wrap:wrap}.backup-password-dialog::backdrop{background:#000c}button{padding:.3rem .8rem}a{color:#a8edff}dd{margin:0 0 .7rem}
 </style>
 </head>
 <body>
@@ -22,8 +22,8 @@ button{padding:.3rem .8rem}a{color:#a8edff}dd{margin:0 0 .7rem}
 <section><label for="source">Choose your PokéCommand backup from Files</label>
 <label><input type="checkbox" id="include-extra"> Also compare trainer profile and meetups</label>
 <p id="extra-availability" hidden>The saved destination profile or meetups could not be compared. The other groups can still be checked.</p>
-<input id="source" type="file" accept=".json,application/json"> <button type="button" id="clear">Clear</button>
-<p id="status" role="status">Choose the JSON you already downloaded.</p></section>
+<input id="source" type="file" accept=".json,application/json,.pcbackup,application/octet-stream"> <button type="button" id="clear">Clear</button>
+<p id="status" role="status">Choose the backup you already downloaded.</p></section>
 <section id="results" hidden aria-labelledby="result-title">
 <h2 id="result-title">Comparison results</h2>
 <dl><dt>Would add</dt><dd id="adds"></dd><dt>Already present</dt><dd id="already"></dd><dt>Conflicts kept as-is</dt><dd id="conflicts"></dd><dt>Skipped due to missing or conflicting linked Pokémon</dt><dd id="unlinked"></dd></dl>

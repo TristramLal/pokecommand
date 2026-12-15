@@ -44,7 +44,7 @@ test('handles corrupt files or blocked photo access without claiming success',as
 test('stable and beta load the backup API and stable precaches it',()=>{
  for(const file of ['index.html','beta/index.html']){
   const source=fs.readFileSync(path.join(__dirname,'..',file),'utf8');
-  assert.match(source,/src="\.\.??\/collection-backup\.js\?v=7"/);
+  assert.ok(source.includes("collection-backup.js?v="+(file==="index.html"?8:7)+"\""));
   assert.match(source,/previewBackupFile\(this\)/);
   assert.match(source,/replace|replaces/i);
  }
@@ -195,4 +195,36 @@ test('plans a Pokémon-only recovery that never replaces same-ID entries',()=>{
  assert.equal(JSON.stringify(current),before);
  assert.throws(()=>require('../collection-backup.js').planPokemonRecovery(current,{...source,pokemon:[source.pokemon[1],source.pokemon[1]]}),/repeated/);
  assert.throws(()=>require('../collection-backup.js').planPokemonRecovery(current,{...source,pokemon:[{id:'bad',name:'Gengar',cp:{malformed:1}}]}),/not safe/);
+});
+
+test('protected backups preserve exact bytes and fail closed on wrong passwords or altered bytes',async()=>{
+ const api=require('../collection-backup.js'),pass='Synthetic passphrase for backup testing',versioned={...records,trainer:'Fixture Sky',hunts:[{id:'hunt',name:'Private fixture hunt'}]};
+ const team={boss:{kind:'Standard',name:'Fixture boss'},members:[{id:'a',name:'Pikachu'}],lineupName:'Fixture lineup'};
+ const {file}=await api.build(versioned,async()=>[photo,undefined],encode,[team],{version:1,name:'Synthetic trainer',level:40});
+ const first=await api.formatDownload(file,{password:pass},'fixture');
+ assert.equal(first.name,'fixture.pcbackup');
+ assert.equal(first.file.type,'application/octet-stream');
+ const next=await api.protect(file,pass);
+ const bytes=new Uint8Array(await first.file.arrayBuffer());
+ assert.equal(await api.protectedKind(first.file),1);
+ assert.equal(await api.protectedKind(file),0);
+ assert.equal(bytes.length,file.size+54);
+ assert.notDeepEqual(bytes,new Uint8Array(await next.arrayBuffer()),'The salt and IV are random');
+ const asText=new TextDecoder().decode(bytes);
+ for(const secret of ['Fixture Sky','Private fixture hunt','Fixture lineup','Synthetic trainer','ASr/',pass])assert.ok(!asText.includes(secret));
+ const opened=await api.unprotect(first.file,pass);
+ assert.deepEqual(Buffer.from(await opened.arrayBuffer()),Buffer.from(await file.arrayBuffer()));
+ assert.deepEqual((await api.preview(opened)).records,versioned);
+ assert.deepEqual((await api.preview(opened)).teams,[team]);
+ await assert.rejects(api.unprotect(first.file,'Different synthetic password'),/Wrong password.*Nothing was changed/);
+ for(const position of [10,26,bytes.length-1]){
+  const changed=Uint8Array.from(bytes);changed[position]^=1;
+  await assert.rejects(api.unprotect(new Blob([changed]),pass),/Wrong password.*Nothing was changed/);
+ }
+ const unsupported=Uint8Array.from(bytes);unsupported[8]=50;
+ assert.equal(await api.protectedKind(new Blob([unsupported])),-1);
+ await assert.rejects(api.unprotect(new Blob([unsupported]),pass),/not supported/);
+ await assert.rejects(api.protect(file,'too short'),/at least 12 characters/);
+ const plain=await api.formatDownload(file,{password:null},'fixture');
+ assert.equal(plain.name,'fixture.json');assert.equal(plain.file,file);
 });

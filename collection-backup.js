@@ -234,7 +234,122 @@
    teams:index.teams.filter(t=>matches([t.name,t.kind,t.lineupName,...t.members.map(m=>m.label)])),
   };
  }
- const api={legacySnapshot,build,preview,validate,combine,planPokemonRecovery,previewIndex,searchPreview};
+ // Password-protected portable files. Format v1 fixes the algorithm and work factor
+ // so a file never supplies executable settings or unbounded key work.
+ const protectedPrefix='PCBACKUP';
+ const protectedMagic=new TextEncoder().encode(protectedPrefix+'1\n');
+ const saltLength=16, ivLength=12, tagLength=16, rounds=600000;
+ const headerLength=protectedMagic.length+saltLength+ivLength;
+ const backupAccept='.json,application/json,.pcbackup,application/octet-stream';
+ const protectionAvailable=()=>Boolean(root.crypto?.subtle?.deriveKey&&root.crypto?.getRandomValues);
+ const aborted=()=>Object.assign(Error('Cancelled. Nothing was changed.'),{code:'BACKUP_CANCELLED'});
+ function passwordOK(password,creating=false){
+  if(typeof password!=='string'||password.length>256||!password.trim())throw Error('Enter the backup password.');
+  if(creating&&[...password].length<12)throw Error('Use at least 12 characters for your backup password.');
+  return password;
+ }
+ async function protectedKind(file){
+  const bytes=new Uint8Array(await file.slice(0,protectedMagic.length).arrayBuffer());
+  const matches=(prefix)=>Array.from(prefix).every((byte,i)=>bytes[i]===byte);
+  return matches(protectedMagic)?1:matches(protectedMagic.slice(0,protectedPrefix.length))?-1:0;
+ }
+ async function deriveBackupKey(password,salt,usage){
+  if(!protectionAvailable())throw Error('Password protection needs a secure, supported browser.');
+  const bytes=new TextEncoder().encode(password);
+  let seed;
+  try{seed=await root.crypto.subtle.importKey('raw',bytes,'PBKDF2',false,['deriveKey'])}
+  finally{bytes.fill(0)}
+  return root.crypto.subtle.deriveKey({name:'PBKDF2',salt,iterations:rounds,hash:'SHA-256'},seed,{name:'AES-GCM',length:256},false,[usage]);
+ }
+ async function protect(file,password){
+  passwordOK(password,true);
+  if(!file||typeof file.arrayBuffer!=='function'||!file.size||file.size>maxFile)throw Error('This backup exceeds the supported size.');
+  if(!protectionAvailable())throw Error('Password protection needs a secure, supported browser.');
+  const salt=root.crypto.getRandomValues(new Uint8Array(saltLength)),iv=root.crypto.getRandomValues(new Uint8Array(ivLength));
+  const header=new Uint8Array(headerLength);
+  header.set(protectedMagic);header.set(salt,protectedMagic.length);header.set(iv,protectedMagic.length+saltLength);
+  const key=await deriveBackupKey(password,salt,'encrypt'),clear=await file.arrayBuffer();
+  try{
+   const cipher=await root.crypto.subtle.encrypt({name:'AES-GCM',iv,additionalData:header,tagLength:128},key,clear);
+   return new Blob([header,cipher],{type:'application/octet-stream'});
+  }finally{new Uint8Array(clear).fill(0)}
+ }
+ async function unprotect(file,password){
+  if(await protectedKind(file)!==1)throw Error('This protected backup format is not supported.');
+  if(file.size<=headerLength+tagLength||file.size>headerLength+tagLength+maxFile)throw Error('This protected backup is damaged or too large.');
+  passwordOK(password);
+  const bytes=new Uint8Array(await file.arrayBuffer()),header=bytes.subarray(0,headerLength);
+  const salt=header.subarray(protectedMagic.length,protectedMagic.length+saltLength);
+  const iv=header.subarray(protectedMagic.length+saltLength);
+  const key=await deriveBackupKey(password,salt,'decrypt');
+  let clear;
+  try{clear=await root.crypto.subtle.decrypt({name:'AES-GCM',iv,additionalData:header,tagLength:128},key,bytes.subarray(headerLength))}
+  catch{throw Error('Wrong password or the backup has been damaged. Nothing was changed.')}
+  try{return new Blob([clear],{type:'application/json'})}
+  finally{new Uint8Array(clear).fill(0)}
+ }
+ let passwordPrompt=null;
+ function askBackupPassword(download=false){
+  if(passwordPrompt)return Promise.resolve(null);
+  const available=protectionAvailable();
+  if(!download&&!available)return Promise.reject(Error('Password protection needs a secure, supported browser.'));
+  const dialog=document.createElement('dialog');
+  if(typeof dialog.showModal!=='function')return Promise.reject(Error('Update your browser to open protected backups.'));
+  dialog.className='backup-password-dialog';
+  dialog.setAttribute('aria-labelledby','backupPasswordHeading');
+  dialog.innerHTML='<form><h2 id="backupPasswordHeading">'+(download?'Protect this backup':'Unlock this backup')+'</h2>'+
+   (download?'<p>Choose a backup password of at least 12 characters. It isn’t your sign-in password. Save it somewhere safe: it can’t be recovered.</p>':'<p>Enter the password you chose when downloading this backup. Nothing is uploaded.</p>')+
+   '<label>Backup password<input name="password" type="password" autocomplete="'+(download?'new-password':'off')+'" maxlength="256" required></label>'+
+   (download?'<label>Confirm backup password<input name="confirm" type="password" autocomplete="new-password" maxlength="256" required></label>':'')+
+   '<p class="backup-password-status" role="status"></p><div class="row"><button type="submit">'+(download?'Protect backup':'Unlock backup')+'</button><button type="button" class="secondary" data-backup-cancel>Cancel</button></div>'+
+   (download?'<fieldset><legend>Plain JSON instead</legend><label class="backup-plain-choice"><input type="checkbox" data-backup-plain-confirm> I understand anyone with the file can read it.</label><button type="button" class="secondary" data-backup-plain disabled>Use plain JSON</button></fieldset>':'')+
+   '</form>';
+  document.body.append(dialog);
+  passwordPrompt=dialog;
+  return new Promise(resolve=>{
+   const form=dialog.querySelector('form'),password=form.elements.namedItem('password'),confirmation=form.elements.namedItem('confirm');
+   let outcome=null;
+   dialog.addEventListener('close',()=>{
+    password.value='';if(confirmation)confirmation.value='';
+    passwordPrompt=null;dialog.remove();resolve(outcome);
+   },{once:true});
+   dialog.querySelector('[data-backup-cancel]').onclick=()=>dialog.close();
+   if(download){
+    const check=dialog.querySelector('[data-backup-plain-confirm]'),button=dialog.querySelector('[data-backup-plain]');
+    check.onchange=()=>{button.disabled=!check.checked};
+    button.onclick=()=>{if(check.checked){outcome={password:null};dialog.close()}};
+   }
+   if(!available){
+    password.disabled=true;if(confirmation)confirmation.disabled=true;
+    form.querySelector('[type=submit]').disabled=true;
+    dialog.querySelector('.backup-password-status').textContent='This browser can only make an explicitly approved plain JSON backup.';
+   }
+   form.onsubmit=e=>{
+    e.preventDefault();
+    try{
+     passwordOK(password.value,download);
+     if(download&&password.value!==confirmation.value)throw Error('The passwords don’t match.');
+     outcome={password:password.value};dialog.close();
+    }catch(error){dialog.querySelector('.backup-password-status').textContent=error.message}
+   };
+   try{dialog.showModal()}catch{passwordPrompt=null;dialog.remove();resolve(null);return}
+   dialog.querySelector('[data-backup-cancel]').focus({preventScroll:true});
+  });
+ }
+ function cancelBackupPassword(){if(passwordPrompt?.open)passwordPrompt.close()}
+ async function unlockFile(file){
+  const kind=await protectedKind(file);
+  if(kind===0)return file;
+  if(kind<0)throw Error('This protected backup format is not supported.');
+  const request=await askBackupPassword();
+  if(!request)throw aborted();
+  return unprotect(file,request.password);
+ }
+ async function formatDownload(file,choice,base){
+  return choice.password===null?{file,name:base+'.json'}:
+   {file:await protect(file,choice.password),name:base+'.pcbackup'};
+ }
+ const api={legacySnapshot,build,preview,validate,combine,planPokemonRecovery,previewIndex,searchPreview,backupAccept,protectedKind,protect,unprotect,askBackupPassword,cancelBackupPassword,unlockFile,formatDownload};
  if(typeof module==='object'&&module.exports)module.exports=api;
  else root.CollectionBackup=api;
 })(globalThis);

@@ -117,6 +117,7 @@ stageBoot.snapshot = null;
 
 function stageCover(message = 'Checking this staging sign-in…'){
   stageValid=false;
+  globalThis.CollectionBackup?.cancelBackupPassword();
   document.dispatchEvent(new Event('stage-cover'));
   document.documentElement.removeAttribute('data-stage-open');
   const reopen=document.getElementById('account-beta-reopen');
@@ -327,6 +328,10 @@ stageExport.addEventListener('click',async()=>{
     stageAssertActive();
     if(stageSaving||stageDraft!==stageSaved)throw Error('Save your staging changes before making a backup.');
     stageClearExport();stageExport.disabled=true;
+    const accountMode=Boolean(document.getElementById('account-beta-reopen'));
+    const choice=accountMode?await CollectionBackup.askBackupPassword(true):{password:null};
+    if(!choice){if(stageValid)indicator.textContent='No backup was downloaded.';return}
+    stageAssertActive();
     const revision=stageRevision, draft=stageSaved;
     indicator.textContent='Preparing a backup of the saved staging copy…';
     const records=JSON.parse(localStorage.getItem(stageCollectionKey)||'null')??
@@ -336,16 +341,20 @@ stageExport.addEventListener('click',async()=>{
       const saved=await stageSavedPhotos(new Set(ids));return ids.map(id=>saved.get(id));
     },encodeBackupPhoto,RaidParties.list(localStorage,stageTeamPrefix),profile??undefined);
     stageAssertActive();
-    // The final check also covers a cross-tab save after the last photo was fetched.
+    const download=await CollectionBackup.formatDownload(file,choice,(accountMode?'pokecommand-account-r':'pokecommand-private-staging-r')+revision);
+    stageAssertActive();
+    // The final check happens after encryption, too, in case another device saved while preparing the file.
     const check=await fetch('/saved-revision',{cache:'no-store',redirect:'error',headers:{'x-stage-account':stageAccount},signal:AbortSignal.timeout(6000)});
     if(!check.ok||(await check.json()).revision!==revision)throw Error('A newer staging copy exists. Reload before making a backup.');
     stageAssertActive();
     if(stageDraft!==draft||stageRevision!==revision||photoCount!==stageRemoteIds.size)
       throw Error('Staging changed. Save and try again.');
-    const url=URL.createObjectURL(file);stageExportUrl=url;
-    stageExportLink.href=url;stageExportLink.download='pokecommand-private-staging-r'+revision+'.json';stageExportLink.hidden=false;
+    const url=URL.createObjectURL(download.file);stageExportUrl=url;
+    stageExportLink.href=url;stageExportLink.download=download.name;
+    stageExportLink.textContent=choice.password===null?(accountMode?'Download account JSON':'Download staging JSON'):'Download protected account backup';
+    stageExportLink.hidden=false;
     setTimeout(()=>{if(stageExportUrl===url)stageClearExport()},5*60*1000);
-    indicator.textContent='Staging backup ready: '+photoCount+' original appraisals, '+records.community.length+' meetups. '+(profile?'Trainer profile included.':'No trainer profile was saved.');
+    indicator.textContent='Staging backup ready: '+(accountMode?(choice.password===null?'Plain JSON. ':'Password-protected. '):'')+photoCount+' original appraisals, '+records.community.length+' meetups. '+(profile?'Trainer profile included.':'No trainer profile was saved.');
   }catch(e){if(!stageClosed)indicator.textContent='No backup downloaded: '+e.message;}
   finally{stageExport.disabled=false;}
 });

@@ -167,11 +167,27 @@ try:
     assert actual.ok and hashlib.sha256(actual.body()).digest()==hashlib.sha256(original).digest()
     account_panel(second)
     second.get_by_role('button',name='Prepare account backup').click()
+    protection=second.get_by_role('dialog',name='Protect this backup')
+    expect(protection.get_by_role('button',name='Use plain JSON')).to_be_disabled()
+    protection.get_by_role('checkbox',name='I understand anyone with the file can read it.').check()
+    protection.get_by_role('button',name='Use plain JSON').click()
     with second.expect_download() as download:
        second.get_by_role('link',name='Download account JSON').click()
     import json
     recovered=json.loads(Path(download.value.path()).read_bytes())
     assert base64.b64decode(recovered['photos'][0]['data'])==original
+    second.get_by_role('button',name='Prepare account backup').click()
+    protection=second.get_by_role('dialog',name='Protect this backup')
+    test_password='Only a synthetic account backup phrase'
+    protection.get_by_label('Backup password',exact=True).fill(test_password)
+    protection.get_by_label('Confirm backup password',exact=True).fill(test_password)
+    protection.get_by_role('button',name='Protect backup',exact=True).click()
+    with second.expect_download() as protected_download:
+       second.get_by_role('link',name='Download protected account backup').click()
+    protected_bytes=Path(protected_download.value.path()).read_bytes()
+    assert protected_bytes.startswith(b'PCBACKUP1\n')
+    assert protected_download.value.suggested_filename.endswith('.pcbackup')
+    assert b'Account fixture' not in protected_bytes
     preview=a2.new_page()
     requests=[]
     preview.on('request',lambda req:requests.append((req.method,req.url)))
@@ -180,6 +196,19 @@ try:
     with preview.expect_navigation() as navigation:
        preview.get_by_role('link',name='Preview an existing backup (read only)').click()
     response=navigation.value
+    protected_picker=preview.locator('#source')
+    protected_picker.set_input_files(dict(name='fixture.pcbackup',mimeType='application/octet-stream',buffer=protected_bytes))
+    unlock=preview.get_by_role('dialog',name='Unlock this backup')
+    unlock.get_by_label('Backup password',exact=True).fill('Wrong synthetic password')
+    unlock.get_by_role('button',name='Unlock backup',exact=True).click()
+    expect(preview.locator('#status')).to_contain_text('Wrong password')
+    expect(preview.locator('#results')).to_be_hidden()
+    protected_picker.set_input_files(dict(name='fixture.pcbackup',mimeType='application/octet-stream',buffer=protected_bytes))
+    unlock.get_by_label('Backup password',exact=True).fill(test_password)
+    unlock.get_by_role('button',name='Unlock backup',exact=True).click()
+    expect(preview.locator('#status')).to_contain_text('Read-only comparison complete.')
+    expect(preview.locator('#results')).to_be_visible()
+    preview.get_by_role('button',name='Clear',exact=True).click()
     assert response.ok and "connect-src 'none'" in response.headers['content-security-policy']
     expect(preview.get_by_text('Nothing can be uploaded, imported, or changed here.',exact=False)).to_be_visible()
     imported={**recovered,'stagingProfile':{'version':1,'name':'Backup fixture','level':42}}
@@ -456,6 +485,10 @@ try:
     assert receiver.request.get(url+'/photo',params={'id':ident,'revision':7},headers=scope).body()==replacement
     account_panel(other_phone)
     other_phone.get_by_role('button',name='Prepare account backup').click()
+    protection=other_phone.get_by_role('dialog',name='Protect this backup')
+    expect(protection.get_by_role('button',name='Use plain JSON')).to_be_disabled()
+    protection.get_by_role('checkbox',name='I understand anyone with the file can read it.').check()
+    protection.get_by_role('button',name='Use plain JSON').click()
     expect(other_phone.locator('#stage-status')).to_contain_text('Account backup ready:')
     with other_phone.expect_download() as complete_download:
        other_phone.get_by_role('link',name='Download account JSON').click()

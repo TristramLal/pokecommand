@@ -20,7 +20,7 @@
   return Object.keys(labels).map(k=>record[k]+' '+(record[k]===1&&k!=='pokemon'?labels[k].slice(0,-1):labels[k])).join(', ');
  };
  function clear(){
-  generation++;picker.value='';el('results').hidden=true;el('profile-status').hidden=true;el('profile-status').textContent='';
+  generation++;CollectionBackup.cancelBackupPassword();picker.value='';el('results').hidden=true;el('profile-status').hidden=true;el('profile-status').textContent='';
   for(const id of ['adds','already','conflicts','unlinked','matches'])el(id).textContent='';
  }
  function expire(){
@@ -37,7 +37,7 @@
  addEventListener('focus',checkExpiry);
  document.addEventListener('visibilitychange',()=>{if(!document.hidden)checkExpiry()});
  checkExpiry();
- el('clear').addEventListener('click',()=>{clear();if(current())el('status').textContent='Choose the JSON you already downloaded.';else expire()});
+ el('clear').addEventListener('click',()=>{clear();if(current())el('status').textContent='Choose the backup you already downloaded.';else expire()});
  addEventListener('pagehide',expire);
  addEventListener('pageshow',event=>{if(event.persisted)expire()});
  includeExtra.addEventListener('change',()=>{clear();if(current())el('status').textContent='Choose your backup again to compare these options.';else expire()});
@@ -48,7 +48,9 @@
   const token=generation,extra=includeExtra.checked;
   el('status').textContent='Comparing on this device…';
   try{
-   const source=await CollectionBackup.preview(file);
+   const unlocked=await CollectionBackup.unlockFile(file);
+   if(token!==generation||!current())return;
+   const source=await CollectionBackup.preview(unlocked);
    if(token!==generation)return;
    const index=await StageReadOnlyCompare.index({collection:source.records,photos:source.photos,teams:source.teams,profile:source.stagingProfile??null},snapshot.salt,StagePhotoFormat,true,false,extra);
    if(token!==generation)return;
