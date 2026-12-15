@@ -46,12 +46,13 @@ try:
     expect(first.get_by_text('Nothing is copied or uploaded by signing in.',exact=False)).to_be_visible()
     first.get_by_role('link',name='Open my account collection').click()
     expect(first.locator('#appVersionBadge')).to_have_text('Version 0.13.58')
-    first.locator('#headerRegion').evaluate('''region=>{
+    expect(first.locator('#headerRegion')).to_be_visible()
+    first.wait_for_function('''()=>{
+      const region=document.querySelector('#headerRegion');
       const header=region.closest('header').getBoundingClientRect(), chosen=region.getBoundingClientRect();
       const style=getComputedStyle(region);
-      if(chosen.top-header.top<24 || Number(style.fontWeight)<700 || style.color!=='rgb(255, 244, 250)')
-        throw Error('Region label has insufficient top clearance or contrast');
-    }''')
+      return chosen.top-header.top>=24 && Number(style.fontWeight)>=700 && style.color==='rgb(255, 244, 250)';
+    }''',timeout=5000)
     expect(first.locator('#stage-panel')).to_be_hidden()
     expect(first.get_by_role('button',name='Account',exact=True)).to_be_visible()
     # Signed-in events use the same visual cards and never write account data.
@@ -109,6 +110,16 @@ try:
     expect(plan).to_contain_text('1 in 216')
     expect(plan).to_contain_text('1821')
     expect(plan).to_contain_text('Shiny and Shundo aren’t available')
+    expect(plan.locator('[data-event-plan-phase]')).to_have_text('Upcoming')
+    with first.expect_download() as exported:
+       plan.get_by_role('link',name='Download calendar file',exact=True).click()
+    ics=exported.value
+    assert ics.suggested_filename=='pokecommand-clone-raid-day-armored-mewtwo-2026.ics'
+    calendar=ics.path().read_bytes().decode('utf-8').replace('\r\n ','')
+    assert 'DTSTART:20261219T040000Z\r\nDTEND:20261219T070000Z\r\n' in calendar
+    assert calendar.count('BEGIN:VEVENT\r\n')==1 and 'SUMMARY:Armored Mewtwo raid\r\n' in calendar
+    assert first.evaluate('stageDraft')==0
+
     plan.locator('[data-event-plan-hunt]').evaluate('''button=>{
       const box=button.getBoundingClientRect(), dialog=button.closest('dialog').getBoundingClientRect();
       if(box.left<dialog.left || box.right>dialog.right || button.scrollWidth>button.clientWidth)throw Error('Plan button spills out on mobile');

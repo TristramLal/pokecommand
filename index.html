@@ -136,6 +136,7 @@ body[data-region="kalos"]{--region-a:#6195f0;--region-b:#f08dad;--region-c:#3349
 .event-plan-card{display:grid;gap:10px;margin:10px 0;min-width:0}
 .event-plan-block{border:1px solid #ffffff26;border-radius:14px;padding:12px;min-width:0}
 .event-plan-block h3,.event-plan-block p{margin:0 0 7px;overflow-wrap:anywhere}
+.event-plan-calendar:not([hidden]){display:inline-flex;align-items:center;min-height:44px;text-decoration:underline;overflow-wrap:anywhere}
 .event-plan-block button{max-width:100%;min-height:44px;white-space:normal;margin-top:4px}
 .event-feature-actions{display:flex;flex-wrap:wrap;align-items:center;gap:4px 10px;margin-top:8px;min-width:0}
 .event-feature-actions .event-feature-plan,.event-feature-actions .event-link{min-width:0;min-height:44px;max-width:100%;width:auto;overflow-wrap:anywhere;white-space:normal}
@@ -379,6 +380,34 @@ function eventSafeDetail(value){
  function eventPlanEvent(id,now=Date.now()){
   return featuredRaidEvents(now).find(event=>event.id===id&&!event.infoOnly&&event.end>now);
  }
+ function eventPlanPhase(event,now=Date.now()){
+  if(now<event.start)return 'Upcoming';
+  if(now<event.end)return 'Running now';
+  return 'Ended';
+ }
+ function eventPlanCalendar(event,now=Date.now()){
+  if(!event||event.infoOnly||!featuredRaidDayIds.has(event.id)||typeof event.title!=='string'||!event.title.trim()||
+   ![event.start,event.end,now].every(t=>Number.isFinite(t)&&Math.abs(t)<=8640000000000000)||event.start>=event.end||now>=event.end)return '';
+  const source=huntSuggestionLink(event.url);
+  if(!source||!/^https:\/\/(?:www\.)?pokemongo\.com\//.test(source))return '';
+  const stamp=t=>new Date(t).toISOString().replace(/[-:]/g,'').replace(/\.\d{3}Z$/,'Z');
+  const text=value=>String(value).replace(/\\/g,'\\\\').replace(/\r\n|\r|\n/g,'\\n').replace(/;/g,'\\;').replace(/,/g,'\\,');
+  // RFC 5545 content lines fold at 75 UTF-8 octets, never inside a character.
+  const bytes=new TextEncoder();
+  const fold=line=>{
+   let output='',octets=0;
+   for(const ch of line){
+    const size=bytes.encode(ch).length;
+    if(octets+size>75){output+='\r\n ';octets=1}
+    output+=ch;octets+=size;
+   }
+   return output;
+  };
+  const facts=['PokéCommand planned window for Queensland (AEST).',event.note,'Official event: '+source].filter(Boolean).join('\n');
+  return ['BEGIN:VCALENDAR','VERSION:2.0','PRODID:-//PokéCommand//Event Plan//EN','CALSCALE:GREGORIAN','BEGIN:VEVENT',
+   'UID:'+event.id+'-brisbane@tristramlal.github.io','DTSTAMP:'+stamp(now),'DTSTART:'+stamp(event.start),'DTEND:'+stamp(event.end),
+   'SUMMARY:'+text(event.title+' raid'),'DESCRIPTION:'+text(facts),'URL:'+source,'END:VEVENT','END:VCALENDAR'].map(fold).join('\r\n')+'\r\n';
+ }
  function eventPlanHunt(event){
   if(!event||event.kind!=='Standard')return null;
   return {name:event.title,goal:'hundo',kind:event.tier+'★ raid',start:event.start,end:event.end,rotation:false,
@@ -389,6 +418,8 @@ function eventSafeDetail(value){
   const event=eventPlanEvent(id);
   if(!event)return;
   const option=eventPlanHunt(event),catchInfo=RaidSchedule.catchCP(event.title,event.kind),weak=RaidSchedule.weak(event.title);
+  const rehearsal=document.body?.dataset?.weekendPreview==='true';
+  const calendar=rehearsal?'':eventPlanCalendar(event);
   const active=option&&huntSuggestionActive(data.hunts,option);
   const hunt=option?'<section class="event-plan-block"><h3>Hunt goal</h3><p><strong>Hundo</strong> · '+esc(option.odds)+' per catch</p>'+
    (catchInfo?.normal?'<p>100% IV catch CP: <strong>'+esc(catchInfo.normal)+'</strong> normal · <strong>'+esc(catchInfo.boosted)+'</strong> weather boosted'+
@@ -396,15 +427,37 @@ function eventSafeDetail(value){
    (event.shinyUnavailable?'<p class="muted">Shiny and Shundo aren’t available for this raid.</p>':'')+
    '<button type="button" class="secondary" data-event-plan-hunt>'+ (active?'View active Hundo hunt':'Start Hundo hunt')+'</button></section>':'';
   modal('My Event Plan','<div class="event-plan-card"><section class="event-plan-block"><p class="muted">'+esc(event.feedTitle)+'</p><h3>'+esc(event.title)+'</h3>'+
+   '<p><strong data-event-plan-phase role="status">'+esc(eventPlanPhase(event))+'</strong></p>'+
    '<p>'+eventRange(event.start,event.end,event.timeZone)+' '+esc(event.timeLabel)+'</p>'+
-   (event.featuredAttack?'<p>Catches know <strong>'+esc(event.featuredAttack)+'</strong>.</p>':'')+'</section>'+hunt+
+   (event.featuredAttack?'<p>Catches know <strong>'+esc(event.featuredAttack)+'</strong>.</p>':'')+
+   (calendar?'<a class="event-plan-calendar" data-event-plan-calendar download="pokecommand-'+esc(event.id)+'.ics">Download calendar file</a><p class="muted">Open the file to add the Queensland raid window. Nothing is added automatically.</p>':'')+
+   '<p class="muted" data-event-plan-ended hidden>This raid window has ended. Existing hunts and teams are unchanged.</p></section>'+hunt+
    '<section class="event-plan-block"><h3>Raid team</h3>'+(weak.length?'<p>Weak to '+esc(weak.join(', '))+'.</p>':'')+
    '<button type="button" data-event-plan-team>Build my best team</button></section></div>');
   const dialog=document.getElementById('modal');
-  const huntButton=dialog.querySelector('[data-event-plan-hunt]');
-  if(huntButton)huntButton.onclick=()=>openEventPlanHunt(id,dialog);
-  dialog.querySelector('[data-event-plan-team]').onclick=()=>{
-   if(!eventPlanEvent(id))return;
+  const huntButton=dialog.querySelector('[data-event-plan-hunt]'),teamButton=dialog.querySelector('[data-event-plan-team]');
+  const phaseLabel=dialog.querySelector('[data-event-plan-phase]'),endedNote=dialog.querySelector('[data-event-plan-ended]'),calendarLink=calendar?dialog.querySelector('[data-event-plan-calendar]'):null;
+  const calendarURL=calendarLink?URL.createObjectURL(new Blob([calendar],{type:'text/calendar;charset=utf-8'})):'';
+  if(calendarURL)calendarLink.href=calendarURL;
+  let timer;
+  function updatePhase(){
+   const now=Date.now(),phase=eventPlanPhase(event,now),ended=phase==='Ended';
+   if(phaseLabel.textContent!==phase)phaseLabel.textContent=phase;
+   endedNote.hidden=!ended;
+   teamButton.disabled=ended;if(huntButton)huntButton.disabled=ended;
+   if(calendarLink)calendarLink.hidden=ended;
+   return {now,phase,ended};
+  }
+  function schedulePhase(){
+   const {now,phase,ended}=updatePhase();
+   if(!ended&&!rehearsal)timer=setTimeout(schedulePhase,Math.max(1,(phase==='Upcoming'?event.start:event.end)-now));
+  }
+  schedulePhase();
+  dialog.addEventListener('close',()=>{clearTimeout(timer);if(calendarURL)URL.revokeObjectURL(calendarURL)},{once:true});
+  if(huntButton)huntButton.onclick=()=>{if(!updatePhase().ended)openEventPlanHunt(id,dialog);};
+  if(calendarLink)calendarLink.onclick=e=>{if(updatePhase().ended)e.preventDefault();};
+  teamButton.onclick=()=>{
+   if(updatePhase().ended||!eventPlanEvent(id))return;
    dialog.close();openFeaturedEventRaid(id);
   };
  }
