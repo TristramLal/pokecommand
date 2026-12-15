@@ -119,6 +119,10 @@ for(const file of ['index.html','beta/index.html']){
  assert.ok(source.includes('background-color:color-mix(in srgb,var(--region-c) 80%,#171d32)'));
  assert.ok(source.includes('--region-a:#9970ef;--region-b:#cc8ef2'));
  assert.ok(source.includes('border-top:2px solid var(--region-glow)'));
+ assert.match(source,/padding:calc\(26px \+ env\(safe-area-inset-top,0px\)\)/);
+ assert.match(source,/header #headerRegion\{color:#fff4fa;font-weight:750/);
+ assert.match(source,/header::before\{content:"";position:absolute;[^}]*pointer-events:none/);
+
  assert.ok(source.includes('.collection-toolbar summary:focus-visible'));
  assert.match(source,/<nav id="nav" aria-label="Main navigation">/);
  const buttons=['Today','Raids','Pokémon','Hunts','Community','News'].map(tab=>({
