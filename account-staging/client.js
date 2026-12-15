@@ -70,6 +70,26 @@ function stageAssertActive(){
   if (stageClosed || !stageValid || document.hidden || stageImportPending) throw Error('Staging session is locked. Resume it before editing.');
 }
 const stageAccountToggle=document.getElementById('stage-account-toggle');
+let stageLastSaveAt=null,stageSaveUnconfirmed=false;
+function stagePaintCollectionSync(){
+  const status=document.getElementById('myPokemonSyncStatus');
+  if(!status||!stageAccountToggle||!stageValid||stageClosed)return;
+  const dirty=stageDraft!==stageSaved;
+  const text=!navigator.onLine ? (dirty?'Offline · Unsaved changes in this tab':'Offline')
+    : stageSaving ? 'Saving to account…'
+    : stageSaveUnconfirmed ? 'Save not confirmed · Check your saved account before retrying'
+    : dirty ? 'Unsaved in this tab · Not synced to your other devices'
+    : stageRevision>0 ? 'Saved to account'
+    : 'No account save yet';
+  const last=stageLastSaveAt===null?'':' · Last confirmed save from this tab: '+new Intl.DateTimeFormat(undefined,{hour:'numeric',minute:'2-digit'}).format(stageLastSaveAt);
+  if(status.textContent!==text+last)status.textContent=text+last;
+  status.parentElement.hidden=false;
+}
+function stageOpenCollectionSync(){
+  if(!stageValid||stageClosed)return;
+  stageSetPanel(true);
+  document.getElementById(stageDraft!==stageSaved?'stage-save':'stage-check-saved')?.focus();
+}
 function stageSetPanel(open){
   if(!stageAccountToggle)return;
   document.getElementById('stage-panel').hidden=!open;
@@ -80,6 +100,7 @@ function stageDirty(){
   stageClearExport();
   stageSetPanel(true);
   stageDraft++;
+  stagePaintCollectionSync();
   document.getElementById('stage-status').textContent = stageAccountToggle
     ? 'Changes aren’t synced yet. Closing this tab discards unsaved edits. Tap Save to account and wait for confirmation.'
     : 'Unsaved staging changes.';
@@ -151,6 +172,7 @@ async function stageRecheck(){
     const reopening=!stageValid;
     stageValid=true;
     document.documentElement.dataset.stageOpen='';
+    stagePaintCollectionSync();
     if(reopening&&document.getElementById('account-beta-reopen')&&typeof showPokemonPhotos==='function')showPokemonPhotos();
   } catch {
     if(check===stageCheck&&!stageClosed)stageCover('Staging is locked while offline or signed out. Reopen staging or try again.');
@@ -366,6 +388,7 @@ document.getElementById('stage-save').addEventListener('click',async()=>{
     stageAssertActive();
     if(stageReadingPhoto)throw Error('Wait for the appraisal to finish loading, then use Save test snapshot again.');
     stageSaving=true; button.disabled=true;
+    stagePaintCollectionSync();
     draft=stageDraft;
     indicator.textContent='Saving the test snapshot…';
     const collection=JSON.parse(localStorage.getItem(stageCollectionKey)||'null');
@@ -409,6 +432,7 @@ document.getElementById('stage-save').addEventListener('click',async()=>{
     metadataUnconfirmed=false;
     }
     stageRevision=reply.revision; stageSaved=draft;stageExport.hidden=false;
+    stageLastSaveAt=Date.now();stageSaveUnconfirmed=false;
     if(stageDraft===stageSaved)stageDraftReview(false);
     stageRemoteIds=new Set(combined.keys());stageRemoteCache.clear();
     for(const [id,blob] of localPhotos)if(stagePhotos.get(id)===blob)stagePhotos.delete(id);
@@ -417,9 +441,10 @@ document.getElementById('stage-save').addEventListener('click',async()=>{
     if(stagePendingPhotoSave&&!stagePendingPhotoSave.token&&error.status>=400&&error.status<500)stagePendingPhotoSave=null;
     if(!stageClosed){
       stageDraftReview(stageDraft!==stageSaved);
+      stageSaveUnconfirmed=stageSaveUnconfirmed||metadataUnconfirmed||Boolean(stagePendingPhotoSave);
       indicator.textContent=metadataUnconfirmed?
         'Save not confirmed. The server may have saved this edit. Check the saved copy before retrying.':
         (stagePendingPhotoSave?'Save not confirmed. Retry Save test snapshot: ':'Not saved: ')+error.message;
     }
-  }finally{stageSaving=false;button.disabled=false}
+  }finally{stageSaving=false;button.disabled=false;stagePaintCollectionSync()}
 });

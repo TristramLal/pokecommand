@@ -191,6 +191,11 @@ try:
     menu.get_by_role('button',name='Close',exact=True).click()
     first.get_by_role('button',name='Pokémon',exact=True).click()
     expect(first.get_by_text('0 of 0 Pokémon')).to_be_visible()
+    sync_status=first.locator('#myPokemonSyncStatus')
+    expect(sync_status).to_have_text('No account save yet')
+    first.get_by_role('button',name='Account sync',exact=True).click()
+    expect(first.get_by_role('button',name='Check for saved changes')).to_be_focused()
+    assert first.evaluate('stageRevision')==0
     expect(first.get_by_role('button',name='Preview sample backup')).to_be_hidden()
     first.get_by_role('button',name='+ Add Pokémon').click()
     edit=first.locator('#editform')
@@ -200,6 +205,7 @@ try:
     edit.get_by_role('button',name='Save',exact=True).click()
     assert first.evaluate('stageRevision')==0
     first.wait_for_function('()=>stagePhotos.size===1')
+    expect(sync_status).to_have_text('Unsaved in this tab · Not synced to your other devices')
     interruptions=[]
     def interrupt(route):
        if not interruptions:
@@ -210,6 +216,7 @@ try:
     save=first.get_by_role('button',name='Save to account')
     save.click()
     expect(first.locator('#stage-status')).to_contain_text('Save not confirmed')
+    expect(sync_status).to_contain_text('Save not confirmed')
     assert interruptions and first.evaluate('stageRevision')==0
     fresh,empty=device('A')
     empty.goto(url+'/?collection=1')
@@ -221,6 +228,14 @@ try:
     save.click()
     expect(first.get_by_text('Account collection saved.',exact=True)).to_be_visible(timeout=30000)
     assert first.evaluate('stageRevision')==1
+    expect(sync_status).to_contain_text('Saved to account · Last confirmed save from this tab:')
+    a.set_offline(True)
+    expect(first.locator('#stage-gate-text')).to_contain_text('offline')
+    expect(sync_status).to_be_hidden()
+    a.set_offline(False)
+    expect(sync_status).to_contain_text('Saved to account · Last confirmed save from this tab:')
+    assert first.evaluate('stageRevision')==1
+    print('PASS: collection shows account-only sync state and never confirms a lost response or reveals data offline')
     a.close()
     a2,second=device('A')
     second.goto(url+'/?collection=1')
