@@ -226,6 +226,16 @@ try:
     second.goto(url+'/?collection=1')
     second.get_by_role('button',name='Pokémon',exact=True).click()
     expect(second.get_by_role('heading',name='Eevee · Account fixture')).to_be_visible()
+    saved_eevee=second.get_by_role('heading',name='Eevee · Account fixture',exact=True)
+    dex_search=second.get_by_role('searchbox',name='Search collection',exact=True)
+    dex_search.fill('#0133')
+    expect(saved_eevee).to_be_visible()
+    dex_search.fill('#13')
+    expect(saved_eevee).to_have_count(0)
+    dex_search.fill('# 133')
+    expect(saved_eevee).to_be_visible()
+    dex_search.fill('')
+    assert second.evaluate('stageDraft')==0
     image=second.locator('img[data-saved-poke-photo]')
     expect(image).to_be_visible()
     assert image.evaluate('async im=>{await im.decode();return im.naturalWidth}')==640
