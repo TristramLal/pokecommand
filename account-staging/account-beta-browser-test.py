@@ -720,6 +720,11 @@ try:
     exact=still_saved.get_by_role('heading',name='Fixture synced Shundo',exact=True)
     expect(exact).to_be_visible()
     expect(exact.locator('..').locator('.hunt-stats')).to_contain_text('50.0%')
+    timeline=exact.locator('..').locator('.hunt-history')
+    expect(timeline).to_contain_text('Shundo first logged on encounter 2 of 2.')
+    timeline.get_by_text('Recent encounters',exact=True).click()
+    expect(timeline.get_by_text('#2 · Shundo',exact=False)).to_be_visible()
+    expect(timeline.get_by_text('#1 · Normal',exact=False)).to_be_visible()
     synced=all_account_items(still_saved)
     assert synced['hunts'][0]['goal']=='shundo' and synced['hunts'][0]['shundo']==1
     assert [h['outcome'] for h in synced['hunts'][0]['history']]==['normal','shundo']

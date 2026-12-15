@@ -197,3 +197,31 @@ assert.equal(context2.startSuggestedHunt(shinies[0].key),false);
 assert.equal(n,2);
 assert.deepEqual(context2.data.pokemon,[{name:'Fixture inventory'}]);
 console.log('Suggested hunts: sorted odds, event exceptions, stale cache fallback, transactional start and duplicate prevention passed');
+
+ctx.esc=String;
+const historyTime='2026-12-15T06:00:00Z';
+const hits={name:'Fixture Eevee',goal:'shiny',normal:1,shundo:1,shiny:1,history:[
+ {shiny:false,time:'2026-12-15T05:50:00Z'},
+ {outcome:'shundo',time:historyTime},
+ {shiny:true,time:'2026-12-15T06:05:00Z'}
+]};
+const preserve=structuredClone(hits);
+assert.deepEqual(plain(ctx.completedHuntResult(hits).firstHit),{index:2,time:Date.parse(historyTime)});
+for(const goal of ['hundo','shundo']) {
+ const result=ctx.completedHuntResult({...hits,goal});
+ assert.equal(result.firstHit.index,2,'A shundo counts as a hit for this goal');
+ assert.equal(result.hits,1);
+}
+assert.match(ctx.completedHuntHistory(hits),/Shiny first logged on encounter 2 of 3.*Recent encounters.*#3 · Shiny.*#2 · Shundo.*#1 · Normal/);
+assert.match(ctx.completedHuntHistory({...hits,normal:6}),/exact encounter number isn’t available/);
+assert.doesNotMatch(ctx.completedHuntHistory({...hits,normal:6}),/#2 ·/);
+assert.equal(ctx.completedHuntResult({...hits,normal:2,shundo:0}).firstHit,null,'Equal totals alone do not reconcile outcomes');
+assert.equal(ctx.completedHuntResult({...hits,history:[hits.history[1],hits.history[0],hits.history[2]]}).firstHit,null,'Out-of-order timestamps do not assert a first-hit number');
+assert.equal(ctx.completedHuntResult({...hits,history:[{outcome:'normal'},...hits.history.slice(1)]}).firstHit,null,'Invalid timestamps make the log incomplete');
+assert.match(ctx.completedHuntHistory({goal:'hundo',normal:2}),/Closed without a logged hundo/);
+assert.match(ctx.completedHuntHistory({goal:'shundo'}),/No encounters logged/);
+assert.deepEqual(hits,preserve,'History is read-only');
+const longHistory={normal:9,shiny:1,history:Array.from({length:10},(_,i)=>({outcome:i===0?'shiny':'normal',time:new Date(Date.parse(historyTime)+i*1000).toISOString()}))};
+assert.equal(ctx.completedHuntResult(longHistory).recent.length,8);
+assert.equal(ctx.completedHuntResult(longHistory).firstHit.index,1);
+console.log('Completed Hunt History: exact first hit, legacy and incomplete logs, eight latest rows, and no changes to saved records passed');
