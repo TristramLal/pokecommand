@@ -30,6 +30,13 @@
     .map(name=>({name,data:entry.moves[kind+':'+name]??null}))};
   }).filter(group=>group.moves.length);
  }
+ // The feed flags species only. Add exact forms only when an official source names them.
+ const regionalShadowReleases={
+  '27:alola':['Taken Treasures (2024)','https://pokemongo.com/news/taken-treasures-team-go-rocket-takeover-2024'],
+  '37:alola':['Crackling Voltage (2023)','https://pokemongo.com/news/crackling-voltage-team-go-rocket-takeover'],
+  '50:alola':['Greedy Gluttons (2022)','https://pokemongo.com/news/greedy-gluttons']
+ };
+ const shadowFormEvidence=(p,form)=>regionalShadowReleases[p.n+':'+form.id];
  function search(entry,query='',type='',category='',includeUnverified=false,onlyShiny=false){
   const allTokens=norm(query).split(' ').filter(Boolean);
   const shiny=onlyShiny||allTokens.includes('shiny');
@@ -40,19 +47,19 @@
   const numeric=/^0*(\d+)$/.exec(tokens.join(' '));
   const out=[];
   for(const p of entry.species){
-   if(p.released!=='listed'&&!includeUnverified&&!(category==='Max battle'&&p.forms.some(f=>f.s==='reported'||f.s==='verified')))continue;
+   if(p.released!=='listed'&&!includeUnverified&&!p.forms.some(f=>shadowFormEvidence(p,f))&&!(category==='Max battle'&&p.forms.some(f=>f.s==='reported'||f.s==='verified')))continue;
    if((numeric&&Number(numeric[1])!==p.n)||(shiny&&!p.shiny))continue;
    const base=p.forms.find(f=>f.id===p.base)||p.forms[0];
-   const forms=variants?(p.shadow?[base]:[]):category||type||tokens.length&&!numeric?p.forms:[base];
+   const forms=variants?p.forms.filter(f=>(p.shadow&&f===base)||shadowFormEvidence(p,f)):category||type||tokens.length&&!numeric?p.forms:[base];
    for(const form of forms){
     if(!form)continue;
-    if(p.released!=='listed'&&!includeUnverified&&!['verified','reported'].includes(form.s))continue;
+    if(p.released!=='listed'&&!includeUnverified&&!['verified','reported'].includes(form.s)&&!shadowFormEvidence(p,form))continue;
     if(category&&!['Shadow','Purified','Shadow & Purified'].includes(category)&&(category==='Other forms'?!['Form','Appearance'].includes(form.c):form.c!==category))continue;
     const details=dataOf(p,form);
     if(type&&!details.types.includes(type))continue;
     const descriptor=norm([p.name,form.l,form.c,form.id,...details.types,variants?'shadow purified':''].join(' '));
     if(tokens.length&&!numeric&&!tokens.every(t=>descriptor.includes(t)))continue;
-    if(!category&&!type&&!numeric&&tokens.length&&tokens.every(t=>norm(p.name).includes(t))&&form!==base)continue;
+    if(!category&&!type&&!numeric&&tokens.length&&!variants&&tokens.every(t=>norm(p.name).includes(t))&&form!==base)continue;
     out.push({p,form,variants});
    }
   }
@@ -101,7 +108,7 @@
  }
  const observationFor=(n,id)=>shinySamples.filter(x=>x.n===n&&x.form===id);
  const exceptionFor=(n,id)=>shinyExceptions.find(x=>x.n===n&&x.form===id);
- const Core={norm,categories,status,weather,defensives,cp,dataOf,attacks,search,shinyBenchmarks,shinySamples,shinyInterval,atLeastOne,observationFor,exceptionFor};
+ const Core={norm,categories,status,weather,defensives,cp,dataOf,attacks,search,shadowFormEvidence,shinyBenchmarks,shinySamples,shinyInterval,atLeastOne,observationFor,exceptionFor};
  if(typeof module==='object'&&module.exports){module.exports=Core;return}
  const path=new URL('pokedex-data.json?v=1',document.currentScript.src);
  const el=(name,props,...children)=>{
@@ -120,7 +127,7 @@
  const typeTag=t=>tagged(t,'type-'+norm(t));
  const heading=(text,level='h3')=>el(level,{text});
  const dexNumber=n=>'#'+String(n).padStart(4,'0');
- const formStatus=(p,f)=>f.s==='boss'?status.boss:p.released==='conflicting'?'Sources disagree on release':p.released!=='listed'&&f.s!=='verified'?'Species release unverified':status[f.s];
+ const formStatus=(p,f)=>shadowFormEvidence(p,f)?'Form confirmed':f.s==='boss'?status.boss:p.released==='conflicting'?'Sources disagree on release':p.released!=='listed'&&f.s!=='verified'?'Species release unverified':status[f.s];
  let bundle=null,pending=null,holder=null,found=null,detail=null,results=null,count=null,controls=null,cta=null,chosen=null,prior=null,browseScroll=0,oddsView=null,dexMode=null,visiblePane='browse';
  const filters={q:'',type:'',category:'',include:false,shiny:false,limit:36};
  const pct=(p,digits=2)=>new Intl.NumberFormat('en-AU',{style:'percent',maximumFractionDigits:digits}).format(p);
@@ -220,7 +227,7 @@
   results.replaceChildren();
   const list=el('div',{class:'dex-grid'});
   for(const {p,form,variants} of rows.slice(0,filters.limit)){
-   const stats=dataOf(p,form),formText=variants?variants+' reference (species level)':form.id===p.base?p.forms.length+' '+(p.forms.length===1?'form':'forms'):form.l;
+   const stats=dataOf(p,form),formText=variants?(shadowFormEvidence(p,form)?variants+' '+form.l:variants+' reference (species level)'):form.id===p.base?p.forms.length+' '+(p.forms.length===1?'form':'forms'):form.l;
    const pick=el('button',{type:'button',class:'dex-result','aria-label':p.name+' · '+formText,onclick:event=>{
      prior=event.currentTarget;browseScroll=window.scrollY;chosen={p,form,variants};
      found.hidden=true;oddsView.hidden=true;detail.hidden=false;drawDetail(true);
@@ -280,7 +287,7 @@
   options.addEventListener('change',()=>{chosen.form=p.forms.find(f=>f.id===options.value)||form;chosen.variants=false;drawDetail(false);detail.querySelector('select')?.focus({preventScroll:true})});
   const title=el('h2',{tabindex:'-1',text:p.name});
   const head=el('section',{class:'dex-detail-top'},art(p,form,true),el('div',{},el('div',{class:'dex-number',text:dexNumber(p.n)+(p.gen?' · Gen '+p.gen:'')}),
-    title,el('p',{class:'dex-form-name',text:form.l}),el('div',{class:'dex-chips'},d.types.map(typeTag),tagged(formStatus(p,form)))));
+    title,el('p',{class:'dex-form-name',text:variants&&shadowFormEvidence(p,form)?variants+' '+form.l:form.l}),el('div',{class:'dex-chips'},d.types.map(typeTag),tagged(formStatus(p,form)))));
   detail.replaceChildren(button('‹ Back to results',goBack),head,el('label',{class:'dex-form-select'},'Choose a form',options));
   if(form.n||form.u)detail.append(el('section',{class:'dex-panel dex-form-note'},
     form.n?paragraph(form.n):null,form.u?link(form.s==='reported'?'Max roster source':'Official form details',form.u):null));
@@ -302,9 +309,12 @@
   else shinyCards.push(paragraph('No Shiny record in the species snapshot. This does not confirm that the Shiny is unavailable.'));
   for(const sample of history)shinyCards.push(sampleCard(sample));
   detail.append(el('section',{class:'dex-panel'},heading('Shiny availability'),shinyCards,button('See the shiny odds guide',()=>switchDexPage('odds',true))));
-  if(p.shadow){
+  const exactShadow=shadowFormEvidence(p,form);
+  if(exactShadow)extra.push(paragraph('This exact form has been released as Shadow. It can be purified; that does not confirm a current encounter or Shiny Shadow availability.'),link(...exactShadow));
+  if(p.shadow||exactShadow){
    const context=variants==='Purified'?'Purified: obtained by purifying a Shadow Pokémon. Purifying normally replaces Frustration with Return; it does not reroll whether the Pokémon is shiny.':
     variants==='Shadow'?'Shadow: starts with Frustration. A species record does not confirm every form is available or shiny-eligible.':
+    exactShadow?'Shadow starts with Frustration; purifying normally replaces it with Return.':
     'Shadow and Purified are recorded at species level. Exact forms may differ. Shadow starts with Frustration; purifying normally replaces it with Return.';
    extra.push(paragraph(context),evidence('purified'));
   }
