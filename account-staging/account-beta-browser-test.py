@@ -66,6 +66,13 @@ try:
     expect(first.locator('#todayEvent > .event-highlight .event-art svg')).to_have_count(1)
     expect(first.get_by_role('heading',name='Armored Mewtwo',exact=True)).to_be_visible()
     expect(first.get_by_role('heading',name='Fixture Ho-Oh Raid Hour')).to_be_visible()
+    expect(first.locator('.event-feed-foot time')).to_be_visible()
+    companion=first.get_by_text('Other Clone raids',exact=True)
+    companion.click()
+    expect(companion.locator('..')).to_have_attribute('open','')
+    with first.expect_response(lambda response:response.url.startswith(event_url) and response.ok):
+       first.get_by_role('button',name='Refresh events',exact=True).click()
+    expect(companion.locator('..')).to_have_attribute('open','')
     first.get_by_role('button',name='News',exact=True).click()
     expect(first.get_by_role('heading',name='News & events',exact=True)).to_be_visible()
     expect(first.get_by_role('link',name='Details: Fixture Timed Research')).to_be_visible()

@@ -191,7 +191,7 @@ try{
  data=loadedCollection===null?defaults():JSON.parse(loadedCollection);
  collectionReadable=!!data&&['hunts','pokemon','community'].every(key=>Array.isArray(data[key]));
 }catch{}
-if(!collectionReadable)data=defaults();const TAB_KEY='pokecommand:active-tab:v1';let tab='Today';try{let stored=sessionStorage.getItem(TAB_KEY);if(['Today','Raids','Pokémon','Hunts','Community','News'].includes(stored))tab=stored}catch(e){}const tabs=['Today','Raids','Pokémon','Hunts','Community','News'];const EVENT_KEY='pokecommand:live-events:v1',EVENT_URL='https://pokelitee.github.io/leak-duck/events.json';let eventFeed=null,eventFeedChecked=0,eventFeedError='';try{let cached=JSON.parse(localStorage.getItem(EVENT_KEY)||'null');if(cached&&Array.isArray(cached.events)){eventFeed=cached;eventFeedChecked=Number(cached.checked)||0}}catch(e){}
+if(!collectionReadable)data=defaults();const TAB_KEY='pokecommand:active-tab:v1';let tab='Today';try{let stored=sessionStorage.getItem(TAB_KEY);if(['Today','Raids','Pokémon','Hunts','Community','News'].includes(stored))tab=stored}catch(e){}const tabs=['Today','Raids','Pokémon','Hunts','Community','News'];const EVENT_KEY='pokecommand:live-events:v1',EVENT_URL='https://pokelitee.github.io/leak-duck/events.json';let eventFeed=null,eventFeedError='';try{let cached=JSON.parse(localStorage.getItem(EVENT_KEY)||'null');if(cached&&Array.isArray(cached.events)){eventFeed=cached}}catch(e){}
 // A local display profile is not an account, and its writes never touch collection storage.
 const TRAINER_PROFILE_KEY='pokecommand:trainer-profile:v1';
 const MAX_TRAINER_LEVEL=80;
@@ -310,7 +310,7 @@ function eventSafeDetail(value){
  return '<article class="event-tile'+(highlight?' event-highlight':'')+(official?' event-official':'')+'" data-event-art="'+art.kind+'"><div class="event-art" aria-hidden="true">'+art.svg+'</div>'+
   '<div><p class="event-meta">'+esc(e.category||'Pokémon GO event')+'</p><h3 class="event-title">'+esc(e.title)+'</h3><p class="event-when">'+eventRange(e.start,e.end,e.timeZone)+(e.timeLabel?' '+esc(e.timeLabel):'')+'</p>'+
   (e.note?'<p class="event-feature-note">'+esc(e.note)+'</p>':'')+actions+
-  (e.companion?'<details class="event-companion"'+(e.companionOpen?' open':'')+'><summary>Other Clone raids</summary><p>'+esc(e.companion.windows)+'</p><p>'+esc(e.companion.tiers)+'</p><p>'+esc(e.companion.shiny)+'</p></details>':'')+'</div>'+
+  (e.companion?'<details class="event-companion" data-event-disclosure="'+esc(e.id)+'"'+(e.companionOpen?' open':'')+'><summary>Other Clone raids</summary><p>'+esc(e.companion.windows)+'</p><p>'+esc(e.companion.tiers)+'</p><p>'+esc(e.companion.shiny)+'</p></details>':'')+'</div>'+
   (official?'':link)+'</article>';
 }
 function paintEventRegion(node,html){
@@ -319,8 +319,17 @@ function paintEventRegion(node,html){
  const restoreRefresh=active?.id==='refreshEventCards'&&node.contains?.(active);
  const href=active?.getAttribute?.('href'),restoreLink=href&&node.contains?.(active);
  const label=restoreLink?active.getAttribute('aria-label'):'';
+ const focusedDisclosure=active?.tagName==='SUMMARY'&&node.contains?.(active)?active.parentElement?.dataset.eventDisclosure:'';
+ const expanded=new Set(Array.from(node.querySelectorAll?.('details[data-event-disclosure][open]')||[],d=>d.dataset.eventDisclosure));
+ const planner=active?.classList?.contains('event-feature-plan')&&node.contains?.(active)?active.closest('article')?.querySelector('.event-companion')?.dataset.eventDisclosure:'';
  node.eventMarkup=html;
  node.innerHTML=html;
+ for(const details of node.querySelectorAll?.('details[data-event-disclosure]')||[]){
+  const key=details.dataset.eventDisclosure;
+  if(expanded.has(key))details.open=true;
+  if(key===focusedDisclosure)details.querySelector('summary')?.focus({preventScroll:true});
+  if(key===planner)details.closest('article')?.querySelector('.event-feature-plan')?.focus({preventScroll:true});
+ }
  if(restoreRefresh)node.querySelector?.('#refreshEventCards')?.focus({preventScroll:true});
  if(restoreLink)Array.from(node.querySelectorAll?.('.event-link')||[]).find(a=>a.getAttribute('href')===href&&a.getAttribute('aria-label')===label)?.focus({preventScroll:true});
 }
@@ -365,7 +374,30 @@ const newsEventGroups=Object.freeze({all:'All event types',raids:'Raids & Max Ba
   return '<div class="news-filterbar"><label for="newsEventSearch">Search events or Pokémon</label><div class="news-filterfields"><input id="newsEventSearch" type="search" maxlength="100" placeholder="e.g. Armored Mewtwo" value="'+esc(newsEventQuery)+'" oninput="setNewsEventSearch(this.value)"><select id="newsEventGroup" aria-label="Event type" onchange="setNewsEventGroup(this.value)">'+
    Object.entries(newsEventGroups).map(([key,name])=>'<option value="'+key+'"'+(key===newsEventGroup?' selected':'')+'>'+name+'</option>').join('')+'</select><button type="button" class="secondary" onclick="resetNewsEventSearch()">Clear filters</button></div></div>';
  }
- let eventFeedPending=false;
+ const eventFeedFreshMs=60*60*1000,eventFeedRetryMs=2*60*1000;
+ let eventFeedPending=false,eventFeedAttemptedAt=null;
+ function eventFeedAge(now){
+  const checked=Number(eventFeed?.checked);
+  return Number.isFinite(checked)&&checked>0&&checked<=now+60000?Math.max(0,now-checked):null;
+ }
+ function eventFeedStatus(now){
+  const age=eventFeedAge(now);
+  if(eventFeedPending)return 'Refreshing…';
+  if(!eventFeed)return eventFeedError?'Feed unavailable · official highlights still shown when available':'Connecting to event feed…';
+  if(eventFeedError)return 'Feed unavailable · showing cached results';
+  return age===null||age>=eventFeedFreshMs?'Showing cached results':'Local times';
+ }
+ function eventFeedCredit(now){
+  if(eventFeedAge(now)===null)return '';
+  const when=new Date(Number(eventFeed.checked));
+  const format=new Intl.DateTimeFormat('en-AU',{weekday:'short',day:'numeric',month:'short',hour:'numeric',minute:'2-digit'});
+  return ' · Last updated <time datetime="'+when.toISOString()+'">'+esc(format.format(when))+'</time>';
+ }
+ function resumeEventFeed(){
+  if(document.hidden||!['Today','News'].includes(tab))return;
+  if(eventFeedError)eventFeedAttemptedAt=null;
+  renderLiveEvents();refreshLiveEvents();
+ }
 function renderLiveEvents(){
  const now=Date.now(),dashboard=tab==='Today';
  const terms=dashboard?[]:newsEventNorm(newsEventQuery).split(' ').filter(Boolean),group=dashboard?'all':newsEventGroup;
@@ -379,11 +411,11 @@ function renderLiveEvents(){
   .filter(e=>!featuredTitles.has(e.title.trim().toLowerCase())&&newsMatches(e,terms,group))
   .sort((a,b)=>(a.start<=now?0:1)-(b.start<=now?0:1)||a.start-b.start);
  const officialCards=official.length?'<section class="event-section"><h2 class="event-heading">Featured raids</h2><div class="event-stack">'+official.map(e=>renderEventTile(e,true)).join('')+'</div></section>':'';
- const status=eventFeedPending?'Refreshing…':eventFeed?(eventFeedError?'Feed unavailable · showing cached results':'Local times'):'Connecting to event feed…';
- const notice='<div class="event-feed-foot"><small role="status">Community event feed · '+esc(status)+'</small><button type="button" class="secondary" id="refreshEventCards" onclick="refreshLiveEvents(true)"'+(eventFeedPending?' aria-disabled="true"':'')+'>Refresh events</button></div>';
+ const status=eventFeedStatus(now);
+ const notice='<div class="event-feed-foot"><small role="status">Community event feed · '+esc(status)+eventFeedCredit(now)+'</small><button type="button" class="secondary" id="refreshEventCards" onclick="refreshLiveEvents(true)"'+(eventFeedPending?' aria-disabled="true"':'')+'>Refresh events</button></div>';
  const error=!eventFeed&&eventFeedError?'<p class="event-empty" role="status">Could not load events: '+esc(eventFeedError)+'. Try again when online.</p>':'';
  const section=(heading,rows)=>rows.length?'<section class="event-section"><h2 class="event-heading">'+heading+' <span class="event-heading-count">'+rows.length+'</span></h2><div class="event-stack">'+rows.slice(0,24).map(e=>renderEventTile(e)).join('')+'</div>'+
-  (rows.length>24?'<details class="card"><summary>Show '+(rows.length-24)+' more events</summary><div class="event-stack">'+rows.slice(24).map(e=>renderEventTile(e)).join('')+'</div></details>':'')+'</section>':'';
+  (rows.length>24?'<details class="card" data-event-disclosure="more:'+esc(heading)+'"><summary>Show '+(rows.length-24)+' more events</summary><div class="event-stack">'+rows.slice(24).map(e=>renderEventTile(e)).join('')+'</div></details>':'')+'</section>':'';
  const node=document.getElementById('liveEvents');
  if(!node)return;
  if(dashboard){
@@ -404,7 +436,11 @@ function renderLiveEvents(){
 }
 async function refreshLiveEvents(force=false){
  if(eventFeedPending)return;
- if(!force&&Date.now()-eventFeedChecked<60*60*1000){renderLiveEvents();return}
+ const now=Date.now(),age=eventFeedAge(now);
+ const fresh=age!==null&&age<eventFeedFreshMs&&!eventFeedError;
+ const cooldown=eventFeedAttemptedAt!==null&&now>=eventFeedAttemptedAt&&now-eventFeedAttemptedAt<eventFeedRetryMs;
+ if(!force&&(fresh||cooldown)){renderLiveEvents();return}
+ eventFeedAttemptedAt=now;
  const controller=new AbortController(),timer=setTimeout(()=>controller.abort(),12000);
  eventFeedPending=true;
  renderLiveEvents();
@@ -425,7 +461,6 @@ async function refreshLiveEvents(force=false){
   }
   if(!events.length)throw Error('No valid dated events returned');
   eventFeed={events,checked:Date.now()};
-  eventFeedChecked=eventFeed.checked;
   eventFeedError='';
   try{localStorage.setItem(EVENT_KEY,JSON.stringify(eventFeed))}catch{}
  }catch(e){eventFeedError=e.name==='AbortError'?'Feed timed out':e.message||'Network error'}
@@ -1813,5 +1848,5 @@ function refreshVisibleRaids(){
  if(!document.hidden&&root){renderRaidSchedule();refreshRaidSchedule()}
 }
 setInterval(refreshVisibleRaids,60000);document.addEventListener('visibilitychange',refreshVisibleRaids);
-render();if(!Object.keys(dexMap).length)refreshDexNumbers();setInterval(()=>{if(tab==='Today'||tab==='News'){renderLiveEvents();refreshLiveEvents()}},60000);document.addEventListener('visibilitychange',()=>{if(!document.hidden&&(tab==='Today'||tab==='News')){renderLiveEvents();refreshLiveEvents()}});if('serviceWorker'in navigator)navigator.serviceWorker.register('./sw.js').catch(()=>{});
+render();if(!Object.keys(dexMap).length)refreshDexNumbers();setInterval(()=>{if(tab==='Today'||tab==='News'){renderLiveEvents();refreshLiveEvents()}},60000);document.addEventListener('visibilitychange',()=>{if(!document.hidden&&(tab==='Today'||tab==='News')){renderLiveEvents();refreshLiveEvents()}});window.addEventListener('online',resumeEventFeed);if('serviceWorker'in navigator)navigator.serviceWorker.register('./sw.js').catch(()=>{});
 </script><script src="./appraisal-scanner.js?v=130" defer></script><script src="./bulk-import.js?v=134" defer></script></body></html>
