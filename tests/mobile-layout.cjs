@@ -17,15 +17,27 @@ for(const file of ['index.html','beta/index.html']){
    {title:'Expired Raid Hour',category:'Raid Hour',start:now-300,end:now},
    {title:'Other news',category:'News',start:now-100,end:now+200},
    {title:'First Raid Hour',category:'Raid Hour',start:now+200,end:now+400},
-  ]},eventDate:v=>new Date(v).toISOString(),esc:String,card:(title,body)=>'<article>'+title+body+'</article>',
+  ]},esc:String,URL,
  });
  vm.runInContext(source.slice(source.indexOf('function isDashboardEvent('),source.indexOf('async function refreshLiveEvents(')),context);
  context.renderLiveEvents();
  assert.match(nodes.todayEvent.innerHTML,/Happening now.*Current Spotlight Hour/);
  assert.match(nodes.todayEvent.innerHTML,/Community event feed.*Refresh events/);
+ assert.match(nodes.todayEvent.innerHTML,/event-highlight.*data-event-art="spotlight"/);
+ assert.match(nodes.todayEvent.innerHTML,/<time datetime=/);
+ assert.match(nodes.liveEvents.innerHTML,/Coming up/);
+ assert.match(nodes.liveEvents.innerHTML,/data-event-art="raid"/);
+ assert.equal(context.eventSafeDetail('https://leekduck.com/events/a/'),'https://leekduck.com/events/a/');
+ assert.equal(context.eventSafeDetail('https://leekduck.com.example.com/events/a/'),'');
+ assert.equal(context.eventSafeDetail('javascript:alert(1)'),'');
+
  assert.doesNotMatch(nodes.liveEvents.innerHTML,/Current Spotlight Hour|Expired Raid Hour|Other news/);
  assert.ok(nodes.liveEvents.innerHTML.indexOf('First Raid Hour')<nodes.liveEvents.innerHTML.indexOf('Second Raid Hour'));
  assert.equal(nodes.liveEvents.hidden,false);
+ context.tab='News';context.renderLiveEvents();
+ assert.match(nodes.liveEvents.innerHTML,/Happening now.*Other news/);
+ assert.doesNotMatch(nodes.liveEvents.innerHTML,/Spotlight Hour/);
+ context.tab='Today';context.renderLiveEvents();
  context.eventFeed.events.splice(1,1);
  context.eventFeedError='Offline';
  context.renderLiveEvents();
@@ -37,7 +49,7 @@ for(const file of ['index.html','beta/index.html']){
  assert.equal(nodes.liveEvents.hidden,true);
  context.tab='News';context.renderLiveEvents();
  assert.match(nodes.liveEvents.innerHTML,/Could not load events: Offline/);
- assert.match(source,/id="todayEvent".*Welcome back,.*id="liveEvents" hidden/);
+ assert.match(source,/id="todayEvent".*id="liveEvents" hidden.*Welcome back,/);
  assert.match(source,/raidViews=\{schedule:'Schedule',build:'Build Team',saved:'Saved Teams'\}/);
  assert.match(source,/id="raidView-build" hidden/);
  assert.match(source,/id="raidMode-max" hidden/);

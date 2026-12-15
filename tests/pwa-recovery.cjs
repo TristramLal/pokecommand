@@ -12,7 +12,7 @@ function worker(fetch){
  const events={},deleted=[];
  const cache={match:async req=>req==='./index.html'?shell:req.url===origin+'raid-parties.js?v=7'?script:undefined};
  const caches={open:async name=>{assert.match(name,/^pc-offline-live-/);return cache},
-  keys:async()=>['pc-offline-live-v1361','pc-offline-live-v1360','pc-offline-live-v1359','pc-offline-live-v1358','pc-offline-live-v1357','pc-offline-live-v1356','pc-offline-live-v1330','pokecommand-live-v1330','unrelated'],
+  keys:async()=>['pc-offline-live-v1362','pc-offline-live-v1361','pc-offline-live-v1360','pc-offline-live-v1359','pc-offline-live-v1358','pc-offline-live-v1357','pc-offline-live-v1356','pc-offline-live-v1330','pokecommand-live-v1330','unrelated'],
   delete:async name=>deleted.push(name)};
  const self={registration:{scope:origin},clients:{claim:async()=>{}},addEventListener:(type,listener)=>{events[type]=listener}};
  vm.runInNewContext(read('sw.js'),{self,caches,URL,Response,fetch});
@@ -35,7 +35,7 @@ test('retains the previous app for server errors and removes only obsolete app c
  const w=worker(async()=>unavailable);
  assert.equal(await w.request('','navigate'),shell);
  assert.equal(await w.request('unknown.js'),unavailable);
- assert.deepEqual(await w.activate(),['pc-offline-live-v1360','pc-offline-live-v1359','pc-offline-live-v1358','pc-offline-live-v1357','pc-offline-live-v1356','pc-offline-live-v1330','pokecommand-live-v1330']);
+ assert.deepEqual(await w.activate(),['pc-offline-live-v1361','pc-offline-live-v1360','pc-offline-live-v1359','pc-offline-live-v1358','pc-offline-live-v1357','pc-offline-live-v1356','pc-offline-live-v1330','pokecommand-live-v1330']);
 });
 test('Update leaves Cache Storage alone and checks for a real network response in both builds',()=>{
  for(const file of ['index.html','beta/index.html']){
