@@ -153,7 +153,7 @@ for(const file of ['index.html']){
  context.showWeekendHighlight(sat);
  assert.equal(slot.hidden,false);
  assert.equal(body.dataset.weekendTheme,'raid');
- assert.match(slot.innerHTML,/On now.*Fixture Raid Day.*\+2 more today.*See events/);
+ assert.match(slot.innerHTML,/On now.*Fixture Raid Day.*\+2 more today.*Event pop-up/);
  context.showWeekendHighlight(early-1);
  assert.equal(body.dataset.weekendTheme,undefined);
  assert.match(slot.innerHTML,/Later today/);
