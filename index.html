@@ -966,7 +966,7 @@ if(tab==='Hunts'){
  const renderHunt=(h,done)=>{
   const id=esc(JSON.stringify(String(h.id))),goal=huntGoal(h),label=huntGoals[goal];
   const actions=done?'<p class="muted">Completed '+esc(new Date(h.completedAt).toLocaleDateString('en-AU',{day:'numeric',month:'short',year:'numeric'}))+'</p>'+btn('Reopen hunt','reopenHunt('+id+')','secondary'):
-   '<div class="row hunt-log">'+[['+1 Normal','normal'],['+1 Shiny','shiny'],['+1 Hundo','hundo'],['+1 Shundo','shundo']].map(([name,outcome])=>btn(name,"addRaid("+id+",'"+outcome+"')",outcome===goal?'':'secondary')).join(' ')+'</div><small>Log just one result per encounter.</small><div class="row">'+btn('Undo','undoRaid('+id+')','secondary')+' '+btn('Edit','editHunt('+id+')','secondary')+' '+btn('✓ Complete hunt','completeHunt('+id+')','secondary')+'</div>';
+   '<div class="row hunt-log">'+[['+1 Normal','normal'],['+1 Shiny','shiny'],['+1 Hundo','hundo'],['+1 Shundo','shundo']].map(([name,outcome])=>huntTallyButton(name,outcome,"addRaid("+id+",'"+outcome+"',this)",outcome===goal?'':'secondary')).join(' ')+'</div><small>Log just one result per encounter.</small><div class="row">'+huntTallyButton('Undo','undo','undoRaid('+id+',this)','secondary')+' '+btn('Edit','editHunt('+id+')','secondary')+' '+btn('✓ Complete hunt','completeHunt('+id+')','secondary')+'</div>';
   return card(esc(h.name),'<p class="muted">'+label+' hunt'+(h.suggestedEncounter?' · '+esc(String(h.suggestedEncounter).slice(0,80)):'')+'</p>'+huntStats(huntTotals([h]),goal)+(done?completedHuntHistory(h):'')+actions+renderOriginalHuntSuggestion(h.originalSuggestion),done?'':'active-hunt',done?'':huntHeadingId(h.id));
  };
  const summaries=Object.keys(huntGoals).map(goal=>[goal,completed.filter(h=>huntGoal(h)===goal)]).filter(([,hunts])=>hunts.length)
@@ -1299,6 +1299,9 @@ function completedHuntHistory(h){
  return '<div class="hunt-history"><p><strong>'+esc(status)+'</strong></p>'+
   (rows?'<details><summary>Recent encounters</summary>'+(isComplete?'':'<p class="muted">Only entries still in the log are shown.</p>')+'<ul>'+rows+'</ul></details>':'')+'</div>';
 }
+function huntTallyButton(label,action,onclick,cls){
+ return '<button type="button" class="'+cls+'" data-hunt-tally="'+action+'" onclick="'+onclick+'">'+label+'</button>';
+}
 function setHuntCompleted(id,completed){
  const h=data.hunts.find(x=>x.id===id);
  if(!h||huntCompleted(h)===completed)return false;
@@ -1319,18 +1322,25 @@ function completeHunt(id){
  return setHuntCompleted(id,true);
 }
 function reopenHunt(id){return setHuntCompleted(id,false)}
-function persistHuntRaidChange(h,mutate){
+function persistHuntRaidChange(h,mutate,trigger){
  const before={...h};
+ const action=trigger&&document.activeElement===trigger?trigger.dataset.huntTally:'';
+ const redraw=()=>{
+  render();
+  if(!['undo',...huntCountKeys].includes(action))return;
+  const card=document.getElementById(huntHeadingId(h.id))?.closest('.active-hunt');
+  card?.querySelector('[data-hunt-tally="'+action+'"]')?.focus({preventScroll:true});
+ };
  try{mutate();writeCollection()}
  catch(e){
   for(const key of Object.keys(h))if(!Object.hasOwn(before,key))delete h[key];
   Object.assign(h,before);
   reportCollectionSaveError(e,'Hunt change could not be saved. Your hunt and collection are unchanged; export a backup if storage is full.');
-  render();return false;
+  redraw();return false;
  }
- render();return true;
+ redraw();return true;
 }
-function addRaid(id,outcome){
+function addRaid(id,outcome,trigger){
  const h=data.hunts.find(x=>x.id===id);
  const key=outcome===true?'shiny':outcome===false?'normal':outcome;
  if(!h||huntCompleted(h)||!huntCountKeys.includes(key))return false;
@@ -1339,16 +1349,16 @@ function addRaid(id,outcome){
  return persistHuntRaidChange(h,()=>{
   h[key]=count+1;
   h.history=[...(Array.isArray(h.history)?h.history:[]),{outcome:key,shiny:key==='shiny'||key==='shundo',time:new Date().toISOString()}];
- });
+ },trigger);
 }
-function undoRaid(id){
+function undoRaid(id,trigger){
  const h=data.hunts.find(x=>x.id===id);
  if(!h||huntCompleted(h))return false;
  const history=Array.isArray(h.history)?h.history:[];
  if(!history.length){alert('No new encounter to undo.');return false}
  const last=history[history.length-1],key=huntCountKeys.includes(last?.outcome)?last.outcome:last?.shiny?'shiny':'normal',count=Number(h[key]);
  if(!Number.isSafeInteger(count)||count<=0){alert('Encounter count does not match recent history. Edit the hunt to correct it.');return false}
- return persistHuntRaidChange(h,()=>{h[key]=count-1;h.history=history.slice(0,-1)});
+ return persistHuntRaidChange(h,()=>{h[key]=count-1;h.history=history.slice(0,-1)},trigger);
 }
 function modal(title,fields,submit){let d=document.getElementById('modal');d.innerHTML='<form id="editform"><h2>'+title+'</h2>'+fields+'<div class="row">'+(submit?'<button type="submit">Save</button>':'')+'<button type="button" class="secondary" onclick="document.getElementById(\'modal\').close()">'+(submit?'Cancel':'Close')+'</button></div></form>';d.showModal();document.getElementById('editform').onsubmit=e=>{e.preventDefault();if(!submit||!collectionCanWrite())return;const after=submit(new FormData(e.target));d.close();if(save()&&typeof after==='function')after()}}
 function field(k,label,value='',type='text'){return '<label>'+label+'<input name="'+k+'" type="'+type+'" value="'+esc(value)+'"></label>'}
