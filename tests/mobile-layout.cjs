@@ -483,3 +483,51 @@ for(const file of ['index.html','beta/index.html','beta/weekend-preview.html']){
  assert.equal(paint,3);
 }
 console.log('Weekend popups focus their exact News card after rendering, including unfolded Clone details');
+
+// Run the exact official asset logic in another device timezone, rather than
+// assuming the Node runner's local clock always matches the player's.
+{
+ const {spawnSync}=require('node:child_process');
+ const childSource=`
+  const fs=require('node:fs'),vm=require('node:vm');
+  const source=fs.readFileSync(process.argv[1],'utf8');
+  const pull=(a,b)=>source.slice(source.indexOf(a),source.indexOf(b));
+  const c=vm.createContext({RaidSchedule:require('./raid-schedule.js'),esc:String,TextEncoder,URL,
+   newsEventNorm:s=>String(s??'').toLowerCase().replace(/[^a-z0-9]+/g,' ').trim(),
+   huntSuggestionLink:s=>s});
+  vm.runInContext(pull('function eventRange(',' function eventCardKey(')+pull(' function weekendBounds(',' const weekendPopupSeen='),c);
+  const now=Date.parse('2026-12-18T22:30:00Z');
+  const local={title:'Synthetic Community Day',category:'Community Day',start:now-300000,end:now+300000};
+  const feed={checked:now,events:[local]};
+  const official=c.featuredRaidEvents(now);
+  const selected=official.find(e=>e.id==='clone-raid-day-armored-mewtwo-2026');
+  const events=c.weekendHighlights(now,feed,official);
+  const hatch=c.verifiedPlayEvents(null,Date.parse('2026-12-25T00:00:00Z')).find(e=>e.id==='chingling-hatch-day-2026');
+  console.log(JSON.stringify({
+   raid:c.eventPlanCalendar(selected,now).replace(/\\r\\n /g,''),
+   hatch:c.eventPlanCalendar(hatch,Date.parse('2026-12-25T00:00:00Z')).replace(/\\r\\n /g,''),
+   bonuses:c.cloneRaidBonusPlan(selected),
+   isLocalWeekend:[0,6].includes(new Date(now).getDay()),
+   localEventShown:events.some(e=>e===local),
+   armoredShown:events.some(e=>e.id===selected.id),
+  }));
+ `;
+ for(const file of ['index.html','beta/index.html']){
+  let reference;
+  for(const tz of ['Australia/Brisbane','America/Los_Angeles','Europe/London','Pacific/Auckland']){
+   const p=spawnSync(process.execPath,['-e',childSource,file],{cwd:path.join(__dirname,'..'),env:{...process.env,TZ:tz},encoding:'utf8',timeout:8000});
+   assert.equal(p.status,0,'Timezone fixture failed in '+tz+': '+p.stderr);
+   const snapshot=JSON.parse(p.stdout);
+   assert.equal(snapshot.armoredShown,true,'Queensland Saturday is identified even on a device still on Friday');
+   assert.equal(snapshot.localEventShown,snapshot.isLocalWeekend,'Unverified local events follow the device day instead');
+   assert.match(snapshot.raid,/DTSTART:20261219T040000Z\r\nDTEND:20261219T070000Z/);
+   assert.match(snapshot.hatch,/DTSTART:20261226T010000Z\r\nDTEND:20261226T070000Z/);
+   assert.match(snapshot.bonuses,/Fri, 18 Dec.*8:00.*Sun, 20 Dec.*7:59.*AEST/);
+   const {raid,hatch,bonuses}=snapshot;
+   const output={raid,hatch,bonuses};
+   if(reference)assert.deepEqual(output,reference,file+' official windows must not drift in '+tz);
+   else reference=output;
+  }
+ }
+}
+console.log('Official Queensland weekend display, raid/hatch exports and pass bonuses stay stable across four device timezones');
