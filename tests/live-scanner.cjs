@@ -72,7 +72,7 @@ for(const [filename,script] of [['bulk-import.js',liveBulk],['beta/bulk-import.j
   function nextRoot(){let active=true;return {querySelectorAll:()=>[{bulkReleaseUrl(){if(active){active=false;released++;}}}]};}
   const dialog={
    open:false,showModal(){this.open=true},
-   set innerHTML(value){assert.match(value,/bulkResults/);root=nextRoot();},
+   set innerHTML(value){assert.match(value,/bulkResults/);assert.match(value,/id="bulkAnalyseImages" disabled/);root=nextRoot();},
    querySelector:key=>key==='#bulkResults'?root:null,
    addEventListener(type,h,opts){const group=handlers.get(type)??[];group.push({h,once:!!opts?.once});handlers.set(type,group);},
    removeEventListener(type,h){handlers.set(type,(handlers.get(type)??[]).filter(item=>item.h!==h));},
@@ -90,6 +90,7 @@ for(const [filename,script] of [['bulk-import.js',liveBulk],['beta/bulk-import.j
   bulkContext.bulkGuide();
   assert.equal(dialog.open,true);
   assert.equal((handlers.get('cancel')??[]).length,1,'Guide must actually wire the native cancel event');
+  state.file={name:'synthetic.mp4'};state.imageFiles=[{name:'synthetic.png'}];state.rows=[{name:'Sample Eevee'}];
   state.cancel=false;state.busy=true;
   let token;
   bulkContext.bulkTurnstileToken=()=>new Promise(resolve=>{token=resolve});
@@ -99,13 +100,17 @@ for(const [filename,script] of [['bulk-import.js',liveBulk],['beta/bulk-import.j
   assert.equal(state.cancel,true,'Native Escape cancels ongoing analysis immediately');
   assert.equal(released,1);
   dialog.open=false;dialog.dispatch('close');
+  bulkContext.bulkGuide();
+  assert.equal(state.file,null,'Reopening a blank picker must not keep the old video file');
+  assert.equal(state.imageFiles.length,0,'Reopening clears hidden screenshot files');
+  assert.equal(state.rows.length,0,'Reopening clears the previous review');
+  state.cancel=false;
   token('synthetic pre-approved completion');
   await pending;
   assert.equal(posted,0,'A dismissed guide cannot begin its previously pending report');
   assert.equal(released,1,'Repeated close cleanup is idempotent');
-  assert.equal((handlers.get('cancel')??[]).length,0);
+  assert.equal((handlers.get('cancel')??[]).length,1,'Only the reopened guide remains bound');
 
-  bulkContext.bulkGuide();
   state.cancel=false;
   dialog.open=false;dialog.dispatch('close');
   assert.equal(state.cancel,true,'Programmatic close also stops analysis');
@@ -120,5 +125,30 @@ for(const [filename,script] of [['bulk-import.js',liveBulk],['beta/bulk-import.j
   dialog.open=false;dialog.dispatch('close');
   assert.equal(released,2,'Do not release frames from a replacement');
   assert.equal((handlers.get('cancel')??[]).length,0);
+
+  const progress=[];
+  let unblockOCR,metadataReads=0,referenceReads=0,resetLoads=0;
+  const video={load(){resetLoads++},pause(){},removeAttribute(){}};
+  Object.assign(bulkContext,{
+   URL:{createObjectURL:()=> 'blob:synthetic',revokeObjectURL:url=>progress.push(url)},
+   bulkLoadOCR:()=>new Promise(resolve=>{unblockOCR=resolve}),
+   bulkEnsureReferences:async()=>{referenceReads++},
+   bulkVideoReady:async()=>{metadataReads++},
+   document:{...bulkContext.document,createElement:tag=>{assert.equal(tag,'video');return video}},
+  });
+  vm.runInContext(script.slice(script.indexOf('function bulkCleanupVideo('),script.indexOf('function bulkReview(')),bulkContext);
+  bulkContext.bulkGuide();
+  state.busy=false;state.file={name:'sample.mov'};
+  const scan=bulkContext.bulkAnalyse();
+  assert.equal(state.busy,true);
+  dialog.dispatch('cancel');dialog.open=false;dialog.dispatch('close');
+  bulkContext.bulkGuide();
+  unblockOCR();
+  await scan;
+  assert.equal(referenceReads,0,'Dismissal avoids the next recognition phase');
+  assert.equal(metadataReads,0,'Dismissal must not start video decoding');
+  assert.equal(resetLoads,1,'The only video load after cancellation is cleanup');
+  assert.equal(state.busy,false);
+  assert.deepEqual(progress,['blob:synthetic']);
  });
 }
