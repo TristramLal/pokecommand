@@ -134,6 +134,21 @@ try:
     expect(boss).to_be_visible()
     expect(boss.locator('xpath=ancestor::article[1]')).to_contain_text('Shiny unavailable for this event')
     assert first.evaluate('stageDraft')==0
+    first.clock.set_fixed_time('2026-12-26T10:30:00+10:00')
+    first.get_by_role('button',name='News',exact=True).click()
+    popup=first.locator('#weekendEventPopup')
+    if popup.is_visible():
+       popup.get_by_role('button',name='Not now',exact=True).click()
+    chingling=first.get_by_role('heading',name='Chingling Hatch Day',exact=True).locator('xpath=ancestor::article[1]')
+    chingling.get_by_role('button',name='Plan this event',exact=True).click()
+    hatch_plan=first.locator('#modal')
+    expect(hatch_plan.get_by_role('heading',name='Hatch Day checklist')).to_be_visible()
+    expect(hatch_plan).to_contain_text('half hatch distance')
+    expect(hatch_plan).to_contain_text('claim the Incubator and XP before 5:00 pm AEST')
+    expect(hatch_plan.get_by_role('button',name='Build my best team',exact=True)).to_have_count(0)
+    expect(hatch_plan.get_by_role('button',name='Start Hundo hunt',exact=True)).to_have_count(0)
+    hatch_plan.get_by_role('button',name='Close',exact=True).click()
+    assert first.evaluate('stageDraft')==0
     first.get_by_role('button',name='Today',exact=True).click()
     first.clock.set_fixed_time(time.time())
     print('PASS: invite-only Today and News render event imagery and headings without changing account data')
