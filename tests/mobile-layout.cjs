@@ -81,8 +81,23 @@ for(const file of ['index.html','beta/index.html']){
  context.setNewsEventGroup('raids');
  assert.match(nodes.liveEvents.innerHTML,/0 matching events.*No matching events/);
  context.setNewsEventSearch('clone pikachu');
- assert.match(nodes.liveEvents.innerHTML,/1 matching event.*Featured raids.*<details class="event-companion" open>.*1★ Clone Pikachu.*3★ Clone Venusaur/);
+ assert.match(nodes.liveEvents.innerHTML,/1 matching event.*Featured raids.*<details class="event-companion"[^>]* open>.*1★ Clone Pikachu.*3★ Clone Venusaur/);
  assert.match(nodes.liveEvents.innerHTML,/6:00 am–2:00 pm and 5:00–9:00 pm AEST/);
+ assert.equal(context.eventFeedStatus(verifiedNow),'Showing cached results');
+ context.eventFeed.checked=verifiedNow+7200000;
+ assert.equal(context.eventFeedAge(verifiedNow),null);
+ assert.equal(context.eventFeedCredit(verifiedNow),'');
+ context.eventFeed.checked=verifiedNow-30*60000;
+ assert.equal(context.eventFeedStatus(verifiedNow),'Local times');
+ assert.match(context.eventFeedCredit(verifiedNow),/Last updated <time datetime=/);
+ context.eventFeed.checked=verifiedNow-65*60000;
+ assert.equal(context.eventFeedStatus(verifiedNow),'Showing cached results');
+ context.eventFeedError='Offline';
+ assert.equal(context.eventFeedStatus(verifiedNow),'Feed unavailable · showing cached results');
+ const cached=context.eventFeed;context.eventFeed=null;
+ assert.match(context.eventFeedStatus(verifiedNow),/^Feed unavailable/);
+ context.eventFeed=cached;context.eventFeedError='';
+
  context.setNewsEventSearch('armored mewtwo');
  assert.match(nodes.liveEvents.innerHTML,/1 matching event.*Featured raids.*Armored Mewtwo/);
  context.setNewsEventGroup('research');
