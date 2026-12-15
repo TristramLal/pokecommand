@@ -171,7 +171,7 @@ for(const file of ['index.html','beta/index.html']){
  verifiedNow+=1000;
  context.eventFeed=null;context.eventFeedError='Offline';
  context.renderLiveEvents();
- assert.doesNotMatch(nodes.liveEvents.innerHTML,/event-title">Armored Mewtwo|Plan this event|Psystrike/);
+ assert.doesNotMatch(nodes.liveEvents.innerHTML,/event-title">Armored Mewtwo|Psystrike/);
  assert.match(nodes.liveEvents.innerHTML,/Featured raids.*event-title">Other Clone raids.*About .*5:00.*9:00.*AEST.*1★ Clone Pikachu.*None can be shiny/);
  assert.match(nodes.liveEvents.innerHTML,/https:\/\/pokemongo\.com\/news\/clone-special-raid-day-2026/);
  context.tab='Today';context.renderLiveEvents();
@@ -257,6 +257,36 @@ for(const file of ['index.html','beta/index.html']){
  assert.deepEqual(buttons.map(b=>b.attrs['aria-current']),['page',undefined,undefined,undefined,undefined,undefined]);
  navContext.tab='News';navContext.renderNav();
  assert.deepEqual(buttons.map(b=>b.attrs['aria-current']),[undefined,undefined,undefined,undefined,undefined,'page']);
+ verifiedNow=Date.parse('2027-02-27T08:10:00Z'); // 6:10 pm Saturday in Queensland.
+ context.tab='News';context.newsEventQuery='';context.newsEventGroup='all';
+ const globalTitle='Pokémon GO Tour: Alola - Global 2027';
+ const gFeed={checked:verifiedNow,events:[
+  {title:globalTitle,category:'Pokémon GO Tour',start:Date.parse('2027-02-27T00:00:00Z'),end:Date.parse('2027-02-28T08:00:00Z'),url:'https://leekduck.com/events/pokemon-go-tour-alola-global-2027/'},
+  {title:'Pokémon GO Tour: Alola - Los Angeles 2027',category:'Pokémon GO Tour',start:verifiedNow+100,end:verifiedNow+10000,url:'https://leekduck.com/events/pokemon-go-tour-alola-los-angeles-2027/'}]};
+ context.eventFeed=gFeed;context.renderLiveEvents();
+ const todayTitle='Pokémon GO Tour: Alola – Global';
+ assert.doesNotMatch(nodes.liveEvents.innerHTML,/Happening now|Global 2027<\/h3>/,'The overnight feed card is removed');
+ assert.match(nodes.liveEvents.innerHTML,/Los Angeles 2027/,'The in-person listing is unchanged');
+ assert.match(nodes.liveEvents.innerHTML,/Day 2<\/h3>.*Sun, 28 Feb.*10:00.*6:00.*AEST/);
+ assert.deepEqual(JSON.parse(JSON.stringify(context.weekendHighlights(verifiedNow,gFeed,[]))),[],'No Tour pop-up in the Saturday night gap');
+ const beforeDay=Date.parse('2027-02-26T23:00:00Z');
+ const daily=context.verifiedPlayEvents(gFeed,beforeDay).filter(e=>e.title.startsWith(todayTitle));
+ assert.equal(daily.length,2);
+ assert.equal(daily[0].end-daily[0].start,8*3600000);
+ assert.equal(daily[1].start-daily[0].end,16*3600000);
+ assert.equal(context.weekendHighlights(daily[0].start,gFeed,[])[0].title,todayTitle+' · Day 1');
+ assert.equal(context.weekendHighlights(daily[1].start,gFeed,[])[0].title,todayTitle+' · Day 2');
+ verifiedNow=Date.parse('2026-12-25T23:30:00Z');context.eventFeed=null;context.renderLiveEvents();
+ assert.match(nodes.liveEvents.innerHTML,/Chingling Hatch Day.*11:00.*5:00.*AEST.*pokemongo\.com\/news\/chingling-hatch-day-2026/);
+ const hatch=context.eventPlanEvent('chingling-hatch-day-2026');
+ assert.equal(hatch.planKind,'hatch');
+ context.openEventPlan(hatch.id);
+ assert.match(sampleControls.html,/Hatch Day checklist.*2 km Eggs.*half hatch distance.*does not stack.*complete the free Timed Research.*claim the Incubator and XP.*no exact odds/is);
+ assert.doesNotMatch(sampleControls.html,/Build my best team|Start Hundo hunt|Download calendar file|paid ticket/);
+ verifiedNow=hatch.end;
+ assert.equal(context.eventPlanEvent(hatch.id),undefined);
+ assert.equal(context.verifiedPlayFeedKind({title:'Pokémon GO Tour: Alola - Los Angeles 2027'}),'');
+
 }
 console.log('Stable and beta mobile Today ordering, cached and empty states, and raid planner shortcuts passed');
 
