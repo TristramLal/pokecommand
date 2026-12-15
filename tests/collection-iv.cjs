@@ -34,6 +34,15 @@ for(const file of ['index.html','beta/index.html']){
   [{name:'Pikachu',nickname:'Black Kyurem',flags:'Shiny'},''],
   [{name:'Pikachu',form:'constructor'},'constructor'],
  ]){const before={...p};assert.equal(form(p),want);assert.deepEqual(p,before);}
+ vm.runInContext(html.slice(html.indexOf('function matchesCollectionSearch('),html.indexOf('function filterPokemon(')),ctx);
+ const search=(term,dex,record={name:'Pikachu',nickname:'Weekend buddy',form:'Normal'})=>ctx.matchesCollectionSearch(record,dex,term);
+ assert.equal(search('#0025',25),true,'The displayed padded Dex number is searchable');
+ assert.equal(search('#25',251),false,'Prefixed Dex numbers are exact, not partial IDs');
+ assert.equal(search('# 0025',25),true);
+ assert.equal(search('#0025',null),false);
+ assert.equal(search('weekend buddy',25),true);
+ assert.equal(search('pika',25),true);
+ assert.equal(search('25',25),true,'Unprefixed search stays backward compatible');
  assert.equal(ctx.collectionFormBadge(''),'');
  assert.match(ctx.collectionFormBadge('<form>'),/&lt;form&gt;/);
  assert.ok(html.includes("esc(p.name)+pokeTileIVLabel(p)"));
