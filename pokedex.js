@@ -1,0 +1,225 @@
+/* Pokémon GO reference. This module never reads or writes a trainer collection. */
+(function(root){
+ 'use strict';
+ const norm=v=>String(v??'').normalize('NFKD').replace(/\p{Diacritic}/gu,'').toLowerCase().replace(/♀/g,' f').replace(/♂/g,' m').replace(/[^a-z0-9]+/g,' ').trim();
+ const categories=['Fusion','Crowned','Regional','Mega','Primal','Max battle','Costume','Shadow & Purified','Other forms'];
+ const status={verified:'Form confirmed',listed:'Released species',reported:'Community Max roster',boss:'Boss only',unverified:'Form release unverified'};
+ const weather={Sunny:['Fire','Grass','Ground'],Rain:['Water','Electric','Bug'],'Partly cloudy':['Normal','Rock'],Cloudy:['Fairy','Fighting','Poison'],Windy:['Dragon','Flying','Psychic'],Snow:['Ice','Steel'],Fog:['Dark','Ghost']};
+ function defensives(typeTable,types){
+  if(!types?.length||types.some(type=>!Object.hasOwn(typeTable,type)))return {weak:[],resist:[]};
+  const all=Object.entries(typeTable).map(([type,against])=>({type,mult:Math.round(types.reduce((m,d)=>m*against[d],1)*10000)/10000}));
+  return {weak:all.filter(x=>x.mult>1).sort((a,b)=>b.mult-a.mult||a.type.localeCompare(b.type)),
+   resist:all.filter(x=>x.mult<1).sort((a,b)=>a.mult-b.mult||a.type.localeCompare(b.type))};
+ }
+ function cp(stats,mult,iv=15){
+  if(!stats||stats.length!==3||stats.some(s=>!Number.isFinite(s)||s<=0)||typeof mult!=='number'||!Number.isFinite(mult)||mult<=0)return null;
+  const [attack,defence,stamina]=stats;
+  return Math.max(10,Math.floor((attack+iv)*Math.sqrt(defence+iv)*Math.sqrt(stamina+iv)*mult*mult/10));
+ }
+ function dataOf(species,form){
+  const parent=form.inherit?species.forms.find(f=>f.id===form.inherit):null;
+  return {types:form.t||parent?.t||[],stats:form.b||parent?.b,movePool:form.m||parent?.m,evolution:form.e||[],
+   sharedMoves:!form.m&&!!parent?.m};
+ }
+ const keyNames=['Standard Fast Attacks','Standard Charged Attacks','Listed Elite / legacy Fast Attacks','Listed Elite / legacy Charged Attacks'];
+ function attacks(entry,species,form){
+  const pool=dataOf(species,form).movePool||[];
+  return keyNames.map((name,i)=>{
+   const kind=i%2?'charged':'fast',original=new Set(pool[i%2]||[]);
+   return {name,moves:[...new Set(pool[i]||[])].filter(n=>i<2||!original.has(n)).filter(n=>n!==form.x)
+    .map(name=>({name,data:entry.moves[kind+':'+name]??null}))};
+  }).filter(group=>group.moves.length);
+ }
+ function search(entry,query='',type='',category='',includeUnverified=false){
+  const plain=norm(query),tokens=plain.split(' ').filter(Boolean),numeric=/^#?0*(\d+)$/.exec(String(query).trim());
+  const out=[];
+  for(const p of entry.species){
+   if(p.released!=='listed'&&!includeUnverified&&!(category==='Max battle'&&p.forms.some(f=>f.s==='reported'||f.s==='verified')))continue;
+   if(numeric&&Number(numeric[1])!==p.n)continue;
+   const base=p.forms.find(f=>f.id===p.base)||p.forms[0];
+   const variants=category==='Shadow & Purified'||(tokens.includes('shadow')&&!tokens.includes('rider'))||tokens.includes('purified');
+   const forms=variants?(p.shadow?[base]:[]):category||type||tokens.length&&!numeric?p.forms:[base];
+   for(const form of forms){
+    if(!form)continue;
+    if(p.released!=='listed'&&!includeUnverified&&!['verified','reported'].includes(form.s))continue;
+    if(category&&category!=='Shadow & Purified'&&(category==='Other forms'?!['Form','Appearance'].includes(form.c):form.c!==category))continue;
+    const details=dataOf(p,form);
+    if(type&&!details.types.includes(type))continue;
+    const descriptor=norm([p.name,form.l,form.c,form.id,...details.types,variants?'shadow purified':''].join(' '));
+    if(tokens.length&&!numeric&&!tokens.every(t=>descriptor.includes(t)))continue;
+    if(!category&&!type&&!numeric&&tokens.length&&tokens.every(t=>norm(p.name).includes(t))&&form!==base)continue;
+    out.push({p,form,variants});
+   }
+  }
+  return out;
+ }
+ const Core={norm,categories,status,weather,defensives,cp,dataOf,attacks,search};
+ if(typeof module==='object'&&module.exports){module.exports=Core;return}
+ const path=new URL('pokedex-data.json?v=1',document.currentScript.src);
+ const el=(name,props,...children)=>{
+  const n=document.createElement(name);for(const [k,v] of Object.entries(props||{}))k==='class'?n.className=v:k==='text'?n.textContent=v:k.startsWith('on')?n.addEventListener(k.slice(2),v):n.setAttribute(k,v);
+  for(const child of children.flat())if(child!=null)n.append(child);return n;
+ };
+ const strong=text=>el('strong',{text});
+ const button=(text,fn,cls='secondary')=>el('button',{type:'button',class:cls,text,onclick:fn});
+ const paragraph=(text,cls='muted')=>el('p',{class:cls,text});
+ const safeSource=url=>{try{const u=new URL(url);return u.protocol==='https:'&&['pokemongo.com','pogoapi.net','github.com','mknepprath.github.io','godex.site'].includes(u.host)?u.href:''}catch{return ''}};
+ const link=(text,url)=>{
+  const href=safeSource(url);return href?el('a',{href,target:'_blank',rel:'noopener noreferrer',text}):null;
+ };
+ const option=(text,value)=>el('option',{value,text});
+ const tagged=(text,kind='')=>el('span',{class:'dex-chip'+(kind?' dex-'+kind:''),text});
+ const typeTag=t=>tagged(t,'type-'+norm(t));
+ const heading=(text,level='h3')=>el(level,{text});
+ const dexNumber=n=>'#'+String(n).padStart(4,'0');
+ const formStatus=(p,f)=>f.s==='boss'?status.boss:p.released==='conflicting'?'Sources disagree on release':p.released!=='listed'&&f.s!=='verified'?'Species release unverified':status[f.s];
+ let bundle=null,pending=null,holder=null,found=null,detail=null,results=null,count=null,controls=null,cta=null,chosen=null,prior=null,browseScroll=0;
+ const filters={q:'',type:'',category:'',include:false,limit:36};
+ function load(){
+  if(bundle)return Promise.resolve(bundle);
+  if(pending)return pending;
+  const controller=new AbortController(), timer=setTimeout(()=>controller.abort(),12000);
+  pending=fetch(path,{signal:controller.signal}).then(r=>{if(!r.ok)throw Error('Snapshot unavailable');return r.json()})
+   .then(j=>{if(j.version!==1||!Array.isArray(j.species)||j.species.length<900||Object.keys(j.typeTable||{}).length!==18)throw Error('Incomplete Pokédex');return bundle=j})
+   .finally(()=>{clearTimeout(timer);pending=null});
+  return pending;
+ }
+ function art(p,f,hero=false){
+  const form=f.id===p.base?'':f.inherit?p.forms.find(x=>x.id===f.inherit)?.l||'':f.id==='megax'?'Mega X':f.id==='megay'?'Mega Y':f.id==='mega'?'Mega':f.id==='primal'?'Primal':f.c==='Regional'?f.l.split(' · ')[0]:f.l;
+  let src='';
+  if(f.i&&/^pm[\w.]+\.png$/.test(f.i))src='https://raw.githubusercontent.com/pokemon-go-api/assets/main/Pokemon/'+f.i;
+  else src=root.PokemonArtwork?.artwork({name:p.name,form:f.id.startsWith('gigantamax')?'Gigantamax':form,flags:f.id==='dynamax'?'Dynamax':''});
+  const part=el('div',{class:'dex-art'+(hero?' dex-art-hero':'')},el('span',{class:'dex-art-fallback',text:dexNumber(p.n),'aria-hidden':'true'}));
+  if(src)part.append(el('img',{src,alt:'',decoding:'async',loading:hero?'eager':'lazy',referrerpolicy:'no-referrer',onerror:e=>e.currentTarget.remove()}));
+  return part;
+ }
+ function searchBar(){
+  let q=el('input',{type:'search',placeholder:'Name, number, form or type',value:filters.q,autocomplete:'off'});
+  let type=el('select',{},option('Any type',''),Object.keys(bundle.typeTable).sort().map(x=>option(x,x)));
+  let category=el('select',{},option('All forms',''),categories.map(x=>option(x,x)));
+  let include=el('input',{type:'checkbox'});
+  type.value=filters.type;category.value=filters.category;include.checked=filters.include;
+  const update=()=>{Object.assign(filters,{q:q.value,type:type.value,category:category.value,include:include.checked,limit:36});renderResults()};
+  q.addEventListener('input',update);
+  for(const v of [type,category,include])v.addEventListener('change',update);
+  return el('div',{class:'dex-controls'},el('label',{class:'dex-q'},'Search the Pokédex',q),
+   el('label',{},'Type',type),el('label',{},'Form category',category),
+   el('label',{class:'dex-check'},include,'Include species with unverified release'));
+ }
+ function goBack(){
+  if(!holder?.isConnected)return;
+  chosen=null;
+  detail.hidden=true;found.hidden=false;window.scrollTo(0,browseScroll);if(prior?.isConnected)prior.focus({preventScroll:true});else controls.querySelector('input').focus({preventScroll:true});
+ }
+ function renderResults(){
+  const rows=search(bundle,filters.q,filters.type,filters.category,filters.include);
+  count.textContent=rows.length+' '+(rows.length===1?'result':'results');
+  results.replaceChildren();
+  const list=el('div',{class:'dex-grid'});
+  for(const {p,form,variants} of rows.slice(0,filters.limit)){
+   const stats=dataOf(p,form),formText=variants?'Shadow / Purified reference':form.id===p.base?p.forms.length+' '+(p.forms.length===1?'form':'forms'):form.l;
+   const pick=el('button',{type:'button',class:'dex-result','aria-label':p.name+' · '+formText,onclick:event=>{
+     prior=event.currentTarget;browseScroll=window.scrollY;chosen={p,form,variants};
+     found.hidden=true;detail.hidden=false;drawDetail(true);
+   }},art(p,form),el('div',{},el('div',{class:'dex-number',text:dexNumber(p.n)}),strong(p.name),
+      el('div',{class:'dex-result-form',text:formText}),el('div',{class:'dex-chips'},stats.types.map(typeTag))));
+   list.append(pick);
+  }
+  results.append(rows.length?list:paragraph('No matches. Try another spelling, number or form, or clear your filters.','dex-empty'));
+  cta.replaceChildren();
+  if(rows.length>filters.limit)cta.append(button('Show 36 more',()=>{
+   const previous=filters.limit;filters.limit+=36;renderResults();results.querySelectorAll('.dex-result')[previous]?.focus({preventScroll:true});
+  }));
+ }
+ function effectivenessSection(p,form,details){
+  if(!details.types.length)return paragraph('Battle typing isn’t verified for this exact appearance.');
+  const {weak,resist}=defensives(bundle.typeTable,details.types);
+  const show=rows=>rows.length?el('div',{class:'dex-chips'},rows.map(x=>tagged(x.type+' ×'+x.mult,'type-'+norm(x.type)))):paragraph('None');
+  const conditions=Object.entries(weather).filter(([,types])=>types.some(x=>details.types.includes(x))).map(([w])=>w);
+  return el('section',{class:'dex-panel'},heading('Type matchups'),
+   el('div',{class:'dex-matchups'},el('div',{},heading('Weak to','h4'),show(weak)),el('div',{},heading('Resists','h4'),show(resist))),
+   paragraph('Incoming attack multipliers in Pokémon GO. '+(conditions.length?'Weather boost: '+conditions.join(', ')+'.':'')));
+ }
+ const sign=n=>n>0?'+'+n:String(n);
+ function moveRow(name,data,types,mode){
+  const meta=data?.ambiguous?null:data?.[mode],known=data?.t;
+  const badges=[known?typeTag(known):null,known&&types.includes(known)?tagged('Same-type bonus'):null].filter(Boolean);
+  if(!known&&(/Hidden Power|Weather Ball/.test(name)||data?.ambiguous))badges.push(tagged('Variable type'));
+  return el('li',{class:'dex-move'},el('div',{},strong(name),el('div',{class:'dex-chips'},badges)),
+   el('span',{class:'dex-metric',text:meta?meta[0]+' power · '+sign(meta[1])+' energy':data?.ambiguous?'Several versions; check in GO':'Stats not in source'}));
+ }
+ function movesSection(p,f,details){
+  const panel=el('section',{class:'dex-panel'},heading('Movesets'));
+  if(f.s==='boss'){panel.append(paragraph('This is an encounter-only form. The game-data move pool is not a player moveset.'));return panel}
+  if(!details.movePool&&!f.g){panel.append(paragraph('No verified move data for this exact appearance.'));return panel}
+  let mode='r';
+  const attackContent=el('div',{}),toggle=el('div',{class:'dex-mode',role:'group','aria-label':'Move stat context'});
+  const update=next=>{
+   mode=next;for(const item of toggle.children)item.setAttribute('aria-pressed',String(item.dataset.mode===mode));
+   attackContent.replaceChildren();
+   if(f.x){attackContent.append(heading('Signature move','h4'),
+    el('ul',{},moveRow(f.x,bundle.moves['charged:'+f.x],details.types,mode)))}
+   for(const group of attacks(bundle,p,f))attackContent.append(heading(group.name,'h4'),el('ul',{},group.moves.map(m=>moveRow(m.name,m.data,details.types,mode))));
+   if(f.g)attackContent.append(heading('G-Max Move','h4'),el('p',{},strong(f.g[0]),' ',typeTag(f.g[1])));
+  };
+  for(const [k,label] of [['r','Raids & gyms'],['p','Trainer battles']]){
+   const b=button(label,()=>update(k));b.dataset.mode=k;toggle.append(b);
+  }
+  panel.append(toggle,attackContent);
+  if(details.sharedMoves)panel.append(paragraph('Regular move pools are shared with this entry’s base form.'));
+  panel.append(paragraph('Legacy listings are not a guarantee of Elite TM availability. Check the in-game move list before using one.'));
+  update('r');return panel;
+ }
+ function drawDetail(focus=false){
+  const {p,form,variants}=chosen, d=dataOf(p,form),options=el('select',{'aria-label':'Pokémon form'});
+  for(const f of p.forms)options.append(option(f.l+' · '+formStatus(p,f),f.id));
+  options.value=form.id;
+  options.addEventListener('change',()=>{chosen.form=p.forms.find(f=>f.id===options.value)||form;chosen.variants=false;drawDetail(false);detail.querySelector('select')?.focus({preventScroll:true})});
+  const title=el('h2',{tabindex:'-1',text:p.name});
+  const head=el('section',{class:'dex-detail-top'},art(p,form,true),el('div',{},el('div',{class:'dex-number',text:dexNumber(p.n)+(p.gen?' · Gen '+p.gen:'')}),
+    title,el('p',{class:'dex-form-name',text:form.l}),el('div',{class:'dex-chips'},d.types.map(typeTag),tagged(formStatus(p,form)))));
+  detail.replaceChildren(button('‹ Back to results',goBack),head,el('label',{class:'dex-form-select'},'Choose a form',options));
+  if(form.n||form.u)detail.append(el('section',{class:'dex-panel dex-form-note'},
+    form.n?paragraph(form.n):null,form.u?link(form.s==='reported'?'Max roster source':'Official form details',form.u):null));
+  if(d.stats&&form.s!=='boss'){
+   const [attack,defence,stamina]=d.stats, m=bundle.cp;
+   const mapped=[['Attack',attack],['Defence',defence],['Stamina',stamina],['Perfect CP · Level 40',cp(d.stats,m['40'])],['Perfect CP · Level 20',cp(d.stats,m['20'])],['Perfect CP · Level 25',cp(d.stats,m['25'])]];
+   if(p.buddy)mapped.push(['Buddy candy',p.buddy+' km']);
+   if(form.energy)mapped.push(['First transformation',form.energy+' Mega Energy']);
+   detail.append(el('section',{class:'dex-panel'},heading('Base stats'),
+    el('dl',{class:'dex-stat-grid'},mapped.map(([k,v])=>el('div',{},el('dt',{text:k}),el('dd',{text:String(v??'—')})))),
+    paragraph('CP assumes perfect IVs at the levels shown. It does not guarantee a catch or that this form can be caught at those levels.')));
+  }
+  detail.append(effectivenessSection(p,form,d),movesSection(p,form,d));
+  const extra=[];
+  if(p.shiny)extra.push(paragraph('Shiny recorded for this species. Exact forms, costumes and event availability can differ.'));
+  if(p.shadow)extra.push(paragraph('Shadow and Purified are recorded at species level. Forms may differ. Shadow starts with Frustration; purifying normally replaces it with Return.'));
+  if(d.evolution.length)extra.push(el('ul',{},d.evolution.map(row=>{
+   const target=bundle.species.find(x=>x.n===row[0]),label=(target?.name||dexNumber(row[0]))+(row[1]&&row[1]!=='Normal'?' ('+row[1].replaceAll('_',' ')+')':'');
+   return el('li',{},button(label,e=>{if(!target)return;chosen={p:target,form:target.forms.find(v=>norm(v.id)===norm(row[1]).replaceAll(' ',''))||target.forms.find(v=>v.id===target.base)};drawDetail(true)}),
+    row[2]?' '+row[2]+' Candy':'',row[3]?' + '+row[3]:'');
+  })));
+  if(extra.length)detail.append(el('section',{class:'dex-panel'},heading(variants?'Shadow & Purified':'Other details'),extra));
+  if(focus){title.focus({preventScroll:true});window.scrollTo(0,Math.max(0,holder.getBoundingClientRect().top+window.scrollY-8))}
+ }
+ function mount(node){
+  holder=node;let attempt=node;
+  node.replaceChildren(paragraph('Loading the GO Pokédex…','dex-empty'));
+  load().then(()=>{
+   if(holder!==attempt||!attempt.isConnected)return;
+   chosen=null;prior=null;
+   const catalogue=bundle.species.filter(p=>p.released==='listed').length;
+   controls=searchBar();count=el('p',{class:'dex-count',role:'status','aria-live':'polite'});
+   results=el('div',{});cta=el('div',{class:'dex-more'});
+   found=el('div',{},el('div',{class:'dex-header'},el('p',{class:'dex-kicker',text:'FIELD GUIDE · POKÉMON GO'}),
+     heading('Pokédex','h2'),paragraph(catalogue+' species listed as released. Browse forms, stats and moves without changing your collection.')),
+     controls,count,results,cta,el('details',{class:'dex-sources'},el('summary',{text:'Data and availability'}),
+      paragraph('Snapshot: '+bundle.asOf+'. Released means documented in GO, not necessarily obtainable today. Some game-data, costume and Max forms are unverified or incomplete. This is a community reference, not the in-game Pokédex.'),
+      link('PoGoAPI source data','https://pogoapi.net/documentation/'),' · ',link('Form and appearance reference','https://github.com/mknepprath/lily-dex-api'),' · ',link('Community Max roster','https://godex.site/maxdex')));
+   detail=el('div',{class:'dex-detail',hidden:''});node.replaceChildren(found,detail);renderResults();
+  }).catch(()=>{
+   if(holder===attempt&&attempt.isConnected)attempt.replaceChildren(paragraph('Couldn’t load the Pokédex. Check your connection and try again.','dex-empty'),button('Retry',()=>{mount(attempt)}))
+  });
+ }
+ root.GoPokedex={mount};
+})(globalThis);

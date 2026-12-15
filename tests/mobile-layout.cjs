@@ -111,3 +111,5 @@ for(const [file,prefix] of [['index.html','pokecommand'],['beta/index.html','pok
  assert.equal(run('readTrainerProfile().name'),'Old trainer');
 }
 console.log('Trainer profile storage isolation, legacy fallback and perk thresholds passed');
+
+require("./pokedex.cjs");
