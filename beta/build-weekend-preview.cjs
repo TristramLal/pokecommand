@@ -29,16 +29,18 @@ const html=`<!doctype html>
 </style></head><body data-region="kanto" data-weekend-preview="true">
 <header><div><small><span id="headerRegion">KANTO</span><span class="header-tagline"> · YOUR TRAINER HQ</span></small><h1><span class="brand-mark" aria-hidden="true">◈ </span>PokéCommand</h1></div><span class="preview-tag">Preview only</span></header>
 <aside id="weekendHighlight" aria-label="Weekend event highlight" hidden></aside><dialog id="weekendEventPopup" aria-labelledby="weekendPopupHeading"></dialog>
-<p id="previewNoBanner"></p>
+<p id="weekendPreferenceStatus" class="weekend-pref-status" role="status"></p><p id="previewNoBanner"></p>
 <section class="preview-controls" aria-labelledby="previewHeading">
  <h2 class="preview-title" id="previewHeading">Saturday event test</h2>
- <p>Try the event pop-ups and colours for Saturday, 19 December. This doesn’t change your phone’s clock or open your collection.</p>
+ <p>Try the event pop-ups for Saturday, 19 December. Reopen tests your choice without changing your phone’s clock or collection.</p>
  <div class="preview-steps" role="group" aria-label="Simulated Saturday time">
   <button type="button" data-preview-step="0"><time>5:45 am AEST</time>Before raids</button>
   <button type="button" data-preview-step="1"><time>2:00 pm AEST</time>Armored Mewtwo</button>
   <button type="button" data-preview-step="2"><time>5:00 pm AEST</time>Evening Clone raids</button>
   <button type="button" data-preview-step="3"><time>9:00 pm AEST</time>Event over</button>
  </div>
+ <div class="preview-steps"><button type="button" id="previewReopen">Reopen preview</button><button type="button" id="previewRestore">Turn today’s pop-ups back on</button>
+ <button type="button" data-preview-step="4"><time>Sunday · 5:20 pm AEST</time>Try the next day</button></div>
  <div class="preview-foot"><small id="previewPhase" role="status" aria-live="polite"></small><a href="../">Back to live app</a></div>
 </section>
 <main><h2 id="newsEventsHeading" tabindex="-1">Today</h2><p class="notice" id="previewInfo" role="status"></p>
@@ -48,9 +50,9 @@ const html=`<!doctype html>
 <script>
 (() => {
  const NativeDate=window.Date;
- const steps=['2026-12-19T05:45:00+10:00','2026-12-19T14:00:00+10:00','2026-12-19T17:00:00+10:00','2026-12-19T21:00:00+10:00'];
- const phases=['Before raids','Armored Mewtwo','Evening Clone raids','Event over'];
- const times=['5:45 am','2:00 pm','5:00 pm','9:00 pm'];
+ const steps=['2026-12-19T05:45:00+10:00','2026-12-19T14:00:00+10:00','2026-12-19T17:00:00+10:00','2026-12-19T21:00:00+10:00','2026-12-20T17:20:00+10:00'];
+ const phases=['Before raids','Armored Mewtwo','Evening Clone raids','Event over','Sunday sample event'];
+ const times=['5:45 am','2:00 pm','5:00 pm','9:00 pm','5:20 pm'];
  let phase=1,tab='Today';
  const Date=class extends NativeDate {static now(){return NativeDate.parse(steps[phase]);}};
  const esc=x=>String(x??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -68,6 +70,8 @@ const html=`<!doctype html>
   document.getElementById('headerRegion').textContent=tab==='News'?'KALOS':'KANTO';
   document.getElementById('todayEvent').hidden=tab!=='Today';
   eventFeed.checked=Date.now();
+  eventFeed.events=phase===4?[{title:'Sunday Community Day sample',category:'Community Day',
+   start:NativeDate.parse('2026-12-20T16:00:00+10:00'),end:NativeDate.parse('2026-12-20T18:30:00+10:00'),timeZone:'Australia/Brisbane',timeLabel:'AEST'}]:[];
   renderLiveEvents();
   const notice=document.getElementById('previewNoBanner');
   notice.textContent=phase===3?'Back to normal: the weekend banner and colours have cleared.':'';
@@ -91,6 +95,12 @@ ${liveEvents}
   document.getElementById('previewPhase').textContent='Showing '+phases[phase]+' · '+times[phase]+' AEST';
   render();
  }
+ document.getElementById('previewReopen').onclick=reopenWeekendVisit;
+ document.getElementById('previewRestore').onclick=()=>{
+  setWeekendPopupsHidden(false);
+  document.getElementById('weekendPreferenceStatus').textContent='Preview pop-ups are on again.';
+  reopenWeekendVisit();
+ };
  setPhase(phase);
 })();
 </script></body></html>
