@@ -44,7 +44,7 @@ test('handles corrupt files or blocked photo access without claiming success',as
 test('stable and beta load the backup API and stable precaches it',()=>{
  for(const file of ['index.html','beta/index.html']){
   const source=fs.readFileSync(path.join(__dirname,'..',file),'utf8');
-  assert.ok(source.includes("collection-backup.js?v="+(file==="index.html"?8:7)+"\""));
+  assert.ok(source.includes("collection-backup.js?v="+(file==="index.html"?9:7)+"\""));
   assert.match(source,/previewBackupFile\(this\)/);
   assert.match(source,/replace|replaces/i);
  }
@@ -227,4 +227,42 @@ test('protected backups preserve exact bytes and fail closed on wrong passwords 
  await assert.rejects(api.protect(file,'too short'),/at least 12 characters/);
  const plain=await api.formatDownload(file,{password:null},'fixture');
  assert.equal(plain.name,'fixture.json');assert.equal(plain.file,file);
+});
+
+test('combining backups keeps trainer name and level without mixing two profiles',async()=>{
+ const api=require('../collection-backup.js');
+ const {file}=await build(records,async()=>[photo,undefined],encode,[]);
+ const base=JSON.parse(await file.text());
+ const p1={version:1,name:'Synthetic primary',level:80};
+ const p2={version:1,name:'Synthetic second',level:41};
+ const primary=json({...base,stagingProfile:p1});
+ const second=json({...base,stagingProfile:p2});
+ const fixtures=[
+  [primary,second,p1,'primary',1],
+  [primary,file,p1,'primary',0],
+  [file,second,p2,'secondary',0],
+  [file,file,undefined,null,0],
+  [primary,json({...base,stagingProfile:{name:p1.name,level:p1.level,version:1}}),p1,'primary',0],
+  [json({...base,stagingProfile:{version:1,name:'',level:null}}),second,p2,'secondary',0],
+  [json({...base,stagingProfile:null}),second,p2,'secondary',0],
+ ];
+ for(const [first,next,expected,from,conflictCount] of fixtures){
+  const before=await Promise.all([first.text(),next.text()]);
+  const result=await api.combine(first,next);
+  const previewed=await api.preview(result.file);
+  assert.deepEqual(previewed.stagingProfile,expected);
+  assert.deepEqual(previewed.records,records);
+  assert.deepEqual(previewed.photos,[{id:'a',type:'image/png',data:'ASr/'}]);
+  assert.equal(result.profileSource,from);
+  assert.equal(result.conflicts.filter(c=>c.kind==='trainer profile').length,conflictCount);
+  assert.deepEqual(await Promise.all([first.text(),next.text()]),before);
+ }
+ const invalid=json({...base,stagingProfile:{version:1,name:'Broken fixture',level:81}});
+ await assert.rejects(api.combine(primary,invalid),/Second backup has an unreadable trainer profile.*no combined file/);
+ assert.deepEqual((await api.preview(invalid)).records,records,'The file can still be previewed and records recovered without a trainer profile');
+ const pass='Fixture Backup Passphrase Only';
+ const locked=await api.protect(primary,pass);
+ const mixed=await api.combine(await api.unprotect(locked,pass),file);
+ const protectedResult=await api.formatDownload(mixed.file,{password:pass},'fixture');
+ assert.deepEqual((await api.preview(await api.unprotect(protectedResult.file,pass))).stagingProfile,p1);
 });

@@ -149,11 +149,26 @@
   }
   return {add,skipped};
  }
+ function combineTrainerProfile(profile,source){
+  if(profile==null)return null;
+  if(!object(profile)||Object.keys(profile).sort().join(',')!=='level,name,version'||
+     profile.version!==1||typeof profile.name!=='string'||profile.name.length>48||
+     !(profile.level===null||Number.isInteger(profile.level)&&profile.level>=1&&profile.level<=80)){
+   throw Error(source+' has an unreadable trainer profile. Keep the originals; no combined file was created.');
+  }
+  return profile.name.trim()||profile.level!==null?profile:null;
+ }
  async function combine(primaryFile,secondaryFile){
   if(primaryFile.size+secondaryFile.size>48*1024*1024)throw Error('Choose two backups totaling 48 MB or less.');
   const primary=await preview(primaryFile),secondary=await preview(secondaryFile);
   const records={...primary.records},photos=new Map(primary.photos.map(p=>[p.id,p]));
   const conflicts=[],conflictingPokemon=new Set();
+  const primaryProfile=combineTrainerProfile(primary.stagingProfile,'Primary backup');
+  const secondProfile=combineTrainerProfile(secondary.stagingProfile,'Second backup');
+  const profileSource=primaryProfile?'primary':secondProfile?'secondary':null;
+  if(primaryProfile&&secondProfile&&!equalJson(primaryProfile,secondProfile)){
+   conflicts.push({kind:'trainer profile',primary:'Primary trainer name and level kept',secondary:'different trainer details'});
+  }
   const label=(record,id)=>typeof record.name==='string'&&record.name.trim()?record.name.trim().slice(0,120):id.slice(0,120);
   for(const [key,kind] of [['pokemon','Pokémon'],['hunts','hunt'],['community','community']]){
    const original=indexRecords(primary.records[key],'Primary backup',kind),incoming=indexRecords(secondary.records[key],'Second backup',kind);
@@ -197,10 +212,11 @@
   }
   const hasTeamsFormat=primary.version>=2||secondary.version>=2;
   const envelope=envelopeFor(records,[...photos.values()],hasTeamsFormat?[...teams.values()]:undefined);
+  if(profileSource)envelope.stagingProfile=primaryProfile||secondProfile;
   const {counts}=validate(envelope);
   const file=new Blob([JSON.stringify(envelope)],{type:'application/json'});
   if(file.size>maxFile)throw Error('The combined backup exceeds the 36 MB download limit.');
-  return {file,counts,conflicts,omittedTeams};
+  return {file,counts,conflicts,omittedTeams,profileSource};
  }
  // Project only display text and photo availability; never expose image bytes or URLs to the viewer.
  function previewIndex(backup){
