@@ -57,7 +57,7 @@ try:
                'article_url':'https://leekduck.com/events/'+slug+'/'}
     first.route(event_url+'*',lambda route:route.fulfill(json={
        'Raid Hour':[event_fixture('Fixture Ho-Oh Raid Hour','fixture-ho-oh')],
-       'Timed Research':[event_fixture('Fixture Timed Research','fixture-research')]
+       'Timed Research':[{**event_fixture('Fixture Timed Research','fixture-research'),'details':{'research':[{'name':'Fixture Chatot'}]}}]
     }))
     first.clock.set_fixed_time('2026-12-15T11:00:00+10:00')
     first.get_by_role('button',name='Today',exact=True).click()
@@ -71,6 +71,15 @@ try:
     expect(first.get_by_role('link',name='Details: Fixture Timed Research')).to_be_visible()
     expect(first.locator('[data-event-art="research"] .event-art svg')).to_have_count(1)
     expect(first.get_by_role('heading',name='Fixture Ho-Oh Raid Hour',exact=True)).to_be_visible()
+    find=first.get_by_role('searchbox',name='Search events or Pokémon')
+    find.fill('Chatot')
+    expect(first.get_by_role('heading',name='Fixture Timed Research',exact=True)).to_be_visible()
+    expect(first.get_by_role('heading',name='Armored Mewtwo',exact=True)).to_have_count(0)
+    expect(find).to_be_focused()
+    first.get_by_role('combobox',name='Event type').select_option('raids')
+    expect(first.get_by_text('No matching events.',exact=False)).to_be_visible()
+    first.get_by_role('button',name='Clear filters',exact=True).click()
+    expect(find).to_have_value('')
     featured=first.get_by_role('heading',name='Armored Mewtwo',exact=True).locator('xpath=ancestor::article[1]')
     expect(featured).to_contain_text('AEST')
     expect(featured.get_by_role('link',name='Details: Armored Mewtwo')).to_have_attribute('href','https://pokemongo.com/news/clone-special-raid-day-2026')
