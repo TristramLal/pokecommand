@@ -197,6 +197,27 @@ test('plans a Pokémon-only recovery that never replaces same-ID entries',()=>{
  assert.throws(()=>require('../collection-backup.js').planPokemonRecovery(current,{...source,pokemon:[{id:'bad',name:'Gengar',cp:{malformed:1}}]}),/not safe/);
 });
 
+test('opens a fixed synthetic v1 download from published 0.13.81',async()=>{
+ const {createHash}=require('node:crypto');
+ const {protectedKind,unprotect}=require('../collection-backup.js');
+ // Frozen output from release 8367410, using entirely fictional records and a public test password.
+ // Do not regenerate with the current writer: this catches paired reader/writer incompatibilities.
+ const golden=
+  'UENCQUNLVVAxCkw+roHXlM3QSzWf2r/LxvOd76wbMpXbXEbUrqBqtvk+zCVUhXeFjkU1kVM9uUL+uyCnyac6xtg6' +
+  '5z1Hc4aLW8ETUdS7TnoW2VADrpaKijFs1jrpjxgd9lblbx/KWyxSqVKumTu3EjeGCkus7Argmp7i9w2vBlFpaXgC' +
+  'pzYS9zmRvh9E/FK0bc1knbfcoXk7IJ4GndxzlNN2qep7qvWL+2g71r/AgyIu+kWMcMWRHADu41hBl4ctBkT9aOpc' +
+  'GQ5PmzDe6sQ4mstzYSzN6LmhEcHOYd0GnCmjuQ0F7RdKIMpEtRmFjSAAQSc7jKm7JSOwSS4/rtILo5CG0BgTkMu0' +
+  'FSGcSUZ8PA==';
+ const file=new Blob([Buffer.from(golden,'base64')],{type:'application/octet-stream'});
+ assert.equal(await protectedKind(file),1);
+ const opened=await unprotect(file,'Public test fixture only');
+ const digest=createHash('sha256').update(Buffer.from(await opened.arrayBuffer())).digest('hex');
+ assert.equal(digest,'4f49a4a35b86b1d7da6733376f4b79ba2a43b3c227a3072fcda1b11615dbf343');
+ const sample=await preview(opened);
+ assert.deepEqual(sample.records.pokemon,[{id:'synthetic-1',name:'Eevee'}]);
+ assert.deepEqual(sample.photos,[{id:'synthetic-1',type:'image/png',data:'ASr/'}]);
+});
+
 test('protected backups preserve exact bytes and fail closed on wrong passwords or altered bytes',async()=>{
  const api=require('../collection-backup.js'),pass='Synthetic passphrase for backup testing',versioned={...records,trainer:'Fixture Sky',hunts:[{id:'hunt',name:'Private fixture hunt'}]};
  const team={boss:{kind:'Standard',name:'Fixture boss'},members:[{id:'a',name:'Pikachu'}],lineupName:'Fixture lineup'};
