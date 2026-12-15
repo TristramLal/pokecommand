@@ -1,0 +1,52 @@
+const assert=require('node:assert/strict');
+const fs=require('node:fs');
+const GO=require('../pokedex.js');
+const dex=require('../pokedex-data.json');
+const p=n=>dex.species.find(x=>x.n===n);
+const f=(n,id)=>p(n).forms.find(x=>x.id===id);
+const active=p=>p.released==='listed';
+assert.ok(dex.species.length>=1000&&dex.species.filter(active).length>=930);
+assert.equal(new Set(dex.species.map(x=>x.n)).size,dex.species.length);
+for(const p of dex.species){
+ assert.ok(p.forms.some(f=>f.id===p.base));
+ assert.equal(p.forms.length,new Set(p.forms.map(f=>f.id)).size);
+ for(const f of p.forms){
+  const ref=GO.dataOf(p,f);
+  assert.ok(ref.types.every(t=>Object.hasOwn(dex.typeTable,t)));
+  if(f.inherit)assert.ok(p.forms.some(x=>x.id===f.inherit));
+  if(f.x)assert.ok(Object.hasOwn(dex.moves,'charged:'+f.x));
+ }
+}
+for(const [n,id,move,types] of [
+ [646,'black','Freeze Shock',['Dragon','Ice']],[646,'white','Ice Burn',['Dragon','Ice']],
+ [800,'dawnwings','Moongeist Beam',['Psychic','Ghost']],[800,'duskmane','Sunsteel Strike',['Psychic','Steel']],
+ [888,'crownedsword','Behemoth Blade',['Fairy','Steel']],[889,'crownedshield','Behemoth Bash',['Fighting','Steel']]
+]){
+ const form=f(n,id);assert.equal(form.s,'verified');assert.equal(form.x,move);
+ assert.deepEqual([...GO.dataOf(p(n),form).types].sort(),types.sort());
+ assert.ok(!GO.attacks(dex,p(n),form).some(group=>group.moves.some(m=>m.name===move)));
+}
+const dawn=GO.defensives(dex.typeTable,f(800,'dawnwings').t);
+assert.deepEqual(dawn.weak.filter(x=>x.mult===2.56).map(x=>x.type),['Dark','Ghost']);
+const sword=GO.defensives(dex.typeTable,f(888,'crownedsword').t);
+assert.equal(sword.resist.find(x=>x.type==='Poison').mult,.625);
+assert.ok(![...sword.weak,...sword.resist].some(x=>x.type==='Fighting'));
+assert.equal(f(890,'eternamax').s,'boss');
+assert.equal(f(800,'ultra').s,'unverified');
+assert.equal(f(150,'a').l,'Armored Mewtwo');
+assert.equal(f(201,'a').l,'A');
+assert.equal(p(201).forms.length,28);
+assert.equal(GO.search(dex,'#0800').length,1);
+assert.equal(GO.search(dex,'Dawn Wings Necrozma')[0].form.id,'dawnwings');
+assert.equal(GO.search(dex,'Crowned Shield')[0].p.n,889);
+assert.equal(GO.search(dex,'Black Kyurem')[0].p.n,646);
+assert.equal(GO.search(dex,'Shadow Rider','','',true)[0].p.n,898);
+assert.equal(GO.search(dex,'Calyrex').length,0);
+assert.ok(GO.search(dex,'Calyrex','','',true).length);
+assert.equal(GO.search(dex,'Shadow Bulbasaur')[0].p.n,1);
+assert.ok(GO.search(dex,'Charizard','','Max battle').some(r=>r.form.id==='gigantamax'));
+assert.ok(GO.search(dex,'Pikachu','','Costume').length>20);
+assert.equal(GO.cp([277,220,200],dex.cp['40']),4099);
+assert.deepEqual(f(818,'gigantamax').g,['G-Max Hydrosnipe','Water']);
+for(const file of ['index.html','account-staging/build.mjs'])assert.match(fs.readFileSync(require('node:path').join(__dirname,'..',file),'utf8'),/pokedex\.js/);
+console.log('Pokédex coverage, exact forms, separate special moves, release uncertainty, matchup multipliers, CP and search passed');

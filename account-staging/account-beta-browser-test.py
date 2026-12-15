@@ -463,6 +463,20 @@ try:
     other.goto(url+'/?collection=1')
     other.get_by_role('button',name='Pokémon',exact=True).click()
     expect(other.get_by_text('0 of 0 Pokémon')).to_be_visible()
+    other.get_by_role('button',name='Pokédex',exact=True).click()
+    lookup=other.get_by_role('searchbox',name='Search the Pokédex')
+    expect(lookup).to_be_visible()
+    lookup.fill('Crowned Sword')
+    other.get_by_role('button',name='Zacian · Crowned Sword',exact=True).click()
+    expect(other.get_by_text('Behemoth Blade',exact=True)).to_be_visible()
+    expect(other.get_by_text('Poison ×0.625',exact=True)).to_be_visible()
+    assert other.evaluate('stageDraft')==0
+    for filename,typ in [('pokedex.css','text/css'),('pokedex-data.json','application/json')]:
+       assert b.request.get(url+'/'+filename).headers.get('content-type','').startswith(typ)
+    other.get_by_role('button',name='My collection',exact=True).click()
+    expect(other.get_by_text('0 of 0 Pokémon')).to_be_visible()
+    print('PASS: the full Pokédex is browsable on an empty signed-in account without mutating the collection')
+
     other_details=all_account_items(other)
     assert other_details['profile']['level'] is None and not other_details['hunts'] and not other_details['teams'] and not other_details['meetups']
     scanner_requests=[]

@@ -43,7 +43,7 @@ function asset(path) {
   if (!Object.hasOwn(ASSETS,path)) return null;
   const page=path==='/rehearsal/'||path==='/import-lab/'||path==='/private-import/';
   return new Response(ASSETS[path],{headers:{...base,...(page?{'content-security-policy':path==='/private-import/'?"default-src 'none'; script-src 'self'; style-src 'unsafe-inline'; connect-src 'self'; form-action 'none'; frame-ancestors 'none'; base-uri 'none'":CSP}:{}),
-    'content-type':page?'text/html; charset=utf-8':path.endsWith('.svg')?'image/svg+xml':'application/javascript; charset=utf-8'}});
+    'content-type':page?'text/html; charset=utf-8':path.endsWith('.svg')?'image/svg+xml':path.endsWith('.css')?'text/css; charset=utf-8':path.endsWith('.json')?'application/json; charset=utf-8':'application/javascript; charset=utf-8'}});
 }
 export default createStagingWorker({renderApp,asset,renderComparison});
 export {StagingCollection};
