@@ -12,6 +12,7 @@ const liveEvents=app.slice(start,end);
 const html=`<!doctype html>
 <!-- Generated from the live PokéCommand styles and event module by beta/build-weekend-preview.cjs. -->
 <html lang="en-AU"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="pokecommand-clone-art" content="../weekend-clone.svg?v=1">
 <meta name="theme-color" content="#11122b"><meta name="robots" content="noindex"><title>PokéCommand weekend preview</title>
 <link rel="icon" href="../icon.svg?v=2"><style>${style}
 .preview-controls{max-width:616px;margin:12px auto;padding:12px;border:1px solid #a17343;border-radius:14px;background:#282235;color:#fff4e1}
@@ -25,13 +26,13 @@ const html=`<!doctype html>
 #previewNoBanner{max-width:616px;margin:10px auto;color:#e8ddff;padding:8px 12px}
 #previewNoBanner:empty,#previewInfo:empty,main .event-feed-foot,main .event-empty{display:none}
 @media(max-width:650px){.preview-controls,#previewNoBanner{margin-inline:12px}}
-</style></head><body data-region="kanto">
+</style></head><body data-region="kanto" data-weekend-preview="true">
 <header><div><small><span id="headerRegion">KANTO</span><span class="header-tagline"> · YOUR TRAINER HQ</span></small><h1><span class="brand-mark" aria-hidden="true">◈ </span>PokéCommand</h1></div><span class="preview-tag">Preview only</span></header>
-<aside id="weekendHighlight" aria-label="Weekend event highlight" hidden></aside>
+<aside id="weekendHighlight" aria-label="Weekend event highlight" hidden></aside><dialog id="weekendEventPopup" aria-labelledby="weekendPopupHeading"></dialog>
 <p id="previewNoBanner"></p>
 <section class="preview-controls" aria-labelledby="previewHeading">
  <h2 class="preview-title" id="previewHeading">Saturday event test</h2>
- <p>Try the weekend colours for Saturday, 19 December. This doesn’t change your phone’s clock or open your collection.</p>
+ <p>Try the event pop-ups and colours for Saturday, 19 December. This doesn’t change your phone’s clock or open your collection.</p>
  <div class="preview-steps" role="group" aria-label="Simulated Saturday time">
   <button type="button" data-preview-step="0"><time>5:45 am AEST</time>Before raids</button>
   <button type="button" data-preview-step="1"><time>2:00 pm AEST</time>Armored Mewtwo</button>
@@ -73,6 +74,7 @@ const html=`<!doctype html>
  }
 ${liveEvents}
  // The live renderer uses inline handlers for these three controls.
+ window.replayWeekendPopup=replayWeekendPopup;
  window.openWeekendHighlights=openWeekendHighlights;
  window.openFeaturedEventRaid=openFeaturedEventRaid;
  window.refreshLiveEvents=refreshLiveEvents;
@@ -81,6 +83,7 @@ ${liveEvents}
  }
  function setPhase(value){
   if(!Number.isInteger(value)||!steps[value])return;
+  weekendPopupSeen.clear();
   phase=value;tab='Today';newsEventQuery='';newsEventGroup='all';
   document.getElementById('previewInfo').textContent='';
   for(const button of document.querySelectorAll('[data-preview-step]'))
