@@ -1,4 +1,4 @@
-<!doctype html><html lang="en-AU"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover"><meta name="theme-color" content="#11122b"><meta name="apple-mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-title" content="PokéCommand"><link rel="manifest" href="manifest.webmanifest"><meta name="pokecommand-build" content="0.13.72"><link rel="icon" type="image/svg+xml" href="icon.svg?v=2"><link rel="apple-touch-icon" sizes="180x180" href="icon-180.png"><title>PokéCommand</title><style>
+<!doctype html><html lang="en-AU"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover"><meta name="theme-color" content="#11122b"><meta name="apple-mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-title" content="PokéCommand"><link rel="manifest" href="manifest.webmanifest"><meta name="pokecommand-build" content="0.13.73"><link rel="icon" type="image/svg+xml" href="icon.svg?v=2"><link rel="apple-touch-icon" sizes="180x180" href="icon-180.png"><title>PokéCommand</title><style>
 :root{font-family:system-ui,-apple-system,sans-serif;color:#f4f1ff;background:#090c1c}*{box-sizing:border-box}body{margin:0}header{padding:23px 20px 16px;display:flex;justify-content:space-between;align-items:center}h1{font-size:23px;margin:0}h2{font-size:19px;margin:16px 0}h3{margin:0 0 12px}small,.muted{color:#a9aac5}main{max-width:650px;margin:auto;padding:0 17px 110px}.card{background:linear-gradient(140deg,#222344,#161a32);border:1px solid #34355e;border-radius:20px;padding:18px;margin:14px 0;box-shadow:0 8px 22px #0003}.hero{background:linear-gradient(130deg,#42328c,#172d63)}button,input,select,textarea{font:inherit}button{background:#6255ce;color:white;border:0;border-radius:12px;padding:11px 15px;cursor:pointer}button.secondary{background:#313455}button.warn{background:#8d3d60}input,select,textarea{width:100%;background:#11142a;border:1px solid #555579;color:white;border-radius:10px;padding:12px;margin:6px 0 12px}label{display:block;color:#c5c5dd;font-size:13px}nav{position:fixed;bottom:0;left:0;right:0;background:#111427ee;backdrop-filter:blur(15px);border-top:1px solid #363957;display:flex;justify-content:space-around;padding:10px 3px max(10px,env(safe-area-inset-bottom))}.row{display:flex;gap:8px;align-items:center;flex-wrap:wrap}.row>*{flex-shrink:0}.stats{display:grid;grid-template-columns:repeat(3,1fr);gap:9px}.stat{padding:12px;background:#10142c;border-radius:12px;text-align:center}.stat b{display:block;font-size:23px;color:#ffcf77}.pill{display:inline-block;padding:4px 9px;border-radius:15px;background:#38355e;font-size:12px;margin:3px}.notice{padding:12px;border-left:3px solid #e3ba61;background:#342d35;border-radius:8px;color:#ffe3b5}a{color:#aebdff}.spacer{height:6px}dialog{background:#171a33;color:white;border:1px solid #555579;border-radius:20px;width:min(94vw,500px);max-height:85vh;overflow:auto}dialog::backdrop{background:#000b}dialog{position:fixed;inset:0;margin:auto;padding:18px;width:min(94vw,500px);max-height:min(85dvh,700px);overflow-y:auto;overscroll-behavior:contain;-webkit-overflow-scrolling:touch}dialog input,dialog select,dialog textarea{font-size:16px;line-height:1.35}dialog label{font-size:14px}dialog form{min-width:0}dialog .row{position:sticky;bottom:-18px;background:#171a33;padding:12px 0 max(8px,env(safe-area-inset-bottom));z-index:1}html{touch-action:manipulation}body{overflow-x:hidden}button:focus-visible,input:focus-visible{outline:2px solid #ffcf77}@media(min-width:700px){nav{left:50%;transform:translateX(-50%);max-width:650px;border-radius:20px 20px 0 0}}
 
 /* Colourful collection refresh */body{background:radial-gradient(ellipse at 8% 0%,#2b1951 0%,transparent 37%),radial-gradient(ellipse at 94% 28%,#103b59 0%,transparent 42%),#090c1c}header{background:linear-gradient(110deg,#22134d99,#12384a77)}.card{background:linear-gradient(145deg,#30204d,#172f4c 65%,#19213d);border-color:#6d5eaa77}.hero{background:linear-gradient(120deg,#a13ba3,#5149c5 55%,#177d9d)}button{background:linear-gradient(125deg,#b347bb,#5958d8);box-shadow:0 3px 12px #0003}button.secondary{background:#3e416d}.stat{background:#161a40bb}.stat b{color:#ffd775}.pill{background:#45416e;color:#f9e9ff}nav{background:#191630f5}.poke-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;margin-top:16px}.poke-tile{min-width:0;margin:0;padding:10px;background:linear-gradient(150deg,#45326e,#193e62);border:1px solid #8171b1;border-radius:18px;overflow:hidden}.poke-tile h3{font-size:16px;margin:9px 0 5px;overflow-wrap:anywhere}.poke-tile .pill{font-size:11px}.poke-tile .row{gap:5px}.poke-tile button{font-size:12px;padding:8px}.poke-photo{width:100%;height:190px;object-fit:contain;border-radius:12px;background:#0d1227;display:block}.poke-placeholder{height:190px;display:grid;place-items:center;border-radius:12px;background:linear-gradient(140deg,#7054b6,#236c89);font-size:48px}.poke-tile p{font-size:12px;color:#d4d8f4;overflow-wrap:anywhere}@media(min-width:600px){.poke-grid{grid-template-columns:repeat(3,minmax(0,1fr))}}.poke-tile{cursor:pointer;transition:transform .15s}.poke-tile:active{transform:scale(.98)}.poke-tile:focus-visible{outline:3px solid #ffcf77}.poke-photo,.poke-placeholder{height:225px;object-fit:cover;object-position:center 28%;width:100%}.poke-tile .tile-hint{font-size:11px;color:#b8d7ff}.poke-detail-photo,#detailPhoto .poke-photo{width:100%;height:auto;max-height:46vh;object-fit:contain;background:#10152e;border-radius:14px}.poke-detail-grid{display:grid;grid-template-columns:1fr 1fr;gap:8px}.poke-detail-grid div{background:#22274a;padding:10px;border-radius:10px;overflow-wrap:anywhere}.poke-detail-grid small{display:block;margin-bottom:3px}@media(max-width:380px){.poke-photo,.poke-placeholder{height:190px}}.poke-tile{padding:8px;display:flex;flex-direction:column;gap:0}.poke-tile h3{margin:10px 3px 5px;font-size:16px;text-align:center}.poke-tile .tile-iv{font-size:.82em;color:#d9e9ff;white-space:nowrap}.poke-photo,.poke-placeholder{height:240px;object-fit:cover;object-position:center center;border-radius:12px}.poke-tile .poke-placeholder{height:240px}.poke-tile .pill,.poke-tile .tile-hint{display:none}#detailPhoto .poke-placeholder{height:200px}@media(max-width:380px){.poke-photo,.poke-placeholder,.poke-tile .poke-placeholder{height:210px}}.detail-field label{font-size:12px;margin:0 0 7px;color:#b7bce2}.detail-field input{margin:0;padding:8px;font-size:16px;min-width:0;width:100%}.detail-field strong{display:block;overflow-wrap:anywhere}.poke-detail-grid{margin-top:14px}
@@ -141,7 +141,8 @@ body[data-region="kalos"]{--region-a:#6195f0;--region-b:#f08dad;--region-c:#3349
 @media(max-width:410px){.event-tile.event-official{grid-template-columns:57px minmax(0,1fr)}}
 .news-filterbar{margin:10px 0 12px;min-width:0}.news-filterbar>label{font-size:.86rem;font-weight:700;margin-bottom:5px}.news-filterfields{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,190px) auto;gap:7px;align-items:stretch}.news-filterfields input,.news-filterfields select,.news-filterfields button{min-width:0;max-width:100%;min-height:44px;margin:0}.news-result-count{font-size:.8rem;color:#e1e7f5;margin:6px 0}
 @media(max-width:600px){.news-filterfields{grid-template-columns:minmax(0,1fr) auto}.news-filterfields input{grid-column:1/-1;font-size:16px}.news-filterfields select{font-size:16px}}
-</style><link rel="stylesheet" href="./pokedex.css?v=2"><script defer src="./pokedex.js?v=3"></script></head><body><header><div><small><span id="headerRegion">KANTO</span><span class="header-tagline"> · YOUR TRAINER HQ</span></small><h1><span class="brand-mark" aria-hidden="true">◈ </span>PokéCommand</h1><span id="appVersionBadge">Version 0.13.72</span></div><div class="header-actions"><button class="secondary" onclick="safeAppUpdate(this)">↻ Update</button><button class="secondary" onclick="settings()">⚙ Settings</button></div></header><div id="startupRecovery" style="display:none;max-width:650px;margin:12px auto;padding:16px;background:#342d35;border-left:3px solid #e3ba61;border-radius:10px"><strong>PokéCommand could not start.</strong><p>Your saved Pokémon and hunts have not been erased. Use the independent Update button above to load the latest version.</p><button onclick="safeAppUpdate(this)">Retry update safely</button></div><script>
+.hunt-suggestions-list{display:grid;gap:8px;margin:10px 0}.hunt-suggestion{border:1px solid #566889;border-radius:12px;padding:8px 10px;display:grid;grid-template-columns:minmax(0,1fr) auto;gap:5px 8px;align-items:start;background:#172540}.hunt-suggestion h4{margin:1px 0 4px;overflow-wrap:anywhere}.hunt-suggestion p{margin:3px 0;font-size:.78rem;overflow-wrap:anywhere}.hunt-suggestion button,#huntSuggestions button{min-height:44px}.hunt-suggestion details{grid-column:1/-1;font-size:.82rem}.hunt-suggestion summary{cursor:pointer;padding:6px 0}#huntSuggestionStatus:empty{display:none}#huntSuggestions [aria-pressed=true]{outline:2px solid #c9b7fc;outline-offset:-2px}
+</style><link rel="stylesheet" href="./pokedex.css?v=2"><script defer src="./pokedex.js?v=3"></script></head><body><header><div><small><span id="headerRegion">KANTO</span><span class="header-tagline"> · YOUR TRAINER HQ</span></small><h1><span class="brand-mark" aria-hidden="true">◈ </span>PokéCommand</h1><span id="appVersionBadge">Version 0.13.73</span></div><div class="header-actions"><button class="secondary" onclick="safeAppUpdate(this)">↻ Update</button><button class="secondary" onclick="settings()">⚙ Settings</button></div></header><div id="startupRecovery" style="display:none;max-width:650px;margin:12px auto;padding:16px;background:#342d35;border-left:3px solid #e3ba61;border-radius:10px"><strong>PokéCommand could not start.</strong><p>Your saved Pokémon and hunts have not been erased. Use the independent Update button above to load the latest version.</p><button onclick="safeAppUpdate(this)">Retry update safely</button></div><script>
 window.safeAppUpdate=async function(btn){
  const badge=document.getElementById('appVersionBadge');
  const current=document.querySelector('meta[name="pokecommand-build"]')?.content||'unknown';
@@ -372,6 +373,13 @@ const newsEventGroups=Object.freeze({all:'All event types',raids:'Raids & Max Ba
   if(select)select.value='all';
   renderLiveEvents();
  }
+ function huntFeedFields(item){
+  const detail=item?.details||{};
+  const wild=(Array.isArray(detail.spawns)?detail.spawns:[]).slice(0,80).filter(x=>typeof x?.name==='string'&&x.name.trim()).map(x=>({name:x.name.trim().slice(0,80),shiny:x.shiny_available===true}));
+  const terms=[...(Array.isArray(detail.bonuses)?detail.bonuses:[]),...(Array.isArray(detail.features)?detail.features:[])].slice(0,70).map(x=>typeof x==='object'?String(x?.text||x?.title||''):String(x));
+  const shinyBoostHint=terms.some(x=>/shiny/i.test(x)&&/boost|increas|more likely|higher/i.test(x));
+  return {wild,shinyBoostHint};
+ }
  function newsEventToolbar(){
   return '<div class="news-filterbar"><label for="newsEventSearch">Search events or Pokémon</label><div class="news-filterfields"><input id="newsEventSearch" type="search" maxlength="100" placeholder="e.g. Armored Mewtwo" value="'+esc(newsEventQuery)+'" oninput="setNewsEventSearch(this.value)"><select id="newsEventGroup" aria-label="Event type" onchange="setNewsEventGroup(this.value)">'+
    Object.entries(newsEventGroups).map(([key,name])=>'<option value="'+key+'"'+(key===newsEventGroup?' selected':'')+'>'+name+'</option>').join('')+'</select><button type="button" class="secondary" onclick="resetNewsEventSearch()">Clear filters</button></div></div>';
@@ -396,9 +404,9 @@ const newsEventGroups=Object.freeze({all:'All event types',raids:'Raids & Max Ba
   return ' · Last updated <time datetime="'+when.toISOString()+'">'+esc(format.format(when))+'</time>';
  }
  function resumeEventFeed(){
-  if(document.hidden||!['Today','News'].includes(tab))return;
+  if(document.hidden||!['Today','News','Hunts'].includes(tab))return;
   if(eventFeedError)eventFeedAttemptedAt=null;
-  renderLiveEvents();refreshLiveEvents();
+  renderLiveEvents();paintHuntSuggestions();refreshLiveEvents();
  }
 function renderLiveEvents(){
  const now=Date.now(),dashboard=tab==='Today';
@@ -441,11 +449,12 @@ async function refreshLiveEvents(force=false){
  const now=Date.now(),age=eventFeedAge(now);
  const fresh=age!==null&&age<eventFeedFreshMs&&!eventFeedError;
  const cooldown=eventFeedAttemptedAt!==null&&now>=eventFeedAttemptedAt&&now-eventFeedAttemptedAt<eventFeedRetryMs;
- if(!force&&(fresh||cooldown)){renderLiveEvents();return}
+ const needsHuntData=tab==='Hunts'&&!Array.isArray(eventFeed?.huntRaidRows);
+ if(!force&&((fresh&&!needsHuntData)||cooldown)){renderLiveEvents();paintHuntSuggestions();return}
  eventFeedAttemptedAt=now;
  const controller=new AbortController(),timer=setTimeout(()=>controller.abort(),12000);
  eventFeedPending=true;
- renderLiveEvents();
+ renderLiveEvents();paintHuntSuggestions();
  try{
   const response=await fetch(EVENT_URL+(force?'?t='+Date.now():''),{cache:'no-store',signal:controller.signal});
   if(!response.ok)throw Error('HTTP '+response.status);
@@ -458,15 +467,16 @@ async function refreshLiveEvents(force=false){
     if(!item||typeof item.title!=='string')continue;
     const start=eventTimestamp(item.start_time,item.is_local_time),end=eventTimestamp(item.end_time,item.is_local_time);
     if(!Number.isFinite(new Date(start).getTime())||!Number.isFinite(new Date(end).getTime())||end<=start)continue;
-    events.push({title:item.title.slice(0,180),category:String(item.category||category).slice(0,80),start,end,url:eventSafeDetail(item.article_url),pokemon:newsPokemonNames(item.details)});
+    events.push({title:item.title.slice(0,180),category:String(item.category||category).slice(0,80),start,end,url:eventSafeDetail(item.article_url),pokemon:newsPokemonNames(item.details),...huntFeedFields(item)});
    }
   }
   if(!events.length)throw Error('No valid dated events returned');
-  eventFeed={events,checked:Date.now()};
+  let huntRaidRows=[];try{huntRaidRows=typeof RaidSchedule==='undefined'?[]:RaidSchedule.normalize(raw)}catch{}
+  eventFeed={events,huntRaidRows,checked:Date.now()};
   eventFeedError='';
   try{localStorage.setItem(EVENT_KEY,JSON.stringify(eventFeed))}catch{}
  }catch(e){eventFeedError=e.name==='AbortError'?'Feed timed out':e.message||'Network error'}
- finally{clearTimeout(timer);eventFeedPending=false;renderLiveEvents()}
+ finally{clearTimeout(timer);eventFeedPending=false;renderLiveEvents();paintHuntSuggestions()}
 }
 const bosses=[['Cresselia','Bug, Ghost, Dark'],['Darkrai','Fighting, Bug, Fairy'],['Mega Banette','Ghost, Dark'],['Shadow Tornadus','Electric, Ice, Rock']];const esc=x=>String(x??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));const uid=()=>crypto.randomUUID?crypto.randomUUID():String(Date.now()+Math.random());function checkCollectionRevision(){
  if(!collectionReadable)throw Object.assign(Error('Collection data could not be read.'),{code:'UNREADABLE_COLLECTION'});
@@ -533,12 +543,12 @@ if(tab==='Hunts'){
   const id=esc(JSON.stringify(String(h.id))),goal=huntGoal(h),label=huntGoals[goal];
   const actions=done?'<p class="muted">Completed '+esc(new Date(h.completedAt).toLocaleDateString('en-AU',{day:'numeric',month:'short',year:'numeric'}))+'</p>'+btn('Reopen hunt','reopenHunt('+id+')','secondary'):
    '<div class="row hunt-log">'+[['+1 Normal','normal'],['+1 Shiny','shiny'],['+1 Hundo','hundo'],['+1 Shundo','shundo']].map(([name,outcome])=>btn(name,"addRaid("+id+",'"+outcome+"')",outcome===goal?'':'secondary')).join(' ')+'</div><small>Log just one result per encounter.</small><div class="row">'+btn('Undo','undoRaid('+id+')','secondary')+' '+btn('Edit','editHunt('+id+')','secondary')+' '+btn('✓ Complete hunt','completeHunt('+id+')','secondary')+'</div>';
-  return card(esc(h.name),'<p class="muted">'+label+' hunt</p>'+huntStats(huntTotals([h]),goal)+actions);
+  return card(esc(h.name),'<p class="muted">'+label+' hunt'+(h.suggestedEncounter?' · '+esc(String(h.suggestedEncounter).slice(0,80)):'')+'</p>'+huntStats(huntTotals([h]),goal)+actions);
  };
  const summaries=Object.keys(huntGoals).map(goal=>[goal,completed.filter(h=>huntGoal(h)===goal)]).filter(([,hunts])=>hunts.length)
   .map(([goal,hunts])=>card('Lifetime '+huntGoals[goal].toLowerCase()+' hunt totals','<p class="muted">Completed hunts only. Observed rate is the goal count divided by encounters logged.</p>'+huntStats(huntTotals(hunts),goal))).join('');
- out='<h2>Hunts</h2>'+btn('+ New hunt','editHunt()')+'<h3>Active hunts</h3>'+(active.length?active.map(h=>renderHunt(h,false)).join(''):'<p class="muted">No active hunts. Start a new one or reopen a completed hunt.</p>')+
- '<details class="card hunt-completed"><summary><strong>Completed hunts ('+completed.length+')</strong></summary>'+(completed.length?completed.map(h=>renderHunt(h,true)).join('')+summaries:'<p class="muted">Completed hunts will appear here with their results.</p>')+'</details>';
+ out='<h2>Hunts</h2>'+btn('+ New hunt','editHunt()')+'<p id="huntSuggestionStatus" class="muted" aria-live="polite"></p><h3 id="activeHuntsHeading" tabindex="-1">Active hunts</h3>'+(active.length?active.map(h=>renderHunt(h,false)).join(''):'<p class="muted">No active hunts. Start a new one or reopen a completed hunt.</p>')+
+ '<section class="card" id="huntSuggestions"></section><details class="card hunt-completed"><summary><strong>Completed hunts ('+completed.length+')</strong></summary>'+(completed.length?completed.map(h=>renderHunt(h,true)).join('')+summaries:'<p class="muted">Completed hunts will appear here with their results.</p>')+'</details>';
 }
 if(tab==='Pokémon'){
  const view=document.getElementById('view');
@@ -547,7 +557,7 @@ if(tab==='Pokémon'){
 if(tab==='Raids')out=raidWorkspace();
 if(tab==='News'){out='<h2>News &amp; events</h2><p class="event-page-intro">Browse current and upcoming Pokémon GO events here. Today highlights the next things to play.</p>'+newsEventToolbar()+'<div id="liveEvents"><p class="muted">Loading news…</p></div>'}
 if(tab==='Community'){out='<h2>Harmony & Palmview</h2>'+card('🏕️ Harmony Campfire group','<p>Open or share the Harmony Pokémon GO group directly in Campfire.</p><div class="row"><a class="campfire-link" href="https://campfire.onelink.me/eBr8?af_dp=campfire://&amp;af_force_deeplink=true&amp;deep_link_sub1=cj1jbHVicyZjPTBkYjI2N2ZhLWJmMWQtNGU1NS1iZDQzLTU2ZjE0YTY2MmFhNiZpPXRydWU=" target="_blank" rel="noopener noreferrer">Open Harmony in Campfire</a><button type="button" class="secondary" onclick="copyHarmonyLink()">Copy invite link</button></div><p class="muted" style="margin-top:12px">Campfire membership, RSVPs and check-ins remain in Campfire. PokéCommand does not access your Niantic account.</p>')+ '<h2>My meetups</h2>'+btn('+ Plan meetup','editMeetup()')+data.community.map(c=>card(esc(c.name),'<p>'+esc(c.date)+' · '+esc(c.place)+'</p><p>'+esc(c.notes)+'</p>'+btn('Copy description',"copyMeetup('"+c.id+"')",'secondary')+' '+btn('Delete',"deleteMeetup('"+c.id+"')",'warn'))).join('')}
-document.getElementById('view').innerHTML=out;if(tab==='Raids'){showRaidView(raidView,raidMode);renderRaidSchedule();refreshRaidSchedule();paintScheduledPlanner();team();restoreMaxPlan();maxReadiness();renderRaidParties();document.getElementById('editRaidParty').onclick=()=>openRaidPartyEditor(currentRaidPartyBoss());document.getElementById('newRaidLineup').onclick=()=>openRaidPartyEditor(currentRaidPartyBoss(),undefined,{creatingNamed:true})}}
+document.getElementById('view').innerHTML=out;if(tab==='Hunts'){paintHuntSuggestions();void refreshLiveEvents()}if(tab==='Raids'){showRaidView(raidView,raidMode);renderRaidSchedule();refreshRaidSchedule();paintScheduledPlanner();team();restoreMaxPlan();maxReadiness();renderRaidParties();document.getElementById('editRaidParty').onclick=()=>openRaidPartyEditor(currentRaidPartyBoss());document.getElementById('newRaidLineup').onclick=()=>openRaidPartyEditor(currentRaidPartyBoss(),undefined,{creatingNamed:true})}}
 const DEX_KEY='pokecommand:pokedex-numbers:v1';let dexMap={};try{dexMap=JSON.parse(localStorage.getItem(DEX_KEY)||'{}')||{}}catch(e){}
 function dexName(p){return String(p.name||'').replace(/\s*\([^)]*\)\s*$/,'').trim().toLowerCase().replace(/[’']/g,"'").replace(/♀/g,'-f').replace(/♂/g,'-m')}
 function dexNumber(p){let n=Number(p.dexNumber||p.pokedexNumber||dexMap[dexName(p)]);return Number.isInteger(n)&&n>0?n:null}
@@ -646,6 +656,119 @@ function pokemonPhotoTile(p,allowArt=true){
 
 function showPokemonDetail(id){let p=data.pokemon.find(x=>x.id===id);if(!p)return;let fields=[['name','Pokémon'],['dexNumber','Pokédex number'],['nickname','Nickname'],['form','Form'],['cp','CP'],['currentHP','Displayed HP'],['atk','Attack IV'],['def','Defence IV'],['hp','HP IV'],['fast','Fast attack'],['charged','Charged attack'],['flags','Flags'],['maxAttack','Max Attack'],['maxGuard','Max Guard'],['maxSpirit','Max Spirit']];let numbers=new Set(['dexNumber','cp','currentHP','atk','def','hp','maxAttack','maxGuard','maxSpirit']);let d=document.getElementById('modal');d.innerHTML='<h2 id="detailHeading">'+esc(p.name)+'</h2>'+collectionFormBadge(collectionFormLabel(p))+'<div id="detailPhoto">'+pokemonPhotoTile(p)+'</div><p class="notice" id="detailNotice">View only. Tap Edit to change the boxes below.</p><div class="poke-detail-grid">'+fields.map(([key,label])=>'<div class="detail-field"><label for="detail-'+key+'">'+esc(label)+'</label><strong data-value="'+key+'">'+esc(p[key]===undefined||p[key]===null||p[key]===''?'—':p[key])+'</strong><input id="detail-'+key+'" data-edit="'+key+'" type="'+(numbers.has(key)?'number':'text')+'" value="'+esc(p[key]??'')+'" style="display:none" '+(['atk','def','hp'].includes(key)?'min="0" max="15" step="1"':'')+'></div>').join('')+'</div><div class="row" style="margin-top:16px" id="detailActions"><button type="button" id="detailEdit">✎ Edit</button><button type="button" class="warn" id="detailDelete">Delete</button><button type="button" class="secondary" id="detailClose">Close</button><button type="button" id="detailSave" style="display:none">Save changes</button><button type="button" class="secondary" id="detailCancel" style="display:none">Cancel editing</button></div>';d.showModal();const rating=mountRaidMovesetRating(d,p,d.querySelector('#detailActions'));rating.show(false);let editing=false;function toggle(on){editing=on;rating.show(on);d.querySelectorAll('[data-edit]').forEach(n=>n.style.display=on?'block':'none');d.querySelectorAll('[data-value]').forEach(n=>n.style.display=on?'none':'block');for(let key of ['detailEdit','detailDelete','detailClose'])d.querySelector('#'+key).style.display=on?'none':'';for(let key of ['detailSave','detailCancel'])d.querySelector('#'+key).style.display=on?'':'none';d.querySelector('#detailNotice').textContent=on?'Editing in place. Save changes or cancel to discard them.':'View only. Tap Edit to change the boxes below.'}d.querySelector('#detailEdit').addEventListener('click',()=>toggle(true));d.querySelector('#detailCancel').addEventListener('click',()=>{d.querySelectorAll('[data-edit]').forEach(n=>n.value=p[n.dataset.edit]??'');toggle(false)});d.querySelector('#detailSave').addEventListener('click',()=>{let changes={};for(let input of d.querySelectorAll('[data-edit]')){let k=input.dataset.edit,v=input.value.trim();if(numbers.has(k)&&v!==''&&(!Number.isFinite(+v)||+v<0||!Number.isInteger(+v))){alert('Enter a valid non-negative whole number for '+k);return}if(['atk','def','hp'].includes(k)&&v!==''&&+v>15){alert('IVs must be between 0 and 15.');return}changes[k]=v}if(!changes.name){alert('Pokémon name is required.');return}if(!collectionCanWrite())return;Object.assign(p,saveAutomaticTyping({...p,...changes},p));if(!save())return;d.querySelector('#detailHeading').textContent=p.name;d.querySelectorAll('[data-value]').forEach(n=>{let v=p[n.dataset.value];n.textContent=v===undefined||v===null||v===''?'—':v});toggle(false)});d.querySelector('#detailDelete').addEventListener('click',()=>{d.close();deletePokemon(id)});d.querySelector('#detailClose').addEventListener('click',()=>d.close());showPokemonPhotos()}
 function filterPokemon(q){let f=pokemonFilters,term=String(q||'').toLowerCase().trim();let rows=data.pokemon.filter(p=>{let n=dexNumber(p),types=resolvedPokemonTypes(p).types,flags=String(p.flags||'').toLowerCase(),iv=pokeIVTotal(p),cp=Number(p.cp)||0;if(term&&!([p.name,p.nickname,p.flags,p.form,collectionFormLabel(p),n?'#'+n:'',n||''].join(' ').toLowerCase().includes(term)))return false;if(f.type&&!types.some(t=>t.toLowerCase()===f.type.toLowerCase()))return false;if(f.flag&&!flags.includes(f.flag.toLowerCase()))return false;if(f.minIV&&(iv===null||iv<Number(f.minIV)))return false;if(f.minCP&&cp<Number(f.minCP))return false;if(f.maxCP&&cp>Number(f.maxCP))return false;return true});rows.sort((a,b)=>f.sort==='dex'?(dexNumber(a)??99999)-(dexNumber(b)??99999):f.sort==='cpHigh'?(Number(b.cp)||0)-(Number(a.cp)||0):f.sort==='cpLow'?(Number(a.cp)||0)-(Number(b.cp)||0):f.sort==='ivHigh'?(pokeIVTotal(b)??-1)-(pokeIVTotal(a)??-1):String(a.name).localeCompare(String(b.name)));let list=document.getElementById('pokeList');if(!list)return;list.innerHTML='<p class="muted">'+rows.length+' of '+data.pokemon.length+' Pokémon</p>'+(rows.length?'<div class="poke-grid">'+rows.map(p=>{const form=collectionFormLabel(p),dex=dexNumber(p),cp=Number(p.cp);return '<section class="poke-tile" role="button" tabindex="0" data-tile-id="'+esc(p.id)+'" aria-label="View '+esc(p.name)+(form?', '+esc(form):'')+' details">'+pokemonPhotoTile(p)+'<div class="collection-tile-meta"><h3>'+esc(p.name)+pokeTileIVLabel(p)+(p.nickname?' · '+esc(p.nickname):'')+'</h3>'+collectionFormBadge(form)+(dex?'<div class="dex-label">#'+String(dex).padStart(4,'0')+'</div>':'')+(Number.isInteger(cp)&&cp>0?'<span class="collection-list-cp">CP '+cp+'</span>':'')+'</div></section>'}).join('')+'</div>':'<p class="muted">No Pokémon match your filters.</p>');list.querySelectorAll('[data-tile-id]').forEach(node=>{let id=node.dataset.tileId;node.addEventListener('click',()=>showPokemonDetail(id));node.addEventListener('keydown',e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();showPokemonDetail(id)}})});showPokemonPhotos()}
+const huntSuggestionSources=Object.freeze({
+ wild:'https://www.reddit.com/r/TheSilphRoad/comments/1rp0ld2/the_flattening_of_shiny_rates_and_future/',
+ legendary:'https://www.reddit.com/r/TheSilphRoad/comments/btum0y/cresselia_shiny_rate/',
+ wildIV:'https://pokemongohub.net/post/featured/researching-iv-mechanics-distribution-pokemon-go/',
+ floor:'https://pokemongohub.net/post/guide/pokemon-go-iv-guide-explained/'
+});
+let suggestionGoal='shiny',huntSuggestionLimit=6;
+function huntSpotlight(event){
+ if(!newsEventNorm(event?.category).includes('spotlight hour')||!Array.isArray(event.wild))return [];
+ return event.wild.filter(row=>row&&typeof row.name==='string'&&row.name.length<=80);
+}
+function huntSuggestionData(schedule,feed,now,goal){
+ if(!['shiny','hundo'].includes(goal)||!Number.isFinite(now)||!schedule)return [];
+ const list=[],day=86400000;
+ function add(name,start,end,kind,den,odds,note,source,url,rotation=false,cp=null){
+  if(typeof name!=='string'||!name.trim()||name.length>80||!Number.isFinite(start)||!Number.isFinite(end)||end<=now||start>=now+14*day||start>=end||!Number.isInteger(den)||den<2)return;
+  list.push({key:JSON.stringify([goal,name,kind,start]),goal,name,start,end,kind,den,odds,note,source,url,rotation,cp});
+ }
+ const checked=Number(feed?.checked),fresh=Number.isFinite(checked)&&checked<=now+60000&&now-checked<day;
+ if(fresh)for(const event of Array.isArray(feed?.events)?feed.events:[]){
+  for(const {name,shiny} of huntSpotlight(event)){
+   if(goal==='shiny'&&shiny===true&&event.shinyBoostHint===false)add(name,event.start,event.end,'Spotlight Hour',512,'~1 in 512 if unboosted','Community wild benchmark, not a measured rate for this Pokémon.',huntSuggestionSources.wild,event.url);
+   if(goal==='hundo')add(name,event.start,event.end,'Spotlight Hour',4096,'1 in 4,096 if not weather boosted','Wild floor 0/0/0; weather boost raises it to 4/4/4 (1 in 1,728). Assumes equally likely IV rolls.',huntSuggestionSources.wildIV,event.url);
+  }
+ }
+ const snapshot=fresh?{checked,rows:feed.huntRaidRows,shinySchema:2}:null;
+ const timed=schedule.visible(snapshot,now,'');
+ const announced=schedule.eventLineups(now,'').flatMap(r=>r.names.map(name=>({...r,name})));
+ const rotations=schedule.rotations(now,'',snapshot).flatMap(r=>r.names.map(name=>({...r,name,rotation:true,shiny:schedule.rotationMemberShiny(r,name)})));
+ for(const e of [...announced,...timed,...rotations]){
+  if(goal==='shiny'){
+   if(e.shinyUnavailable||e.kind!=='Standard'||e.tier!=='5'||!schedule.hasShiny(e))continue;
+   // Only standard Legendary-style raid windows; no Shadow/Max, mixed raid days or unknown eligibility.
+   if(/raid day|special raid|shadow|max battle/i.test(e.title||'')||/raid-day|max-battle/i.test(e.url||''))continue;
+   add(e.name,e.start,e.end,'5★ raid',20,'~1 in 20','Community benchmark for regular shiny-eligible Legendary raids, not a measured rate for this boss.',huntSuggestionSources.legendary,e.url,!!e.rotation);
+  }else{
+   const catchInfo=schedule.catchCP(e.name,e.kind);
+   if(e.kind==='Shadow'){
+    if(!catchInfo?.floor||!catchInfo.source)continue;
+    const den=(16-catchInfo.floor)**3;
+    add(e.name,e.start,e.end,'Shadow raid',den,'1 in '+den.toLocaleString('en-AU'),'IV floor '+Array(3).fill(catchInfo.floor).join('/')+'; assumes equally likely rolls. Check Nearby for the daily boss.',catchInfo.source,e.url,true,catchInfo);
+   }else if(e.kind==='Standard'||e.kind==='Mega'){
+    if(e.kind==='Mega'&&!catchInfo?.encounter)continue;
+    const target=catchInfo?.encounter||e.name;
+    add(target,e.start,e.end,e.kind==='Mega'?'Mega raid catch':(e.tier?e.tier+'★ raid':'Raid'),216,'1 in 216','Raid floor 10/10/10; assumes equally likely IV rolls. Weather doesn’t change raid IV odds.',huntSuggestionSources.floor,e.url,!!e.rotation,catchInfo);
+   }
+  }
+ }
+ const rank=r=>r.rotation?1:r.start<=now?0:1;
+ list.sort((a,b)=>b.den-a.den||rank(a)-rank(b)||a.start-b.start||a.name.localeCompare(b.name,'en-AU')||a.kind.localeCompare(b.kind));
+ const seen=new Set();
+ return list.filter(r=>{const key=r.name.toLowerCase()+'|'+r.kind;if(seen.has(key))return false;seen.add(key);return true;});
+}
+function huntSuggestionLink(url){
+ try{const u=new URL(url);return u.protocol==='https:'&&!u.username&&!u.password&&['pokemongo.com','www.pokemongo.com','leekduck.com','www.leekduck.com','www.reddit.com','pokemongohub.net','db.pokemongohub.net'].includes(u.hostname)?u.href:'';}catch{return ''}
+}
+function huntSuggestionActive(hunts,option){
+ return hunts.find(h=>!huntCompleted(h)&&huntGoal(h)===option.goal&&newsEventNorm(h.name)===newsEventNorm(option.name));
+}
+function suggestionSavedHunt(option,id){
+ return {id,name:option.name,goal:option.goal,normal:0,shiny:0,hundo:0,shundo:0,history:[],suggestedEncounter:option.kind};
+}
+function currentHuntSuggestions(now=Date.now()){
+ return huntSuggestionData(typeof RaidSchedule==='undefined'?null:RaidSchedule,eventFeed,now,suggestionGoal);
+}
+function setHuntSuggestionGoal(goal){if(!['shiny','hundo'].includes(goal))return;if(suggestionGoal!==goal)huntSuggestionLimit=6;suggestionGoal=goal;paintHuntSuggestions();document.querySelector('[data-hunt-suggestion-goal="'+goal+'"]')?.focus({preventScroll:true})}
+function paintHuntSuggestions(){
+ const slot=document.getElementById('huntSuggestions');
+ if(tab!=='Hunts'||!slot)return;
+ const now=Date.now(),all=currentHuntSuggestions(now);
+ const filtered=all.filter(option=>!huntSuggestionActive(data.hunts,option));
+ const sources=(title,url)=>{const href=huntSuggestionLink(url);return href?'<a href="'+esc(href)+'" target="_blank" rel="noopener noreferrer">'+title+'</a>':''};
+ const rows=filtered.slice(0,huntSuggestionLimit).map(option=>{
+  const title=esc(option.name),when=option.rotation?(option.kind==='Shadow raid'?'Check Nearby for daily availability':'Rotation window; check Nearby')+' · '+esc(raidRotationDate.format(option.start)+' to '+raidRotationDate.format(option.end-1)):
+   (option.start<=now?'Current window · ':'Upcoming · ')+(option.kind==='Spotlight Hour'?eventRange(option.start,option.end):esc(raidCompactWindow(option.start,option.end))+' AEST');
+  const cp=option.goal==='hundo'&&option.cp?.normal?'<p class="muted">Hundo CP: '+option.cp.normal+' · '+option.cp.boosted+' weather boosted</p>':'';
+  return '<article class="hunt-suggestion"><div><h4>'+title+'</h4><p class="muted">'+esc(option.kind)+' · <strong>'+esc(option.odds)+'</strong></p><p class="muted">'+when+'</p>'+cp+'</div>'+
+   '<button type="button" class="secondary" data-start-suggested-hunt="'+esc(option.key)+'" aria-label="Start '+title+' '+huntGoals[option.goal]+' hunt">Start hunt</button>'+
+   '<details><summary>Odds and sources</summary><p>'+esc(option.note)+'</p><p>'+sources('Odds reference',option.source)+(huntSuggestionLink(option.url)?' · '+sources('Event source',option.url):'')+'</p></details></article>';
+ }).join('');
+ const html='<h3>Suggested hunts</h3><p class="muted">Rarest first within each goal. Odds depend on how you encounter the Pokémon.</p><div class="row" role="group" aria-label="Suggested hunt goal">'+['shiny','hundo'].map(k=>'<button type="button" class="secondary" data-hunt-suggestion-goal="'+k+'" aria-pressed="'+(k===suggestionGoal)+'">'+huntGoals[k]+'</button>').join('')+'</div>'+
+  (rows?'<div class="hunt-suggestions-list">'+rows+'</div>':'<p class="muted">'+(eventFeedPending?'Checking announced encounters…':all.length?'All matching suggestions already have an active hunt.':'No sourced matches right now. You can still start a hunt manually.')+'</p>')+
+  (filtered.length>huntSuggestionLimit?'<button type="button" class="secondary" id="moreHuntSuggestions">Show more suggestions</button> ':'')+
+  '<button type="button" class="secondary" id="refreshHuntSuggestions">Refresh suggestions</button>';
+ if(slot.huntSuggestionMarkup===html)return;
+ const focused=slot.contains(document.activeElement)?document.activeElement:null;
+ const activeGoal=focused?.dataset.huntSuggestionGoal;
+ const activeStart=focused?.dataset.startSuggestedHunt;
+ const refresh=focused?.id==='refreshHuntSuggestions';
+ const disclosures=new Set([...slot.querySelectorAll('details[open]')].map(e=>e.parentElement.querySelector('[data-start-suggested-hunt]')?.dataset.startSuggestedHunt));
+ slot.huntSuggestionMarkup=html;slot.innerHTML=html;
+ slot.querySelectorAll('[data-hunt-suggestion-goal]').forEach(b=>b.onclick=()=>setHuntSuggestionGoal(b.dataset.huntSuggestionGoal));
+ slot.querySelectorAll('[data-start-suggested-hunt]').forEach(b=>b.onclick=()=>startSuggestedHunt(b.dataset.startSuggestedHunt));
+ const more=slot.querySelector('#moreHuntSuggestions');
+ if(more)more.onclick=()=>{const start=huntSuggestionLimit;huntSuggestionLimit+=6;paintHuntSuggestions();slot.querySelectorAll('[data-start-suggested-hunt]')[start]?.focus({preventScroll:true});};
+ slot.querySelector('#refreshHuntSuggestions').onclick=()=>refreshLiveEvents(true);
+ slot.querySelectorAll('details').forEach(d=>{if(disclosures.has(d.parentElement.querySelector('[data-start-suggested-hunt]')?.dataset.startSuggestedHunt))d.open=true});
+ if(refresh)slot.querySelector('#refreshHuntSuggestions')?.focus({preventScroll:true});
+ else if(activeGoal||activeStart)[...slot.querySelectorAll('[data-hunt-suggestion-goal],[data-start-suggested-hunt]')].find(b=>b.dataset.huntSuggestionGoal===activeGoal&&activeGoal||b.dataset.startSuggestedHunt===activeStart&&activeStart)?.focus({preventScroll:true});
+}
+function startSuggestedHunt(key){
+ if(tab!=='Hunts'||!collectionCanWrite())return false;
+ const option=currentHuntSuggestions().find(r=>r.key===key);
+ if(!option||huntSuggestionActive(data.hunts,option)){paintHuntSuggestions();return false}
+ const h=suggestionSavedHunt(option,uid()),before=data.hunts;
+ data.hunts=[...before,h];
+ try{writeCollection()}catch(error){data.hunts=before;reportCollectionSaveError(error,'Could not start this hunt. Nothing was changed.');return false;}
+ render();
+ document.getElementById('activeHuntsHeading')?.focus();
+ const status=document.getElementById('huntSuggestionStatus');
+ if(status)status.textContent=huntGoals[h.goal]+' hunt started: '+h.name+'.';
+ return true;
+}
 function huntCompleted(h){return Boolean(h&&typeof h.completedAt==='string'&&Number.isFinite(Date.parse(h.completedAt)))}
 const huntGoals=Object.freeze({shiny:'Shiny',hundo:'Hundo',shundo:'Shundo'});
 const huntCountKeys=['normal','shiny','hundo','shundo'];
@@ -1850,5 +1973,5 @@ function refreshVisibleRaids(){
  if(!document.hidden&&root){renderRaidSchedule();refreshRaidSchedule()}
 }
 setInterval(refreshVisibleRaids,60000);document.addEventListener('visibilitychange',refreshVisibleRaids);
-render();if(!Object.keys(dexMap).length)refreshDexNumbers();setInterval(()=>{if(tab==='Today'||tab==='News'){renderLiveEvents();refreshLiveEvents()}},60000);document.addEventListener('visibilitychange',()=>{if(!document.hidden&&(tab==='Today'||tab==='News')){renderLiveEvents();refreshLiveEvents()}});window.addEventListener('online',resumeEventFeed);if('serviceWorker'in navigator)navigator.serviceWorker.register('./sw.js').catch(()=>{});
+render();if(!Object.keys(dexMap).length)refreshDexNumbers();setInterval(()=>{if(['Today','News','Hunts'].includes(tab)){renderLiveEvents();paintHuntSuggestions();refreshLiveEvents()}},60000);document.addEventListener('visibilitychange',()=>{if(!document.hidden&&(tab==='Today'||tab==='News')){renderLiveEvents();refreshLiveEvents()}});window.addEventListener('online',resumeEventFeed);if('serviceWorker'in navigator)navigator.serviceWorker.register('./sw.js').catch(()=>{});
 </script><script src="./appraisal-scanner.js?v=130" defer></script><script src="./bulk-import.js?v=134" defer></script></body></html>
