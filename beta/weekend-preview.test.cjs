@@ -23,6 +23,14 @@ const getNode=id=>{
   scrollIntoView(){},
   showModal(){this.open=true},
   close(){this.open=false},
+  querySelectorAll(selector){
+   if(selector!=='[data-weekend-extra]')return [];
+   return [...this.innerHTML.matchAll(/data-weekend-extra="(\d+)"/g)].map(([,index])=>{
+    const key='extra-'+index;
+    if(!children.has(key))children.set(key,{dataset:{weekendExtra:index}});
+    return children.get(key);
+   });
+  },
   querySelector(selector){
    if(selector==='img'||selector==='.weekend-popup-picture')return null;
    if(!children.has(selector))children.set(selector,{focus(){doc.activeElement=this}});
@@ -68,6 +76,12 @@ sandbox.replayWeekendPopup();
 assert.equal(dialog.open,true,'A user can still deliberately open the pop-up');
 assert.doesNotMatch(dialog.innerHTML,/weekend-popup-optout/);
 dismiss();
+phase(0);
+assert.equal(dialog.open,false,'Hide today also applies when revisiting the earlier window');
+sandbox.replayWeekendPopup();
+assert.match(dialog.innerHTML,/data-weekend-extra="0"><span>Armored Mewtwo<\/span>\s*<small>Later<\/small>/);
+dialog.querySelectorAll('[data-weekend-extra]')[0].onclick();
+assert.equal(dialog.open,false,'The morning preview can jump to its separate afternoon event');
 phase(3);
 assert.equal(banner.hidden,true);
 assert.equal(doc.body.dataset.weekendTheme,undefined);
