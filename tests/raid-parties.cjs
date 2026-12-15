@@ -43,10 +43,10 @@ test('reports invalid saves without erasing a prior lineup and tolerates corrupt
 test('stable and beta keep separate keys and cache the shared party module',()=>{
  for(const file of ['index.html','beta/index.html']){
   const source=fs.readFileSync(path.join(__dirname,'..',file),'utf8');
-  assert.match(source,/raid-parties\.js\?v=7/);
+  assert.match(source,/raid-parties\.js\?v=8/);
   assert.ok(source.includes(file.startsWith('beta')?beta:prefix));
  }
- assert.match(fs.readFileSync(path.join(__dirname,'../sw.js'),'utf8'),/raid-parties\.js\?v=7/);
+ assert.match(fs.readFileSync(path.join(__dirname,'../sw.js'),'utf8'),/raid-parties\.js\?v=8/);
 });
 
 test('formats the exact boss and raid type, order, forms and missing members without private record fields',()=>{
@@ -218,4 +218,26 @@ test('GO team searches produce the expected union of species/CP pairs across mis
   assert.deepEqual(parties.goCounterSearch([...rows].reverse(),r=>r.dex).text.split('&').map(s=>s.split(',').sort().join(',')).sort(),
     clauses.map(tokens=>[...tokens].sort().join(',')).sort(),'Search coverage must not depend on team ordering');
  }
+});
+
+test('saved lineup GO search follows the saved IDs and current collection stats without copying labels',()=>{
+ const picks=[{id:'private-a',name:'Pikachu',nickname:'Not pasted',dex:25,cp:700},
+  {id:'private-b',name:'Raichu',form:'Alola',dex:26,cp:1350}];
+ const other={id:'unpicked',name:'Other Raichu',dex:26,cp:700};
+ const party={boss:{name:'Fixture boss',kind:'Standard'},lineupName:'Custom saved team',
+  members:[{id:picks[1].id,name:'Previous Raichu label',cp:111},{id:picks[0].id,name:'Previous Pikachu label'}]};
+ const initial=structuredClone([party,picks,other]);
+ const lookup=parties.ownedById([...picks,other]);
+ const exact=parties.savedGoSearch(party,lookup,p=>p.dex);
+ assert.deepEqual(exact,parties.goCounterSearch([picks[1],picks[0]],p=>p.dex));
+ assert.match(exact.text,/cp1350/);
+ assert.doesNotMatch(exact.text,/111|private|label|team|unpicked/);
+ const accepts=(data,dex,cp)=>data.split('&').every(clause=>clause.split(',').some(t=>t===String(dex)||t==='cp'+cp));
+ assert.equal(accepts(exact.text,26,700),false);
+ assert.deepEqual([party,picks,other],initial);
+ assert.match(parties.savedGoSearch(party,parties.ownedById([picks[0]]),p=>p.dex).reason,/replace missing Pokémon/);
+ assert.match(parties.savedGoSearch(party,parties.ownedById([...picks,picks[0]]),p=>p.dex).reason,/replace missing Pokémon/);
+ assert.equal(parties.savedGoSearch({members:[party.members[0],party.members[0]]},lookup,p=>p.dex).text,'');
+ const noStats={id:picks[1].id,name:'Unknown'};
+ assert.equal(parties.savedGoSearch(party,parties.ownedById([picks[0],noStats]),p=>p.dex).text,'');
 });
