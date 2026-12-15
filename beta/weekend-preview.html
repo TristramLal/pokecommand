@@ -369,8 +369,11 @@ function eventSafeDetail(value){
   const title=newsEventNorm(event?.title);
   let path='';
   try{path=new URL(eventSafeDetail(event?.url)).pathname.replace(/\/+$/,'')}catch{}
-  if(path==='/events/chingling-hatch-day-2026'||title==='chingling hatch day')return 'hatch';
-  if(path==='/events/pokemon-go-tour-alola-global-2027'||/^pokemon go tour alola global(?: 2027)?(?: day [12])?$/.test(title))return 'alola';
+  // Slugs encode the year; a title alone is only matched near this event.
+  const start=Number(event?.start);
+  const near=id=>Number.isFinite(start)&&Math.abs(start-verifiedPlayWindows.find(e=>e.id===id).start)<3*86400000;
+  if(path==='/events/chingling-hatch-day-2026'||title==='chingling hatch day'&&near(chinglingEventId))return 'hatch';
+  if(path==='/events/pokemon-go-tour-alola-global-2027'||/^pokemon go tour alola global(?: 2027)?(?: day [12])?$/.test(title)&&near('alola-global-2027-day-1'))return 'alola';
   return '';
  }
  function verifiedPlayEvents(feed,now=Date.now()){

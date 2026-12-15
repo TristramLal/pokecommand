@@ -286,6 +286,7 @@ for(const file of ['index.html','beta/index.html']){
  verifiedNow=hatch.end;
  assert.equal(context.eventPlanEvent(hatch.id),undefined);
  assert.equal(context.verifiedPlayFeedKind({title:'Pokémon GO Tour: Alola - Los Angeles 2027'}),'');
+ assert.equal(context.verifiedPlayFeedKind({title:'Chingling Hatch Day',start:Date.parse('2027-12-26T01:00:00Z')}),'','Leave a future event with the same name alone');
 
 }
 console.log('Stable and beta mobile Today ordering, cached and empty states, and raid planner shortcuts passed');
