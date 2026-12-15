@@ -656,7 +656,7 @@ try:
     reopened.get_by_role('button',name='Hunts',exact=True).click()
     reopened.get_by_role('button',name='+ New hunt',exact=True).click()
     reopened.get_by_label('Pokémon name').fill('Fixture synced Shundo')
-    reopened.get_by_label('Hunt goal').select_option('shundo')
+    reopened.locator('#editform select[name=goal]').select_option('shundo')
     reopened.get_by_role('button',name='Save',exact=True).click()
     for outcome in ['Normal','Shundo']:
        reopened.get_by_role('button',name='+1 '+outcome,exact=True).click()
@@ -683,6 +683,11 @@ try:
     suggested=still_saved.locator('#huntSuggestions')
     suggested.get_by_role('button',name='Hundo',exact=True).click()
     start=suggested.get_by_role('button',name='Start Armored Mewtwo Hundo hunt',exact=True)
+    for _ in range(5):
+       if start.count():break
+       more=suggested.get_by_role('button',name='Show more suggestions',exact=True)
+       if not more.count():break
+       more.click()
     expect(start).to_be_visible()
     expect(start.locator('..')).to_contain_text('1 in 216')
     start.click()
