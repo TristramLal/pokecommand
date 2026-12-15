@@ -288,6 +288,33 @@ for(const file of ['index.html','beta/index.html']){
  assert.equal(context.verifiedPlayFeedKind({title:'Pokémon GO Tour: Alola - Los Angeles 2027'}),'');
  assert.equal(context.verifiedPlayFeedKind({title:'Chingling Hatch Day',start:Date.parse('2027-12-26T01:00:00Z')}),'','Leave a future event with the same name alone');
 
+ // A feed refresh can replace an entire card. A non-raid plan has
+ // no Clone companion disclosure, so focus must use its own stable key.
+ const previousPlan={dataset:{eventPlanKey:'chingling-hatch-day-2026'}};
+ const focusTrace=[];
+ const currentPlan={dataset:{eventPlanKey:'chingling-hatch-day-2026'},focus:opts=>focusTrace.push(['right',opts.preventScroll])};
+ const differentPlan={dataset:{eventPlanKey:'clone-raid-day-armored-mewtwo-2026'},focus:opts=>focusTrace.push(['wrong',opts.preventScroll])};
+ const refresh={focus:opts=>focusTrace.push(['refresh',opts.preventScroll])};
+ const focusRegion={eventMarkup:'previous',contains:node=>node===previousPlan,
+  querySelectorAll:key=>key==='[data-event-plan-key]'?[differentPlan,currentPlan]:[],
+  querySelector:key=>key==='#refreshEventCards'?refresh:null};
+ context.document.activeElement=previousPlan;
+ context.paintEventRegion(focusRegion,'updated section');
+ assert.deepEqual(focusTrace,[['right',true]],'Use the same event key without requiring a companion or scrolling');
+ context.paintEventRegion(focusRegion,'updated section');
+ assert.equal(focusTrace.length,1,'Same markup does not repaint or move focus');
+ focusRegion.querySelectorAll=key=>key==='[data-event-plan-key]'?[differentPlan]:[];
+ context.paintEventRegion(focusRegion,'event expired');
+ assert.equal(focusTrace.at(-1)[0],'refresh','A removed plan focuses a scoped control, not a different event');
+ context.document.activeElement={dataset:{eventPlanKey:'chingling-hatch-day-2026'}};
+ context.paintEventRegion(focusRegion,'unrelated focus');
+ assert.equal(focusTrace.length,2,'Do not steal focus from another section');
+ context.document.activeElement=null;
+ verifiedNow=Date.parse('2026-12-12T20:00:00Z');
+ context.eventFeed={events:Array.from({length:25},(_,i)=>({title:'Fixture event '+i,category:'Event',start:verifiedNow+5000+i,end:verifiedNow+50000+i}))};
+ context.renderLiveEvents();
+ assert.match(nodes.liveEvents.innerHTML,/Show 1 more event<\/summary>/);
+
 }
 console.log('Stable and beta mobile Today ordering, cached and empty states, and raid planner shortcuts passed');
 
