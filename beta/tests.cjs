@@ -1990,7 +1990,7 @@ console.log('Strict bulk import numeric regression passed');
  const button={isConnected:true,closest:()=>dialog};
  const context=vm.createContext({Blob,MAX_TRAINER_LEVEL:80,trainerName:x=>x.trim().slice(0,48),
   localStorage:{getItem:k=>storage.get(k)??null},KEY:'beta-records',TRAINER_PROFILE_KEY:'beta-trainer',PARTIES_KEY:'beta-teams',
-  RaidParties:{list:()=>teams},CollectionBackup,data:records,
+  RaidParties:{list:()=>teams},CollectionBackup:{...CollectionBackup,askBackupPassword:async()=>({password:null})},data:records,
   URL:{createObjectURL:f=>{download=f;return 'blob:sample'},revokeObjectURL(){}},
   readBackupPhotos:async ids=>{photoReads++;assert.deepEqual(ids,['sample1']);if(editDuringRead)storage.set('beta-trainer',JSON.stringify({...profile,level:42}));return [new Blob([photoFixture],{type:'image/png'})]},
   encodeBackupPhoto:async blob=>Buffer.from(await blob.arrayBuffer()).toString('base64')});
