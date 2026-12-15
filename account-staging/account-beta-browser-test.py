@@ -481,6 +481,17 @@ try:
     expect(other.get_by_role('button',name='Pikachu ·',exact=False)).to_be_visible()
     print('PASS: the signed-in shiny guide and calculator do not mutate an empty account')
 
+    other.get_by_label('Shiny recorded (species level)').uncheck()
+    for variant in ['Shadow','Purified']:
+       lookup.fill(variant+' Alolan Sandshrew')
+       other.get_by_role('button',name='Sandshrew · '+variant+' Alolan',exact=True).click()
+       expect(other.locator('.dex-detail-top .dex-chips')).to_contain_text('Ice')
+       expect(other.locator('.dex-detail-top .dex-chips')).to_contain_text('Steel')
+       expect(other.get_by_text('Fire ×2.56',exact=True)).to_be_visible()
+       expect(other.get_by_role('link',name='Taken Treasures (2024)',exact=True)).to_be_visible()
+       other.get_by_role('button',name='‹ Back to results',exact=True).click()
+    print('PASS: exact regional Shadow and Purified entries show Ice/Steel and a primary source')
+
     assert other.evaluate('stageDraft')==0
     for filename,typ in [('pokedex.css','text/css'),('pokedex-data.json','application/json')]:
        assert b.request.get(url+'/'+filename).headers.get('content-type','').startswith(typ)

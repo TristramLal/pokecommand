@@ -44,6 +44,30 @@ assert.equal(GO.search(dex,'Shadow Rider','','',true)[0].p.n,898);
 assert.equal(GO.search(dex,'Calyrex').length,0);
 assert.ok(GO.search(dex,'Calyrex','','',true).length);
 assert.equal(GO.search(dex,'Shadow Bulbasaur')[0].p.n,1);
+const exactRegional = [
+ ['Sandshrew',27,['Ice','Steel']],
+ ['Vulpix',37,['Ice']],
+ ['Diglett',50,['Ground','Steel']]
+];
+for(const [name,n,types] of exactRegional){
+ for(const variant of ['Shadow','Purified']){
+  const results=GO.search(dex,variant+' Alolan '+name);
+  assert.equal(results.length,1);
+  const {p,form,variants}=results[0];
+  assert.equal(p.n,n);
+  assert.equal(form.id,'alola');
+  assert.equal(variants,variant);
+  assert.deepEqual(GO.dataOf(p,form).types,types);
+  assert.match(GO.shadowFormEvidence(p,form)[1],/^https:\/\/pokemongo\.com\//);
+  assert.ok(GO.search(dex,name,types[0],variant).some(r=>r.form.id==='alola'));
+ }
+}
+const regionalSandshrew=GO.search(dex,'Purified Alolan Sandshrew')[0];
+assert.deepEqual(GO.defensives(dex.typeTable,GO.dataOf(regionalSandshrew.p,regionalSandshrew.form).types).weak.filter(x=>x.mult===2.56).map(x=>x.type),['Fighting','Fire']);
+const noVariantClaim={...dex,species:[{...p(27),n:9999,shadow:true}]};
+assert.equal(GO.search(noVariantClaim,'Alolan Sandshrew','','Shadow',true).length,0);
+assert.equal(GO.search(dex,'Alolan Vulpix','','Regional')[0].form.id,'alola');
+
 assert.ok(GO.search(dex,'Charizard','','Max battle').some(r=>r.form.id==='gigantamax'));
 assert.ok(GO.search(dex,'Pikachu','','Costume').length>20);
 assert.equal(GO.cp([277,220,200],dex.cp['40']),4099);
