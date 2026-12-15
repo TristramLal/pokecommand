@@ -46,6 +46,12 @@ try:
     expect(first.get_by_text('Nothing is copied or uploaded by signing in.',exact=False)).to_be_visible()
     first.get_by_role('link',name='Open my account collection').click()
     expect(first.locator('#appVersionBadge')).to_have_text('Version 0.13.58')
+    first.locator('#headerRegion').evaluate('''region=>{
+      const header=region.closest('header').getBoundingClientRect(), chosen=region.getBoundingClientRect();
+      const style=getComputedStyle(region);
+      if(chosen.top-header.top<24 || Number(style.fontWeight)<700 || style.color!=='rgb(255, 244, 250)')
+        throw Error('Region label has insufficient top clearance or contrast');
+    }''')
     expect(first.locator('#stage-panel')).to_be_hidden()
     expect(first.get_by_role('button',name='Account',exact=True)).to_be_visible()
     # Signed-in events use the same visual cards and never write account data.

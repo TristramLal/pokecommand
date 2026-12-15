@@ -28,10 +28,12 @@ body[data-region="kalos"]{--region-a:#6195f0;--region-b:#f08dad;--region-c:#3349
 #appVersionBadge{display:inline-block;margin-top:5px;padding:4px 9px;border:1px solid #ffffff55;border-radius:999px;background:#ffffff16;color:#f6eaff;font-size:12px;font-weight:700}
 .header-actions{display:flex;gap:6px;justify-content:flex-end}
 @media(max-width:600px){
- header{padding:calc(10px + env(safe-area-inset-top)) 12px 10px;display:grid;grid-template-columns:minmax(0,1fr) auto;gap:8px}
+ header{position:relative;isolation:isolate;padding:calc(26px + env(safe-area-inset-top,0px)) max(12px,env(safe-area-inset-right,0px)) 12px max(12px,env(safe-area-inset-left,0px));display:grid;grid-template-columns:minmax(0,1fr) auto;gap:8px}
+ header::before{content:"";position:absolute;inset:0 0 auto;height:calc(22px + env(safe-area-inset-top,0px));background:linear-gradient(180deg,#11122b,transparent);pointer-events:none;z-index:-1}
+ header #headerRegion{color:#fff4fa;font-weight:750;text-shadow:0 1px 2px #11122b}
  header h1{font-size:19px;line-height:1.2;white-space:nowrap}
  header .brand-mark,header .header-tagline{display:none}
- header small{display:block;font-size:11px;letter-spacing:.06em;margin-bottom:2px}
+ header small{display:block;font-size:12px;line-height:1.25;letter-spacing:.06em;margin-bottom:3px}
  header #appVersionBadge{overflow-wrap:anywhere;line-height:1.2;font-size:11px;padding:3px 6px}
  header .header-actions{display:flex;gap:4px}
  header .header-actions button{margin:0;padding:0 7px;font-size:12px;min-height:44px;min-width:44px;white-space:nowrap}
