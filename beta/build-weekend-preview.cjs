@@ -29,10 +29,10 @@ const html=`<!doctype html>
 </style></head><body data-region="kanto" data-weekend-preview="true">
 <header><div><small><span id="headerRegion">KANTO</span><span class="header-tagline"> · YOUR TRAINER HQ</span></small><h1><span class="brand-mark" aria-hidden="true">◈ </span>PokéCommand</h1></div><span class="preview-tag">Preview only</span></header>
 <aside id="weekendHighlight" aria-label="Weekend event highlight" hidden></aside><dialog id="weekendEventPopup" aria-labelledby="weekendPopupHeading"></dialog>
-<p id="weekendPreferenceStatus" class="weekend-pref-status" role="status"></p><p id="previewNoBanner"></p>
+<dialog id="modal" aria-label="Event plan"></dialog><p id="weekendPreferenceStatus" class="weekend-pref-status" role="status"></p><p id="previewNoBanner"></p>
 <section class="preview-controls" aria-labelledby="previewHeading">
  <h2 class="preview-title" id="previewHeading">Saturday event test</h2>
- <p>Try the event pop-ups for Saturday, 19 December. Reopen tests your choice without changing your phone’s clock or collection.</p>
+ <p>Try the event pop-up and My Event Plan for Saturday, 19 December. Reopen tests your choice without changing your phone’s clock or collection.</p>
  <div class="preview-steps" role="group" aria-label="Simulated Saturday time">
   <button type="button" data-preview-step="0"><time>5:45 am AEST</time>Before raids</button>
   <button type="button" data-preview-step="1"><time>2:00 pm AEST</time>Armored Mewtwo</button>
@@ -58,10 +58,22 @@ const html=`<!doctype html>
  const esc=x=>String(x??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
  const eventFeed={events:[],checked:Date.now()};
  const eventFeedError='';
+ const data={hunts:[]},huntSuggestionSources={floor:''};
+ function huntSuggestionActive(){return null}
+ function beginSuggestedHunt(){
+  document.querySelector('#modal [data-event-plan-hunt]').textContent='Preview only · no hunt saved';
+  return false;
+ }
+ function modal(title,html){
+  const d=document.getElementById('modal');
+  d.innerHTML='<h2>'+title+'</h2>'+html+'<p><button type="button" class="secondary">Close preview</button></p>';
+  d.querySelector('p:last-child button').onclick=()=>d.close();
+  d.showModal();
+ }
  function refreshLiveEvents(){}
  function openScheduledRaid(){
   tab='Today';render();
-  document.getElementById('previewInfo').textContent='In the live app, Plan battle opens the raid team builder. This preview won’t open or change your teams.';
+  document.getElementById('previewInfo').textContent='In the live app, Build my best team opens the raid builder. This preview doesn’t use or change your collection.';
  }
  function render(){
   const heading=document.getElementById('newsEventsHeading');
@@ -81,6 +93,7 @@ ${liveEvents}
  window.replayWeekendPopup=replayWeekendPopup;
  window.openWeekendHighlights=openWeekendHighlights;
  window.openFeaturedEventRaid=openFeaturedEventRaid;
+ window.openEventPlan=openEventPlan;
  window.refreshLiveEvents=refreshLiveEvents;
  for(const button of document.querySelectorAll('[data-preview-step]')){
   button.onclick=()=>setPhase(Number(button.dataset.previewStep));

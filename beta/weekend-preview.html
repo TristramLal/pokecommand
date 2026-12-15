@@ -136,6 +136,10 @@ body[data-region="kalos"]{--region-a:#6195f0;--region-b:#f08dad;--region-c:#3349
 }
 .hunt-completed{margin-top:16px}.hunt-completed>summary{cursor:pointer;padding:12px 0;min-height:44px;color:#f4efff}.hunt-completed>.card:first-of-type{margin-top:8px}.hunt-log{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));margin:12px 0 4px}.hunt-log button{min-height:44px}
 .event-feature-note{font-size:.78rem;margin:.35rem 0;color:#e6edf8}.event-tile.event-official{grid-template-columns:68px minmax(0,1fr);align-items:start}
+.event-plan-card{display:grid;gap:10px;margin:10px 0;min-width:0}
+.event-plan-block{border:1px solid #ffffff26;border-radius:14px;padding:12px;min-width:0}
+.event-plan-block h3,.event-plan-block p{margin:0 0 7px;overflow-wrap:anywhere}
+.event-plan-block button{max-width:100%;min-height:44px;white-space:normal;margin-top:4px}
 .event-feature-actions{display:flex;flex-wrap:wrap;align-items:center;gap:4px 10px;margin-top:8px;min-width:0}
 .event-feature-actions .event-feature-plan,.event-feature-actions .event-link{min-width:0;min-height:44px;max-width:100%;width:auto;overflow-wrap:anywhere;white-space:normal}
 .event-feature-actions .event-link{flex-direction:row;gap:.35em;padding:5px 7px}
@@ -199,6 +203,8 @@ body[data-weekend-variant=clone],#weekendHighlight[data-weekend-variant=clone],#
 .weekend-pref-status{max-width:616px;margin:8px auto 0;padding:0 12px;color:#e9dbf1;font-size:.82rem}.weekend-pref-status:empty{display:none}
 .weekend-setting{display:flex;min-height:44px;align-items:center;gap:10px;color:#f1e7f9}.weekend-setting input[type=checkbox]{width:20px;height:20px;flex:none;margin:0;accent-color:#b085ff}
 
+.backup-password-dialog{max-width:440px}.backup-password-dialog fieldset{margin:9px 0 0;border:1px solid #5d6586;border-radius:10px;padding:8px 10px}.backup-password-dialog .backup-plain-choice{display:flex;align-items:center;gap:8px;line-height:1.3;min-height:44px}.backup-password-dialog input[type=checkbox]{width:20px;height:20px;margin:0;flex:none;accent-color:#a58aef}.backup-password-dialog .row{position:static;padding-bottom:8px}.backup-password-status{min-height:1.15em;color:#ffdda9}.backup-password-dialog button:disabled{opacity:.45}
+
 .preview-controls{max-width:616px;margin:12px auto;padding:12px;border:1px solid #a17343;border-radius:14px;background:#282235;color:#fff4e1}
 .preview-title{margin:0 0 4px;font-size:1.03rem}.preview-controls p{margin:5px 0;font-size:.83rem}
 .preview-steps{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:7px;margin:9px 0}
@@ -213,10 +219,10 @@ body[data-weekend-variant=clone],#weekendHighlight[data-weekend-variant=clone],#
 </style></head><body data-region="kanto" data-weekend-preview="true">
 <header><div><small><span id="headerRegion">KANTO</span><span class="header-tagline"> · YOUR TRAINER HQ</span></small><h1><span class="brand-mark" aria-hidden="true">◈ </span>PokéCommand</h1></div><span class="preview-tag">Preview only</span></header>
 <aside id="weekendHighlight" aria-label="Weekend event highlight" hidden></aside><dialog id="weekendEventPopup" aria-labelledby="weekendPopupHeading"></dialog>
-<p id="weekendPreferenceStatus" class="weekend-pref-status" role="status"></p><p id="previewNoBanner"></p>
+<dialog id="modal" aria-label="Event plan"></dialog><p id="weekendPreferenceStatus" class="weekend-pref-status" role="status"></p><p id="previewNoBanner"></p>
 <section class="preview-controls" aria-labelledby="previewHeading">
  <h2 class="preview-title" id="previewHeading">Saturday event test</h2>
- <p>Try the event pop-ups for Saturday, 19 December. Reopen tests your choice without changing your phone’s clock or collection.</p>
+ <p>Try the event pop-up and My Event Plan for Saturday, 19 December. Reopen tests your choice without changing your phone’s clock or collection.</p>
  <div class="preview-steps" role="group" aria-label="Simulated Saturday time">
   <button type="button" data-preview-step="0"><time>5:45 am AEST</time>Before raids</button>
   <button type="button" data-preview-step="1"><time>2:00 pm AEST</time>Armored Mewtwo</button>
@@ -242,10 +248,22 @@ body[data-weekend-variant=clone],#weekendHighlight[data-weekend-variant=clone],#
  const esc=x=>String(x??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
  const eventFeed={events:[],checked:Date.now()};
  const eventFeedError='';
+ const data={hunts:[]},huntSuggestionSources={floor:''};
+ function huntSuggestionActive(){return null}
+ function beginSuggestedHunt(){
+  document.querySelector('#modal [data-event-plan-hunt]').textContent='Preview only · no hunt saved';
+  return false;
+ }
+ function modal(title,html){
+  const d=document.getElementById('modal');
+  d.innerHTML='<h2>'+title+'</h2>'+html+'<p><button type="button" class="secondary">Close preview</button></p>';
+  d.querySelector('p:last-child button').onclick=()=>d.close();
+  d.showModal();
+ }
  function refreshLiveEvents(){}
  function openScheduledRaid(){
   tab='Today';render();
-  document.getElementById('previewInfo').textContent='In the live app, Plan battle opens the raid team builder. This preview won’t open or change your teams.';
+  document.getElementById('previewInfo').textContent='In the live app, Build my best team opens the raid builder. This preview doesn’t use or change your collection.';
  }
  function render(){
   const heading=document.getElementById('newsEventsHeading');
@@ -330,11 +348,50 @@ function eventSafeDetail(value){
   if(!event||event.infoOnly)return;
   tab='Raids';render();openScheduledRaid({...event,name:event.title});
  }
+ function eventPlanEvent(id,now=Date.now()){
+  return featuredRaidEvents(now).find(event=>event.id===id&&!event.infoOnly&&event.end>now);
+ }
+ function eventPlanHunt(event){
+  if(!event||event.kind!=='Standard')return null;
+  return {name:event.title,goal:'hundo',kind:event.tier+'★ raid',start:event.start,end:event.end,rotation:false,
+   odds:'1 in 216',note:'Raid IV floor 10/10/10; assumes equally likely rolls. Weather changes catch CP, not IV odds.',
+   source:huntSuggestionSources.floor,url:event.url};
+ }
+ function openEventPlan(id){
+  const event=eventPlanEvent(id);
+  if(!event)return;
+  const option=eventPlanHunt(event),catchInfo=RaidSchedule.catchCP(event.title,event.kind),weak=RaidSchedule.weak(event.title);
+  const active=option&&huntSuggestionActive(data.hunts,option);
+  const hunt=option?'<section class="event-plan-block"><h3>Hunt goal</h3><p><strong>Hundo</strong> · '+esc(option.odds)+' per catch</p>'+
+   (catchInfo?.normal?'<p>100% IV catch CP: <strong>'+esc(catchInfo.normal)+'</strong> normal · <strong>'+esc(catchInfo.boosted)+'</strong> weather boosted'+
+    (catchInfo.weather?.length?' ('+esc(catchInfo.weather.join(', '))+')':'')+'.</p>':'')+
+   (event.shinyUnavailable?'<p class="muted">Shiny and Shundo aren’t available for this raid.</p>':'')+
+   '<button type="button" class="secondary" data-event-plan-hunt>'+ (active?'View active Hundo hunt':'Start Hundo hunt')+'</button></section>':'';
+  modal('My Event Plan','<div class="event-plan-card"><section class="event-plan-block"><p class="muted">'+esc(event.feedTitle)+'</p><h3>'+esc(event.title)+'</h3>'+
+   '<p>'+eventRange(event.start,event.end,event.timeZone)+' '+esc(event.timeLabel)+'</p>'+
+   (event.featuredAttack?'<p>Catches know <strong>'+esc(event.featuredAttack)+'</strong>.</p>':'')+'</section>'+hunt+
+   '<section class="event-plan-block"><h3>Raid team</h3>'+(weak.length?'<p>Weak to '+esc(weak.join(', '))+'.</p>':'')+
+   '<button type="button" data-event-plan-team>Build my best team</button></section></div>');
+  const dialog=document.getElementById('modal');
+  const huntButton=dialog.querySelector('[data-event-plan-hunt]');
+  if(huntButton)huntButton.onclick=()=>openEventPlanHunt(id,dialog);
+  dialog.querySelector('[data-event-plan-team]').onclick=()=>{
+   if(!eventPlanEvent(id))return;
+   dialog.close();openFeaturedEventRaid(id);
+  };
+ }
+ function openEventPlanHunt(id,dialog){
+  const option=eventPlanHunt(eventPlanEvent(id));
+  if(!option)return;
+  const active=huntSuggestionActive(data.hunts,option);
+  if(active){dialog.close();tab='Hunts';render();focusHuntHeading(huntHeadingId(active.id));return;}
+  beginSuggestedHunt(option,()=>{dialog.close();tab='Hunts';});
+ }
  function renderEventTile(e,highlight=false){
  const art=eventArtwork(e.category,e.title),official=Boolean(e.timeZone&&(featuredRaidDayIds.has(e.id)||e.id===cloneEveningFeatureId));
  const url=official?e.url:eventSafeDetail(e.url);
  const link=url?'<a class="event-link" href="'+esc(url)+'" target="_blank" rel="noopener noreferrer" aria-label="Details: '+esc(e.title)+'"><span class="event-link-text">'+(official?'Official details':'Details')+'</span><svg class="event-link-arrow" width="13" height="13" viewBox="0 0 16 16" aria-hidden="true" focusable="false"><path d="M4 12 12 4M6.5 4H12v5.5" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></svg></a>':'';
- const actions=official?'<div class="event-feature-actions">'+(e.infoOnly?'':'<button type="button" class="secondary event-feature-plan" onclick="openFeaturedEventRaid('+esc(JSON.stringify(e.id))+')">Plan battle</button>')+link+'</div>':'';
+ const actions=official?'<div class="event-feature-actions">'+(e.infoOnly?'':'<button type="button" class="secondary event-feature-plan" onclick="openEventPlan('+esc(JSON.stringify(e.id))+')">Plan this event</button>')+link+'</div>':'';
  return '<article class="event-tile'+(highlight?' event-highlight':'')+(official?' event-official':'')+'" data-event-art="'+art.kind+'"><div class="event-art" aria-hidden="true">'+art.svg+'</div>'+
   '<div><p class="event-meta">'+esc(e.category||'Pokémon GO event')+'</p><h3 class="event-title">'+esc(e.title)+'</h3><p class="event-when">'+(e.approximate?'About ':'')+eventRange(e.start,e.end,e.timeZone)+(e.timeLabel?' '+esc(e.timeLabel):'')+'</p>'+
   (e.note?'<p class="event-feature-note">'+esc(e.note)+'</p>':'')+actions+
@@ -682,6 +739,7 @@ function renderLiveEvents(){
  window.replayWeekendPopup=replayWeekendPopup;
  window.openWeekendHighlights=openWeekendHighlights;
  window.openFeaturedEventRaid=openFeaturedEventRaid;
+ window.openEventPlan=openEventPlan;
  window.refreshLiveEvents=refreshLiveEvents;
  for(const button of document.querySelectorAll('[data-preview-step]')){
   button.onclick=()=>setPhase(Number(button.dataset.previewStep));
