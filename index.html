@@ -146,8 +146,8 @@ body[data-region="kalos"]{--region-a:#6195f0;--region-b:#f08dad;--region-c:#3349
 .event-companion summary{cursor:pointer;padding:8px 2px;font-weight:650}
 .event-companion p{margin:3px 0 7px;overflow-wrap:anywhere}
 @media(max-width:410px){.event-tile.event-official{grid-template-columns:57px minmax(0,1fr)}}
-.news-filterbar{margin:10px 0 12px;min-width:0}.news-filterbar>label{font-size:.86rem;font-weight:700;margin-bottom:5px}.news-filterfields{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,190px) auto;gap:7px;align-items:stretch}.news-filterfields input,.news-filterfields select,.news-filterfields button{min-width:0;max-width:100%;min-height:44px;margin:0}.news-result-count{font-size:.8rem;color:#e1e7f5;margin:6px 0}
-@media(max-width:600px){.news-filterfields{grid-template-columns:minmax(0,1fr) auto}.news-filterfields input{grid-column:1/-1;font-size:16px}.news-filterfields select{font-size:16px}}
+.news-filterbar{margin:10px 0 12px;min-width:0}.news-filterbar>label{font-size:.86rem;font-weight:700;margin-bottom:5px}.news-filterfields{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,165px) minmax(0,155px) auto;gap:7px;align-items:stretch}.news-filterfields input,.news-filterfields select,.news-filterfields button{min-width:0;max-width:100%;min-height:44px;margin:0}.news-result-count{font-size:.8rem;color:#e1e7f5;margin:6px 0}
+@media(max-width:600px){.news-filterfields{grid-template-columns:repeat(2,minmax(0,1fr))}.news-filterfields input{grid-column:1/-1;font-size:16px}.news-filterfields select{font-size:16px}.news-filterfields button{grid-column:2;justify-self:end}}
 #huntSuggestionsHeading,#completedHuntsSummary,.active-hunt h3{scroll-margin-top:18px}.hunt-original{margin-top:12px;border-top:1px solid #566889;padding-top:6px;font-size:.86rem;overflow-wrap:anywhere}.hunt-original summary{cursor:pointer;min-height:44px;padding:10px 0}.hunt-original p{margin:5px 0}.hunt-suggestions-list{display:grid;gap:8px;margin:10px 0}.hunt-suggestion{border:1px solid #566889;border-radius:12px;padding:8px 10px;display:grid;grid-template-columns:minmax(0,1fr) auto;gap:5px 8px;align-items:start;background:#172540}.hunt-suggestion h4{margin:1px 0 4px;overflow-wrap:anywhere}.hunt-suggestion p{margin:3px 0;font-size:.78rem;overflow-wrap:anywhere}.hunt-suggestion button,#huntSuggestions button{min-height:44px}.hunt-suggestion details{grid-column:1/-1;font-size:.82rem}.hunt-suggestion summary{cursor:pointer;padding:6px 0}#huntSuggestionStatus:empty{display:none}#huntSuggestions [aria-pressed=true]{outline:2px solid #c9b7fc;outline-offset:-2px}
 
 #weekendHighlight[hidden]{display:none!important}
@@ -594,7 +594,11 @@ function paintEventRegion(node,html){
  if(restoreLink)Array.from(node.querySelectorAll?.('.event-link')||[]).find(a=>a.getAttribute('href')===href&&a.getAttribute('aria-label')===label)?.focus({preventScroll:true});
 }
 const newsEventGroups=Object.freeze({all:'All event types',raids:'Raids & Max Battles',research:'Research & GO Passes',community:'Community & Spotlight',other:'Other events'});
- let newsEventQuery='',newsEventGroup='all';
+ const newsEventWindows=Object.freeze({all:'Now & upcoming',active:'Happening now',upcoming:'Coming up'});
+ let newsEventQuery='',newsEventGroup='all',newsEventWindow='all';
+ function newsMatchesWindow(event,now,window){
+  return window==='all'||(window==='active'?event.start<=now&&event.end>now:now<event.start);
+ }
  function newsEventNorm(value){return String(value??'').normalize('NFKD').replace(/\p{Diacritic}/gu,'').toLowerCase().replace(/[^a-z0-9]+/g,' ').trim()}
  function newsEventKind(e){
   const type=newsEventNorm(e.category);
@@ -623,11 +627,13 @@ const newsEventGroups=Object.freeze({all:'All event types',raids:'Raids & Max Ba
  }
  function setNewsEventSearch(value){newsEventQuery=String(value??'').slice(0,100);renderLiveEvents()}
  function setNewsEventGroup(value){newsEventGroup=Object.hasOwn(newsEventGroups,value)?value:'all';renderLiveEvents()}
+ function setNewsEventWindow(value){newsEventWindow=Object.hasOwn(newsEventWindows,value)?value:'all';renderLiveEvents()}
  function resetNewsEventSearch(){
-  newsEventGroup='all';newsEventQuery='';
+  newsEventGroup='all';newsEventWindow='all';newsEventQuery='';
   const input=document.getElementById('newsEventSearch'),select=document.getElementById('newsEventGroup');
   if(input){input.value='';input.focus({preventScroll:true});}
   if(select)select.value='all';
+  const timeSelect=document.getElementById('newsEventWindow');if(timeSelect)timeSelect.value='all';
   renderLiveEvents();
  }
  function huntFeedFields(item){
@@ -843,7 +849,7 @@ const newsEventGroups=Object.freeze({all:'All event types',raids:'Raids & Max Ba
   const now=Date.now(),rows=weekendHighlights(now,eventFeed,featuredRaidEvents(now));
   if(!rows.length)return;
   const selected=shown?rows.find(event=>eventCardKey(event)===eventCardKey(shown)):rows[0];
-  tab='News';newsEventGroup='all';newsEventQuery=rows.length===1?String(rows[0].search||rows[0].title).slice(0,100):'';
+  tab='News';newsEventGroup='all';newsEventWindow='all';newsEventQuery=rows.length===1?String(rows[0].search||rows[0].title).slice(0,100):'';
   render();renderLiveEvents();
   const root=document.getElementById('liveEvents');
   const morning=selected?.id==='clone-raid-day-morning-2026';
@@ -859,7 +865,8 @@ const newsEventGroups=Object.freeze({all:'All event types',raids:'Raids & Max Ba
  }
  function newsEventToolbar(){
   return '<div class="news-filterbar"><label for="newsEventSearch">Search events or Pokémon</label><div class="news-filterfields"><input id="newsEventSearch" type="search" maxlength="100" placeholder="e.g. Armored Mewtwo" value="'+esc(newsEventQuery)+'" oninput="setNewsEventSearch(this.value)"><select id="newsEventGroup" aria-label="Event type" onchange="setNewsEventGroup(this.value)">'+
-   Object.entries(newsEventGroups).map(([key,name])=>'<option value="'+key+'"'+(key===newsEventGroup?' selected':'')+'>'+name+'</option>').join('')+'</select><button type="button" class="secondary" onclick="resetNewsEventSearch()">Clear filters</button></div></div>';
+   Object.entries(newsEventGroups).map(([key,name])=>'<option value="'+key+'"'+(key===newsEventGroup?' selected':'')+'>'+name+'</option>').join('')+'</select><select id="newsEventWindow" aria-label="Event timing" onchange="setNewsEventWindow(this.value)">'+
+   Object.entries(newsEventWindows).map(([key,name])=>'<option value="'+key+'"'+(key===newsEventWindow?' selected':'')+'>'+name+'</option>').join('')+'</select><button type="button" class="secondary" onclick="resetNewsEventSearch()">Clear filters</button></div></div>';
  }
  const eventFeedFreshMs=60*60*1000,eventFeedRetryMs=2*60*1000;
  let eventFeedPending=false,eventFeedAttemptedAt=null;
@@ -892,14 +899,14 @@ function renderLiveEvents(){
  showWeekendHighlight(now);
  if(!dashboard&&tab!=='News')return;
  const terms=dashboard?[]:newsEventNorm(newsEventQuery).split(' ').filter(Boolean),group=dashboard?'all':newsEventGroup;
- const filtering=terms.length>0||group!=='all';
- const verified=featuredRaidEvents(now),official=verified.filter(e=>newsMatches(e,terms,group)).map(e=>({
+ const window=dashboard?'all':newsEventWindow,filtering=terms.length>0||group!=='all'||window!=='all';
+ const verified=featuredRaidEvents(now),official=verified.filter(e=>newsMatches(e,terms,group)&&newsMatchesWindow(e,now,window)).map(e=>({
   ...e,companionOpen:!!(terms.length&&e.companion&&!newsMatches({...e,pokemon:[]},terms,group))
  }));
  const featuredTitles=new Set(verified.map(e=>e.feedTitle.toLowerCase()));
  const items=[...(Array.isArray(eventFeed?.events)?eventFeed.events.filter(e=>!verifiedPlayFeedKind(e)):[]),...verifiedPlayEvents(eventFeed,now)]
   .filter(e=>e&&typeof e.title==='string'&&Number.isFinite(new Date(e.end).getTime())&&e.end>now&&Number.isFinite(new Date(e.start).getTime())&&e.start<e.end&&(!dashboard||isDashboardEvent(e)))
-  .filter(e=>!featuredTitles.has(e.title.trim().toLowerCase())&&newsMatches(e,terms,group))
+  .filter(e=>!featuredTitles.has(e.title.trim().toLowerCase())&&newsMatches(e,terms,group)&&newsMatchesWindow(e,now,window))
   .sort((a,b)=>(a.start<=now?0:1)-(b.start<=now?0:1)||a.start-b.start);
  const officialCards=official.length?'<section class="event-section"><h2 class="event-heading">Featured raids</h2><div class="event-stack">'+official.map(e=>renderEventTile(e,true)).join('')+'</div></section>':'';
  const status=eventFeedStatus(now);
