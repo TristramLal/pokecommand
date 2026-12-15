@@ -90,7 +90,7 @@ for(const file of ['index.html','beta/index.html']){
  const context=vm.createContext({data,tab:'Hunts',out:'',
   card:(title,body)=>'<section><h3>'+title+'</h3>'+body+'</section>',
   btn:(label)=>'<button>'+label+'</button>',esc:String});
- vm.runInContext(source.slice(source.indexOf('function huntCompleted('),source.indexOf('function setHuntCompleted(')),context);
+ vm.runInContext(source.slice(source.indexOf('const huntSuggestionSources='),source.indexOf('function setHuntCompleted(')),context);
  const block=source.slice(source.indexOf("if(tab==='Hunts'){"),source.indexOf("if(tab==='Pokémon'){"));
  const render=()=>{vm.runInContext(block,context);return context.out};
  let output=render();
@@ -168,7 +168,31 @@ assert.deepEqual(movements,[]);
 context2.writeCollection=()=>{n+=1;};
 assert.equal(context2.startSuggestedHunt(shinies[0].key),true);
 assert.deepEqual(movements,[['focus','active-hunt-draft-hunt'],['scroll','active-hunt-draft-hunt']]);
-assert.deepEqual(plain(context2.data.hunts[0]),{id:'draft-hunt',name:'Bergmite',goal:'shiny',normal:0,shiny:0,hundo:0,shundo:0,history:[],suggestedEncounter:'Spotlight Hour'});
+const saved=plain(context2.data.hunts[0]),{originalSuggestion,...baseRecord}=saved;
+assert.deepEqual(baseRecord,{id:'draft-hunt',name:'Bergmite',goal:'shiny',normal:0,shiny:0,hundo:0,shundo:0,history:[],suggestedEncounter:'Spotlight Hour'});
+assert.equal(originalSuggestion.name,'Bergmite');
+assert.equal(originalSuggestion.goal,'shiny');
+assert.equal(originalSuggestion.start,event.start);
+assert.equal(originalSuggestion.end,event.end);
+assert.equal(originalSuggestion.url,event.url);
+assert.equal(originalSuggestion.odds,'~1 in 512 if unboosted');
+context2.esc=s=>String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');
+context2.eventRange=(start,end,tz)=>{assert.equal(tz,'Australia/Brisbane');return 'Original clock window';};
+assert.equal(context2.renderOriginalHuntSuggestion(undefined),'','Older and manual hunts have no invented source');
+assert.equal(context2.renderOriginalHuntSuggestion({...originalSuggestion,start:11}),'','Malformed dates never display');
+assert.match(context2.renderOriginalHuntSuggestion(originalSuggestion,clock),/Original suggestion.*Original clock window AEST/);
+assert.match(context2.renderOriginalHuntSuggestion(originalSuggestion,clock),/data-original-hunt-end="\d+" hidden/);
+assert.doesNotMatch(context2.renderOriginalHuntSuggestion(originalSuggestion,event.end),/data-original-hunt-end="\d+" hidden/);
+assert.doesNotMatch(context2.renderOriginalHuntSuggestion({...originalSuggestion,url:'javascript:alert(1)',source:'https://attacker.invalid/',name:'<img onerror="test">'},clock),/javascript:|attacker\.invalid|<img/);
+assert.equal(saved.completedAt,undefined,'The archived window does not activate a completion write');
+require('node:test').test('original suggestion survives backup export and restore preview with legacy records intact',async()=>{
+ const backup=require('../collection-backup.js');
+ const records={version:1,pokemon:[],community:[],hunts:[{id:'manual',name:'Older Hunt',history:[]},saved]};
+ const {file}=await backup.build(records,async()=>[],async()=>{throw Error('no photos expected');},[]);
+ const opened=await backup.preview(file);
+ assert.deepEqual(opened.records,records);
+ assert.deepEqual(backup.validate(JSON.parse(JSON.stringify(records))).records,records);
+});
 assert.equal(context2.startSuggestedHunt(shinies[0].key),false);
 assert.equal(n,2);
 assert.deepEqual(context2.data.pokemon,[{name:'Fixture inventory'}]);
