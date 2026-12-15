@@ -50,3 +50,25 @@
 .dex-metric{font-size:.73rem;color:#cbdaed;max-width:10em;text-align:right;white-space:normal}
 .dex-sources,.dex-empty{padding:10px 12px;margin:12px 0;font-size:.8rem;color:#d2e1f3;border:1px dashed #627b96;border-radius:10px}
 .dex-sources summary{cursor:pointer;font-weight:650}.dex-more button{margin-top:9px;min-height:44px}
+.dex-page-nav{margin:0 0 10px}
+.dex-page-nav button{min-width:105px;min-height:44px}
+.dex-odds-hero{background:radial-gradient(ellipse at 96% 17%,#f5be6459,transparent 62%),linear-gradient(130deg,#423750,#232945 70%);border-color:#89769c}
+.dex-odds-hero .dex-kicker{color:#ffe3aa}
+.dex-odds-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(240px,100%),1fr));gap:8px;margin-top:9px}
+.dex-odds-card{min-width:0;border:1px solid #546987;border-radius:10px;padding:8px 10px;background:#20334c}
+.dex-odds-card h4{margin:0 0 5px}
+.dex-panel .dex-odds-rate{font-weight:800;font-variant-numeric:tabular-nums;font-size:1rem;margin:3px 0 6px;color:#fff0c8}
+.dex-odds-links{display:flex;flex-wrap:wrap;gap:2px 12px;margin-top:8px}
+.dex-odds-links>a,.dex-odds-sample>a{display:inline-flex;align-items:center;min-height:34px;font-size:.73rem;text-underline-offset:2px}
+.dex-odds-sample{padding:7px 0;border-bottom:1px solid #52637f}
+.dex-odds-sample:last-child{border-bottom:0}
+.dex-odds-sample h4{margin:5px 0}
+.dex-odds-fields{display:grid;grid-template-columns:minmax(0,1fr) minmax(74px,32%);gap:8px;margin:10px 0}
+.dex-odds-fields input,.dex-odds-fields select{max-width:100%;height:44px;font-size:16px}
+.dex-panel .dex-odds-result{border:1px solid #7ea897;border-radius:8px;padding:9px;background:#253f4a;color:#f0fff4}
+.dex-odds-result strong{text-decoration:none;color:#b5fbd8;font-size:1.06rem}
+.dex-odds-view h2:focus,.dex-header h2:focus{outline:none}
+.dex-detail .dex-panel button{min-height:42px}
+
+.dex-filter-note{grid-column:1/-1;margin:0;color:#bfcee2;font-size:.73rem;line-height:1.35}
+.dex-odds-proof summary{cursor:pointer;margin-top:5px;padding:3px 0;color:#cfe7f2;font-size:.76rem;line-height:1.2}

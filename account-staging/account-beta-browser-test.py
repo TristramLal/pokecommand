@@ -470,6 +470,17 @@ try:
     other.get_by_role('button',name='Zacian · Crowned Sword',exact=True).click()
     expect(other.get_by_text('Behemoth Blade',exact=True)).to_be_visible()
     expect(other.get_by_text('Poison ×0.625',exact=True)).to_be_visible()
+    other.get_by_role('button',name='See the shiny odds guide',exact=True).click()
+    expect(other.get_by_role('heading',name='Shiny odds',exact=True)).to_be_visible()
+    expect(other.locator('.dex-odds-result')).to_contain_text('64.15%')
+    other.get_by_label('Encounters',exact=True).fill('1')
+    expect(other.locator('.dex-odds-result')).to_contain_text('5%')
+    other.get_by_role('button',name='Browse species',exact=True).click()
+    other.get_by_label('Shiny recorded (species level)').check()
+    lookup.fill('Pikachu')
+    expect(other.get_by_role('button',name='Pikachu ·',exact=False)).to_be_visible()
+    print('PASS: the signed-in shiny guide and calculator do not mutate an empty account')
+
     assert other.evaluate('stageDraft')==0
     for filename,typ in [('pokedex.css','text/css'),('pokedex-data.json','application/json')]:
        assert b.request.get(url+'/'+filename).headers.get('content-type','').startswith(typ)
