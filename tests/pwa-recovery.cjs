@@ -4,6 +4,7 @@ const assert=require('node:assert/strict');
 const fs=require('node:fs');
 const path=require('node:path');
 const vm=require('node:vm');
+const {webcrypto}=require('node:crypto');
 const read=pathName=>fs.readFileSync(path.join(__dirname,'..',pathName),'utf8');
 const origin='https://example.test/pokecommand/';
 const shell=new Response('app shell');
@@ -13,8 +14,19 @@ function worker(fetch){
  const dex=new Response('{"version":1}');
  const art=new Response('<svg xmlns="http://www.w3.org/2000/svg"></svg>',{headers:{'Content-Type':'image/svg+xml'}});
  const added=[];
+ const backupRuntime=read('index.html').match(/<script src="(\.\/collection-backup\.js\?v=\d+)"><\/script>/)?.[1];
 
- const cache={addAll:async paths=>added.push(...paths),match:async req=>req==='./index.html'?shell:req.url===origin+'raid-parties.js?v=7'?script:req.url===origin+'pokedex-data.json?v=1'?dex:req.url===origin+'weekend-clone.svg?v=1'?art:undefined};
+ const cache={
+  addAll:async paths=>added.push(...paths),
+  match:async req=>{
+   if(req==='./index.html')return shell;
+   if(req.url===origin+'raid-parties.js?v=7')return script;
+   if(req.url===origin+'pokedex-data.json?v=1')return dex;
+   if(req.url===origin+'weekend-clone.svg?v=1')return art;
+   if(backupRuntime&&added.includes(backupRuntime)&&req.url===new URL(backupRuntime,origin).href)
+    return new Response(read('collection-backup.js'),{headers:{'Content-Type':'text/javascript'}});
+  }
+ };
  const caches={open:async name=>{assert.match(name,/^pc-offline-live-/);return cache},
   keys:async()=>['pc-offline-live-v1381','pc-offline-live-v1380','pc-offline-live-v1379','pc-offline-live-v1378','pc-offline-live-v1377','pc-offline-live-v1376','pc-offline-live-v1375','pc-offline-live-v1374','pc-offline-live-v1373','pc-offline-live-v1372','pc-offline-live-v1371','pc-offline-live-v1370','pc-offline-live-v1369','pc-offline-live-v1368','pc-offline-live-v1367','pc-offline-live-v1366','pc-offline-live-v1365','pc-offline-live-v1364','pc-offline-live-v1363','pc-offline-live-v1362','pc-offline-live-v1361','pc-offline-live-v1360','pc-offline-live-v1359','pc-offline-live-v1358','pc-offline-live-v1357','pc-offline-live-v1356','pc-offline-live-v1330','pokecommand-live-v1330','unrelated'],
   delete:async name=>deleted.push(name)};
@@ -54,6 +66,23 @@ test('install caches the official weekend poster and event script for a cold off
  assert.equal(response.headers.get('content-type'),'image/svg+xml');
  assert.match(await response.text(),/^<svg/);
  assert.equal((await w.request('weekend-clone.svg?v=2')).type,'error','An unknown poster version must not silently return cached HTML');
+});
+test('the installed app can protect and reopen a sample collection with no network',async()=>{
+ const w=worker(()=>Promise.reject(Error('offline')));
+ const backupScript=read('index.html').match(/<script src="(\.\/collection-backup\.js\?v=\d+)"><\/script>/)?.[1];
+ assert.ok(backupScript,'The live shell must load a versioned backup script');
+ assert.ok((await w.install()).includes(backupScript),'The installed cache must contain the live shell’s exact backup script');
+ const response=await w.request(backupScript.slice(2));
+ assert.equal(response.headers.get('content-type'),'text/javascript');
+ const browser={crypto:webcrypto,Blob,Uint8Array,TextEncoder,TextDecoder};
+ vm.runInNewContext(await response.text(),browser);
+ const api=browser.CollectionBackup;
+ const plain=JSON.stringify({pokemon:[{id:'offline-sample',name:'Eevee'}],hunts:[],community:[]});
+ const key='Local test password only';
+ const copy=await api.formatDownload(new Blob([plain]),{password:key},'offline-sample');
+ assert.equal(copy.name,'offline-sample.pcbackup');
+ assert.equal(await api.protectedKind(copy.file),1);
+ assert.equal(await (await api.unprotect(copy.file,key)).text(),plain);
 });
 test('Update leaves Cache Storage alone and checks for a real network response in both builds',()=>{
  for(const file of ['index.html','beta/index.html']){
