@@ -57,8 +57,8 @@ try:
     expect(first.get_by_role('button',name='Account',exact=True)).to_be_visible()
     # Signed-in events use the same visual cards and never write account data.
     event_url='https://pokelitee.github.io/leak-duck/events.json'
-    event_start='2026-12-16T18:00:00'
-    event_end='2026-12-16T19:00:00'
+    event_start='2026-12-16T18:00:00+10:00'
+    event_end='2026-12-16T19:00:00+10:00'
     def event_fixture(title,slug):
        return {'title':title,'start_time':event_start,'end_time':event_end,'is_local_time':True,
                'article_url':'https://leekduck.com/events/'+slug+'/'}
@@ -97,6 +97,9 @@ try:
     timing.select_option('upcoming')
     expect(first.get_by_role('heading',name='Fixture Ho-Oh Raid Hour',exact=True)).to_have_count(0)
     assert timing.evaluate('''e=>{const r=e.getBoundingClientRect();return r.height>=44&&r.left>=0&&r.right<=innerWidth}''')
+    first.clock.set_fixed_time('2026-12-16T19:00:00+10:00')
+    timing.select_option('active')
+    expect(first.get_by_role('heading',name='Fixture Ho-Oh Raid Hour',exact=True)).to_have_count(0)
     first.clock.set_fixed_time('2026-12-15T11:00:00+10:00')
     first.get_by_role('button',name='Clear filters',exact=True).click()
     expect(timing).to_have_value('all')
