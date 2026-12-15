@@ -294,7 +294,7 @@ try:
     expect(details.locator('#detailNotice')).to_have_text('Changes aren’t synced yet. Close this window, then tap Save to account.')
     assert photo_editor.evaluate('stageRevision')==5
     details.get_by_role('button',name='Close',exact=True).click()
-    expect(photo_editor.locator('#stage-status')).to_have_text('Changes aren’t synced yet. Tap Save to account to sync.')
+    expect(photo_editor.locator('#stage-status')).to_have_text('Changes aren’t synced yet. Closing this tab discards unsaved edits. Tap Save to account and wait for confirmation.')
     lost_publish=[]
     def drop_photo_confirmation(route):
        response=route.fetch()
@@ -488,6 +488,28 @@ try:
     still_saved.get_by_role('button',name='Pokémon',exact=True).click()
     expect(still_saved.get_by_role('heading',name='Pikachu · Reconnect fixture')).to_be_visible()
     print('PASS: an offline account locks, keeps its draft in the original tab, and syncs only after reconnect and explicit save')
+    other.bring_to_front()
+    other.get_by_role('button',name='+ Add Pokémon').click()
+    draft=other.locator('#editform')
+    draft.locator('[name=name]').fill('Eevee')
+    draft.locator('[name=nickname]').fill('Unsaved close fixture')
+    draft.get_by_role('button',name='Save',exact=True).click()
+    expect(other.get_by_role('heading',name='Eevee · Unsaved close fixture')).to_be_visible()
+    expect(other.locator('#stage-status')).to_have_text('Changes aren’t synced yet. Closing this tab discards unsaved edits. Tap Save to account and wait for confirmation.')
+    # Model a browser or OS close that doesn't dispatch beforeunload.
+    other.close(run_before_unload=False)
+    reopened=b.new_page()
+    reopened.goto(url+'/?collection=1')
+    reopened.get_by_role('button',name='Pokémon',exact=True).click()
+    expect(reopened.get_by_role('heading',name='Pikachu · Reconnect fixture')).to_be_visible()
+    expect(reopened.get_by_role('heading',name='Eevee · Unsaved close fixture')).to_have_count(0)
+    assert reopened.evaluate('stageRevision')==1
+    still_saved.bring_to_front()
+    still_saved.reload()
+    still_saved.get_by_role('button',name='Pokémon',exact=True).click()
+    expect(still_saved.get_by_role('heading',name='Pikachu · Reconnect fixture')).to_be_visible()
+    expect(still_saved.get_by_role('heading',name='Eevee · Unsaved close fixture')).to_have_count(0)
+    print('PASS: closing an unsaved online tab leaves only the confirmed save on both phones')
     witness.close()
     b.close()
     c,denied=device('C')

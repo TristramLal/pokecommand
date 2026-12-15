@@ -81,7 +81,7 @@ function stageDirty(){
   stageSetPanel(true);
   stageDraft++;
   document.getElementById('stage-status').textContent = stageAccountToggle
-    ? 'Changes aren’t synced yet. Tap Save to account to sync.'
+    ? 'Changes aren’t synced yet. Closing this tab discards unsaved edits. Tap Save to account and wait for confirmation.'
     : 'Unsaved staging changes.';
 }
 function stageMemory(isAccountStore){
