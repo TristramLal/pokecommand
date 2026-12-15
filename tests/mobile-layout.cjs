@@ -65,10 +65,26 @@ for(const file of ['index.html','beta/index.html']){
   assert.match(view.innerHTML,/https:\/\/pokemongo\.com\/news\/clone-special-raid-day-2026/);
  }
  const planId='clone-raid-day-armored-mewtwo-2026';
- const sampleControls={},planDialog={close(){sampleControls.closed=true},querySelector:s=>sampleControls[s]??={}};
+ const sampleControls={},planDialog={close(){sampleControls.closed=true;sampleControls.onclose?.()},addEventListener(name,fn){if(name==='close')sampleControls.onclose=fn},querySelector:s=>sampleControls[s]??={}};
  const oldGet=context.document.getElementById;
  context.document.getElementById=id=>id==='modal'?planDialog:oldGet(id);
  context.data={hunts:[]};context.huntSuggestionSources={floor:'fixture reference'};
+ context.huntSuggestionLink=v=>String(v);
+ context.TextEncoder=TextEncoder;context.Blob=Blob;context.URL=URL;
+ context.setTimeout=(fn,ms)=>{sampleControls.timer=fn;sampleControls.wait=ms;return 1};
+ context.clearTimeout=()=>{sampleControls.cleared=true};
+ const scheduled=context.eventPlanEvent(planId,verifiedNow);
+ const calendarFile=context.eventPlanCalendar(scheduled,verifiedNow),dateBlock=calendarFile.replace(/\r\n /g,'');
+ assert.match(dateBlock,/DTSTART:20261219T040000Z\r\nDTEND:20261219T070000Z/);
+ assert.match(dateBlock,/UID:clone-raid-day-armored-mewtwo-2026-brisbane@tristramlal\.github\.io/);
+ assert.match(dateBlock,/SUMMARY:Armored Mewtwo raid/);
+ assert.match(dateBlock,/URL:https:\/\/pokemongo\.com\/news\/clone-special-raid-day-2026/);
+ assert.equal(context.eventPlanCalendar({...scheduled,url:'https://pokemongo.com.example.test/raid'},verifiedNow),'');
+ assert.equal(context.eventPlanCalendar(scheduled,scheduled.end),'');
+ const folding=context.eventPlanCalendar({...scheduled,title:'ポケモン'.repeat(24)+'\nBEGIN:VEVENT; A,B'},verifiedNow);
+ assert.ok(folding.split('\r\n').every(line=>Buffer.byteLength(line,'utf8')<=75),'Every line folds at 75 UTF-8 octets');
+ assert.match(folding.replace(/\r\n /g,''),/\\nBEGIN:VEVENT\\; A\\,B/);
+ assert.equal((folding.match(/(?:^|\r\n)BEGIN:VEVENT\r\n/g)||[]).length,1);
  context.huntSuggestionActive=(hunts,option)=>hunts.find(h=>h.name===option.name&&h.goal===option.goal);
  context.modal=(title,html)=>Object.assign(sampleControls,{title,html});
  assert.equal(context.eventPlanEvent('unverified',verifiedNow),undefined);
@@ -77,6 +93,19 @@ for(const file of ['index.html','beta/index.html']){
  assert.equal(sampleControls.title,'My Event Plan');
  assert.match(sampleControls.html,/Armored Mewtwo.*2:00.*5:00.*AEST.*Psystrike.*Hundo.*1 in 216.*1821.*2276.*Windy.*Shiny and Shundo aren’t available.*Bug, Ghost, Dark.*Build my best team/);
  assert.equal(context.data.hunts.length,0,'Opening the plan does not start a hunt');
+ assert.equal(sampleControls['[data-event-plan-phase]'].textContent,'Upcoming');
+ assert.match(sampleControls['[data-event-plan-calendar]'].href,/^blob:/);
+ verifiedNow=scheduled.start;sampleControls.timer();
+ assert.equal(sampleControls['[data-event-plan-phase]'].textContent,'Running now');
+ verifiedNow=scheduled.end;sampleControls.timer();
+ assert.equal(sampleControls['[data-event-plan-phase]'].textContent,'Ended');
+ assert.equal(sampleControls['[data-event-plan-team]'].disabled,true);
+ assert.equal(sampleControls['[data-event-plan-hunt]'].disabled,true);
+ assert.equal(sampleControls['[data-event-plan-calendar]'].hidden,true);
+ context.beginSuggestedHunt=()=>assert.fail('Ended event can’t start a hunt');
+ sampleControls['[data-event-plan-hunt]'].onclick();
+ verifiedNow=confirmedNow;context.openEventPlan(planId);
+
  context.beginSuggestedHunt=(option,beforeRender)=>{assert.equal(option.name,'Armored Mewtwo');assert.equal(option.goal,'hundo');beforeRender();};
  sampleControls['[data-event-plan-hunt]'].onclick();
  assert.equal(context.tab,'Hunts');
