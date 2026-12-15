@@ -1,0 +1,15 @@
+<!doctype html>
+<html lang="en-AU">
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Friends · PokéCommand</title>
+<style>
+body{margin:0;background:#122236;color:#edf5ff;font:1rem/1.55 system-ui}main{max-width:38rem;margin:auto;padding:1rem}
+:focus-visible{outline:3px solid #a7f2ec;outline-offset:3px}a{color:#a7f2ec}h1,h2,h3{line-height:1.18}h1{margin:.65em 0 .3em}h2{margin:0 0 .5rem}.card{background:#203651;border:1px solid #57728c;border-radius:.8rem;padding:1rem;margin:1rem 0}p{margin:.5em 0}.actions{display:flex;gap:.6rem;flex-wrap:wrap;align-items:center}button,input{box-sizing:border-box;min-height:44px;font:inherit;border-radius:.45rem;max-width:100%;padding:.5rem .65rem}input{border:1px solid #92abc1;width:100%;background:#fff;color:#152a3c}button{border:1px solid #bed7ee;background:#bed7ee;color:#142830;cursor:pointer;font-weight:650}button.secondary{background:#203651;color:#fff}button:disabled{opacity:.6;cursor:wait}label{display:block;font-weight:700;margin:0 0 .25em}form>.actions{margin-top:.6rem}ul{padding:0;list-style:none}li{padding:.6rem 0;border-top:1px solid #57728c}code{display:inline-block;background:#14263c;padding:.4rem .55rem;border-radius:.35rem;overflow-wrap:anywhere;user-select:all}.name{font-weight:750;overflow-wrap:anywhere}.muted{color:#cadcee}
+</style>
+<main><a href="/?collection=1">Open PokéCommand collection</a><h1>Friends</h1>
+<p class="muted">Connect with other invited trainers using a PokéCommand friend code. Your email, account sign-in and collection stay private.</p>
+<div class="actions"><button type="button" class="secondary" id="friendRefresh">Refresh Friends</button></div>
+<p id="friendStatus" role="status" aria-live="polite">Checking your Friends profile…</p>
+<div id="friendContent"></div>
+</main><script src="/friends/ui.js" defer></script>
+</html>

@@ -40,11 +40,11 @@ function fixtureBinding(ctor){
 const env={...(['1','preview'].includes(process.env.PC_ENABLE_IMPORT)?{STAGING_IMPORT_ENABLED:process.env.PC_ENABLE_IMPORT==='1'?'true':'preview',STAGING_IMPORT_EMAIL:'A@example.test'}:{}), STAGING_ORIGIN:origin,STAGING_ACCESS_AUD:audience,STAGING_COLLECTIONS:fixtureBinding(StagingCollection),
  STAGING_REHEARSAL:fixtureBinding(StagingRehearsal)};
 const useAccounts=process.env.PC_ACCOUNT_BETA_FIXTURE==='1';
-const accountEnv={ACCOUNT_BETA_ENABLED:'true',ACCOUNT_BETA_ORIGIN:origin,ACCOUNT_BETA_AUD:audience,ACCOUNT_BETA_ALLOWED_EMAILS:'A@example.test,B@example.test',ACCOUNT_BETA_COLLECTIONS:fixtureBinding(AccountBetaCollection)};
+const accountEnv={ACCOUNT_BETA_ENABLED:'true',ACCOUNT_BETA_ORIGIN:origin,ACCOUNT_BETA_AUD:audience,ACCOUNT_FRIENDS_ENABLED:process.env.PC_FRIENDS_FIXTURE==='1'?'true':'false',ACCOUNT_BETA_ALLOWED_EMAILS:process.env.PC_FRIENDS_FIXTURE==='1'?'A@example.test,B@example.test,C@example.test':'A@example.test,B@example.test',ACCOUNT_BETA_COLLECTIONS:fixtureBinding(AccountBetaCollection)};
 createServer(async (incoming,outgoing)=>{
   const raw=new URL(incoming.url,origin);
   // Synthetic local identities only. This server only listens on loopback.
-  const name=/(?:^|; )fixture=([ABC])(?:;|$)/.exec(incoming.headers.cookie??'')?.[1];
+  const name=/(?:^|; )fixture=([ABCD])(?:;|$)/.exec(incoming.headers.cookie??'')?.[1];
   if(raw.pathname==='/cdn-cgi/access/logout'){
     outgoing.writeHead(200,{'set-cookie':'fixture=; Path=/; Max-Age=0','content-type':'text/plain'}).end('Signed out of the fixture.');
     return;
@@ -53,7 +53,7 @@ createServer(async (incoming,outgoing)=>{
   for await(const part of incoming)parts.push(part);
   const request=new Request(raw,{method:incoming.method,headers:incoming.headers,...(parts.length&&{body:Buffer.concat(parts)})});
   const ctx=name?{access:{aud:audience,getIdentity:async()=>({
-    email:name+'@example.test',user_uuid:'550e8400-e29b-41d4-a716-44665544000'+({A:0,B:1,C:2}[name])
+    email:name+'@example.test',user_uuid:'550e8400-e29b-41d4-a716-44665544000'+({A:0,B:1,C:2,D:3}[name])
   })}}:undefined;
   // Toggling this loopback-only switch changes availability without recreating storage.
   const pauseFile=process.env.PC_ACCOUNT_BETA_PAUSE_FILE;
