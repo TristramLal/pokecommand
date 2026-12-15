@@ -58,6 +58,9 @@ for(const file of ['index.html','beta/index.html']){
  for(const tab of ['Today','News']){
   context.tab=tab;context.renderLiveEvents();
   const view=tab==='Today'?nodes.todayEvent:nodes.liveEvents;
+  assert.match(view.innerHTML,/class="event-tile event-highlight event-official"/);
+  assert.match(view.innerHTML,/class="event-feature-actions"><button[^>]*>Plan battle<\/button><a class="event-link"[^>]*>/);
+  assert.match(source,/event-feature-actions\{display:flex;flex-wrap:wrap/);
   assert.match(view.innerHTML,/Featured raids.*Armored Mewtwo.*2:00.*5:00.*AEST.*Psystrike.*No shiny/);
   assert.match(view.innerHTML,/https:\/\/pokemongo\.com\/news\/clone-special-raid-day-2026/);
  }
