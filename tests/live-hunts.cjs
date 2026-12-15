@@ -73,7 +73,7 @@ fail=false;
 assert.equal(ctx.undoRaid(hunt.id),true,'Original boolean-only history still undoes the right counter');
 assert.equal(hunt.shiny,5);
 assert.deepEqual(stored.pokemon,collection);
-assert.match(html,/<h3>Active hunts<\/h3>/);
+assert.match(html,/<h3 id="activeHuntsHeading" tabindex="-1">Active hunts<\/h3>/);
 assert.match(html,/Completed hunts/);
 assert.match(html,/Complete hunt/);
 assert.match(html,/Reopen hunt/);
@@ -95,7 +95,7 @@ for(const file of ['index.html']){
  const render=()=>{vm.runInContext(block,context);return context.out};
  let output=render();
  const summary=()=>output.split('<h3>Lifetime shiny hunt totals')[1].split('</section>')[0];
- assert.match(output,/<h3>Active hunts<\/h3>.*?Reshiram.*?>10<.*?Hundos/);
+ assert.match(output,/<h3 id="activeHuntsHeading" tabindex="-1">Active hunts<\/h3>.*?Reshiram.*?>10<.*?Hundos/);
  assert.match(output,/<details class="card hunt-completed"><summary><strong>Completed hunts \(3\)<\/strong><\/summary>/);
  assert.ok(output.indexOf('Completed hunts (3)')<output.indexOf('Shadow Tornadus'));
  assert.match(summary(),/Completed hunts only.*>71<.*>7<.*>9\.9%<.*Observed rate/);
@@ -115,3 +115,42 @@ for(const file of ['index.html']){
  assert.match(output,/Completed hunts \(0\)/);
 }
 console.log('Hunt goals, single-count logging, old-history undo, goal summaries and completed disclosure passed');
+
+const schedule=require('../raid-schedule.js');
+const clock=Date.parse('2026-12-15T09:30:00Z');
+const context2=vm.createContext({RaidSchedule:schedule,Date:class extends Date{static now(){return clock}},document:{getElementById:()=>null},tab:'Hunts',collectionCanWrite:()=>true,uid:()=> 'draft-hunt',render:()=>{},reportCollectionSaveError:()=>{},URL});
+const read=html.slice(html.indexOf('const huntSuggestionSources='),html.indexOf('function modal('));
+vm.runInContext(read,context2);
+context2.newsEventNorm=v=>String(v??'').normalize('NFKD').replace(/\p{Diacritic}/gu,'').toLowerCase().replace(/[^a-z0-9]+/g,' ').trim();
+const event={category:'Pokémon Spotlight Hour',start:clock+1000,end:clock+4000,url:'https://leekduck.com/events/fixture',wild:[{name:'Bergmite',shiny:true},{name:'No shiny fixture',shiny:false}],shinyBoostHint:false};
+const raids=[
+ {name:'Ho-Oh',id:'ho',kind:'Standard',tier:'5',start:clock-1000,end:clock+10000,url:'https://leekduck.com/events/fixture-raid/',shiny:true},
+ {name:'Shadow Dialga',id:'sd',kind:'Shadow',tier:'5',start:clock-1000,end:clock+10000,url:'https://leekduck.com/events/shadow-dialga-in-shadow-raids-december-2026/',shiny:true},
+ {name:'Fixture unknown',id:'unknown',kind:'Standard',tier:'5',start:clock-1000,end:clock+10000,url:'https://leekduck.com/events/fixture-unknown/',shiny:false}
+];
+context2.eventFeed={checked:clock,events:[event,{...event,wild:[{name:'Fixture boosted shiny',shiny:true}],shinyBoostHint:true}],huntRaidRows:raids};
+const choose=(goal)=>plain(context2.huntSuggestionData(schedule,context2.eventFeed,clock,goal));
+const shinies=choose('shiny');
+assert.deepEqual(shinies.slice(0,2).map(x=>[x.name,x.den]),[['Bergmite',512],['Ho-Oh',20]]);
+assert.ok(shinies.every(h=>!['Armored Mewtwo','Shadow Dialga','Fixture unknown','Fixture boosted shiny','No shiny fixture'].includes(h.name)));
+assert.match(shinies[0].odds,/if unboosted/);
+const hundos=choose('hundo');
+assert.ok(hundos[0].den===4096&&hundos.every((h,i)=>i===0||hundos[i-1].den>=h.den));
+assert.ok(hundos.some(x=>x.name==='Shadow Dialga'&&x.den===1000&&x.rotation));
+assert.ok(hundos.some(x=>x.name==='Armored Mewtwo'&&x.den===216&&x.cp.normal));
+const oldFeed=context2.eventFeed;
+context2.eventFeed={...oldFeed,checked:clock-86400000};
+assert.ok(choose('hundo').some(x=>x.name==='Armored Mewtwo')&&!choose('hundo').some(x=>x.name==='Bergmite'));
+context2.eventFeed=oldFeed;
+context2.data={hunts:[],pokemon:[{name:'Fixture inventory'}]};
+let n=0;
+context2.writeCollection=()=>{n+=1;throw Error('quota')};
+assert.equal(context2.startSuggestedHunt(shinies[0].key),false);
+assert.equal(context2.data.hunts.length,0);
+context2.writeCollection=()=>{n+=1;};
+assert.equal(context2.startSuggestedHunt(shinies[0].key),true);
+assert.deepEqual(plain(context2.data.hunts[0]),{id:'draft-hunt',name:'Bergmite',goal:'shiny',normal:0,shiny:0,hundo:0,shundo:0,history:[],suggestedEncounter:'Spotlight Hour'});
+assert.equal(context2.startSuggestedHunt(shinies[0].key),false);
+assert.equal(n,2);
+assert.deepEqual(context2.data.pokemon,[{name:'Fixture inventory'}]);
+console.log('Suggested hunts: sorted odds, event exceptions, stale cache fallback, transactional start and duplicate prevention passed');

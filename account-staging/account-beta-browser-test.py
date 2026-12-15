@@ -678,6 +678,27 @@ try:
     assert synced['hunts'][0]['goal']=='shundo' and synced['hunts'][0]['shundo']==1
     assert [h['outcome'] for h in synced['hunts'][0]['history']]==['normal','shundo']
     print('PASS: completed Shundo hunt syncs across account devices and stays hidden by default')
+    still_saved.clock.set_fixed_time('2026-12-15T20:00:00+10:00')
+    still_saved.get_by_role('button',name='Hunts',exact=True).click()
+    suggested=still_saved.locator('#huntSuggestions')
+    suggested.get_by_role('button',name='Hundo',exact=True).click()
+    start=suggested.get_by_role('button',name='Start Armored Mewtwo Hundo hunt',exact=True)
+    expect(start).to_be_visible()
+    expect(start.locator('..')).to_contain_text('1 in 216')
+    start.click()
+    expect(still_saved.get_by_text('Hundo hunt started: Armored Mewtwo.',exact=True)).to_be_visible()
+    expect(start).to_have_count(0)
+    expect(still_saved.get_by_role('heading',name='Armored Mewtwo',exact=True)).to_be_visible()
+    assert still_saved.evaluate("data.hunts.find(h=>h.name==='Armored Mewtwo').goal")=='hundo'
+    assert not any(h['name']=='Armored Mewtwo' for h in all_account_items(reopened)['hunts'])
+    still_saved.get_by_role('button',name='Save to account').click()
+    expect(still_saved.locator('#stage-status')).to_have_text('Account collection saved.')
+    reopened.reload()
+    renewed=all_account_items(reopened)
+    h=next(h for h in renewed['hunts'] if h['name']=='Armored Mewtwo')
+    assert h['goal']=='hundo' and h['history']==[] and h['normal']==0
+    print('PASS: selected Hundo suggestion creates one active hunt and syncs only on explicit save')
+
     witness.close()
     b.close()
     c,denied=device('C')
