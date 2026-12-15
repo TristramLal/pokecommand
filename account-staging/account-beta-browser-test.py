@@ -103,7 +103,18 @@ try:
          Math.min(link.left,label.left)<card.left+4 || link.bottom>card.bottom-4)
         throw Error('Featured raid link overlaps the card or loses its tap target');
     }''')
-    featured.get_by_role('button',name='Plan battle',exact=True).click()
+    featured.get_by_role('button',name='Plan this event',exact=True).click()
+    plan=first.locator('#modal')
+    expect(plan.get_by_role('heading',name='My Event Plan',exact=True)).to_be_visible()
+    expect(plan).to_contain_text('1 in 216')
+    expect(plan).to_contain_text('1821')
+    expect(plan).to_contain_text('Shiny and Shundo aren’t available')
+    plan.locator('[data-event-plan-hunt]').evaluate('''button=>{
+      const box=button.getBoundingClientRect(), dialog=button.closest('dialog').getBoundingClientRect();
+      if(box.left<dialog.left || box.right>dialog.right || button.scrollWidth>button.clientWidth)throw Error('Plan button spills out on mobile');
+    }''')
+    assert first.evaluate('stageDraft')==0
+    plan.get_by_role('button',name='Build my best team',exact=True).click()
     expect(first.locator('#raidPlanHeading')).to_have_text('Planning: Armored Mewtwo')
     first.get_by_role('button',name='Schedule',exact=True).click()
     boss=first.get_by_role('heading',name='Armored Mewtwo',exact=True)

@@ -131,6 +131,10 @@ body[data-region="kalos"]{--region-a:#6195f0;--region-b:#f08dad;--region-c:#3349
 }
 .hunt-completed{margin-top:16px}.hunt-completed>summary{cursor:pointer;padding:12px 0;min-height:44px;color:#f4efff}.hunt-completed>.card:first-of-type{margin-top:8px}.hunt-log{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));margin:12px 0 4px}.hunt-log button{min-height:44px}
 .event-feature-note{font-size:.78rem;margin:.35rem 0;color:#e6edf8}.event-tile.event-official{grid-template-columns:68px minmax(0,1fr);align-items:start}
+.event-plan-card{display:grid;gap:10px;margin:10px 0;min-width:0}
+.event-plan-block{border:1px solid #ffffff26;border-radius:14px;padding:12px;min-width:0}
+.event-plan-block h3,.event-plan-block p{margin:0 0 7px;overflow-wrap:anywhere}
+.event-plan-block button{max-width:100%;min-height:44px;white-space:normal;margin-top:4px}
 .event-feature-actions{display:flex;flex-wrap:wrap;align-items:center;gap:4px 10px;margin-top:8px;min-width:0}
 .event-feature-actions .event-feature-plan,.event-feature-actions .event-link{min-width:0;min-height:44px;max-width:100%;width:auto;overflow-wrap:anywhere;white-space:normal}
 .event-feature-actions .event-link{flex-direction:row;gap:.35em;padding:5px 7px}
@@ -370,11 +374,50 @@ function eventSafeDetail(value){
   if(!event||event.infoOnly)return;
   tab='Raids';render();openScheduledRaid({...event,name:event.title});
  }
+ function eventPlanEvent(id,now=Date.now()){
+  return featuredRaidEvents(now).find(event=>event.id===id&&!event.infoOnly&&event.end>now);
+ }
+ function eventPlanHunt(event){
+  if(!event||event.kind!=='Standard')return null;
+  return {name:event.title,goal:'hundo',kind:event.tier+'★ raid',start:event.start,end:event.end,rotation:false,
+   odds:'1 in 216',note:'Raid IV floor 10/10/10; assumes equally likely rolls. Weather changes catch CP, not IV odds.',
+   source:huntSuggestionSources.floor,url:event.url};
+ }
+ function openEventPlan(id){
+  const event=eventPlanEvent(id);
+  if(!event)return;
+  const option=eventPlanHunt(event),catchInfo=RaidSchedule.catchCP(event.title,event.kind),weak=RaidSchedule.weak(event.title);
+  const active=option&&huntSuggestionActive(data.hunts,option);
+  const hunt=option?'<section class="event-plan-block"><h3>Hunt goal</h3><p><strong>Hundo</strong> · '+esc(option.odds)+' per catch</p>'+
+   (catchInfo?.normal?'<p>100% IV catch CP: <strong>'+esc(catchInfo.normal)+'</strong> normal · <strong>'+esc(catchInfo.boosted)+'</strong> weather boosted'+
+    (catchInfo.weather?.length?' ('+esc(catchInfo.weather.join(', '))+')':'')+'.</p>':'')+
+   (event.shinyUnavailable?'<p class="muted">Shiny and Shundo aren’t available for this raid.</p>':'')+
+   '<button type="button" class="secondary" data-event-plan-hunt>'+ (active?'View active Hundo hunt':'Start Hundo hunt')+'</button></section>':'';
+  modal('My Event Plan','<div class="event-plan-card"><section class="event-plan-block"><p class="muted">'+esc(event.feedTitle)+'</p><h3>'+esc(event.title)+'</h3>'+
+   '<p>'+eventRange(event.start,event.end,event.timeZone)+' '+esc(event.timeLabel)+'</p>'+
+   (event.featuredAttack?'<p>Catches know <strong>'+esc(event.featuredAttack)+'</strong>.</p>':'')+'</section>'+hunt+
+   '<section class="event-plan-block"><h3>Raid team</h3>'+(weak.length?'<p>Weak to '+esc(weak.join(', '))+'.</p>':'')+
+   '<button type="button" data-event-plan-team>Build my best team</button></section></div>');
+  const dialog=document.getElementById('modal');
+  const huntButton=dialog.querySelector('[data-event-plan-hunt]');
+  if(huntButton)huntButton.onclick=()=>openEventPlanHunt(id,dialog);
+  dialog.querySelector('[data-event-plan-team]').onclick=()=>{
+   if(!eventPlanEvent(id))return;
+   dialog.close();openFeaturedEventRaid(id);
+  };
+ }
+ function openEventPlanHunt(id,dialog){
+  const option=eventPlanHunt(eventPlanEvent(id));
+  if(!option)return;
+  const active=huntSuggestionActive(data.hunts,option);
+  if(active){dialog.close();tab='Hunts';render();focusHuntHeading(huntHeadingId(active.id));return;}
+  beginSuggestedHunt(option,()=>{dialog.close();tab='Hunts';});
+ }
  function renderEventTile(e,highlight=false){
  const art=eventArtwork(e.category,e.title),official=Boolean(e.timeZone&&(featuredRaidDayIds.has(e.id)||e.id===cloneEveningFeatureId));
  const url=official?e.url:eventSafeDetail(e.url);
  const link=url?'<a class="event-link" href="'+esc(url)+'" target="_blank" rel="noopener noreferrer" aria-label="Details: '+esc(e.title)+'"><span class="event-link-text">'+(official?'Official details':'Details')+'</span><svg class="event-link-arrow" width="13" height="13" viewBox="0 0 16 16" aria-hidden="true" focusable="false"><path d="M4 12 12 4M6.5 4H12v5.5" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></svg></a>':'';
- const actions=official?'<div class="event-feature-actions">'+(e.infoOnly?'':'<button type="button" class="secondary event-feature-plan" onclick="openFeaturedEventRaid('+esc(JSON.stringify(e.id))+')">Plan battle</button>')+link+'</div>':'';
+ const actions=official?'<div class="event-feature-actions">'+(e.infoOnly?'':'<button type="button" class="secondary event-feature-plan" onclick="openEventPlan('+esc(JSON.stringify(e.id))+')">Plan this event</button>')+link+'</div>':'';
  return '<article class="event-tile'+(highlight?' event-highlight':'')+(official?' event-official':'')+'" data-event-art="'+art.kind+'"><div class="event-art" aria-hidden="true">'+art.svg+'</div>'+
   '<div><p class="event-meta">'+esc(e.category||'Pokémon GO event')+'</p><h3 class="event-title">'+esc(e.title)+'</h3><p class="event-when">'+(e.approximate?'About ':'')+eventRange(e.start,e.end,e.timeZone)+(e.timeLabel?' '+esc(e.timeLabel):'')+'</p>'+
   (e.note?'<p class="event-feature-note">'+esc(e.note)+'</p>':'')+actions+
@@ -1074,9 +1117,14 @@ function startSuggestedHunt(key){
  if(tab!=='Hunts'||!collectionCanWrite())return false;
  const option=currentHuntSuggestions().find(r=>r.key===key);
  if(!option||huntSuggestionActive(data.hunts,option)){paintHuntSuggestions();return false}
+ return beginSuggestedHunt(option);
+}
+function beginSuggestedHunt(option,beforeRender){
+ if(!option||!collectionCanWrite()||huntSuggestionActive(data.hunts,option))return false;
  const h=suggestionSavedHunt(option,uid()),before=data.hunts;
  data.hunts=[...before,h];
  try{writeCollection()}catch(error){data.hunts=before;reportCollectionSaveError(error,'Could not start this hunt. Nothing was changed.');return false;}
+ beforeRender?.();
  render();
  if(!focusHuntHeading(huntHeadingId(h.id)))focusHuntHeading('activeHuntsHeading');
  const status=document.getElementById('huntSuggestionStatus');
