@@ -231,7 +231,7 @@ console.log('Screenshot memory bounds regression passed');
 const sourceIndex=s.indexOf("async function bulkAnalyse(){");
 const videoEnd=s.indexOf('function bulkReview(){',sourceIndex);
 const videoScannerSource=s.slice(sourceIndex,videoEnd);
-assert.match(videoScannerSource,/state\.rows\.length&&!state\.cancel/);
+assert.match(videoScannerSource,/catch\(e\)\{if\(state\.cancel\)return;bulkLog\('scan-error'/);
 assert.match(videoScannerSource,/bulkReview\(\);bulkStatus\('Video scan stopped/);
 assert.match(videoScannerSource,/no Pokémon were imported/);
 const screenshotScannerSource=s.slice(s.indexOf('async function bulkAnalyseImages(){'),s.indexOf('function bulkStop(){'));
@@ -940,7 +940,7 @@ console.log('Strict bulk import numeric regression passed');
  await assert.rejects(sandbox.bulkSampleVideoFrame(video,canvas,ctx,probe,probeCtx,3),/Video draw failed/);
  assert.equal(frames.length,1,'Failed video draw must not use a stale motion probe');
  const body=s.slice(s.indexOf('async function bulkAnalyse(){'),s.indexOf('function bulkReview(){'));
- assert.match(body,/catch\(e\)\{\s*bulkLog\('video-frame-error'[\s\S]*?previousPixels=null;stableFrames=0;previousBars='';barStable=0;[\s\S]*?continue;/);
+ assert.match(body,/catch\(e\)\{\s*if\(state\.cancel\)return;\s*bulkLog\('video-frame-error'[\s\S]*?previousPixels=null;stableFrames=0;previousBars='';barStable=0;[\s\S]*?continue;/);
  assert.match(body,/if\(!probeCtx\)throw Error\('Video motion canvas unavailable'\)/);
  console.log('Per-frame video seek/draw recovery and stability reset regression passed');
 })().catch(e=>{console.error(e);process.exitCode=1});
@@ -1537,7 +1537,7 @@ console.log('Strict bulk import numeric regression passed');
  assert.match(body,/failedFrames=bulkVideoFrameFailureStreak\(failedFrames,true\)/);
  assert.match(body,/if\(failedFrames>=8\)throw Error\('Video decoding failed on eight consecutive frames/);
  assert.match(body,/failedFrames=bulkVideoFrameFailureStreak\(failedFrames,false\)/);
- assert.match(body,/if\(state\.rows\.length&&!state\.cancel\)\{bulkReview\(\)/,'Previously recognised candidates must survive scan failure');
+ assert.match(body,/if\(state\.rows\.length\)\{bulkReview\(\)/,'Previously recognised candidates must survive scan failure');
  console.log('Consecutive video decoding failure threshold and partial review regression passed');
 }
 

@@ -626,12 +626,19 @@ try:
     expect(other.get_by_role('heading',name='🎥 Bulk appraisal importer')).to_be_visible()
     expect(other.locator('#bulkDiagStatus')).to_have_text('Automatic reports are disabled in staging.')
     assert not any(method!='GET' or 'diagnostic' in request_url or 'turnstile' in request_url for method,request_url in scanner_requests)
+    other.locator('#bulkImageFiles').set_input_files({'name':'dismissed-sample.png','mimeType':'image/png','buffer':b'synthetic file selection; not decoded'})
+    expect(other.get_by_role('button',name='Analyse screenshots')).to_be_enabled()
     other.evaluate("bulkState.cancel=false; bulkState.busy=true")
     other.keyboard.press('Escape')
     expect(other.locator('#modal')).to_be_hidden()
     assert other.evaluate('bulkState.cancel') is True
     assert other.evaluate('stageDraft')==0
     other.evaluate("bulkState.busy=false; bulkGuide()")
+    expect(other.get_by_role('button',name='Analyse screenshots')).to_be_disabled()
+    expect(other.get_by_role('button',name='Analyse video')).to_be_disabled()
+    assert other.evaluate("bulkState.file === null && bulkState.imageFiles.length === 0 && bulkState.rows.length === 0")
+    assert other.evaluate("document.querySelector('#bulkImageFiles').files.length") == 0
+    print('PASS: reopening a dismissed signed-in scanner starts with no previous local files')
     other.get_by_role('button',name='Cancel / close').click()
     assert b.request.get(url+'/saved-revision',headers={'x-stage-account':b.request.get(url+'/session').json()['account']}).json()['revision']==0
     print('PASS: a fresh invited account has automatic scan reporting off and sends no diagnostic data')

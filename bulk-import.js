@@ -60,8 +60,8 @@ function bulkBindGuideDialog(dialog,root){
  },{once:true});
 }
 function bulkGuide(){
- let d=document.getElementById('modal');bulkState.cancel=true;bulkState.logs=[];bulkLog('guide-opened');
- d.innerHTML='<h2>🎥 Bulk appraisal importer</h2><p class="notice">Record Pokémon GO with iPhone Screen Recording. Keep Appraise open, swipe one Pokémon at a time and pause 2–3 seconds on each. Recordings are processed locally; original videos and frames are not uploaded. Anonymised recognition diagnostics are automatically submitted to private storage after scanning (verification may be required).</p><details><summary>How to record on iPhone</summary><ol><li>Open Control Centre (swipe down from the top-right).</li><li>Tap Screen Recording (circle icon), then wait 3 seconds. Add it in Control Centre if missing.</li><li>Switch to Pokémon GO, open a Pokémon and tap Appraise.</li><li>Swipe between Pokémon while keeping Appraise open, pausing 2–3 seconds each.</li><li>Stop recording using Control Centre. Return here and select the saved video.</li></ol></details><label>Or select appraisal screenshots<input type="file" id="bulkImageFiles" accept="image/*" multiple onchange="bulkChooseImages(this)"></label><button type="button" class="secondary" id="bulkAnalyseImages" onclick="bulkAnalyseImages()">Analyse screenshots</button><label>Choose screen recording from Photos<input type="file" id="bulkVideoFile" accept="video/*" onchange="bulkChoose(this)"></label><p class="muted" id="bulkVideoStatus">Choose a video to begin.</p><div class="row"><button type="button" id="bulkAnalyse" disabled onclick="bulkAnalyse()">Analyse video</button><button type="button" class="secondary" id="bulkCancel" onclick="bulkStop()">Cancel / close</button></div><p id="bulkDiagStatus" class="notice" role="status" aria-live="polite">Diagnostic reporting will start after analysis.</p><div id="bulkTurnstile"></div><div id="bulkResults"></div>';
+ let d=document.getElementById('modal');bulkState.cancel=true;bulkState.file=null;bulkState.imageFiles=[];bulkState.rows=[];bulkState.logs=[];bulkLog('guide-opened');
+ d.innerHTML='<h2>🎥 Bulk appraisal importer</h2><p class="notice">Record Pokémon GO with iPhone Screen Recording. Keep Appraise open, swipe one Pokémon at a time and pause 2–3 seconds on each. Recordings are processed locally; original videos and frames are not uploaded. Anonymised recognition diagnostics are automatically submitted to private storage after scanning (verification may be required).</p><details><summary>How to record on iPhone</summary><ol><li>Open Control Centre (swipe down from the top-right).</li><li>Tap Screen Recording (circle icon), then wait 3 seconds. Add it in Control Centre if missing.</li><li>Switch to Pokémon GO, open a Pokémon and tap Appraise.</li><li>Swipe between Pokémon while keeping Appraise open, pausing 2–3 seconds each.</li><li>Stop recording using Control Centre. Return here and select the saved video.</li></ol></details><label>Or select appraisal screenshots<input type="file" id="bulkImageFiles" accept="image/*" multiple onchange="bulkChooseImages(this)"></label><button type="button" class="secondary" id="bulkAnalyseImages" disabled onclick="bulkAnalyseImages()">Analyse screenshots</button><label>Choose screen recording from Photos<input type="file" id="bulkVideoFile" accept="video/*" onchange="bulkChoose(this)"></label><p class="muted" id="bulkVideoStatus">Choose a video to begin.</p><div class="row"><button type="button" id="bulkAnalyse" disabled onclick="bulkAnalyse()">Analyse video</button><button type="button" class="secondary" id="bulkCancel" onclick="bulkStop()">Cancel / close</button></div><p id="bulkDiagStatus" class="notice" role="status" aria-live="polite">Diagnostic reporting will start after analysis.</p><div id="bulkTurnstile"></div><div id="bulkResults"></div>';
  bulkBindGuideDialog(d,d.querySelector('#bulkResults'));
  d.showModal()
 }
@@ -206,7 +206,10 @@ async function bulkAnalyseImages(){
  const scanButton=document.getElementById('bulkAnalyseImages');
  if(scanButton)scanButton.disabled=true;
  try{
-  await bulkLoadOCR();await bulkEnsureReferences();
+  await bulkLoadOCR();
+  if(state.cancel)return;
+  await bulkEnsureReferences();
+  if(state.cancel)return;
   for(let i=0;i<files.length;i++){
    if(state.cancel)break;
    const file=files[i];
@@ -771,8 +774,12 @@ async function bulkAnalyse(){
  let url=null;
  try{
   url=URL.createObjectURL(state.file);state.videoUrl=url;
-  bulkStatus('Loading OCR engine…');await bulkLoadOCR();await bulkEnsureReferences();
+  bulkStatus('Loading OCR engine…');await bulkLoadOCR();
+  if(state.cancel)return;
+  await bulkEnsureReferences();
+  if(state.cancel)return;
   let ready=bulkVideoReady(video,'loadedmetadata');video.src=url;video.load();await ready;
+  if(state.cancel)return;
   if(!Number.isFinite(video.duration)||video.duration<=0)throw Error('Video duration unavailable');bulkLog('video-metadata',{duration:video.duration,width:video.videoWidth,height:video.videoHeight});
   // Examine the video densely, but run expensive OCR only when the picture settles.
   const interval=.1,count=Math.min(3600,Math.ceil(video.duration/interval));
@@ -787,18 +794,20 @@ async function bulkAnalyse(){
   if(!probeCtx)throw Error('Video motion canvas unavailable');
   let failedFrames=0,previousPixels=null,stableFrames=0,previousBars='',barStable=0,lastOCR=-10,lastKey='',lastAt=-10,ocrAttempts=0,skippedMotion=0,lastDetailOCR=-10,detail=null,detailAttempts=0,segmentRow=null;
   for(let i=0;i<count;i++){
-   if(state.cancel)throw Error('Analysis cancelled');
+   if(state.cancel)return;
    let t=Math.min(video.duration-.05,i*interval+.1);
    if(t<0)continue;
    let pixels;
    try{pixels=await bulkSampleVideoFrame(video,canvas,ctx,probe,probeCtx,t)}
    catch(e){
+    if(state.cancel)return;
     bulkLog('video-frame-error',{frame:i,seconds:t,error:String(e?.message||e)});
     previousPixels=null;stableFrames=0;previousBars='';barStable=0;segmentRow=null;
     failedFrames=bulkVideoFrameFailureStreak(failedFrames,true);
     if(failedFrames>=8)throw Error('Video decoding failed on eight consecutive frames. Try another MP4/MOV export or a shorter recording.');
     continue;
    }
+   if(state.cancel)return;
    failedFrames=bulkVideoFrameFailureStreak(failedFrames,false);
    let change=0;
    if(previousPixels){for(let p=0;p<pixels.length;p+=16){change+=Math.abs(pixels[p]-previousPixels[p])+Math.abs(pixels[p+1]-previousPixels[p+1])+Math.abs(pixels[p+2]-previousPixels[p+2])}change/=Math.ceil(pixels.length/16)*3}
@@ -819,17 +828,20 @@ async function bulkAnalyse(){
      lastDetailOCR=t;detailAttempts++;
      try{
       const {data}=await bulkRecognize(canvas);
+      if(state.cancel)return;
       let raw=String(data.text||'');
       if(/\b(?:POWER\s+UP|EVOLVE|PURIFY|NEW\s+ATTACK)\b/i.test(raw)&&!/\bwas caught\b/i.test(raw)){
        const w=canvas.width,h=canvas.height;
        const crop=document.createElement('canvas');crop.width=w*2;crop.height=Math.round(h*.25*2);
        crop.getContext('2d').drawImage(canvas,0,Math.round(h*.40),w,Math.round(h*.25),0,0,crop.width,crop.height);
        const extra=await bulkRecognize(crop);
+       if(state.cancel)return;
        raw+='\n'+String(extra.data.text||'');
       }
       if(/\b(?:POWER\s+UP|EVOLVE|PURIFY|NEW\s+ATTACK)\b/i.test(raw)&&!/\bwas caught\b/i.test(raw)){
        const p=bulkParseText(raw);Object.assign(p,bulkParseHP(raw));
        if(!p.cp)p.cp=await bulkReadCPHeader(canvas);
+       if(state.cancel)return;
        bulkLog('detail-result',{seconds:t,error:'Species:'+Boolean(p.name)+'; CP:'+Boolean(p.cp)+'; HP:'+Boolean(p.maxHP)+'; Flags:'+bulkAttributeSuggestions(raw)});
        if(p.name&&p.maxHP){p.time=t;p.flags=bulkAttributeSuggestions(raw);if(bulkFavourite(canvas))p.flags=[p.flags,'Favourite'].filter(Boolean).join(', ');detail=p}
        else detail=null;
@@ -843,14 +855,17 @@ async function bulkAnalyse(){
    lastOCR=t;ocrAttempts++;
    let raw='',regions=[];
    try{regions=await bulkOCRRegions(canvas);raw=regions.map(x=>x.text||'').join('\n')}catch(e){bulkLog('ocr-error',{frame:i,seconds:t,error:e.message});continue}
+   if(state.cancel)return;
    let parsed;
    try{parsed=await bulkResolveFields(canvas,raw,bars,{video:true})}
    catch(e){bulkLog('frame-resolve-error',{frame:i,seconds:t,error:String(e?.message||e)});continue}
+   if(state.cancel)return;
    let confident=!!parsed.name&&bulkValidAppraisalBars(bars);
    bulkLog('frame',{frame:i,seconds:t,stable:true,change:+change.toFixed(2),accepted:confident,barError,bars,parsed,regions:regions.map(x=>({region:x.region,confidence:x.confidence,error:x.error,text:(x.text||'').slice(0,1400)}))});
    if(!confident)continue;
    // Only retain a JPEG after OCR has recognised a valid candidate.
    let blob=await bulkTryCaptureFrame(canvas,i,t);
+   if(state.cancel)return;
    if(!blob)continue;
    let row={...parsed,...bars,time:t,blob,raw,include:false,frameQuality:Math.max(0,Math.min(4,4-change/3))};
    if(bulkMatchDetail(detail,row,t)){
@@ -875,10 +890,9 @@ async function bulkAnalyse(){
    if(state.rows.length>=100)break
   }
   bulkLog('scan-summary',{samples:count,ocrAttempts,skippedMotion,candidates:state.rows.length,detailAttempts,attributeSummary:['Favourite','Shadow','Shiny','Lucky','Purified','Dynamax','Gigantamax'].map(flag=>flag+':'+state.rows.filter(p=>String(p.flags||'').split(',').map(x=>x.trim()).includes(flag)).length).join('|')+'; CP resolved:'+state.rows.filter(p=>p.cp).length+'; CP supported:'+state.rows.filter(p=>String(p.validation||'').startsWith('OCR supported')).length});
-  if(state.cancel)throw Error('Analysis cancelled');
   bulkLog('scan-finished',{frames:count,candidates:state.rows.length});bulkStatus('Scan finished: '+state.rows.length+' possible Pokémon. Select and correct entries before importing.');
   bulkReview();void bulkAutoReport()
- }catch(e){bulkLog('scan-error',{error:e.message,candidates:state.rows.length});if(state.rows.length&&!state.cancel){bulkReview();bulkStatus('Video scan stopped: '+e.message+'. '+state.rows.length+' previously recognised candidate(s) are available for manual review; no Pokémon were imported.')}else bulkStatus('Video analysis stopped: '+e.message);if(!state.cancel)void bulkAutoReport()}finally{
+ }catch(e){if(state.cancel)return;bulkLog('scan-error',{error:e.message,candidates:state.rows.length});if(state.rows.length){bulkReview();bulkStatus('Video scan stopped: '+e.message+'. '+state.rows.length+' previously recognised candidate(s) are available for manual review; no Pokémon were imported.')}else bulkStatus('Video analysis stopped: '+e.message);void bulkAutoReport()}finally{
   bulkCleanupVideo(video,url,state);
  }
 }

@@ -2552,4 +2552,4 @@ if(document.getElementById('stage-gate')){
  }).observe(document.documentElement,{attributes:true,attributeFilter:['data-stage-open']});
 }
 render();if(!Object.keys(dexMap).length)refreshDexNumbers();setInterval(()=>{if(document.hidden)return;const now=Date.now();if(['Today','News','Hunts'].includes(tab)||weekendBounds(now)||weekendBounds(now,true)){renderLiveEvents();paintHuntSuggestions();refreshLiveEvents()}else showWeekendHighlight(now)},60000);document.addEventListener('visibilitychange',handleWeekendVisibility);window.addEventListener('pageshow',e=>{if(e.persisted&&!document.hidden){weekendWasBackgrounded=false;reopenWeekendVisit()}});window.addEventListener('online',resumeEventFeed);if('serviceWorker'in navigator)navigator.serviceWorker.register('./sw.js').catch(()=>{});
-</script><script src="./appraisal-scanner.js?v=130" defer></script><script src="./bulk-import.js?v=135" defer></script></body></html>
+</script><script src="./appraisal-scanner.js?v=130" defer></script><script src="./bulk-import.js?v=136" defer></script></body></html>
