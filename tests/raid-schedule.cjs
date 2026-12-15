@@ -284,3 +284,18 @@ console.log('Boss picker preserves current, upcoming, rotation, and offline dist
 assert.equal(schedule.goWeaknessSearch(schedule.weak('Cresselia')), '@bug,@ghost,@dark');
 assert.equal(schedule.goWeaknessSearch([' ground ', 'Ground', 'fIGhting', '', null, 3, 'water&!shadow']), '@ground,@fighting');
 assert.equal(schedule.goWeaknessSearch([]), '');
+
+const isWinter=r=>r.id==='winter-holiday-3star-2026';
+const winterStart=Date.parse('2026-12-22T10:00:00+10:00');
+const winterEnd=Date.parse('2026-12-28T20:00:00+10:00');
+const winter=schedule.eventLineups(winterStart-1,'Standard').find(isWinter);
+assert.deepEqual(winter.names,['Sudowoodo (Holiday)','Tangrowth (Holiday)','Charjabug (Holiday)','Clodsire (Holiday)']);
+assert.deepEqual([winter.start,winter.end,winter.tier,schedule.hasShiny(winter)],[winterStart,winterEnd,'3',true]);
+assert.equal(schedule.eventLineups(winterStart,'Max').some(isWinter),false,'Mega Glalie Super Max is not a Max Battle');
+assert.equal(schedule.eventLineups(winterEnd,'Standard').some(isWinter),false);
+for(const [now,label] of [[winterStart-1,'Upcoming'],[winterStart,'Current']]){
+ const choices=schedule.plannerChoices(null,now).find(g=>g.label.startsWith(label)).raids;
+ for(const boss of winter.names)assert.ok(choices.some(r=>r.name===boss)&&schedule.weak(boss).length);
+}
+assert.deepEqual(schedule.weak('Charjabug (Holiday)'),['Fire','Rock']);
+console.log('Winter Holiday 3-star lineup uses the correct Brisbane window, exact costumes and raid planner group');

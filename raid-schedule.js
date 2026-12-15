@@ -16,6 +16,10 @@ const RaidSchedule=(()=>{
   'Virizion':['Flying','Fire','Ice','Poison','Psychic','Fairy'],'Regieleki':['Ground'],
   'Raichu':['Ground'],'Garchomp':['Ice','Dragon','Fairy'],'Rillaboom':['Fire','Ice','Poison','Flying','Bug'],
   'Armored Mewtwo':['Bug','Ghost','Dark'],
+  'Sudowoodo (Holiday)':['Water','Grass','Fighting','Ground','Steel'],
+  'Tangrowth (Holiday)':['Fire','Ice','Poison','Flying','Bug'],
+  'Charjabug (Holiday)':['Fire','Rock'],
+  'Clodsire (Holiday)':['Water','Ice','Ground','Psychic'],
   'Tornadus (Therian)':['Electric','Ice','Rock'],'Thundurus (Therian)':['Ice','Rock'],
   'Landorus (Therian)':['Ice','Water']
  };
@@ -144,6 +148,11 @@ const RaidSchedule=(()=>{
   start:time('2026-12-19T14:00',true),end:time('2026-12-19T17:00',true),
   url:'https://pokemongo.com/news/clone-special-raid-day-2026',
   names:['Armored Mewtwo'],shinyUnavailable:true,featuredAttack:'Psystrike'
+ },{
+  id:'winter-holiday-3star-2026',title:'Winter Holiday',kind:'Standard',tier:'3',shiny:true,
+  start:time('2026-12-22T10:00',true),end:time('2026-12-28T20:00',true),
+  url:'https://pokemongo.com/news/winter-holiday-2026',
+  names:['Sudowoodo (Holiday)','Tangrowth (Holiday)','Charjabug (Holiday)','Clodsire (Holiday)']
  }];
  function eventLineups(now,filter){
   return officialTimedLineups.filter(r=>r.end>now&&r.start<now+14*day&&(!filter||r.kind===filter))
