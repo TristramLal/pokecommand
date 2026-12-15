@@ -1788,7 +1788,7 @@ console.log('Strict bulk import numeric regression passed');
  assert.equal(ctx.reopenHunt('legacy'),false);assert.equal(ctx.completeHunt('missing'),false);
  assert.match(html,/Active hunts/);assert.match(html,/Completed hunts/);
  assert.match(html,/Complete hunt/);assert.match(html,/Reopen hunt/);
- assert.match(html,/function addRaid\(id,outcome\)\{[\s\S]*?if\(!h\|\|huntCompleted\(h\)\|\|!huntCountKeys\.includes\(key\)\)return false;/,'Completed hunts must reject new raid taps');
+ assert.match(html,/function addRaid\(id,outcome,trigger\)\{[\s\S]*?if\(!h\|\|huntCompleted\(h\)\|\|!huntCountKeys\.includes\(key\)\)return false;/,'Completed hunts must reject new raid taps');
  console.log('Completed hunt achievements, persisted history, reopen and save rollback regression passed');
 }
 

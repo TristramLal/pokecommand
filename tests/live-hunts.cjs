@@ -225,3 +225,35 @@ const longHistory={normal:9,shiny:1,history:Array.from({length:10},(_,i)=>({outc
 assert.equal(ctx.completedHuntResult(longHistory).recent.length,8);
 assert.equal(ctx.completedHuntResult(longHistory).firstHit.index,1);
 console.log('Completed Hunt History: exact first hit, legacy and incomplete logs, eight latest rows, and no changes to saved records passed');
+
+for(const file of ['index.html','beta/index.html']){
+ const source=fs.readFileSync(path.join(__dirname,'..',file),'utf8');
+ const focus=[],h={id:'synthetic-hunt',name:'Fixture Eevee',normal:0,history:[]};
+ let failFocusSave=false,saved=0,painted=0;
+ const document={
+  activeElement:null,
+  getElementById(id){
+   assert.equal(id,'active-hunt-synthetic-hunt');
+   return {closest(sel){assert.equal(sel,'.active-hunt');return {querySelector(key){return {focus(opts){assert.equal(opts.preventScroll,true);focus.push(key);}}}}}};
+  }
+ };
+ const state=vm.createContext({data:{hunts:[h]},document,render:()=>{painted++;document.activeElement=null},
+  writeCollection:()=>{if(failFocusSave)throw Error('quota');saved++},reportCollectionSaveError:()=>{}});
+ vm.runInContext(source.slice(source.indexOf('function huntCompleted('),source.indexOf('function modal(')),state);
+ const normal={dataset:{huntTally:'normal'}},undo={dataset:{huntTally:'undo'}};
+ document.activeElement=normal;
+ assert.equal(state.addRaid(h.id,'normal',normal),true);
+ assert.equal(h.normal,1);assert.equal(saved,1);assert.equal(painted,1);
+ assert.deepEqual(focus.splice(0),['[data-hunt-tally="normal"]']);
+ document.activeElement=undo;
+ assert.equal(state.undoRaid(h.id,undo),true);
+ assert.equal(h.normal,0);assert.deepEqual(focus.splice(0),['[data-hunt-tally="undo"]']);
+ failFocusSave=true;document.activeElement=normal;
+ assert.equal(state.addRaid(h.id,'normal',normal),false);
+ assert.equal(h.normal,0);assert.deepEqual(Array.from(h.history),[]);
+ assert.deepEqual(focus.splice(0),['[data-hunt-tally="normal"]'],'Focus also survives rolling back a failed save');
+ failFocusSave=false;document.activeElement={dataset:{huntTally:'undo'}};
+ assert.equal(state.addRaid(h.id,'normal',normal),true);
+ assert.deepEqual(focus,[],'Do not move someone who was focused elsewhere');
+}
+console.log('Active hunt counters preserve the focused tally or Undo button across redrawing and a failed save');
