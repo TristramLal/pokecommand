@@ -92,7 +92,7 @@ function stagePaintCollectionSync(){
 function stageOpenCollectionSync(){
   if(!stageValid||stageClosed)return;
   stageSetPanel(true);
-  if(stageNewerSave&&stageDraft!==stageSaved){
+  if((stageNewerSave||stageSaveUnconfirmed)&&stageDraft!==stageSaved){
     stageDraftReview(true);
     document.querySelector('#stage-draft-review a')?.focus();
     return;

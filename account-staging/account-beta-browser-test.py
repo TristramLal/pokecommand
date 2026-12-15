@@ -237,6 +237,11 @@ try:
     save.click()
     expect(first.locator('#stage-status')).to_contain_text('Save not confirmed')
     expect(sync_status).to_contain_text('Save not confirmed')
+    recent_draft=first.evaluate('stageDraft')
+    first.get_by_role('button',name='Account sync',exact=True).click()
+    expect(first.get_by_role('link',name='Open saved account in a new tab')).to_be_focused()
+    assert first.evaluate('stageDraft')==recent_draft
+    assert first.evaluate('stageRevision')==0
     assert interruptions and first.evaluate('stageRevision')==0
     fresh,empty=device('A')
     empty.goto(url+'/?collection=1')
