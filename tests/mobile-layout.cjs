@@ -69,7 +69,8 @@ for(const file of ['index.html']){
  context.setNewsEventGroup('raids');
  assert.match(nodes.liveEvents.innerHTML,/0 matching events.*No matching events/);
  context.setNewsEventSearch('clone pikachu');
- assert.match(nodes.liveEvents.innerHTML,/1 matching event.*Clone Special Raid Day/);
+ assert.match(nodes.liveEvents.innerHTML,/1 matching event.*Featured raids.*<details class="event-companion" open>.*1★ Clone Pikachu.*3★ Clone Venusaur/);
+ assert.match(nodes.liveEvents.innerHTML,/6:00 am–2:00 pm and 5:00–9:00 pm AEST/);
  context.setNewsEventSearch('armored mewtwo');
  assert.match(nodes.liveEvents.innerHTML,/1 matching event.*Featured raids.*Armored Mewtwo/);
  context.setNewsEventGroup('research');
