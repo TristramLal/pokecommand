@@ -376,6 +376,8 @@ try:
     assert second.evaluate('stageRevision')==1
     assert a2.request.get(url+'/saved-revision',headers=scope).json()['revision']==2
     expect(link).to_be_visible()
+    second.get_by_role('button',name='Account sync',exact=True).click()
+    expect(link).to_be_focused()
     expect(second.locator('#stage-draft-review')).to_contain_text('Closing or reloading it discards them.')
     checked=[]
     a2.on('request',lambda req: checked.append(req.method))
@@ -395,7 +397,7 @@ try:
     expect(second.get_by_role('heading',name='Pikachu · Unsaved device edit')).to_be_visible()
     assert second.evaluate('stageRevision')==1
     writer.close()
-    expect(second.locator('#myPokemonSyncStatus')).to_have_text('Unsaved in this tab · Not synced to your other devices')
+    expect(second.locator('#myPokemonSyncStatus')).to_have_text('A newer account save exists · Your edits are still in this tab')
     print('PASS: a stale device note cannot overwrite a newer edit; refresh preserves the unsaved draft and the saved photo is byte-exact')
     # Simulate the stale tab being discarded: only the last saved account should survive.
     second.close(run_before_unload=False)

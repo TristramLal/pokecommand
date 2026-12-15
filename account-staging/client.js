@@ -58,7 +58,7 @@ async function stageSavedPhotos(ids){
   if(!response.ok)throw Error('Could not read saved test photos. Reload staging before trying again.');
   const {revision,snapshot}=await response.json();
   stageAssertActive();
-  if(revision!==stageRevision)throw Error('Another session saved newer data. Reload staging before trying again.');
+  if(revision!==stageRevision)throw Object.assign(Error('Another session saved newer data. Reload staging before trying again.'),{status:409});
   const photos=new Map(snapshot.photos.filter(p=>needed.has(p.id)).map(p=>[p.id,stageDecodePhoto(p)]));
   if(photos.size!==needed.size)throw Error('Some saved test photos could not be read. Nothing was saved.');
   return photos;
@@ -70,13 +70,17 @@ function stageAssertActive(){
   if (stageClosed || !stageValid || document.hidden || stageImportPending) throw Error('Staging session is locked. Resume it before editing.');
 }
 const stageAccountToggle=document.getElementById('stage-account-toggle');
-let stageLastSaveAt=null,stageSaveUnconfirmed=false;
+let stageLastSaveAt=null,stageSaveUnconfirmed=false,stageNewerSave=false;
+function stageIsNewerSave(error){
+  return error.status===409&&/^(?:Another session saved newer data|A newer staging copy was saved)\./.test(error.message);
+}
 function stagePaintCollectionSync(){
   const status=document.getElementById('myPokemonSyncStatus');
   if(!status||!stageAccountToggle||!stageValid||stageClosed)return;
   const dirty=stageDraft!==stageSaved;
   const text=!navigator.onLine ? (dirty?'Offline · Unsaved changes in this tab':'Offline')
     : stageSaving ? 'Saving to account…'
+    : stageNewerSave ? 'A newer account save exists · Your edits are still in this tab'
     : stageSaveUnconfirmed ? 'Save not confirmed · Check your saved account before retrying'
     : dirty ? 'Unsaved in this tab · Not synced to your other devices'
     : stageRevision>0 ? 'Saved to account'
@@ -88,6 +92,11 @@ function stagePaintCollectionSync(){
 function stageOpenCollectionSync(){
   if(!stageValid||stageClosed)return;
   stageSetPanel(true);
+  if(stageNewerSave&&stageDraft!==stageSaved){
+    stageDraftReview(true);
+    document.querySelector('#stage-draft-review a')?.focus();
+    return;
+  }
   document.getElementById(stageDraft!==stageSaved?'stage-save':'stage-check-saved')?.focus();
 }
 function stageSetPanel(open){
@@ -427,12 +436,12 @@ document.getElementById('stage-save').addEventListener('click',async()=>{
     if(stageClosed)return;
     if(response.status>=400&&response.status<500&&response.status!==408)metadataUnconfirmed=false;
     reply=await response.json();
-    if(!response.ok)throw Error(response.status===413?'Test snapshot is too large. Try fewer or smaller synthetic images.':reply.error);
+    if(!response.ok)throw Object.assign(Error(response.status===413?'Test snapshot is too large. Try fewer or smaller synthetic images.':reply.error),{status:response.status});
     if(metadataUnconfirmed&&reply?.revision!==stageRevision+1)throw Error('The save confirmation did not include the expected revision.');
     metadataUnconfirmed=false;
     }
     stageRevision=reply.revision; stageSaved=draft;stageExport.hidden=false;
-    stageLastSaveAt=Date.now();stageSaveUnconfirmed=false;
+    stageLastSaveAt=Date.now();stageSaveUnconfirmed=false;stageNewerSave=false;
     if(stageDraft===stageSaved)stageDraftReview(false);
     stageRemoteIds=new Set(combined.keys());stageRemoteCache.clear();
     for(const [id,blob] of localPhotos)if(stagePhotos.get(id)===blob)stagePhotos.delete(id);
@@ -441,6 +450,7 @@ document.getElementById('stage-save').addEventListener('click',async()=>{
     if(stagePendingPhotoSave&&!stagePendingPhotoSave.token&&error.status>=400&&error.status<500)stagePendingPhotoSave=null;
     if(!stageClosed){
       stageDraftReview(stageDraft!==stageSaved);
+      stageNewerSave=stageNewerSave||(stageDraft!==stageSaved&&stageIsNewerSave(error));
       stageSaveUnconfirmed=stageSaveUnconfirmed||metadataUnconfirmed||Boolean(stagePendingPhotoSave);
       indicator.textContent=metadataUnconfirmed?
         'Save not confirmed. The server may have saved this edit. Check the saved copy before retrying.':
