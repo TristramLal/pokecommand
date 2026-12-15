@@ -626,6 +626,12 @@ try:
     expect(other.get_by_role('heading',name='🎥 Bulk appraisal importer')).to_be_visible()
     expect(other.locator('#bulkDiagStatus')).to_have_text('Automatic reports are disabled in staging.')
     assert not any(method!='GET' or 'diagnostic' in request_url or 'turnstile' in request_url for method,request_url in scanner_requests)
+    other.evaluate("bulkState.cancel=false; bulkState.busy=true")
+    other.keyboard.press('Escape')
+    expect(other.locator('#modal')).to_be_hidden()
+    assert other.evaluate('bulkState.cancel') is True
+    assert other.evaluate('stageDraft')==0
+    other.evaluate("bulkState.busy=false; bulkGuide()")
     other.get_by_role('button',name='Cancel / close').click()
     assert b.request.get(url+'/saved-revision',headers={'x-stage-account':b.request.get(url+'/session').json()['account']}).json()['revision']==0
     print('PASS: a fresh invited account has automatic scan reporting off and sends no diagnostic data')

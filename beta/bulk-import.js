@@ -26,20 +26,43 @@ async function bulkTurnstileToken(){
  })
 }
 async function bulkAutoReport(){
+ const guide=document.getElementById('bulkResults'),source=bulkState.file,imageFiles=bulkState.imageFiles;
+ const current=()=>!bulkState.cancel&&!!guide&&document.getElementById('modal')?.open&&
+  document.getElementById('bulkResults')===guide&&bulkState.file===source&&bulkState.imageFiles===imageFiles;
+ if(!current())return;
  let indicator=document.getElementById('bulkDiagStatus');
  if(indicator)indicator.textContent='Sending anonymised diagnostic report…';else bulkStatus('Sending anonymised diagnostic report…');
  try{
   let token=await bulkTurnstileToken();
+  if(!current())return;
   let events=bulkState.logs.filter(e=>e.stage==='frame'||e.stage==='image-frame'||e.stage==='scan-error'||e.stage==='scan-finished'||e.stage==='video-metadata'||e.stage==='scan-summary'||e.stage==='detail-result'||e.stage==='detail-matched'||e.stage==='detail-provisional').sort((a,b)=>Number(b.stage==='scan-summary')-Number(a.stage==='scan-summary')).slice(0,120).map(e=>({time:e.time,stage:e.stage,frame:e.frame,seconds:e.seconds,error:e.error||e.barError||(e.stage==='scan-summary'?'Candidates: '+e.candidates+'; OCR attempts: '+e.ocrAttempts+'; Detail checks: '+(e.detailAttempts||0)+'; Attribute candidates: '+(e.attributeSummary||'none'):e.stage==='frame'||e.stage==='image-frame'?'IVs: '+[e.bars?.atk,e.bars?.def,e.bars?.hp].join('/')+'; '+(e.parsed?.validation||'')+'; Suggested flags: '+(e.parsed?.flags||'none')+(e.parsed?.cp?'':'; maxHP='+String(e.parsed?.maxHP||'missing')+'; possible='+JSON.stringify(e.parsed?.possibleCP??null)+'; readings='+JSON.stringify(e.parsed?.cpReadings||[])+'; fallback='+String(e.parsed?.fallbackTrace||'not run')) :undefined),parsed:e.parsed?{...e.parsed,atk:e.bars?.atk,def:e.bars?.def,hp:e.bars?.hp}:undefined,accepted:e.accepted,bars:e.bars,summary:e.stage==='scan-summary'?{samples:e.samples,ocrAttempts:e.ocrAttempts,skippedMotion:e.skippedMotion,candidates:e.candidates}:undefined,regions:e.regions?.map(r=>({region:r.region,confidence:r.confidence,error:r.error}))}));
   let response=await fetch(BULK_DIAG_ENDPOINT,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({version:bulkDiagnosticsVersion(),turnstileToken:token,events})});
   if(!response.ok)throw Error('Server returned '+response.status);
+  if(!current())return;
   if(indicator)indicator.textContent='Diagnostic report sent securely.';else bulkStatus('Diagnostic report sent securely.');
- }catch(e){if(indicator)indicator.textContent='Automatic diagnostics not sent: '+e.message+'. Your scan results remain on this device.';else bulkStatus('Automatic diagnostics not sent: '+e.message)}
+ }catch(e){if(!current())return;if(indicator)indicator.textContent='Automatic diagnostics not sent: '+e.message+'. Your scan results remain on this device.';else bulkStatus('Automatic diagnostics not sent: '+e.message)}
 }
 function bulkStatus(message){let e=document.getElementById('bulkVideoStatus');if(e)e.textContent=message}
+function bulkCancelGuide(root,reason){
+ if(!bulkState.cancel&&reason)bulkLog(reason);
+ bulkState.cancel=true;
+ root?.querySelectorAll?.('.bulk-frame').forEach(img=>img.bulkReleaseUrl?.());
+}
+function bulkBindGuideDialog(dialog,root){
+ if(!root)return;
+ function nativeCancel(){
+  if(dialog.querySelector('#bulkResults')===root)bulkCancelGuide(root,'dialog-dismissed');
+ }
+ dialog.addEventListener('cancel',nativeCancel);
+ dialog.addEventListener('close',()=>{
+  dialog.removeEventListener('cancel',nativeCancel);
+  if(!dialog.open&&dialog.querySelector('#bulkResults')===root)bulkCancelGuide(root,bulkState.busy?'dialog-closed-during-analysis':'');
+ },{once:true});
+}
 function bulkGuide(){
  let d=document.getElementById('modal');bulkState.cancel=true;bulkState.logs=[];bulkLog('guide-opened');
  d.innerHTML='<h2>🎥 Bulk appraisal importer</h2><p class="notice">Record Pokémon GO with iPhone Screen Recording. Keep Appraise open, swipe one Pokémon at a time and pause 2–3 seconds on each. Recordings are processed locally; original videos and frames are not uploaded. Anonymised recognition diagnostics are automatically submitted to private storage after scanning (verification may be required).</p><details><summary>How to record on iPhone</summary><ol><li>Open Control Centre (swipe down from the top-right).</li><li>Tap Screen Recording (circle icon), then wait 3 seconds. Add it in Control Centre if missing.</li><li>Switch to Pokémon GO, open a Pokémon and tap Appraise.</li><li>Swipe between Pokémon while keeping Appraise open, pausing 2–3 seconds each.</li><li>Stop recording using Control Centre. Return here and select the saved video.</li></ol></details><label>Or select appraisal screenshots<input type="file" id="bulkImageFiles" accept="image/*" multiple onchange="bulkChooseImages(this)"></label><button type="button" class="secondary" id="bulkAnalyseImages" onclick="bulkAnalyseImages()">Analyse screenshots</button><label>Choose screen recording from Photos<input type="file" id="bulkVideoFile" accept="video/*" onchange="bulkChoose(this)"></label><p class="muted" id="bulkVideoStatus">Choose a video to begin.</p><div class="row"><button type="button" id="bulkAnalyse" disabled onclick="bulkAnalyse()">Analyse video</button><button type="button" class="secondary" id="bulkCancel" onclick="bulkStop()">Cancel / close</button></div><p id="bulkDiagStatus" class="notice" role="status" aria-live="polite">Diagnostic reporting will start after analysis.</p><div id="bulkTurnstile"></div><div id="bulkResults"></div>';
+ bulkBindGuideDialog(d,d.querySelector('#bulkResults'));
  d.showModal()
 }
 function bulkIsVideoFile(file){
@@ -238,7 +261,7 @@ async function bulkAnalyseImages(){
   if(scanButton)scanButton.disabled=false;
  }
 }
-function bulkStop(){bulkLog('user-closed');bulkState.cancel=true;document.getElementById('bulkResults')?.querySelectorAll?.('.bulk-frame').forEach(img=>img.bulkReleaseUrl?.());let d=document.getElementById('modal');if(d.open)d.close()}
+function bulkStop(){bulkLog('user-closed');bulkCancelGuide(document.getElementById('bulkResults'));const d=document.getElementById('modal');if(d.open)d.close()}
 let bulkOCRLibraryPromise=null;
 function bulkLoadOCR(){
  if(window.Tesseract)return Promise.resolve();

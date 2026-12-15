@@ -1141,7 +1141,7 @@ console.log('Strict bulk import numeric regression passed');
   bulkState:{cancel:false},bulkLog:()=>{},
   document:{getElementById:id=>id==='bulkResults'?root:{open:true,close:()=>closes++}}
  });
- vm.runInContext(s.slice(s.indexOf('function bulkStop(){'),s.indexOf('let bulkOCRLibraryPromise=')),stop);
+ vm.runInContext(s.slice(s.indexOf('function bulkCancelGuide('),s.indexOf('function bulkGuide(){'))+s.slice(s.indexOf('function bulkStop(){'),s.indexOf('let bulkOCRLibraryPromise=')),stop);
  released.length=0;
  stop.bulkStop();
  assert.deepEqual(released,['one','two'],'Closing importer must release pending previews');
