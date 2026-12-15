@@ -612,6 +612,32 @@ try:
     b_scope={'x-stage-account':witness.request.get(url+'/session').json()['account']}
     assert witness.request.get(url+'/photo',params={'id':imported_id,'revision':2},headers=b_scope).body()==original
     print('PASS: a bulk import is explained as an unsynced draft and its original image syncs only after explicit account save')
+    reopened.bring_to_front()
+    reopened.get_by_role('button',name='Hunts',exact=True).click()
+    reopened.get_by_role('button',name='+ New hunt',exact=True).click()
+    reopened.get_by_label('Pokémon name').fill('Fixture synced Shundo')
+    reopened.get_by_label('Hunt goal').select_option('shundo')
+    reopened.get_by_role('button',name='Save',exact=True).click()
+    for outcome in ['Normal','Shundo']:
+       reopened.get_by_role('button',name='+1 '+outcome,exact=True).click()
+    reopened.on('dialog',lambda dialog:dialog.accept())
+    reopened.get_by_role('button',name='✓ Complete hunt',exact=True).click()
+    expect(reopened.get_by_role('heading',name='Fixture synced Shundo',include_hidden=True)).to_be_hidden()
+    reopened.get_by_role('button',name='Save to account').click()
+    expect(reopened.locator('#stage-status')).to_have_text('Account collection saved.')
+    still_saved.reload()
+    still_saved.get_by_role('button',name='Hunts',exact=True).click()
+    expect(still_saved.get_by_role('heading',name='Fixture synced Shundo',include_hidden=True)).to_be_hidden()
+    completed=still_saved.locator('details.hunt-completed > summary')
+    expect(completed).to_contain_text('(1)')
+    completed.click()
+    exact=still_saved.get_by_role('heading',name='Fixture synced Shundo',exact=True)
+    expect(exact).to_be_visible()
+    expect(exact.locator('..').locator('.hunt-stats')).to_contain_text('50.0%')
+    synced=all_account_items(still_saved)
+    assert synced['hunts'][0]['goal']=='shundo' and synced['hunts'][0]['shundo']==1
+    assert [h['outcome'] for h in synced['hunts'][0]['history']]==['normal','shundo']
+    print('PASS: completed Shundo hunt syncs across account devices and stays hidden by default')
     witness.close()
     b.close()
     c,denied=device('C')
