@@ -43,3 +43,50 @@ for(const file of ['index.html','beta/index.html']){
  assert.doesNotMatch(html,/Pokédex # unknown/);
 }
 console.log('Stable and beta collection tile form and IV labels passed');
+
+for(const file of ['index.html','beta/index.html']){
+ const html=fs.readFileSync(path.join(__dirname,'..',file),'utf8');
+ const make=()=>{
+  const controls=Object.fromEntries(['#search','#pokeSort','#pokeType','#pokeFlag','#pokeIV','#pokeMinCP','#pokeMaxCP'].map(id=>[id,{value:''}]));
+  const panel={open:false,isConnected:true,addEventListener(name,fn){assert.equal(name,'toggle');this.toggle=fn;}};
+  const root={querySelector:id=>id==='.filter-panel'?panel:controls[id]};
+  return {root,panel,controls};
+ };
+ let {root,panel,controls}=make();
+ const filtered=[];
+ const state=vm.createContext({document:{querySelector:id=>root.querySelector(id)},filterPokemon:(q)=>filtered.push(q)});
+ vm.runInContext(html.slice(html.indexOf('const collectionFilterDefaults='),html.indexOf('function collectionFormLabel(')),state);
+ state.mountCollectionFilters(root);
+ assert.equal(controls['#search'].value,'');
+ assert.equal(controls['#pokeSort'].value,'dex');
+ state.setCollectionQuery('Fixture Eevee');
+ state.setPokeFilter('sort','cpHigh');
+ state.setPokeFilter('minIV','42');
+ state.setPokeFilter('minCP','500');
+ state.setPokeFilter('__proto__','invalid');
+ panel.open=true;panel.toggle();panel.isConnected=false;
+ const detached=panel;
+ ({root,panel,controls}=make());
+ state.mountCollectionFilters(root);
+ assert.equal(controls['#search'].value,'Fixture Eevee');
+ assert.equal(controls['#pokeMinCP'].value,'500');
+ assert.equal(controls['#pokeIV'].value,'42');
+ assert.equal(controls['#pokeSort'].value,'cpHigh');
+ assert.equal(panel.open,true);
+ assert.equal(filtered.at(-1),'Fixture Eevee');
+ detached.open=false;detached.toggle();
+ state.clearPokeFilters();
+ assert.equal(controls['#pokeMinCP'].value,'');
+ assert.equal(controls['#pokeIV'].value,'');
+ assert.equal(controls['#pokeSort'].value,'dex');
+ assert.equal(controls['#search'].value,'Fixture Eevee');
+ assert.equal(filtered.at(-1),'Fixture Eevee');
+ ({root,panel,controls}=make());
+ state.mountCollectionFilters(root);
+ assert.equal(panel.open,true,'An unmounted filter disclosure must not overwrite the current state');
+ state.setCollectionQuery('x'.repeat(130));
+ assert.equal(filtered.at(-1).length,120);
+ state.setCollectionQuery('');
+ assert.equal(filtered.at(-1),'');
+}
+console.log('Collection search and visible settings survive rerendering; Clear filters keeps search text');
