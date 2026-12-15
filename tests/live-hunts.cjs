@@ -42,6 +42,18 @@ assert.deepEqual(stored.pokemon,collection);
 const typed={id:'typed',name:'Eevee',goal:'shundo',normal:4,shiny:1,hundo:2,history:[]};
 data.hunts.push(typed);
 const plain=v=>JSON.parse(JSON.stringify(v));
+const rateFixtures=[
+ [{raids:0,shundos:0},'—'],
+ [{raids:4320,shundos:0},'0.0%'],
+ [{raids:4320,shundos:1},'0.023%'],
+ [{raids:100000,shundos:1},'0.001%'],
+ [{raids:100001,shundos:1},'&lt;0.001%'],
+ [{raids:10,shundos:1},'10.0%']
+];
+for(const [counts,expected] of rateFixtures){
+ const text=ctx.huntStats({shinies:0,hundos:0,...counts},'shundo');
+ assert.ok(text.includes('<b>'+expected+'</b><small>Observed rate</small>'),text);
+}
 assert.equal(ctx.huntGoal(hunt),'shiny');
 assert.equal(ctx.huntGoal(typed),'shundo');
 assert.equal(ctx.huntGoal({goal:'constructor'}),'shiny');

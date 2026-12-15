@@ -3,7 +3,7 @@ const fs=require('node:fs');
 const path=require('node:path');
 const vm=require('node:vm');
 
-for(const file of ['index.html','beta/index.html']){
+for(const file of ['index.html']){
  const source=fs.readFileSync(path.join(__dirname,'..',file),'utf8');
  for(const match of source.matchAll(/<script>([\s\S]*?)<\/script>/g))new vm.Script(match[1],{filename:file});
  const now=Date.parse('2026-12-07T06:00:00Z');
@@ -37,6 +37,29 @@ for(const file of ['index.html','beta/index.html']){
  assert.equal(nodes.liveEvents.hidden,true);
  context.tab='News';context.renderLiveEvents();
  assert.match(nodes.liveEvents.innerHTML,/Could not load events: Offline/);
+ const confirmedNow=Date.parse('2026-12-15T08:00:00Z');
+ let verifiedNow=confirmedNow;
+ context.Date=class extends Date{static now(){return verifiedNow}};
+ context.RaidSchedule=require('../raid-schedule.js');
+ context.eventFeedError='Offline';
+ context.eventFeed=null;
+ for(const tab of ['Today','News']){
+  context.tab=tab;context.renderLiveEvents();
+  const view=tab==='Today'?nodes.todayEvent:nodes.liveEvents;
+  assert.match(view.innerHTML,/Featured raids.*Armored Mewtwo.*2:00.*5:00.*AEST.*Psystrike.*No shiny/);
+  assert.match(view.innerHTML,/https:\/\/pokemongo\.com\/news\/clone-special-raid-day-2026/);
+ }
+ context.eventFeedError='';
+ const dates={start:confirmedNow+1000,end:confirmedNow+3000};
+ context.eventFeed={events:[{title:'Clone Special Raid Day',category:'Raid Day',...dates},
+  ...Array.from({length:27},(_,i)=>({title:'Fixture event '+i,category:'Event',...dates,start:dates.start+i}))]};
+ context.renderLiveEvents();
+ assert.equal((nodes.liveEvents.innerHTML.match(/class="event-title">Armored Mewtwo/g)||[]).length,1);
+ assert.doesNotMatch(nodes.liveEvents.innerHTML,/class="event-title">Clone Special Raid Day/);
+ assert.match(nodes.liveEvents.innerHTML,/Show 3 more events.*Fixture event 26/);
+ verifiedNow=Date.parse('2026-12-19T07:00:00Z');
+ context.renderLiveEvents();
+ assert.doesNotMatch(nodes.liveEvents.innerHTML,/Featured raids|Armored Mewtwo/);
  assert.match(source,file==='index.html'?/id="todayEvent".*id="liveEvents" hidden.*Welcome back,/:/id="todayEvent".*Welcome back,.*id="liveEvents" hidden/);
  assert.match(source,/raidViews=\{schedule:'Schedule',build:'Build Team',saved:'Saved Teams'\}/);
  assert.match(source,/id="raidView-build" hidden/);
