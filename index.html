@@ -1028,7 +1028,7 @@ if(tab==='Hunts'){
 if(tab==='Pokémon'){
  const view=document.getElementById('view');
  view.innerHTML=pokemonSectionNav()+(pokemonSection==='dex'?'<div id="goPokedex"></div>':collectionWorkspace());
- if(pokemonSection==='dex'){rootPokedex();return}filterPokemon('');pokemonCloud?.paintCollection();return}
+ if(pokemonSection==='dex'){rootPokedex();return}mountCollectionFilters(view);pokemonCloud?.paintCollection();return}
 if(tab==='Raids')out=raidWorkspace();
 if(tab==='News'){out='<h2 id="newsEventsHeading" tabindex="-1">News &amp; events</h2><p class="event-page-intro">Browse current and upcoming Pokémon GO events here. Today highlights the next things to play.</p>'+newsEventToolbar()+'<div id="liveEvents"><p class="muted">Loading news…</p></div>'}
 if(tab==='Community'){out='<h2>Harmony & Palmview</h2>'+card('🏕️ Harmony Campfire group','<p>Open or share the Harmony Pokémon GO group directly in Campfire.</p><div class="row"><a class="campfire-link" href="https://campfire.onelink.me/eBr8?af_dp=campfire://&amp;af_force_deeplink=true&amp;deep_link_sub1=cj1jbHVicyZjPTBkYjI2N2ZhLWJmMWQtNGU1NS1iZDQzLTU2ZjE0YTY2MmFhNiZpPXRydWU=" target="_blank" rel="noopener noreferrer">Open Harmony in Campfire</a><button type="button" class="secondary" onclick="copyHarmonyLink()">Copy invite link</button></div><p class="muted" style="margin-top:12px">Campfire membership, RSVPs and check-ins remain in Campfire. PokéCommand does not access your Niantic account.</p>')+ '<h2>My meetups</h2>'+btn('+ Plan meetup','editMeetup()')+data.community.map(c=>card(esc(c.name),'<p>'+esc(c.date)+' · '+esc(c.place)+'</p><p>'+esc(c.notes)+'</p>'+btn('Copy description',"copyMeetup('"+c.id+"')",'secondary')+' '+btn('Delete',"deleteMeetup('"+c.id+"')",'warn'))).join('')}
@@ -1048,7 +1048,7 @@ function collectionWorkspace(){
   btn('Bulk video import','this.closest(\'details\').open=false;bulkGuide()','secondary')+'</div></details>'+
   btn('Backup & recovery','openCollectionRecovery()','secondary')+'</div>'+
   '<p id="collectionCloudStatus" class="muted" role="status" hidden></p>'+
-  '<input id="search" aria-label="Search collection" placeholder="Search name, nickname or Pokédex #…" oninput="filterPokemon(this.value)">'+filterOptions()+
+  '<input id="search" type="search" maxlength="120" autocomplete="off" aria-label="Search collection" placeholder="Search name, nickname or Pokédex #…" oninput="setCollectionQuery(this.value)">'+filterOptions()+
   '<div class="collection-layout" role="group" aria-label="Collection layout">'+options+'</div>'+
   '<div id="pokeList"'+(collectionLayout==='list'?' class="collection-compact"':'')+'></div>';
 }
@@ -1059,10 +1059,40 @@ function setCollectionLayout(mode){
  document.getElementById('pokeList')?.classList.toggle('collection-compact',mode==='list');
  document.querySelectorAll('[data-collection-layout]').forEach(button=>button.setAttribute('aria-pressed',String(button.dataset.collectionLayout===mode)));
 }
-let pokemonFilters={sort:'dex',type:'',flag:'',minIV:'',maxIV:'',minCP:'',maxCP:''};
+const collectionFilterDefaults=Object.freeze({sort:'dex',type:'',flag:'',minIV:'',minCP:'',maxCP:''});
+const collectionFilterControls=Object.freeze({sort:'pokeSort',type:'pokeType',flag:'pokeFlag',minIV:'pokeIV',minCP:'pokeMinCP',maxCP:'pokeMaxCP'});
+let pokemonFilters={...collectionFilterDefaults},collectionQuery='',collectionFiltersOpen=false;
 function filterOptions(){return '<details class="filter-panel"><summary>⚲ Filters & sorting</summary><div class="filter-grid"><label>Sort by<select id="pokeSort" onchange="setPokeFilter('+"'sort'"+',this.value)"><option value="dex" selected>Pokédex number</option><option value="name">Name A–Z</option><option value="cpHigh">CP highest first</option><option value="cpLow">CP lowest first</option><option value="ivHigh">IV total highest first</option></select></label><label>Pokémon type<select id="pokeType" onchange="setPokeFilter('+"'type'"+',this.value)"><option value="">All types</option>'+POKEMON_TYPES.map(t=>'<option>'+t+'</option>').join('')+'</select></label><label>Special status<select id="pokeFlag" onchange="setPokeFilter('+"'flag'"+',this.value)"><option value="">All Pokémon</option><option>Shiny</option><option>Shadow</option><option>Dynamax</option><option>Gigantamax</option><option>Legendary</option><option>Mythical</option></select></label><label>IVs<select id="pokeIV" onchange="setPokeFilter('+"'minIV'"+',this.value)"><option value="">All IVs</option><option value="45">Perfect (15/15/15)</option><option value="42">93% or better</option><option value="36">80% or better</option></select></label><label>Minimum CP<input type="number" min="0" id="pokeMinCP" placeholder="Any" oninput="setPokeFilter('+"'minCP'"+',this.value)"></label><label>Maximum CP<input type="number" min="0" id="pokeMaxCP" placeholder="Any" oninput="setPokeFilter('+"'maxCP'"+',this.value)"></label></div><button type="button" class="secondary" onclick="clearPokeFilters()">Clear filters</button></details>'}
-function setPokeFilter(key,value){pokemonFilters[key]=value;filterPokemon(document.getElementById('search')?.value||'')}
-function clearPokeFilters(){pokemonFilters={sort:'dex',type:'',flag:'',minIV:'',maxIV:'',minCP:'',maxCP:''};let panel=document.querySelector('.filter-panel');if(panel){panel.querySelectorAll('select').forEach(n=>n.value=n.id==='pokeSort'?'dex':'');panel.querySelectorAll('input').forEach(n=>n.value='')}filterPokemon(document.getElementById('search')?.value||'')}
+function paintCollectionFilters(root){
+ for(const [key,id] of Object.entries(collectionFilterControls)){
+  const control=root.querySelector('#'+id);
+  if(control)control.value=pokemonFilters[key];
+ }
+}
+function mountCollectionFilters(root){
+ const search=root.querySelector('#search'),panel=root.querySelector('.filter-panel');
+ if(search)search.value=collectionQuery;
+ if(panel){
+  panel.open=collectionFiltersOpen;
+  panel.addEventListener('toggle',()=>{if(panel.isConnected)collectionFiltersOpen=panel.open});
+ }
+ paintCollectionFilters(root);
+ filterPokemon(collectionQuery);
+}
+function setCollectionQuery(value){
+ collectionQuery=String(value??'').slice(0,120);
+ filterPokemon(collectionQuery);
+}
+function setPokeFilter(key,value){
+ if(!Object.hasOwn(collectionFilterControls,key))return;
+ pokemonFilters[key]=value;
+ filterPokemon(collectionQuery);
+}
+function clearPokeFilters(){
+ pokemonFilters={...collectionFilterDefaults};
+ paintCollectionFilters(document);
+ filterPokemon(collectionQuery);
+}
 function collectionFormLabel(p){
  const name=String(p.name||'').trim(),tail=name.match(/\s*\(([^()]+)\)$/);
  const clean=s=>String(s||'').trim().replace(/\s+/g,' ').replace(/\s+forme?$/i,'');
