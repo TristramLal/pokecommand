@@ -390,3 +390,90 @@ for(const filename of ['index.html','beta/index.html']){
   assert.deepEqual(h.writes,[]);
  });
 }
+
+for(const scanner of ['bulk-import.js','beta/bulk-import.js']){
+ test(scanner+' review, image-save interruption and protected recovery use the same Pokémon IDs',async()=>{
+  const vm=require('node:vm');
+  const backup=require('../collection-backup.js');
+  const src=fs.readFileSync(path.join(__dirname,'..',scanner),'utf8');
+  const start=src.indexOf('function bulkDuplicateKey(');
+  const end=src.indexOf('function bulkSelectReview(',start);
+  assert.ok(start>=0&&end>start,scanner+' must use the versioned review and commit path');
+
+  const screenshots=[new Blob(['generated proof A'],{type:'image/png'}),new Blob(['generated proof B'],{type:'image/png'})];
+  const existing={id:'saved-1',name:'Eevee',form:'',cp:'512',atk:'12',def:'11',hp:'10',nickname:'Keep this local edit'};
+  const data={version:1,pokemon:[structuredClone(existing)],hunts:[{id:'example-hunt'}],community:[{id:'example-meetup'}]};
+  const original=structuredClone(data);
+  const review=[
+   {name:'Eevee',form:'',flags:'',cp:'512',currentHP:'70',maxHP:'90',atk:'12',def:'11',hp:'10'},
+   {name:'Gengar',form:'',flags:'',cp:'1620',currentHP:'105',maxHP:'101',atk:'15',def:'13',hp:'10'}
+  ];
+  const photos=new Map([['saved-1',photo]]),messages=[],confirmations=[],events=[];
+  let accept=false,canWrite=true,storageAvailable=true,revision=0,assigned=0,photoAttempts=0,closed=0,persisted=structuredClone(data);
+  const root={querySelectorAll(selector){
+   if(selector==='[data-bulk-include]:checked')return [0,1].map(i=>({dataset:{bulkInclude:String(i)}}));
+   const index=selector.match(/^\[data-bulk-row="(\d+)"\]$/)?.[1];
+   return Object.entries(review[index]??{}).map(([field,value])=>({dataset:{bulkField:field},value}));
+  }};
+  const ctx=vm.createContext({
+   bulkState:{busy:false,rows:screenshots.map(blob=>({blob}))},data,
+   uid:()=> 'candidate-'+(++assigned),dexMap:{eevee:133,gengar:94},
+   alert:message=>messages.push(message),confirm:message=>{confirmations.push(message);return accept},
+   collectionCanWrite:()=>canWrite,render:()=>{},bulkLog:stage=>events.push(stage),
+   document:{getElementById:id=>id==='bulkResults'?root:id==='modal'?{close(){closed++}}:null},
+   save:()=>{if(!storageAvailable)throw Error('Synthetic storage full');persisted=structuredClone(data);revision++;return true},
+   savePokemonPhoto:async(id,frame)=>{photoAttempts++;if(frame===screenshots[1])throw Error('Synthetic image save interrupted');photos.set(id,frame);}
+  });
+  vm.runInContext(src.slice(start,end),ctx,{filename:scanner});
+
+  await ctx.bulkCommit();
+  assert.match(messages.at(-1),/invalid maximum HP/);
+  assert.equal(confirmations.length,0);
+  assert.deepEqual(data,original);
+  review[1].currentHP='98';
+  await ctx.bulkCommit();
+  assert.match(confirmations.at(-1),/1 already in your collection/);
+  assert.deepEqual(data,original,'Cancelling an ambiguous import must not add or replace records');
+
+  accept=true;canWrite=false;
+  await ctx.bulkCommit();
+  assert.equal(revision,0);
+  assert.equal(photoAttempts,0);
+  assert.deepEqual(data,original,'A newer saved revision holds both record and photo writes');
+  canWrite=true;storageAvailable=false;
+  await ctx.bulkCommit();
+  assert.ok(events.includes('import-rolled-back'));
+  assert.equal(revision,0);
+  assert.equal(photoAttempts,0);
+  assert.deepEqual(data,original,'Storage failure restores the original in-memory collection');
+
+  storageAvailable=true;
+  await ctx.bulkCommit();
+  assert.equal(revision,1);
+  assert.equal(closed,1);
+  assert.equal(photoAttempts,2);
+  assert.equal(ctx.bulkState.busy,false);
+  assert.match(messages.at(-1),/Imported 2 Pokémon.*1 appraisal image\(s\) could not be saved/);
+  assert.deepEqual(persisted.pokemon[0],existing);
+  assert.deepEqual(persisted.hunts,original.hunts);
+  assert.deepEqual(persisted.community,original.community);
+  const [copiedStats,added]=persisted.pokemon.slice(1);
+  assert.equal(copiedStats.name,'Eevee');
+  assert.equal(added.name,'Gengar');
+  assert.equal(photos.get(copiedStats.id),screenshots[0]);
+  assert.equal(photos.has(added.id),false);
+  assert.equal(photos.get(existing.id),photo);
+
+  const exportFile=await backup.build(persisted,async ids=>ids.map(id=>photos.get(id)),encode,[]);
+  const password='Public synthetic recovery fixture';
+  const protectedFile=await backup.protect(exportFile.file,password);
+  const decoded=await backup.preview(await backup.unprotect(protectedFile,password));
+  assert.deepEqual(decoded.records,persisted);
+  assert.deepEqual(decoded.photos,[{id:'saved-1',type:'image/png',data:await encode(photo)},
+    {id:copiedStats.id,type:'image/png',data:await encode(screenshots[0])}]);
+  const recovery=backup.planPokemonRecovery(original,decoded.records);
+  assert.equal(recovery.skipped,1);
+  assert.deepEqual(recovery.add,[copiedStats,added]);
+  assert.deepEqual(original.pokemon,[existing],'Recovery planning never rewrites the older collection');
+ });
+}
