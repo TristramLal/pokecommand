@@ -189,7 +189,11 @@ body[data-weekend-variant=clone],#weekendHighlight[data-weekend-variant=clone],#
 .weekend-popup-actions button{min-height:44px;flex:1 1 120px;padding:8px 10px}
 .weekend-popup-details{color:#201033;font-weight:850;background:var(--weekend-edge)}
 #weekendEventPopup button:focus-visible{outline:3px solid #fff;outline-offset:2px}
-</style><link rel="stylesheet" href="./pokedex.css?v=2"><script defer src="./pokedex.js?v=3"></script></head><body><header><div><small><span id="headerRegion">KANTO</span><span class="header-tagline"> · YOUR TRAINER HQ</span></small><h1><span class="brand-mark" aria-hidden="true">◈ </span>PokéCommand</h1><span id="appVersionBadge">Version 0.13.58</span></div><div class="header-actions"><button class="secondary" onclick="safeAppUpdate(this)">↻ Update</button><button class="secondary" onclick="settings()">⚙ Settings</button></div></header><aside id="weekendHighlight" aria-label="Weekend event highlight" hidden></aside><dialog id="weekendEventPopup" aria-labelledby="weekendPopupHeading"></dialog><div id="startupRecovery" style="display:none;max-width:650px;margin:12px auto;padding:16px;background:#342d35;border-left:3px solid #e3ba61;border-radius:10px"><strong>PokéCommand could not start.</strong><p>Your saved Pokémon and hunts have not been erased. Use the independent Update button above to load the latest version.</p><button onclick="safeAppUpdate(this)">Retry update safely</button></div><script>
+
+.weekend-popup-optout{min-height:44px;width:100%;margin:4px 0 -4px;border:0;background:transparent;color:#e8d4f0;font-size:.78rem;text-decoration:underline;box-shadow:none;padding:6px 2px}
+.weekend-pref-status{max-width:616px;margin:8px auto 0;padding:0 12px;color:#e9dbf1;font-size:.82rem}.weekend-pref-status:empty{display:none}
+.weekend-setting{display:flex;min-height:44px;align-items:center;gap:10px;color:#f1e7f9}.weekend-setting input[type=checkbox]{width:20px;height:20px;flex:none;margin:0;accent-color:#b085ff}
+</style><link rel="stylesheet" href="./pokedex.css?v=2"><script defer src="./pokedex.js?v=3"></script></head><body><header><div><small><span id="headerRegion">KANTO</span><span class="header-tagline"> · YOUR TRAINER HQ</span></small><h1><span class="brand-mark" aria-hidden="true">◈ </span>PokéCommand</h1><span id="appVersionBadge">Version 0.13.58</span></div><div class="header-actions"><button class="secondary" onclick="safeAppUpdate(this)">↻ Update</button><button class="secondary" onclick="settings()">⚙ Settings</button></div></header><aside id="weekendHighlight" aria-label="Weekend event highlight" hidden></aside><dialog id="weekendEventPopup" aria-labelledby="weekendPopupHeading"></dialog><p id="weekendPreferenceStatus" class="weekend-pref-status" role="status"></p><div id="startupRecovery" style="display:none;max-width:650px;margin:12px auto;padding:16px;background:#342d35;border-left:3px solid #e3ba61;border-radius:10px"><strong>PokéCommand could not start.</strong><p>Your saved Pokémon and hunts have not been erased. Use the independent Update button above to load the latest version.</p><button onclick="safeAppUpdate(this)">Retry update safely</button></div><script>
 window.safeAppUpdate=async function(btn){
  const badge=document.getElementById('appVersionBadge');
  const current=document.querySelector('meta[name="pokecommand-build"]')?.content||'unknown';
@@ -494,22 +498,54 @@ const newsEventGroups=Object.freeze({all:'All event types',raids:'Raids & Max Ba
     /^\/assets\/img\/events\/.+\.(?:jpe?g|webp|png)$/i.test(u.pathname)&&!/default/i.test(u.pathname)?u.href:'';
   }catch{return ''}
  }
- function weekendPopupStorage(){
-  return document.body.dataset.weekendPreview==='true'?null:'pokecommand:weekend-popup:v1:'+(location.pathname.includes('/beta/')?'beta':'app');
+ let weekendPopupPreference=null,weekendWasBackgrounded=false;
+ function weekendPopupPreferenceKey(){
+  if(document.body.dataset.weekendPreview==='true')return null;
+  return 'pokecommand:hide-weekend-popups-today:v1:'+(location.pathname.includes('/beta/')?'beta':'app');
  }
- function weekendPopupWasSeen(key){
-  if(weekendPopupSeen.has(key))return true;
-  const name=weekendPopupStorage();
-  try{if(name){const seen=JSON.parse(sessionStorage.getItem(name)||'[]');return Array.isArray(seen)&&seen.includes(key)}}catch{}
-  return false;
+ function weekendPopupDay(now=Date.now()){
+  const useBrisbane=document.body.dataset.weekendPreview==='true';
+  const d=new Date(now+(useBrisbane?36000000:0));
+  const parts=useBrisbane?[d.getUTCFullYear(),d.getUTCMonth()+1,d.getUTCDate()]:[d.getFullYear(),d.getMonth()+1,d.getDate()];
+  return parts.map((part,index)=>index?String(part).padStart(2,'0'):String(part)).join('-');
  }
- function weekendPopupRemember(key){
-  weekendPopupSeen.add(key);
-  const name=weekendPopupStorage();
-  try{if(name){
-   const seen=JSON.parse(sessionStorage.getItem(name)||'[]');
-   sessionStorage.setItem(name,JSON.stringify([...(Array.isArray(seen)?seen.filter(v=>typeof v==='string'&&v!==key).slice(-15):[]),key]));
-  }}catch{}
+ function weekendPopupsHidden(){
+  const day=weekendPopupDay();
+  if(weekendPopupPreference?.day===day)return weekendPopupPreference.hidden;
+  try{const key=weekendPopupPreferenceKey();return !!key&&window.localStorage.getItem(key)===day}
+  catch{return false}
+ }
+ function setWeekendPopupsHidden(hidden){
+  const day=weekendPopupDay();
+  weekendPopupPreference={day,hidden:!!hidden};
+  try{
+   const key=weekendPopupPreferenceKey();
+   if(key){
+    // The account build uses real browser storage only for this dated display preference.
+    if(hidden)window.localStorage.setItem(key,day);
+    else window.localStorage.removeItem(key);
+    weekendPopupPreference=null;
+   }
+   return true;
+  }catch{return false}
+ }
+ function weekendPopupSettings(){
+  return '<h3>Weekend events</h3><label class="weekend-setting"><input id="weekendPopupEnabled" type="checkbox"'+
+   (weekendPopupsHidden()?'':' checked')+' onchange="saveWeekendPopupSetting(this.checked)"> Show weekend pop-ups today</label>'+
+   '<p id="weekendPopupSettingsStatus" class="muted" role="status">This resets at local midnight. The event banner and colours stay on either way.</p>';
+ }
+ function saveWeekendPopupSetting(enabled){
+  const saved=setWeekendPopupsHidden(!enabled),status=document.getElementById('weekendPopupSettingsStatus');
+  if(status)status.textContent=saved?(enabled?'Pop-ups are on. They’ll show when you next open the app during a weekend event.':'Automatic pop-ups are off for today. You can still open them from the event banner.'):'This browser couldn’t save the preference. It only applies to this visit.';
+ }
+ function reopenWeekendVisit(){
+  weekendPopupSeen.clear();
+  showWeekendHighlight();
+ }
+ function handleWeekendVisibility(){
+  if(document.hidden){weekendWasBackgrounded=true;return}
+  if(weekendWasBackgrounded){weekendWasBackgrounded=false;reopenWeekendVisit()}
+  resumeEventFeed();
  }
  function weekendPopupWindow(event){
   if(event.end-event.start>86400000)return '';
@@ -524,7 +560,7 @@ const newsEventGroups=Object.freeze({all:'All event types',raids:'Raids & Max Ba
   const live=event.start<=now;
   const key=JSON.stringify([event.id||event.title,event.start,event.end,live]);
   if(dialog.open&&dialog.weekendPopupKey===key)return;
-  if(!replay&&weekendPopupWasSeen(key)){if(dialog.open)dialog.close();return}
+  if(!replay&&(weekendPopupsHidden()||weekendPopupSeen.has(key))){if(dialog.open)dialog.close();return}
   if(!dialog.open&&document.querySelector('dialog[open]'))return;
   const art=eventArtwork(event.category,event.title),variant=weekendVariant(event,art.kind);
   const local=document.querySelector('meta[name="pokecommand-clone-art"]')?.content;
@@ -544,7 +580,8 @@ const newsEventGroups=Object.freeze({all:'All event types',raids:'Raids & Max Ba
    (note?'<p class="weekend-popup-note">'+esc(note)+'</p>':'')+
    (others?'<div class="weekend-popup-extras"><strong>Also today</strong><ul>'+others+'</ul>'+
     (rows.length>4?'<p>And '+(rows.length-4)+' more on News</p>':'')+'</div>':'')+
-   '<div class="weekend-popup-actions"><button type="button" class="weekend-popup-details">See event details</button><button type="button" class="secondary weekend-popup-dismiss">Not now</button></div></div>';
+   '<div class="weekend-popup-actions"><button type="button" class="weekend-popup-details">See event details</button><button type="button" class="secondary weekend-popup-dismiss">Not now</button></div>'+
+   (weekendPopupsHidden()?'':'<button type="button" class="weekend-popup-optout">Hide pop-ups for today</button>')+'</div>';
   const picture=dialog.querySelector('.weekend-popup-picture');
   if(picture){
    const useEmblem=()=>{picture.hidden=true;picture.parentElement.classList.remove('has-art')};
@@ -555,9 +592,16 @@ const newsEventGroups=Object.freeze({all:'All event types',raids:'Raids & Max Ba
   close.onclick=()=>dialog.close();
   dialog.querySelector('.weekend-popup-dismiss').onclick=()=>dialog.close();
   dialog.querySelector('.weekend-popup-details').onclick=()=>{dialog.close();openWeekendHighlights()};
+  const optout=dialog.querySelector('.weekend-popup-optout');
+  if(optout)optout.onclick=()=>{
+   const saved=setWeekendPopupsHidden(true);
+   dialog.close();
+   const status=document.getElementById('weekendPreferenceStatus');
+   if(status)status.textContent=saved?(document.body.dataset.weekendPreview==='true'?'Hidden for this simulated day. Try Sunday to see the daily reset.':'Automatic pop-ups are hidden for today. They reset at local midnight.'):'This browser couldn’t save your choice. Pop-ups are off only for this visit.';
+  };
   if(!dialog.open){try{dialog.showModal()}catch{return}}
   dialog.weekendPopupKey=key;
-  weekendPopupRemember(key);
+  weekendPopupSeen.add(key);
   close.focus({preventScroll:true});
  }
  function replayWeekendPopup(){
@@ -1954,7 +1998,7 @@ function deleteMeetup(id){if(collectionCanWrite()&&confirm('Delete meetup?')){da
 function optionalAccountEntry(){
  return '<h3>Sign in to sync (invite only)</h3><p>You can keep using PokéCommand on this device without signing in. The account collection opens separately and starts empty for new users. Existing Pokémon, photos and backups stay on this device unless you transfer them separately.</p><p><a class="secondary" href="https://pokecommand-invite-account-beta.tristram-b30.workers.dev/" target="_blank" rel="noopener noreferrer">Open invite-only sign-in</a></p>';
 }
-function settings(){modal('Settings & backups',optionalAccountEntry()+'<h3>Trainer profile</h3><p><button type="button" class="secondary" onclick="openTrainerProfile()">Edit trainer name and level</button></p>'+backupControls()+'<h3>Pokémon base statistics</h3><p id="baseStatsStatus">'+esc(baseStatsStatus())+'</p><p><button type="button" class="secondary" onclick="refreshBaseStats()">Download Pokémon base stats</button></p><small>Base Attack, Defence and Stamina only. Form matches must be unambiguous; no DPS or level calculation yet.</small><h3>Battle move statistics</h3><p id="moveStatsStatus">'+esc(moveStatsStatus())+'</p><p><button type="button" class="secondary" onclick="refreshMoveStats()">Download battle statistics</button></p><small>Power, energy and duration are shown as supplied; missing values remain n/a. No DPS calculation yet.</small><h3>Move reference database</h3><p id="moveDBStatus">'+esc(moveDBStatus())+'</p><p><button type="button" class="secondary" onclick="refreshMoveDB()">Download move data</button></p><h3>Species types</h3><p id="typeDBStatus">'+esc(typeDBStatus())+'</p><p><button type="button" class="secondary" onclick="refreshTypeDB()">Download species types</button></p><small>Manual types take priority; ambiguous forms are not guessed.</small><h3>Species movesets</h3><p id="speciesDBStatus">'+esc(speciesStatus())+'</p><p><button type="button" class="secondary" onclick="refreshSpeciesDB()">Download species movesets</button></p><small>Includes form-specific fast, charged and Elite move lists where provided. Source freshness is unverified.</small><small>Source: PoGoAPI. Downloads are optional; source freshness and move accuracy are not guaranteed. This reference is stored separately from your Pokémon collection.</small>')}
+function settings(){modal('Settings & backups',optionalAccountEntry()+weekendPopupSettings()+'<h3>Trainer profile</h3><p><button type="button" class="secondary" onclick="openTrainerProfile()">Edit trainer name and level</button></p>'+backupControls()+'<h3>Pokémon base statistics</h3><p id="baseStatsStatus">'+esc(baseStatsStatus())+'</p><p><button type="button" class="secondary" onclick="refreshBaseStats()">Download Pokémon base stats</button></p><small>Base Attack, Defence and Stamina only. Form matches must be unambiguous; no DPS or level calculation yet.</small><h3>Battle move statistics</h3><p id="moveStatsStatus">'+esc(moveStatsStatus())+'</p><p><button type="button" class="secondary" onclick="refreshMoveStats()">Download battle statistics</button></p><small>Power, energy and duration are shown as supplied; missing values remain n/a. No DPS calculation yet.</small><h3>Move reference database</h3><p id="moveDBStatus">'+esc(moveDBStatus())+'</p><p><button type="button" class="secondary" onclick="refreshMoveDB()">Download move data</button></p><h3>Species types</h3><p id="typeDBStatus">'+esc(typeDBStatus())+'</p><p><button type="button" class="secondary" onclick="refreshTypeDB()">Download species types</button></p><small>Manual types take priority; ambiguous forms are not guessed.</small><h3>Species movesets</h3><p id="speciesDBStatus">'+esc(speciesStatus())+'</p><p><button type="button" class="secondary" onclick="refreshSpeciesDB()">Download species movesets</button></p><small>Includes form-specific fast, charged and Elite move lists where provided. Source freshness is unverified.</small><small>Source: PoGoAPI. Downloads are optional; source freshness and move accuracy are not guaranteed. This reference is stored separately from your Pokémon collection.</small>')}
 // This endpoint is opt-in, and production storage is never shared with Beta.
 const privateCloudEndpoint='https://pokecommand-collection-backup.tristram-b30.workers.dev/v1/pokemon';
 function addCloudPokémon(pokemon){
@@ -2242,5 +2286,12 @@ function refreshVisibleRaids(){
  if(!document.hidden&&root){renderRaidSchedule();refreshRaidSchedule()}
 }
 setInterval(refreshVisibleRaids,60000);document.addEventListener('visibilitychange',refreshVisibleRaids);
-render();if(!Object.keys(dexMap).length)refreshDexNumbers();setInterval(()=>{if(document.hidden)return;const now=Date.now();if(['Today','News','Hunts'].includes(tab)||weekendBounds(now)||weekendBounds(now,true)){renderLiveEvents();paintHuntSuggestions();refreshLiveEvents()}else showWeekendHighlight(now)},60000);document.addEventListener('visibilitychange',resumeEventFeed);window.addEventListener('online',resumeEventFeed);if('serviceWorker'in navigator)navigator.serviceWorker.register('./sw.js').catch(()=>{});
+// The authenticated shell can finish opening after the initial render.
+if(document.getElementById('stage-gate')){
+ new MutationObserver(()=>{
+  if(document.documentElement.hasAttribute('data-stage-open'))showWeekendHighlight();
+  else if(document.getElementById('weekendEventPopup')?.open)document.getElementById('weekendEventPopup').close();
+ }).observe(document.documentElement,{attributes:true,attributeFilter:['data-stage-open']});
+}
+render();if(!Object.keys(dexMap).length)refreshDexNumbers();setInterval(()=>{if(document.hidden)return;const now=Date.now();if(['Today','News','Hunts'].includes(tab)||weekendBounds(now)||weekendBounds(now,true)){renderLiveEvents();paintHuntSuggestions();refreshLiveEvents()}else showWeekendHighlight(now)},60000);document.addEventListener('visibilitychange',handleWeekendVisibility);window.addEventListener('pageshow',e=>{if(e.persisted&&!document.hidden){weekendWasBackgrounded=false;reopenWeekendVisit()}});window.addEventListener('online',resumeEventFeed);if('serviceWorker'in navigator)navigator.serviceWorker.register('./sw.js').catch(()=>{});
 </script><script src="./appraisal-scanner.js?v=130" defer></script><script src="./bulk-import.js?v=134" defer></script></body></html>
