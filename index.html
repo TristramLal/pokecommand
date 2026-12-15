@@ -18,6 +18,7 @@ body[data-region="kalos"]{--region-a:#6195f0;--region-b:#f08dad;--region-c:#3349
 .planner-shortcuts{margin-bottom:8px}
 .planner-shortcuts button{min-height:44px}
 #standardPlannerHeading,#maxPlannerHeading{scroll-margin-top:16px}
+.raid-readiness{margin:8px 0;padding:9px 11px;border:1px solid #ffffff26;border-radius:12px}.raid-readiness p{margin:0 0 4px;overflow-wrap:anywhere}.raid-readiness p:last-child{margin-bottom:0}.raid-readiness button{min-height:44px;white-space:normal;max-width:100%}
 .raid-view-tabs{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:5px;padding:4px;border-radius:15px;background:#15192e}.raid-view-tabs button{min-height:44px;padding:7px 3px;font-size:clamp(12px,3.6vw,15px);overflow-wrap:anywhere}.raid-view-tabs button:not([aria-pressed=true]),.raid-mode-tabs button:not([aria-pressed=true]){background:transparent;box-shadow:none;color:#c3c6e1}.raid-view-tabs button[aria-pressed=true],.raid-mode-tabs button[aria-pressed=true]{border:1px solid var(--region-glow);font-weight:650}.raid-mode-tabs{margin:10px 0}.raid-mode-tabs button{min-height:44px}.raid-search-actions{display:flex;flex-wrap:wrap;align-items:flex-start;gap:8px;margin-bottom:8px}.raid-search-actions>[role=status]:empty{display:none}.raid-search-actions>[role=status],.raid-search-actions>div:not(.row){flex-basis:100%;margin:0}.raid-search-actions textarea{min-width:0}.raid-lineup-preview{padding-left:24px;margin:10px 0}.raid-lineup-preview li{padding:5px 0;overflow-wrap:anywhere}.raid-all-counters{margin:14px 0}.raid-all-counters summary{cursor:pointer;font-weight:650}
 
 #savedRaidParties button[hidden]{display:none}#savedRaidParties .row>button{max-width:100%;min-width:0;white-space:normal;overflow-wrap:anywhere}
@@ -1956,12 +1957,59 @@ function raidStatus(p){
  return (strongest===2?strongestSlots+' hits a double weakness':matches===2?'Both moves hit weaknesses':strongestSlots+' hits a weakness')
   +(stab?' · Same-type bonus on '+(stab===2?'both':'a matching move'):'')+(known<2?' · Other move type unknown':'');
 }
+function raidCoverageReadiness(lineup,weak,doubles,lookup,resolveType){
+ const confirmed=lineup.filter(row=>row.kind==='moves').length,unverified=lineup.length-confirmed,empty=6-lineup.length;
+ const result={confirmed,unverified,empty,next:null};
+ if(confirmed===6)return result;
+ const backups=lineup.filter(row=>row.kind!=='moves').map(row=>row.p);
+ const norm=s=>String(s??'').trim().toLowerCase();
+ const recordToCheck=backups.find(p=>p.counter?.known<2);
+ if(recordToCheck){result.next={kind:'record',p:recordToCheck};return result;}
+ const options=[];
+ for(const p of backups){
+  const record=lookup(p);
+  if(!record)continue;
+  const moves=RaidMovesets.referenceMoves(record);
+  for(const slot of ['charged','fast']){
+   const regular=Array.isArray(moves[slot])?moves[slot]:[];
+   const limited=slot==='fast'?moves.eliteFast:moves.eliteCharged;
+   const skip=new Set([...(limited??[]),...(slot==='charged'&&moves.signature?[moves.signature.move]:[])].map(norm));
+   const current=norm(p[slot]);
+   // Only use an exact-form ordinary pool, and don't propose replacing a move
+   // unless the recorded one is also ordinary and not signature/legacy.
+   if(!current||skip.has(current)||!regular.some(m=>norm(m)===current))continue;
+   for(const move of regular){
+    if(norm(move)===current||skip.has(norm(move)))continue;
+    const type=resolveType(p,slot,move);
+    if(!weak.includes(type))continue;
+    options.push({kind:'move',p,slot,move,type,double:doubles.includes(type),stab:p.typing?.types?.includes(type)});
+   }
+  }
+ }
+ options.sort((a,b)=>Number(b.double)-Number(a.double)||Number(!!b.stab)-Number(!!a.stab)||Number(b.slot==='charged')-Number(a.slot==='charged')||
+  (Number(b.p.cp)||0)-(Number(a.p.cp)||0)||a.move.localeCompare(b.move,'en-AU'));
+ result.next=options[0]??{kind:'search'};
+ return result;
+}
+function raidCoverageReadinessHTML(check){
+ const {confirmed,unverified,empty,next}=check;
+ const parts=[confirmed+' of 6 have a recorded attack that hits a weakness'];
+ if(unverified)parts.push(unverified+' backup'+(unverified===1?'':'s'));
+ if(empty)parts.push(empty+' empty slot'+(empty===1?'':'s'));
+ const name=next?.p&&(next.p.nickname?next.p.nickname+' ('+next.p.name+')':next.p.name);
+ const hint=next?.kind==='record'?'<p class="raid-small">Check '+esc(name)+'’s attacks in GO, then record any missing move info.</p><button type="button" class="secondary" data-raid-readiness-edit="'+esc(next.p.id)+'">Edit recorded moves</button>':
+  next?.kind==='move'?'<p class="raid-small">Check '+esc(name)+' in GO: its form reference lists <strong>'+esc(next.move)+'</strong> as a '+esc(next.type)+' '+esc(next.slot)+' attack. Verify the move in GO before using a TM.</p>':
+  next?.kind==='search'?'<p class="raid-small">Use Find more in GO to look for a Pokémon with a matching attack.</p>':'';
+ return '<div class="raid-readiness" aria-label="Raid team readiness"><p><strong>'+esc(parts.join(' · '))+'</strong></p>'+hint+'</div>';
+}
 function team(){
  const b=document.getElementById('boss');if(!b)return;
  const {weak,doubles,matches}=raidCandidates(),root=document.getElementById('team');
  if(plannedRaid&&!weak.length){root.innerHTML='<p class="muted">Add confirmed weaknesses above to see your counter shortlist.</p>';return}
  const groups=['Counters','Needs move info','No type match'];
  const lineup=RaidParties.recommendRaidLineup(matches,weak,doubles);
+ const readiness=raidCoverageReadiness(lineup,weak,doubles,p=>RaidMovesets.exactForm(p,speciesDB?.records).record,
+  (p,slot,move)=>moveType({...p,[slot]:move},slot,p));
  const go=RaidParties.goCounterSearch(lineup.map(x=>x.p),p=>PokemonArtwork.dexNumber(p.name)||dexNumber(p));
  const possible=RaidSchedule.goWeaknessSearch(weak);
  const possibleControls=possible?
@@ -1979,9 +2027,8 @@ function team(){
   '<div id="topRaidSearchFallback" hidden><label>Pokémon GO search string<textarea rows="3" readonly></textarea></label></div>';
  const rows=(list,ranked)=>list.map((p,i)=>'<div class="raid-row" role="button" tabindex="0" data-raid-id="'+esc(p.id)+'"><div class="raid-avatar">'+pokemonPhotoTile(p,false)+'</div><div class="raid-summary"><strong>'+(ranked?(i+1)+'. ':'')+esc(p.nickname||p.name)+'</strong><div class="raid-meta">CP '+esc(p.cp||'?')+' · '+esc([p.atk,p.def,p.hp].every(v=>v!==undefined&&v!=='')?[p.atk,p.def,p.hp].join('/')+' IV':'IV not recorded')+'</div><div class="raid-moves"><span>'+esc(p.fast||'Fast move unknown')+'</span><span>'+esc(p.charged||'Charged move unknown')+'</span></div><small>'+esc(raidStatus(p))+'</small></div><span class="raid-arrow">›</span></div>').join('');
  root.innerHTML='<p class="raid-builder-weak">Boss weaknesses: <b>'+weak.map(esc).join(', ')+'</b>'+(doubles.length?' · Double weakness: <b>'+doubles.map(esc).join(', ')+'</b>':'')+'</p><h4>Suggested raid team'+(lineup.length?' ('+lineup.length+'/6)':'')+'</h4>'+
- lineupPreview+'<div class="raid-search-actions">'+goControls+possibleControls+'</div>'+
+ raidCoverageReadinessHTML(readiness)+lineupPreview+'<div class="raid-search-actions">'+goControls+possibleControls+'</div>'+
  (go?.broad?'<p class="raid-small">Check forms and duplicates after pasting in GO.</p>':'')+
- (lineup.some(x=>x.kind!=='moves')?'<small>Type and CP backups don’t have a confirmed matching move.</small>':'')+
  (matches.length?'<details class="raid-all-counters"><summary>See all collection candidates</summary><p class="raid-small">Ranked by type and move coverage, not damage or survival. “Find more in GO” searches matching attacks across your entire GO inventory.</p>'+groups.map((group,i)=>{
   const list=matches.filter(p=>p.counter.group===group);
   return list.length?'<h4>'+group+'</h4><div class="raid-list">'+rows(list,i===0)+'</div>':i===0?'<p class="muted">No recorded moves hit a listed weakness.</p>':'';
@@ -1995,6 +2042,8 @@ function team(){
    catch{field.value=text;fallback.hidden=false;status.textContent='Select and copy the search string below.';field.focus();field.select()}
   };
  }
+ const edit=root.querySelector('[data-raid-readiness-edit]');
+ if(edit)edit.onclick=()=>editPokemon(edit.dataset.raidReadinessEdit);
  bindSearchCopy('copyTopRaidSearch','topRaidSearch',go?.text);
  bindSearchCopy('copyPossibleRaidSearch','possibleRaidSearch',possible);
  root.querySelectorAll('[data-raid-id]').forEach(node=>{let open=()=>showRaidDetail(node.dataset.raidId);node.addEventListener('click',open);node.addEventListener('keydown',e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();open()}})});showPokemonPhotos()

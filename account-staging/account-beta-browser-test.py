@@ -116,6 +116,8 @@ try:
     assert first.evaluate('stageDraft')==0
     plan.get_by_role('button',name='Build my best team',exact=True).click()
     expect(first.locator('#raidPlanHeading')).to_have_text('Planning: Armored Mewtwo')
+    expect(first.locator('.raid-readiness')).to_contain_text('0 of 6 have a recorded attack that hits a weakness')
+    expect(first.locator('.raid-readiness')).to_contain_text('6 empty slots')
     first.get_by_role('button',name='Schedule',exact=True).click()
     boss=first.get_by_role('heading',name='Armored Mewtwo',exact=True)
     expect(boss).to_be_visible()
