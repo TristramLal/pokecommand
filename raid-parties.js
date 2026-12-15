@@ -140,7 +140,15 @@
   }
   return {text:clauses.join('&'),broad:loose.size>0||[...species.values()].some(row=>row.wide)};
  }
- const api={partySize,maxLineupName,normalizeLineupName,target,keyFor,ownedById,save,list,remove,searchLineups,moveMember,lineupText,recommendRaidLineup,goCounterSearch};
+ function savedGoSearch(party,owned,resolveDex){
+  const ids=Array.isArray(party?.members)?party.members.map(member=>member?.id):[];
+  if(!ids.length||ids.length>partySize||ids.some(id=>!clean(id))||new Set(ids).size!==ids.length)
+   return {text:'',reason:'Open this lineup and check its saved members before copying a search.'};
+  const team=ids.map(id=>owned.get(id));
+  if(team.some(p=>!p))return {text:'',reason:'Open this lineup and replace missing Pokémon before copying a search.'};
+  return goCounterSearch(team,resolveDex);
+ }
+ const api={partySize,maxLineupName,normalizeLineupName,target,keyFor,ownedById,save,list,remove,searchLineups,moveMember,lineupText,recommendRaidLineup,goCounterSearch,savedGoSearch};
  if(typeof module==='object'&&module.exports)module.exports=api;
  else root.RaidParties=api;
 })(globalThis);

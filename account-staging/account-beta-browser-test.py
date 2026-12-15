@@ -534,6 +534,21 @@ try:
     assert expected_details['hunts'][0]['normal']==8 and expected_details['hunts'][0]['shiny']==1
     assert expected_details['meetups'][0]['name']=='Fixture meetup' and expected_details['meetups'][0]['date']=='2027-01-02T14:00'
     assert expected_details['teams'][0]['lineupName']=='Fixture team'
+    full.get_by_role('button',name='Raids',exact=True).click()
+    full.get_by_role('button',name='Saved Teams',exact=True).click()
+    draft_before_search=full.evaluate('stageDraft')
+    card=full.locator('.raid-saved-card').filter(has_text='Fixture team')
+    card.get_by_text('More actions',exact=True).click()
+    full.evaluate("Object.defineProperty(navigator,'clipboard',{configurable:true,value:{writeText:async()=>{throw Error('Synthetic clipboard not granted')}}})")
+    card.get_by_role('button',name='Copy Pokémon GO search for Fixture boss · Standard · Fixture team',exact=True).click()
+    search=card.get_by_role('textbox',name='Pokémon GO search string',exact=True)
+    expect(search).to_be_visible()
+    expect(search).to_have_value('133')
+    expect(search).to_be_focused()
+    assert full.evaluate('stageDraft')==draft_before_search
+    assert all_account_items(full)==expected_details
+    full.evaluate("delete navigator.clipboard")
+    print('PASS: saved team GO search falls back to selectable text without changing account data')
     receiver,other_phone=device('A')
     other_phone.goto(url+'/?collection=1')
     before_sync=all_account_items(other_phone)
