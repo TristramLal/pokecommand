@@ -69,7 +69,7 @@ body[data-region="kalos"]{--region-a:#6195f0;--region-b:#f08dad;--region-c:#3349
 .event-clock{white-space:nowrap}
 .event-link{display:inline-flex;align-items:center;justify-content:center;gap:.35em;min-height:44px;padding:5px 8px;border-radius:8px;color:#e9f2ff;font-size:.78rem;font-weight:700;text-decoration-color:#819bc3;text-underline-offset:3px;white-space:nowrap}
 .event-link:hover{background:#ffffff12}
-.event-link:focus-visible,.event-feed-foot button:focus-visible{outline:2px solid #f7d69d;outline-offset:2px}
+.event-link:focus-visible,.event-feed-foot button:focus-visible,.event-feature-plan:focus-visible,.event-plan-card button:focus-visible,.event-plan-card a:focus-visible{outline:2px solid #f7d69d;outline-offset:2px}
 .event-highlight{padding:16px;gap:13px;grid-template-columns:68px minmax(0,1fr) auto;background:linear-gradient(123deg,var(--event-wash),#171e37 78%);border-color:#637192}
 .event-highlight .event-art{width:68px;border:1px solid #ffffff29;border-radius:14px}
 .event-highlight .event-title{font-size:clamp(1.12rem,4.2vw,1.55rem)}
@@ -522,7 +522,7 @@ function eventSafeDetail(value){
  const art=eventArtwork(e.category,e.title),official=Boolean(e.timeZone&&(featuredRaidDayIds.has(e.id)||e.id===cloneEveningFeatureId||verifiedPlayIds.has(e.id)));
  const url=official?e.url:eventSafeDetail(e.url);
  const link=url?'<a class="event-link" href="'+esc(url)+'" target="_blank" rel="noopener noreferrer" aria-label="Details: '+esc(e.title)+'"><span class="event-link-text">'+(official?'Official details':'Details')+'</span><svg class="event-link-arrow" width="13" height="13" viewBox="0 0 16 16" aria-hidden="true" focusable="false"><path d="M4 12 12 4M6.5 4H12v5.5" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></svg></a>':'';
- const actions=official?'<div class="event-feature-actions">'+(e.infoOnly?'':'<button type="button" class="secondary event-feature-plan" onclick="openEventPlan('+esc(JSON.stringify(e.id))+')">Plan this event</button>')+link+'</div>':'';
+ const actions=official?'<div class="event-feature-actions">'+(e.infoOnly?'':'<button type="button" class="secondary event-feature-plan" data-event-plan-key="'+esc(e.id)+'" onclick="openEventPlan('+esc(JSON.stringify(e.id))+')">Plan this event</button>')+link+'</div>':'';
  return '<article class="event-tile'+(highlight?' event-highlight':'')+(official?' event-official':'')+'" data-event-art="'+art.kind+'"><div class="event-art" aria-hidden="true">'+art.svg+'</div>'+
   '<div><p class="event-meta">'+esc(e.category||'Pokémon GO event')+'</p><h3 class="event-title">'+esc(e.title)+'</h3><p class="event-when">'+(e.approximate?'About ':'')+eventRange(e.start,e.end,e.timeZone)+(e.timeLabel?' '+esc(e.timeLabel):'')+'</p>'+
   (e.note?'<p class="event-feature-note">'+esc(e.note)+'</p>':'')+actions+
@@ -537,14 +537,17 @@ function paintEventRegion(node,html){
  const label=restoreLink?active.getAttribute('aria-label'):'';
  const focusedDisclosure=active?.tagName==='SUMMARY'&&node.contains?.(active)?active.parentElement?.dataset.eventDisclosure:'';
  const expanded=new Set(Array.from(node.querySelectorAll?.('details[data-event-disclosure][open]')||[],d=>d.dataset.eventDisclosure));
- const planner=active?.classList?.contains('event-feature-plan')&&node.contains?.(active)?active.closest('article')?.querySelector('.event-companion')?.dataset.eventDisclosure:'';
+ const planner=node.contains?.(active)?active?.dataset?.eventPlanKey:'';
  node.eventMarkup=html;
  node.innerHTML=html;
  for(const details of node.querySelectorAll?.('details[data-event-disclosure]')||[]){
   const key=details.dataset.eventDisclosure;
   if(expanded.has(key))details.open=true;
   if(key===focusedDisclosure)details.querySelector('summary')?.focus({preventScroll:true});
-  if(key===planner)details.closest('article')?.querySelector('.event-feature-plan')?.focus({preventScroll:true});
+ }
+ if(planner){
+  const plan=Array.from(node.querySelectorAll?.('[data-event-plan-key]')||[]).find(button=>button.dataset.eventPlanKey===planner);
+  (plan||node.querySelector?.('#refreshEventCards'))?.focus({preventScroll:true});
  }
  if(restoreRefresh)node.querySelector?.('#refreshEventCards')?.focus({preventScroll:true});
  if(restoreLink)Array.from(node.querySelectorAll?.('.event-link')||[]).find(a=>a.getAttribute('href')===href&&a.getAttribute('aria-label')===label)?.focus({preventScroll:true});
@@ -846,7 +849,7 @@ function renderLiveEvents(){
  const notice='<div class="event-feed-foot"><small role="status">Community event feed · '+esc(status)+eventFeedCredit(now)+'</small><button type="button" class="secondary" id="refreshEventCards" onclick="refreshLiveEvents(true)"'+(eventFeedPending?' aria-disabled="true"':'')+'>Refresh events</button></div>';
  const error=!eventFeed&&eventFeedError?'<p class="event-empty" role="status">Could not load events: '+esc(eventFeedError)+'. Try again when online.</p>':'';
  const section=(heading,rows)=>rows.length?'<section class="event-section"><h2 class="event-heading">'+heading+' <span class="event-heading-count">'+rows.length+'</span></h2><div class="event-stack">'+rows.slice(0,24).map(e=>renderEventTile(e)).join('')+'</div>'+
-  (rows.length>24?'<details class="card" data-event-disclosure="more:'+esc(heading)+'"><summary>Show '+(rows.length-24)+' more events</summary><div class="event-stack">'+rows.slice(24).map(e=>renderEventTile(e)).join('')+'</div></details>':'')+'</section>':'';
+  (rows.length>24?'<details class="card" data-event-disclosure="more:'+esc(heading)+'"><summary>Show '+(rows.length-24)+' more '+(rows.length===25?'event':'events')+'</summary><div class="event-stack">'+rows.slice(24).map(e=>renderEventTile(e)).join('')+'</div></details>':'')+'</section>':'';
  const node=document.getElementById('liveEvents');
  if(!node)return;
  if(dashboard){

@@ -140,7 +140,11 @@ try:
     if popup.is_visible():
        popup.get_by_role('button',name='Not now',exact=True).click()
     chingling=first.get_by_role('heading',name='Chingling Hatch Day',exact=True).locator('xpath=ancestor::article[1]')
-    chingling.get_by_role('button',name='Plan this event',exact=True).click()
+    hatch_cta=chingling.get_by_role('button',name='Plan this event',exact=True)
+    hatch_cta.focus()
+    first.evaluate("document.getElementById('liveEvents').eventMarkup='__rerender_fixture__'; renderLiveEvents()")
+    expect(hatch_cta).to_be_focused()
+    hatch_cta.press('Enter')
     hatch_plan=first.locator('#modal')
     expect(hatch_plan.get_by_role('heading',name='Hatch Day checklist')).to_be_visible()
     expect(hatch_plan).to_contain_text('half hatch distance')
