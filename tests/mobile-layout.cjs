@@ -343,3 +343,50 @@ for(const [file,prefix] of [['index.html','pokecommand'],['beta/index.html','pok
  assert.equal(run('readTrainerProfile().name'),'Old trainer');
 }
 console.log('Trainer profile storage isolation, legacy fallback and perk thresholds passed');
+
+for(const file of ['index.html']){
+ const src=fs.readFileSync(path.join(__dirname,'..',file),'utf8');
+ const history=[],panels={};
+ const makeButton=key=>({tagName:'BUTTON',dataset:key,focus(opts){history.push(['focus',this,opts.preventScroll])},
+  scrollIntoView(opts){history.push(['scroll',this,opts.block])}});
+ const button=makeButton({lineupId:'fixture',lineupBoss:'Eevee'});
+ const fallback=makeButton({raidView:'schedule'});
+ const outer={open:false,parentElement:{closest:()=>null}};
+ const inner={open:false,parentElement:{closest:()=>outer}};
+ const replaced=makeButton({lineupId:'fixture',lineupBoss:'Eevee'});
+ replaced.closest=()=>inner;
+ let options=[replaced];
+ const root={querySelectorAll:()=>options};
+ const context=vm.createContext({
+  RaidSchedule:{weak:()=>['Fighting']},
+  makeRaidPlan:raid=>raid,syncRaidBossPicker:()=>{},paintScheduledPlanner:()=>{},team:()=>{},
+  restoreMaxPlan:()=>{},maxReadiness:()=>{},trainerRaidNote:()=>'',card:(title,body)=>title+body,
+  document:{getElementById:id=>id==='raidSchedule'?root:panels[id],
+   querySelectorAll:()=>[],querySelector:()=>fallback},
+ });
+ vm.runInContext(src.slice(src.indexOf('function raidControlKey('),src.indexOf('function renderRaidSchedule()')),context);
+ vm.runInContext(src.slice(src.indexOf('const raidViews='),src.indexOf('function restoreMaxPlan(')),context);
+ assert.equal((context.raidWorkspace().match(/Back to raid schedule/g)||[]).length,2);
+ for(const kind of ['Standard','Max']){
+  inner.open=outer.open=false;
+  context.openScheduledRaid({kind,name:'Eevee'},true,button);
+  assert.equal(vm.runInContext('raidView',context),'build');
+  assert.equal(vm.runInContext('raidMode',context),kind==='Max'?'max':'standard');
+  context.openScheduledRaid({kind:'Standard',name:'Pikachu'},false);
+  context.returnToRaidSchedule();
+  assert.equal(vm.runInContext('raidView',context),'schedule');
+  assert.equal(inner.open,true,'The refreshed boss details open before the return control is focused');
+  assert.equal(outer.open,true,'The enclosing schedule section opens too');
+  assert.deepEqual(history.splice(0),[['focus',replaced,true],['scroll',replaced,'center']]);
+ }
+ context.openScheduledRaid({kind:'Standard',name:'Eevee'},true,button);
+ options=[];
+ context.returnToRaidSchedule();
+ assert.deepEqual(history.splice(0),[['focus',fallback,true],['scroll',fallback,'start']],'Expired raids return to Schedule instead');
+ context.openScheduledRaid({kind:'Standard',name:'Eevee'},true,button);
+ options=[replaced];
+ context.openScheduledRaid({kind:'Standard',name:'Eevee'});
+ context.returnToRaidSchedule();
+ assert.deepEqual(history.splice(0),[['focus',fallback,true],['scroll',fallback,'start']],'Entry via an event does not use an old Schedule origin');
+}
+console.log('Standard and Max Raid builders return to the same schedule control, or to Schedule when it has gone');

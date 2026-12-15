@@ -17,7 +17,7 @@ body[data-region="kalos"]{--region-a:#6195f0;--region-b:#f08dad;--region-c:#3349
 #nav>button:focus-visible{outline:2px solid var(--region-glow);outline-offset:-2px}
 .planner-shortcuts{margin-bottom:8px}
 .planner-shortcuts button{min-height:44px}
-#standardPlannerHeading,#maxPlannerHeading{scroll-margin-top:16px}
+#standardPlannerHeading,#maxPlannerHeading{scroll-margin-top:16px}.raid-back-to-schedule{min-height:44px;margin-block:4px 10px}.raid-back-to-schedule:focus-visible{outline:2px solid var(--region-glow);outline-offset:2px}
 .raid-readiness{margin:8px 0;padding:9px 11px;border:1px solid #ffffff26;border-radius:12px}.raid-readiness p{margin:0 0 4px;overflow-wrap:anywhere}.raid-readiness p:last-child{margin-bottom:0}.raid-readiness button{min-height:44px;white-space:normal;max-width:100%}
 .hunt-history{margin:8px 0;padding:8px 11px;border:1px solid #ffffff26;border-radius:12px;overflow-wrap:anywhere}.hunt-history p{margin:0 0 5px}.hunt-history p:last-child{margin-bottom:0}.hunt-history summary{min-height:44px;align-content:center}.hunt-history ul{padding-inline-start:20px;margin:5px 0}
 .raid-view-tabs{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:5px;padding:4px;border-radius:15px;background:#15192e}.raid-view-tabs button{min-height:44px;padding:7px 3px;font-size:clamp(12px,3.6vw,15px);overflow-wrap:anywhere}.raid-view-tabs button:not([aria-pressed=true]),.raid-mode-tabs button:not([aria-pressed=true]){background:transparent;box-shadow:none;color:#c3c6e1}.raid-view-tabs button[aria-pressed=true],.raid-mode-tabs button[aria-pressed=true]{border:1px solid var(--region-glow);font-weight:650}.raid-mode-tabs{margin:10px 0}.raid-mode-tabs button{min-height:44px}.raid-search-actions{display:flex;flex-wrap:wrap;align-items:flex-start;gap:8px;margin-bottom:8px}.raid-search-actions>[role=status]:empty{display:none}.raid-search-actions>[role=status],.raid-search-actions>div:not(.row){flex-basis:100%;margin:0}.raid-search-actions textarea{min-width:0}.raid-lineup-preview{padding-left:24px;margin:10px 0}.raid-lineup-preview li{padding:5px 0;overflow-wrap:anywhere}.raid-all-counters{margin:14px 0}.raid-all-counters summary{cursor:pointer;font-weight:650}
@@ -1809,16 +1809,16 @@ function renderRaidSchedule(){
  });
  root.querySelectorAll('[data-plan-raid]').forEach(b=>b.onclick=()=>{
   const raid=RaidSchedule.visible(raidScheduleCache,Date.now(),raidScheduleFilter).find(r=>r.id===b.dataset.planRaid&&filterShiny(r));
-  if(raid)openScheduledRaid(raid);else renderRaidSchedule();
+  if(raid)openScheduledRaid(raid,true,b);else renderRaidSchedule();
  });
  root.querySelectorAll('[data-lineup-boss]').forEach(b=>b.onclick=()=>{
   const lineup=RaidSchedule.eventLineups(Date.now(),raidScheduleFilter).find(r=>r.id===b.dataset.lineupId&&filterShiny(r));
-  if(lineup?.names.includes(b.dataset.lineupBoss))openScheduledRaid({name:b.dataset.lineupBoss,kind:lineup.kind,shiny:lineup.shiny,shinyUnavailable:lineup.shinyUnavailable,featuredAttack:lineup.featuredAttack});
+  if(lineup?.names.includes(b.dataset.lineupBoss))openScheduledRaid({name:b.dataset.lineupBoss,kind:lineup.kind,shiny:lineup.shiny,shinyUnavailable:lineup.shinyUnavailable,featuredAttack:lineup.featuredAttack},true,b);
   else renderRaidSchedule();
  });
  root.querySelectorAll('[data-rotation-boss]').forEach(b=>b.onclick=()=>{
   const rotation=RaidSchedule.rotations(Date.now(),raidScheduleFilter,raidScheduleCache).find(r=>r.id===b.dataset.rotationId);
-  if(rotation?.names.includes(b.dataset.rotationBoss))openScheduledRaid({name:b.dataset.rotationBoss,kind:rotation.kind,shiny:RaidSchedule.rotationMemberShiny(rotation,b.dataset.rotationBoss)});
+  if(rotation?.names.includes(b.dataset.rotationBoss))openScheduledRaid({name:b.dataset.rotationBoss,kind:rotation.kind,shiny:RaidSchedule.rotationMemberShiny(rotation,b.dataset.rotationBoss)},true,b);
   else renderRaidSchedule();
  });
  if(focused){
@@ -1846,15 +1846,16 @@ function refreshRaidSchedule(force=false){
  return raidScheduleBusy;
 }
 const raidViews={schedule:'Schedule',build:'Build Team',saved:'Saved Teams'};
-let raidView='schedule',raidMode='standard';
+let raidView='schedule',raidMode='standard',raidScheduleOrigin='';
 function raidWorkspace(){
+ const back='<button type="button" class="secondary raid-back-to-schedule" onclick="returnToRaidSchedule()">← Back to raid schedule</button>';
  const buttons=Object.entries(raidViews).map(([key,label])=>'<button type="button" class="secondary" data-raid-view="'+key+'" aria-controls="raidView-'+key+'" onclick="showRaidView(this.dataset.raidView)">'+label+'</button>').join('');
  return '<h2 class="raid-workspace-title">Raids</h2><div class="raid-view-tabs" role="group" aria-label="Raid views">'+buttons+'</div>'+
   '<div data-raid-panel id="raidView-schedule">'+card('Raid schedule','<div id="raidSchedule"></div>')+ '</div>'+
   '<div data-raid-panel id="raidView-build" hidden><div class="row raid-mode-tabs" role="group" aria-label="Battle type">'+
   ['standard','max'].map(key=>'<button class="secondary" type="button" data-raid-mode="'+key+'" aria-controls="raidMode-'+key+'" onclick="showRaidView(&quot;build&quot;,this.dataset.raidMode)">'+(key==='standard'?'Standard':'Max Battle')+'</button>').join('')+'</div>'+
-  '<div data-raid-panel id="raidMode-standard">'+card('Standard raid planner','<div data-trainer-raid-note>'+trainerRaidNote()+'</div><label>Choose boss<select id="boss" onchange="selectRaidBoss()" aria-describedby="raidPickerHelp"></select></label><small id="raidPickerHelp">Presets work offline and are not current bosses.</small><div id="scheduledRaidPlanner"></div><div id="team"></div><details class="raid-team-tools"><summary>Manage saved teams</summary><div class="row"><button id="editRaidParty" type="button" class="secondary">Build or edit default team</button><button id="newRaidLineup" type="button" class="secondary">New named lineup</button></div></details>','','standardPlannerHeading')+ '</div>'+
-  '<div data-raid-panel id="raidMode-max" hidden>'+card('Max Battle planner','<div data-trainer-raid-note>'+trainerRaidNote()+'</div><p class="muted">Plan with your Max-capable Pokémon. Enter the boss’s weaknesses for attack matches.</p><label>Boss name (optional)<input id="maxBossName" placeholder="e.g. current Max Battle boss" oninput="storeMaxPlan();maxReadiness()"></label><label>Boss weaknesses (comma-separated types)<input id="maxWeaknesses" placeholder="e.g. Fighting, Ground" oninput="storeMaxPlan();maxReadiness()"></label><div id="maxTeam"></div>','','maxPlannerHeading')+ '</div></div>'+
+  '<div data-raid-panel id="raidMode-standard">'+card('Standard raid planner',back+'<div data-trainer-raid-note>'+trainerRaidNote()+'</div><label>Choose boss<select id="boss" onchange="selectRaidBoss()" aria-describedby="raidPickerHelp"></select></label><small id="raidPickerHelp">Presets work offline and are not current bosses.</small><div id="scheduledRaidPlanner"></div><div id="team"></div><details class="raid-team-tools"><summary>Manage saved teams</summary><div class="row"><button id="editRaidParty" type="button" class="secondary">Build or edit default team</button><button id="newRaidLineup" type="button" class="secondary">New named lineup</button></div></details>','','standardPlannerHeading')+ '</div>'+
+  '<div data-raid-panel id="raidMode-max" hidden>'+card('Max Battle planner',back+'<div data-trainer-raid-note>'+trainerRaidNote()+'</div><p class="muted">Plan with your Max-capable Pokémon. Enter the boss’s weaknesses for attack matches.</p><label>Boss name (optional)<input id="maxBossName" placeholder="e.g. current Max Battle boss" oninput="storeMaxPlan();maxReadiness()"></label><label>Boss weaknesses (comma-separated types)<input id="maxWeaknesses" placeholder="e.g. Fighting, Ground" oninput="storeMaxPlan();maxReadiness()"></label><div id="maxTeam"></div>','','maxPlannerHeading')+ '</div></div>'+
   '<div data-raid-panel id="raidView-saved" hidden>'+card('Saved raid teams','<div id="savedRaidParties"></div>')+ '</div>';
 }
 function showRaidView(view,mode=raidMode){
@@ -1871,12 +1872,29 @@ function showRaidView(view,mode=raidMode){
  document.querySelectorAll('[data-raid-view]').forEach(btn=>btn.setAttribute('aria-pressed',String(btn.dataset.raidView===view)));
  document.querySelectorAll('[data-raid-mode]').forEach(btn=>btn.setAttribute('aria-pressed',String(btn.dataset.raidMode===mode)));
 }
-function openScheduledRaid(raid,moveFocus=true){
+function returnToRaidSchedule(){
+ const key=raidScheduleOrigin;
+ raidScheduleOrigin='';
+ showRaidView('schedule');
+ const root=document.getElementById('raidSchedule');
+ const original=key&&[...(root?.querySelectorAll('[data-plan-raid],[data-lineup-boss],[data-rotation-boss]')||[])]
+  .find(button=>raidControlKey(button)===key);
+ // A refreshed schedule may have rebuilt or folded the same raid.
+ if(original){
+  let disclosure=original.closest('details[data-raid-disclosure]');
+  while(disclosure){disclosure.open=true;disclosure=disclosure.parentElement?.closest('details[data-raid-disclosure]')}
+ }
+ const target=original||document.querySelector('[data-raid-view="schedule"]');
+ target?.focus({preventScroll:true});
+ target?.scrollIntoView({block:original?'center':'start'});
+}
+function openScheduledRaid(raid,moveFocus=true,origin){
  if(!raid)return;
+ if(moveFocus)raidScheduleOrigin=raidControlKey(origin);
  if(raid.kind==='Max'){
   maxPlan={name:raid.name,weaknesses:RaidSchedule.weak(raid.name).join(', ')};
   maxRole='all';showRaidView('build','max');restoreMaxPlan();maxReadiness();
-  const heading=document.getElementById('maxBossName')?.closest('section')?.querySelector('h3');
+  const heading=document.getElementById('maxPlannerHeading');
   if(heading){heading.tabIndex=-1;heading.focus({preventScroll:true});heading.scrollIntoView({block:'center'})}
   return;
  }
