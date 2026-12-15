@@ -128,7 +128,12 @@ body[data-region="kalos"]{--region-a:#6195f0;--region-b:#f08dad;--region-c:#3349
  .raid-muted-tag{font-size:.68rem}
 }
 .hunt-completed{margin-top:16px}.hunt-completed>summary{cursor:pointer;padding:12px 0;min-height:44px;color:#f4efff}.hunt-completed>.card:first-of-type{margin-top:8px}.hunt-log{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));margin:12px 0 4px}.hunt-log button{min-height:44px}
-.event-feature-note{font-size:.78rem;margin:.35rem 0;color:#e6edf8}.event-feature-plan{min-height:44px;margin-top:.4rem}
+.event-feature-note{font-size:.78rem;margin:.35rem 0;color:#e6edf8}.event-tile.event-official{grid-template-columns:68px minmax(0,1fr);align-items:start}
+.event-feature-actions{display:flex;flex-wrap:wrap;align-items:center;gap:4px 10px;margin-top:8px;min-width:0}
+.event-feature-actions .event-feature-plan,.event-feature-actions .event-link{min-width:0;min-height:44px;max-width:100%;width:auto;overflow-wrap:anywhere;white-space:normal}
+.event-feature-actions .event-link{flex-direction:row;gap:.35em;padding:5px 7px}
+.event-feature-actions .event-link-arrow{flex:none}
+@media(max-width:410px){.event-tile.event-official{grid-template-columns:57px minmax(0,1fr)}}
 </style><link rel="stylesheet" href="./pokedex.css?v=2"><script defer src="./pokedex.js?v=3"></script></head><body><header><div><small><span id="headerRegion">KANTO</span><span class="header-tagline"> · YOUR TRAINER HQ</span></small><h1><span class="brand-mark" aria-hidden="true">◈ </span>PokéCommand</h1><span id="appVersionBadge">Version 0.13.58</span></div><div class="header-actions"><button class="secondary" onclick="safeAppUpdate(this)">↻ Update</button><button class="secondary" onclick="settings()">⚙ Settings</button></div></header><div id="startupRecovery" style="display:none;max-width:650px;margin:12px auto;padding:16px;background:#342d35;border-left:3px solid #e3ba61;border-radius:10px"><strong>PokéCommand could not start.</strong><p>Your saved Pokémon and hunts have not been erased. Use the independent Update button above to load the latest version.</p><button onclick="safeAppUpdate(this)">Retry update safely</button></div><script>
 window.safeAppUpdate=async function(btn){
  const badge=document.getElementById('appVersionBadge');
@@ -287,11 +292,12 @@ function eventSafeDetail(value){
  function renderEventTile(e,highlight=false){
  const art=eventArtwork(e.category,e.title),official=Boolean(e.timeZone&&featuredRaidDayIds.has(e.id));
  const url=official?e.url:eventSafeDetail(e.url);
- return '<article class="event-tile'+(highlight?' event-highlight':'')+'" data-event-art="'+art.kind+'"><div class="event-art" aria-hidden="true">'+art.svg+'</div>'+
+ const link=url?'<a class="event-link" href="'+esc(url)+'" target="_blank" rel="noopener noreferrer" aria-label="Details: '+esc(e.title)+'"><span class="event-link-text">'+(official?'Official details':'Details')+'</span><svg class="event-link-arrow" width="13" height="13" viewBox="0 0 16 16" aria-hidden="true" focusable="false"><path d="M4 12 12 4M6.5 4H12v5.5" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></svg></a>':'';
+ const actions=official?'<div class="event-feature-actions"><button type="button" class="secondary event-feature-plan" onclick="openFeaturedEventRaid('+esc(JSON.stringify(e.id))+')">Plan battle</button>'+link+'</div>':'';
+ return '<article class="event-tile'+(highlight?' event-highlight':'')+(official?' event-official':'')+'" data-event-art="'+art.kind+'"><div class="event-art" aria-hidden="true">'+art.svg+'</div>'+
   '<div><p class="event-meta">'+esc(e.category||'Pokémon GO event')+'</p><h3 class="event-title">'+esc(e.title)+'</h3><p class="event-when">'+eventRange(e.start,e.end,e.timeZone)+(e.timeLabel?' '+esc(e.timeLabel):'')+'</p>'+
-  (e.note?'<p class="event-feature-note">'+esc(e.note)+'</p>':'')+
-  (official?'<button type="button" class="secondary event-feature-plan" onclick="openFeaturedEventRaid('+esc(JSON.stringify(e.id))+')">Plan battle</button>':'')+'</div>'+
-  (url?'<a class="event-link" href="'+esc(url)+'" target="_blank" rel="noopener noreferrer" aria-label="Details: '+esc(e.title)+'"><span class="event-link-text">'+(official?'Official details':'Details')+'</span><svg class="event-link-arrow" width="13" height="13" viewBox="0 0 16 16" aria-hidden="true" focusable="false"><path d="M4 12 12 4M6.5 4H12v5.5" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></svg></a>':'')+'</article>';
+  (e.note?'<p class="event-feature-note">'+esc(e.note)+'</p>':'')+actions+'</div>'+
+  (official?'':link)+'</article>';
 }
 function paintEventRegion(node,html){
  if(!node||node.eventMarkup===html)return;
