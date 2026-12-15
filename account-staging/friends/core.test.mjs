@@ -42,6 +42,18 @@ test('decline, cancel, block, code reset and opt-out do not leave visible links'
  assert.throws(()=>send('accountA','request',{code:replacement}),{status:404});
  assert.throws(()=>send('accountA','request',{code:a.profile.code}),{status:404});
 });
+test('opting out invalidates the code and keeps previous blocks private and effective after opting back in',()=>{
+ const {send,a,b}=setup();
+ const r=send('accountA','request',{code:b.profile.code}).rows[0];
+ send('accountB','block',{id:r.id});
+ assert.deepEqual(send('accountB','disable'),{profile:null,rows:[],blocked:[]});
+ assert.deepEqual(send('accountA','list').blocked,[]);
+ const enabled=send('accountB','enable',{name:'Trainer B'});
+ assert.notEqual(enabled.profile.code,b.profile.code);
+ assert.deepEqual(enabled.blocked.map(r=>r.name),['Trainer A']);
+ assert.throws(()=>send('accountA','request',{code:enabled.profile.code}),{status:404});
+ assert.deepEqual(send('accountA','list').blocked,[]);
+});
 test('public-facing names reject emails, markup and control characters',()=>{
  const {send}=setup();
  for(const name of ['a@example.com','<svg onload=foo>','A\nB','x'])assert.throws(()=>send('accountB','enable',{name}),{status:400});

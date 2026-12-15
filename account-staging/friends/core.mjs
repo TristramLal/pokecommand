@@ -27,7 +27,7 @@ export function applyFriends(state,actor,command,{random=buf=>crypto.getRandomVa
  const list=()=>({profile:mine()?{name:mine().name,code:mine().code}:null,
   rows:own().map(r=>({id:r.id,name:nameOf(r.from===actor?r.to:r.from),
    state:r.accepted?'friend':r.from===actor?'outgoing':'incoming'})),
-  blocked:[...state.blocks.values()].filter(r=>r.by===actor).map(r=>({id:r.id,name:nameOf(r.target)}))});
+  blocked:mine()?[...state.blocks.values()].filter(r=>r.by===actor).map(r=>({id:r.id,name:nameOf(r.target)})):[]});
  const issue=()=>{
   let code;
   for(let i=0;i<6;i++){code=newCode(random);if(alphabet.test(code)&&!state.codes.has(code))return code;}
