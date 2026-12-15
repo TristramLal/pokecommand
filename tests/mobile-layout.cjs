@@ -82,6 +82,11 @@ for(const file of ['index.html']){
  assert.match(sampleControls.html,/Armored Mewtwo.*2:00.*5:00.*AEST.*Psystrike.*Hundo.*1 in 216.*1821.*2276.*Windy.*Shiny and Shundo aren’t available.*Bug, Ghost, Dark.*Build my best team/);
  assert.equal(context.data.hunts.length,0,'Opening the plan does not start a hunt');
  assert.equal(sampleControls['[data-event-plan-phase]'].textContent,'Upcoming');
+ assert.match(sampleControls.html,/Up to 6 free in-person Raid Passes.*Gym Photo Discs.*Sat, 19 Dec.*12:00.*11:59.*AEST/);
+ assert.match(sampleControls.html,/Remote Raid limit: 20.*Fri, 18 Dec.*8:00.*Sun, 20 Dec.*7:59.*AEST.*still need Remote Raid Passes/);
+ assert.equal(context.cloneRaidBonusPlan({id:'generic-raid'}),'');
+ assert.deepEqual(vm.runInContext('Object.values(cloneRaidBonusWindows).map(t=>new Date(t).toISOString()).join(",")',context),
+  '2026-12-18T14:00:00.000Z,2026-12-19T13:59:00.000Z,2026-12-18T10:00:00.000Z,2026-12-20T09:59:00.000Z');
  assert.match(sampleControls['[data-event-plan-calendar]'].href,/^blob:/);
  verifiedNow=scheduled.start;sampleControls.timer();
  assert.equal(sampleControls['[data-event-plan-phase]'].textContent,'Running now');

@@ -475,6 +475,19 @@ function eventSafeDetail(value){
    odds:'1 in 216',note:'Raid IV floor 10/10/10; assumes equally likely rolls. Weather changes catch CP, not IV odds.',
    source:huntSuggestionSources.floor,url:event.url};
  }
+ const cloneRaidBonusWindows=Object.freeze({
+  freeStart:Date.parse('2026-12-19T00:00:00+10:00'),freeEnd:Date.parse('2026-12-19T23:59:00+10:00'),
+  remoteStart:Date.parse('2026-12-18T02:00:00-08:00'),remoteEnd:Date.parse('2026-12-20T01:59:00-08:00')
+ });
+ function cloneRaidBonusPlan(event){
+  if(event?.id!=='clone-raid-day-armored-mewtwo-2026')return '';
+  const {freeStart,freeEnd,remoteStart,remoteEnd}=cloneRaidBonusWindows;
+  const range=(start,end)=>eventRange(start,end,'Australia/Brisbane')+' AEST';
+  return '<section class="event-plan-block" aria-label="Raid pass bonuses"><h3>Raid pass bonuses</h3>'+
+   '<p><strong>Up to 6 free in-person Raid Passes</strong> from spinning Gym Photo Discs. '+range(freeStart,freeEnd)+'.</p>'+
+   '<p><strong>Remote Raid limit: 20</strong> during the extended window. '+range(remoteStart,remoteEnd)+'. You still need Remote Raid Passes.</p>'+
+   '<p class="muted">These are bonus hours. The Armored Mewtwo raid window is shown above.</p></section>';
+ }
  function openEventPlan(id){
   const event=eventPlanEvent(id);
   if(!event)return;
@@ -495,7 +508,7 @@ function eventSafeDetail(value){
    eventPlanCalendarControl(event,calendar,'raid')+
    '<p class="muted" data-event-plan-ended hidden>This raid window has ended. Existing hunts and teams are unchanged.</p></section>'+hunt+
    '<section class="event-plan-block"><h3>Raid team</h3>'+(weak.length?'<p>Weak to '+esc(weak.join(', '))+'.</p>':'')+
-   '<button type="button" data-event-plan-team>Build my best team</button></section></div>');
+   '<button type="button" data-event-plan-team>Build my best team</button></section>'+cloneRaidBonusPlan(event)+'</div>');
   const dialog=document.getElementById('modal');
   const huntButton=dialog.querySelector('[data-event-plan-hunt]'),teamButton=dialog.querySelector('[data-event-plan-team]');
   const phaseLabel=dialog.querySelector('[data-event-plan-phase]'),endedNote=dialog.querySelector('[data-event-plan-ended]'),calendarLink=calendar?dialog.querySelector('[data-event-plan-calendar]'):null;
