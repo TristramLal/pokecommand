@@ -2058,3 +2058,6 @@ console.log('Strict bulk import numeric regression passed');
  assert.match(shell,/function settings\(\)\{modal\('Settings & backups',accountBetaEntry\(\)/);
  console.log('Invite-only sample entry is a simple link from Settings, not a collection transfer');
 }
+
+// Run the read-only rehearsal alongside the Beta scanner checks.
+require("./weekend-preview.test.cjs");
