@@ -142,7 +142,25 @@ body[data-region="kalos"]{--region-a:#6195f0;--region-b:#f08dad;--region-c:#3349
 .news-filterbar{margin:10px 0 12px;min-width:0}.news-filterbar>label{font-size:.86rem;font-weight:700;margin-bottom:5px}.news-filterfields{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,190px) auto;gap:7px;align-items:stretch}.news-filterfields input,.news-filterfields select,.news-filterfields button{min-width:0;max-width:100%;min-height:44px;margin:0}.news-result-count{font-size:.8rem;color:#e1e7f5;margin:6px 0}
 @media(max-width:600px){.news-filterfields{grid-template-columns:minmax(0,1fr) auto}.news-filterfields input{grid-column:1/-1;font-size:16px}.news-filterfields select{font-size:16px}}
 #huntSuggestionsHeading,.active-hunt h3{scroll-margin-top:18px}.hunt-original{margin-top:12px;border-top:1px solid #566889;padding-top:6px;font-size:.86rem;overflow-wrap:anywhere}.hunt-original summary{cursor:pointer;min-height:44px;padding:10px 0}.hunt-original p{margin:5px 0}.hunt-suggestions-list{display:grid;gap:8px;margin:10px 0}.hunt-suggestion{border:1px solid #566889;border-radius:12px;padding:8px 10px;display:grid;grid-template-columns:minmax(0,1fr) auto;gap:5px 8px;align-items:start;background:#172540}.hunt-suggestion h4{margin:1px 0 4px;overflow-wrap:anywhere}.hunt-suggestion p{margin:3px 0;font-size:.78rem;overflow-wrap:anywhere}.hunt-suggestion button,#huntSuggestions button{min-height:44px}.hunt-suggestion details{grid-column:1/-1;font-size:.82rem}.hunt-suggestion summary{cursor:pointer;padding:6px 0}#huntSuggestionStatus:empty{display:none}#huntSuggestions [aria-pressed=true]{outline:2px solid #c9b7fc;outline-offset:-2px}
-</style><link rel="stylesheet" href="./pokedex.css?v=2"><script defer src="./pokedex.js?v=3"></script></head><body><header><div><small><span id="headerRegion">KANTO</span><span class="header-tagline"> · YOUR TRAINER HQ</span></small><h1><span class="brand-mark" aria-hidden="true">◈ </span>PokéCommand</h1><span id="appVersionBadge">Version 0.13.58</span></div><div class="header-actions"><button class="secondary" onclick="safeAppUpdate(this)">↻ Update</button><button class="secondary" onclick="settings()">⚙ Settings</button></div></header><div id="startupRecovery" style="display:none;max-width:650px;margin:12px auto;padding:16px;background:#342d35;border-left:3px solid #e3ba61;border-radius:10px"><strong>PokéCommand could not start.</strong><p>Your saved Pokémon and hunts have not been erased. Use the independent Update button above to load the latest version.</p><button onclick="safeAppUpdate(this)">Retry update safely</button></div><script>
+
+#weekendHighlight[hidden]{display:none!important}
+#weekendHighlight{--weekend-surface:#251f3d;--weekend-edge:#d5b6ff;max-width:616px;margin:10px auto 0;border:1px solid var(--weekend-edge);border-radius:14px;background:linear-gradient(115deg,var(--weekend-surface),#161d31 86%);display:grid;grid-template-columns:42px minmax(0,1fr) auto;align-items:center;gap:8px;padding:8px 10px;color:#f7f4ff;box-shadow:0 4px 14px #03071366}
+body[data-weekend-theme=raid],#weekendHighlight[data-weekend-color=raid]{--weekend-surface:#392451;--weekend-edge:#e4b5ff}
+body[data-weekend-theme=community],#weekendHighlight[data-weekend-color=community]{--weekend-surface:#153d3b;--weekend-edge:#91efd3}
+body[data-weekend-theme=winter],#weekendHighlight[data-weekend-color=winter]{--weekend-surface:#173850;--weekend-edge:#a4e7ff}
+body[data-weekend-theme=research],#weekendHighlight[data-weekend-color=research]{--weekend-surface:#392c2b;--weekend-edge:#ffde9e}
+body[data-weekend-theme=pass],#weekendHighlight[data-weekend-color=pass],body[data-weekend-theme=battle],#weekendHighlight[data-weekend-color=battle]{--weekend-surface:#41213b;--weekend-edge:#ffc3dd}
+body[data-weekend-theme=spotlight],#weekendHighlight[data-weekend-color=spotlight],body[data-weekend-theme=season],#weekendHighlight[data-weekend-color=season]{--weekend-surface:#35304d;--weekend-edge:#d9cdff}
+body[data-weekend-theme] header{background:linear-gradient(115deg,var(--weekend-surface),#16223b 86%);border-bottom-color:var(--weekend-edge)}
+body[data-weekend-theme] nav{border-top-color:var(--weekend-edge)}
+.weekend-art{color:var(--weekend-edge);display:grid;place-items:center}.weekend-art svg{width:42px;height:42px}
+.weekend-copy{display:grid;gap:2px;min-width:0;overflow-wrap:anywhere}.weekend-status{font-size:.7rem;font-weight:750;color:var(--weekend-edge)}.weekend-copy strong{font-size:.95rem;line-height:1.18}.weekend-copy small{font-size:.72rem;color:#e6dfef}
+#weekendOpenNews{min-height:44px;max-width:106px;font-size:.77rem;padding:8px 10px;background:#262f49;border:1px solid #a4afd1;line-height:1.1;white-space:normal}
+#newsEventsHeading{scroll-margin-top:18px}
+@media(max-width:650px){#weekendHighlight{margin-inline:12px}}
+@media(max-width:350px){#weekendHighlight{grid-template-columns:30px minmax(0,1fr) auto;gap:6px;padding:7px}.weekend-art svg{width:30px;height:30px}#weekendOpenNews{max-width:78px;padding:7px}}
+@media(forced-colors:active){#weekendHighlight{border:1px solid CanvasText}#weekendOpenNews{border:1px solid ButtonText}}
+</style><link rel="stylesheet" href="./pokedex.css?v=2"><script defer src="./pokedex.js?v=3"></script></head><body><header><div><small><span id="headerRegion">KANTO</span><span class="header-tagline"> · YOUR TRAINER HQ</span></small><h1><span class="brand-mark" aria-hidden="true">◈ </span>PokéCommand</h1><span id="appVersionBadge">Version 0.13.58</span></div><div class="header-actions"><button class="secondary" onclick="safeAppUpdate(this)">↻ Update</button><button class="secondary" onclick="settings()">⚙ Settings</button></div></header><aside id="weekendHighlight" aria-label="Weekend event highlight" hidden></aside><div id="startupRecovery" style="display:none;max-width:650px;margin:12px auto;padding:16px;background:#342d35;border-left:3px solid #e3ba61;border-radius:10px"><strong>PokéCommand could not start.</strong><p>Your saved Pokémon and hunts have not been erased. Use the independent Update button above to load the latest version.</p><button onclick="safeAppUpdate(this)">Retry update safely</button></div><script>
 window.safeAppUpdate=async function(btn){
  const badge=document.getElementById('appVersionBadge');
  const current=document.querySelector('meta[name="pokecommand-build"]')?.content||'unknown';
@@ -392,6 +410,80 @@ const newsEventGroups=Object.freeze({all:'All event types',raids:'Raids & Max Ba
   const shinyBoostHint=terms.some(x=>/shiny/i.test(x)&&/boost|increas|more likely|higher/i.test(x));
   return {wild,shinyBoostHint};
  }
+ function weekendBounds(now,brisbane=false){
+  const d=new Date(now+(brisbane?36000000:0)),day=brisbane?d.getUTCDay():d.getDay();
+  if(day!==6&&day!==0)return null;
+  if(brisbane){
+   const next=Date.UTC(d.getUTCFullYear(),d.getUTCMonth(),d.getUTCDate()+1)-36000000;
+   return {next};
+  }
+  return {next:new Date(d.getFullYear(),d.getMonth(),d.getDate()+1).getTime()};
+ }
+ function isWeekendPlayEvent(e){
+  const title=newsEventNorm(e.title),kind=newsEventNorm(e.category),words=title+' '+kind;
+  if(!title||/\b(go battle league|go pass|season|merchandise|apparel|adidas|fashion|store|sponsored|partnership|choose your path)\b/.test(kind)||/\b(merchandise|apparel|adidas|fashion|in person)\b/.test(title))return false;
+  if(/^(raid battles|max mondays|pokemon spotlight hour|raid hour|go battle league|season)$/.test(kind))return false;
+  const locationEvent=/\b(go tour|go fest|city safari|wild area)\b/.test(words);
+  if(locationEvent&&!/\bglobal\b/.test(title)&&e.weekendLocal!==true)return false;
+  const named=/\b(weekend|community day|raid day|max battle day|research day|hatch day|catch mastery|go tour|go fest|city safari|wild area)\b/.test(words);
+  return e.end-e.start<=(named?7:4)*86400000&&(named||/\b(event|research|raid|battle|community|hatch|spotlight|safari)\b/.test(kind));
+ }
+ function weekendHighlights(now,feed,verified){
+  const local=weekendBounds(now),aest=weekendBounds(now,true);
+  if(!local&&!aest)return [];
+  const currentOfficial=verified.map(e=>({...e,featured:true,search:e.feedTitle}));
+  for(const e of verified){
+   if(e.id==='clone-raid-day-armored-mewtwo-2026'){
+    currentOfficial.push({...e,id:'clone-raid-day-morning-2026',title:'Other Clone raids',start:e.start-8*3600000,end:e.start,
+     approximate:true,featured:true,search:'Clone Pikachu'});
+   }
+  }
+  const officialTitles=new Set(currentOfficial.map(e=>newsEventNorm(e.feedTitle)));
+  const fresh=Number.isFinite(feed?.checked)&&feed.checked<=now+60000&&now-feed.checked<86400000;
+  const community=fresh&&Array.isArray(feed.events)?feed.events.filter(e=>e&&typeof e.title==='string'&&!officialTitles.has(newsEventNorm(e.title))&&isWeekendPlayEvent(e)):[];
+  const seen=new Set();
+  return [...currentOfficial,...community].filter(e=>{
+   const day=e.featured?aest:local;
+   if(!day||!Number.isFinite(e.start)||!Number.isFinite(e.end)||e.start>=e.end||e.end<=now||e.start>=day.next)return false;
+   const key=newsEventNorm(e.title)+'|'+e.start+'|'+e.end;
+   if(seen.has(key))return false;
+   seen.add(key);return true;
+  }).sort((a,b)=>Number(b.start<=now)-Number(a.start<=now)||Number(!!b.featured)-Number(!!a.featured)||
+   (a.start<=now&&b.start<=now?a.end-b.end:a.start-b.start)||a.title.localeCompare(b.title,'en-AU'));
+ }
+ function showWeekendHighlight(now=Date.now()){
+  const slot=document.getElementById('weekendHighlight');
+  if(!slot)return;
+  const rows=weekendHighlights(now,eventFeed,featuredRaidEvents(now)),event=rows[0];
+  if(!event){
+   delete document.body.dataset.weekendTheme;
+   slot.hidden=true;
+   slot.weekendMarkup='';slot.innerHTML='';
+   return;
+  }
+  const art=eventArtwork(event.category,event.title);
+  const live=event.start<=now;
+  if(live)document.body.dataset.weekendTheme=art.kind;
+  else delete document.body.dataset.weekendTheme;
+  slot.hidden=false;
+  slot.dataset.weekendColor=art.kind;
+  let status=live?(event.approximate||event.end-event.start>86400000?'This weekend':'On now'):'Later today';
+  const markup='<div class="weekend-art" aria-hidden="true">'+art.svg+'</div><div class="weekend-copy"><span class="weekend-status">Weekend event · '+status+'</span>'+
+   '<strong>'+esc(event.title)+'</strong>'+(rows.length>1?'<small>+'+(rows.length-1)+' more today</small>':'')+
+   '</div><button id="weekendOpenNews" class="secondary" type="button" onclick="openWeekendHighlights()">'+(rows.length>1?'See events':'See event')+'</button>';
+  if(slot.weekendMarkup===markup)return;
+  const wasFocused=document.activeElement?.id==='weekendOpenNews';
+  slot.weekendMarkup=markup;slot.innerHTML=markup;
+  if(wasFocused)document.getElementById('weekendOpenNews')?.focus({preventScroll:true});
+ }
+ function openWeekendHighlights(){
+  const now=Date.now(),rows=weekendHighlights(now,eventFeed,featuredRaidEvents(now));
+  if(!rows.length)return;
+  tab='News';newsEventGroup='all';newsEventQuery=rows.length===1?String(rows[0].search||rows[0].title).slice(0,100):'';
+  render();
+  const heading=document.getElementById('newsEventsHeading');
+  heading?.focus({preventScroll:true});heading?.scrollIntoView({block:'start'});
+ }
  function newsEventToolbar(){
   return '<div class="news-filterbar"><label for="newsEventSearch">Search events or Pokémon</label><div class="news-filterfields"><input id="newsEventSearch" type="search" maxlength="100" placeholder="e.g. Armored Mewtwo" value="'+esc(newsEventQuery)+'" oninput="setNewsEventSearch(this.value)"><select id="newsEventGroup" aria-label="Event type" onchange="setNewsEventGroup(this.value)">'+
    Object.entries(newsEventGroups).map(([key,name])=>'<option value="'+key+'"'+(key===newsEventGroup?' selected':'')+'>'+name+'</option>').join('')+'</select><button type="button" class="secondary" onclick="resetNewsEventSearch()">Clear filters</button></div></div>';
@@ -416,12 +508,16 @@ const newsEventGroups=Object.freeze({all:'All event types',raids:'Raids & Max Ba
   return ' · Last updated <time datetime="'+when.toISOString()+'">'+esc(format.format(when))+'</time>';
  }
  function resumeEventFeed(){
-  if(document.hidden||!['Today','News','Hunts'].includes(tab))return;
+  if(document.hidden)return;
+ const now=Date.now();
+ if(!['Today','News','Hunts'].includes(tab)&&!weekendBounds(now)&&!weekendBounds(now,true)){showWeekendHighlight(now);return;}
   if(eventFeedError)eventFeedAttemptedAt=null;
   renderLiveEvents();paintHuntSuggestions();refreshLiveEvents();
  }
 function renderLiveEvents(){
  const now=Date.now(),dashboard=tab==='Today';
+ showWeekendHighlight(now);
+ if(!dashboard&&tab!=='News')return;
  const terms=dashboard?[]:newsEventNorm(newsEventQuery).split(' ').filter(Boolean),group=dashboard?'all':newsEventGroup;
  const filtering=terms.length>0||group!=='all';
  const verified=featuredRaidEvents(now),official=verified.filter(e=>newsMatches(e,terms,group)).map(e=>({
@@ -479,7 +575,7 @@ async function refreshLiveEvents(force=false){
     if(!item||typeof item.title!=='string')continue;
     const start=eventTimestamp(item.start_time,item.is_local_time),end=eventTimestamp(item.end_time,item.is_local_time);
     if(!Number.isFinite(new Date(start).getTime())||!Number.isFinite(new Date(end).getTime())||end<=start)continue;
-    events.push({title:item.title.slice(0,180),category:String(item.category||category).slice(0,80),start,end,url:eventSafeDetail(item.article_url),pokemon:newsPokemonNames(item.details),...huntFeedFields(item)});
+    events.push({title:item.title.slice(0,180),category:String(item.category||category).slice(0,80),start,end,url:eventSafeDetail(item.article_url),pokemon:newsPokemonNames(item.details),weekendLocal:item.is_local_time===true,...huntFeedFields(item)});
    }
   }
   if(!events.length)throw Error('No valid dated events returned');
@@ -548,7 +644,7 @@ function pokemonSectionNav(){
  return '<div class="dex-entry-nav" role="group" aria-label="Pokémon sections">'+
  ['collection','dex'].map(key=>'<button type="button" aria-pressed="'+(key===pokemonSection)+'" id="'+(key==='dex'?'pokemonOpenDex':'pokemonOpenCollection')+'" onclick="setPokemonSection(&quot;'+key+'&quot;)">'+(key==='dex'?'Pokédex':'My collection')+'</button>').join('')+'</div>';
 }
-function render(){let regions={Today:['kanto','Kanto'],Raids:['johto','Johto'],Pokémon:['hoenn','Hoenn'],Hunts:['sinnoh','Sinnoh'],Community:['unova','Unova'],News:['kalos','Kalos']};let region=regions[tab]||regions.Today;document.body.dataset.region=region[0];if(tab==='Today'||tab==='News')queueMicrotask(()=>{renderLiveEvents();refreshLiveEvents()});try{sessionStorage.setItem(TAB_KEY,tab)}catch(e){}document.getElementById('headerRegion').textContent=region[1].toUpperCase();renderNav();let out='';if(tab==='Today'){const trainer=readTrainerProfile();out='<section id="todayEvent"><h2>Events</h2><p class="muted">Loading event feed…</p></section><section id="liveEvents" hidden></section>'+card('Welcome back, '+esc(trainer.name||'Trainer')+' ✨','<p>Manage your raids, collection and shiny hunts in one place.</p><div class="row"><button type="button" class="secondary" onclick="openTrainerProfile()">Trainer profile</button>'+(trainer.level===null?'':'<span class="pill">Trainer level '+trainer.level+'</span>')+'</div><div class="stats"><div class="stat"><b>'+data.pokemon.length+'</b><small>Pokémon</small></div><div class="stat"><b>'+data.hunts.filter(h=>!huntCompleted(h)).length+'</b><small>Active hunts</small></div><div class="stat"><b>'+data.hunts.filter(h=>huntCompleted(h)).length+'</b><small>Achievements</small></div><div class="stat"><b>'+huntTotals(data.hunts).raids+'</b><small>Encounters logged</small></div></div>','hero')+'<p><a href="https://pokemongo.com/en/news" target="_blank" rel="noopener">Official Pokémon GO news</a> · <a href="https://pokemongohub.net/" target="_blank" rel="noopener">GO Hub</a></p>'}
+function render(){let regions={Today:['kanto','Kanto'],Raids:['johto','Johto'],Pokémon:['hoenn','Hoenn'],Hunts:['sinnoh','Sinnoh'],Community:['unova','Unova'],News:['kalos','Kalos']};let region=regions[tab]||regions.Today;document.body.dataset.region=region[0];showWeekendHighlight();if(tab==='Today'||tab==='News'||weekendBounds(Date.now())||weekendBounds(Date.now(),true))queueMicrotask(()=>{renderLiveEvents();refreshLiveEvents()});try{sessionStorage.setItem(TAB_KEY,tab)}catch(e){}document.getElementById('headerRegion').textContent=region[1].toUpperCase();renderNav();let out='';if(tab==='Today'){const trainer=readTrainerProfile();out='<section id="todayEvent"><h2>Events</h2><p class="muted">Loading event feed…</p></section><section id="liveEvents" hidden></section>'+card('Welcome back, '+esc(trainer.name||'Trainer')+' ✨','<p>Manage your raids, collection and shiny hunts in one place.</p><div class="row"><button type="button" class="secondary" onclick="openTrainerProfile()">Trainer profile</button>'+(trainer.level===null?'':'<span class="pill">Trainer level '+trainer.level+'</span>')+'</div><div class="stats"><div class="stat"><b>'+data.pokemon.length+'</b><small>Pokémon</small></div><div class="stat"><b>'+data.hunts.filter(h=>!huntCompleted(h)).length+'</b><small>Active hunts</small></div><div class="stat"><b>'+data.hunts.filter(h=>huntCompleted(h)).length+'</b><small>Achievements</small></div><div class="stat"><b>'+huntTotals(data.hunts).raids+'</b><small>Encounters logged</small></div></div>','hero')+'<p><a href="https://pokemongo.com/en/news" target="_blank" rel="noopener">Official Pokémon GO news</a> · <a href="https://pokemongohub.net/" target="_blank" rel="noopener">GO Hub</a></p>'}
 if(tab==='Hunts'){
  const active=data.hunts.filter(h=>!huntCompleted(h)),completed=data.hunts.filter(h=>huntCompleted(h)).sort((a,b)=>new Date(b.completedAt)-new Date(a.completedAt));
  const renderHunt=(h,done)=>{
@@ -567,7 +663,7 @@ if(tab==='Pokémon'){
  view.innerHTML=pokemonSectionNav()+(pokemonSection==='dex'?'<div id="goPokedex"></div>':collectionWorkspace());
  if(pokemonSection==='dex'){rootPokedex();return}filterPokemon('');pokemonCloud?.paintCollection();return}
 if(tab==='Raids')out=raidWorkspace();
-if(tab==='News'){out='<h2>News &amp; events</h2><p class="event-page-intro">Browse current and upcoming Pokémon GO events here. Today highlights the next things to play.</p>'+newsEventToolbar()+'<div id="liveEvents"><p class="muted">Loading news…</p></div>'}
+if(tab==='News'){out='<h2 id="newsEventsHeading" tabindex="-1">News &amp; events</h2><p class="event-page-intro">Browse current and upcoming Pokémon GO events here. Today highlights the next things to play.</p>'+newsEventToolbar()+'<div id="liveEvents"><p class="muted">Loading news…</p></div>'}
 if(tab==='Community'){out='<h2>Harmony & Palmview</h2>'+card('🏕️ Harmony Campfire group','<p>Open or share the Harmony Pokémon GO group directly in Campfire.</p><div class="row"><a class="campfire-link" href="https://campfire.onelink.me/eBr8?af_dp=campfire://&amp;af_force_deeplink=true&amp;deep_link_sub1=cj1jbHVicyZjPTBkYjI2N2ZhLWJmMWQtNGU1NS1iZDQzLTU2ZjE0YTY2MmFhNiZpPXRydWU=" target="_blank" rel="noopener noreferrer">Open Harmony in Campfire</a><button type="button" class="secondary" onclick="copyHarmonyLink()">Copy invite link</button></div><p class="muted" style="margin-top:12px">Campfire membership, RSVPs and check-ins remain in Campfire. PokéCommand does not access your Niantic account.</p>')+ '<h2>My meetups</h2>'+btn('+ Plan meetup','editMeetup()')+data.community.map(c=>card(esc(c.name),'<p>'+esc(c.date)+' · '+esc(c.place)+'</p><p>'+esc(c.notes)+'</p>'+btn('Copy description',"copyMeetup('"+c.id+"')",'secondary')+' '+btn('Delete',"deleteMeetup('"+c.id+"')",'warn'))).join('')}
 document.getElementById('view').innerHTML=out;if(tab==='Hunts'){paintHuntSuggestions();void refreshLiveEvents()}if(tab==='Raids'){showRaidView(raidView,raidMode);renderRaidSchedule();refreshRaidSchedule();paintScheduledPlanner();team();restoreMaxPlan();maxReadiness();renderRaidParties();document.getElementById('editRaidParty').onclick=()=>openRaidPartyEditor(currentRaidPartyBoss());document.getElementById('newRaidLineup').onclick=()=>openRaidPartyEditor(currentRaidPartyBoss(),undefined,{creatingNamed:true})}}
 const DEX_KEY='pokecommand:pokedex-numbers:v1';let dexMap={};try{dexMap=JSON.parse(localStorage.getItem(DEX_KEY)||'{}')||{}}catch(e){}
@@ -2027,5 +2123,5 @@ function refreshVisibleRaids(){
  if(!document.hidden&&root){renderRaidSchedule();refreshRaidSchedule()}
 }
 setInterval(refreshVisibleRaids,60000);document.addEventListener('visibilitychange',refreshVisibleRaids);
-render();if(!Object.keys(dexMap).length)refreshDexNumbers();setInterval(()=>{if(['Today','News','Hunts'].includes(tab)){renderLiveEvents();paintHuntSuggestions();refreshLiveEvents()}},60000);document.addEventListener('visibilitychange',()=>{if(!document.hidden&&(tab==='Today'||tab==='News')){renderLiveEvents();refreshLiveEvents()}});window.addEventListener('online',resumeEventFeed);if('serviceWorker'in navigator)navigator.serviceWorker.register('./sw.js').catch(()=>{});
+render();if(!Object.keys(dexMap).length)refreshDexNumbers();setInterval(()=>{if(document.hidden)return;const now=Date.now();if(['Today','News','Hunts'].includes(tab)||weekendBounds(now)||weekendBounds(now,true)){renderLiveEvents();paintHuntSuggestions();refreshLiveEvents()}else showWeekendHighlight(now)},60000);document.addEventListener('visibilitychange',resumeEventFeed);window.addEventListener('online',resumeEventFeed);if('serviceWorker'in navigator)navigator.serviceWorker.register('./sw.js').catch(()=>{});
 </script><script src="./appraisal-scanner.js?v=130" defer></script><script src="./bulk-import.js?v=134" defer></script></body></html>

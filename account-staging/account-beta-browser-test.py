@@ -725,6 +725,21 @@ try:
     expect(archived.get_by_role('link',name='Event source')).to_be_visible()
     print('PASS: selected Hundo suggestion creates one active hunt and syncs only on explicit save')
 
+    # A synthetic signed-in weekend changes presentation only, even on Hunts.
+    reopened.clock.set_fixed_time('2026-12-19T14:30:00+10:00')
+    reopened.evaluate('renderLiveEvents()')
+    highlight=reopened.locator('#weekendHighlight')
+    expect(highlight).to_contain_text('Armored Mewtwo')
+    expect(reopened.locator('body')).to_have_attribute('data-weekend-theme','raid')
+    highlight.get_by_role('button',name='See event',exact=True).click()
+    expect(reopened.get_by_role('heading',name='News & events',exact=True)).to_be_focused()
+    reopened.clock.set_fixed_time('2026-12-19T21:00:00+10:00')
+    reopened.evaluate('renderLiveEvents()')
+    expect(highlight).to_be_hidden()
+    assert reopened.locator('body').get_attribute('data-weekend-theme') is None
+    assert all_account_items(reopened)==renewed
+    print('PASS: weekend highlighting works when signed in and makes no collection writes')
+
     witness.close()
     b.close()
     c,denied=device('C')

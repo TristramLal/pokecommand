@@ -122,6 +122,46 @@ for(const file of ['index.html']){
  context.renderLiveEvents();
  assert.doesNotMatch(nodes.liveEvents.innerHTML,/Featured raids|event-title">Other Clone raids|event-title">Armored Mewtwo/);
  assert.match(nodes.liveEvents.innerHTML,/event-title">Clone Special Raid Day/,'All-day event bonuses can still appear after the raid window');
+ // Weekend highlights prefer the actual raid windows even if the cached community feed reports an all-day listing.
+ const dec19=(h,m=0)=>Date.UTC(2026,11,19,h-10,m);
+ const featured=t=>context.featuredRaidEvents(t);
+ const highlight=(t,feed=null)=>Array.from(context.weekendHighlights(t,feed,featured(t)),e=>[e.title,e.start,e.end]);
+ assert.equal(highlight(Date.UTC(2026,11,18,12)).length,0,'Not visible Friday evening Brisbane time');
+ assert.deepEqual(highlight(dec19(6)).map(r=>r[0]),['Other Clone raids','Armored Mewtwo']);
+ assert.deepEqual(highlight(dec19(14)).map(r=>r[0]),['Armored Mewtwo']);
+ assert.deepEqual(highlight(dec19(17)).map(r=>r[0]),['Other Clone raids']);
+ assert.equal(highlight(dec19(21)).length,0);
+ // Test generic global and short event types, with a controlled app-local Saturday.
+ const sat=new Date(2027,0,2,12).getTime(),early=sat-2*3600000,late=sat+2*3600000;
+ const fixtures=[
+  {title:'Fixture Raid Day',category:'Raid Day',start:early,end:late},
+  {title:'Fixture Hatch Day',category:'Event',start:early,end:late+10*60000},
+  {title:'Fixture Research Day',category:'Research',start:late,end:late+3600000},
+  {title:'Fixture Raid Day',category:'Raid Day',start:early,end:late},
+  {title:'Fixture seasonal raids',category:'Raid Battles',start:early,end:late},
+  {title:'Fixture GO Tour overseas',category:'GO Tour',start:early,end:late,weekendLocal:false},
+  {title:'Fixture GO Pass',category:'GO Pass',start:early,end:late}
+ ];
+ assert.deepEqual(highlight(sat,{checked:sat,events:fixtures}).map(r=>r[0]),['Fixture Raid Day','Fixture Hatch Day','Fixture Research Day']);
+ assert.equal(highlight(sat,{checked:sat-86400000,events:fixtures}).length,0);
+ assert.equal(highlight(sat,{checked:sat+60001,events:fixtures}).length,0);
+ assert.equal(highlight(sat+2*86400000,{checked:sat+2*86400000,events:fixtures}).length,0);
+ const body={dataset:{}};
+ const slot={dataset:{},hidden:true};
+ nodes.weekendHighlight=slot;context.document.body=body;
+ context.eventFeed={checked:early-500,events:fixtures};
+ context.showWeekendHighlight(sat);
+ assert.equal(slot.hidden,false);
+ assert.equal(body.dataset.weekendTheme,'raid');
+ assert.match(slot.innerHTML,/On now.*Fixture Raid Day.*\+2 more today.*See events/);
+ context.showWeekendHighlight(early-1);
+ assert.equal(body.dataset.weekendTheme,undefined);
+ assert.match(slot.innerHTML,/Later today/);
+ context.showWeekendHighlight(late+3600001);
+ assert.equal(slot.hidden,true);
+ assert.equal(body.dataset.weekendTheme,undefined);
+ delete nodes.weekendHighlight;
+
  assert.match(source,file==='index.html'?/id="todayEvent".*id="liveEvents" hidden.*Welcome back,/:/id="todayEvent".*Welcome back,.*id="liveEvents" hidden/);
  assert.match(source,/raidViews=\{schedule:'Schedule',build:'Build Team',saved:'Saved Teams'\}/);
  assert.match(source,/id="raidView-build" hidden/);
