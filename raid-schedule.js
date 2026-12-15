@@ -16,6 +16,8 @@ const RaidSchedule=(()=>{
   'Virizion':['Flying','Fire','Ice','Poison','Psychic','Fairy'],'Regieleki':['Ground'],
   'Raichu':['Ground'],'Garchomp':['Ice','Dragon','Fairy'],'Rillaboom':['Fire','Ice','Poison','Flying','Bug'],
   'Armored Mewtwo':['Bug','Ghost','Dark'],
+  'Dedenne (Holiday)':['Ground','Poison'],'Wooloo (Holiday)':['Fighting'],
+  'Rolycoly':['Water','Grass','Fighting','Ground','Steel'],
   'Sudowoodo (Holiday)':['Water','Grass','Fighting','Ground','Steel'],
   'Tangrowth (Holiday)':['Fire','Ice','Poison','Flying','Bug'],
   'Charjabug (Holiday)':['Fire','Rock'],
@@ -115,7 +117,7 @@ const RaidSchedule=(()=>{
    r.end>now&&r.start<r.end&&r.start<now+14*day&&(!filter||r.kind===filter);
  }
  function visible(snapshot,now,filter){
-  return freshRows(snapshot,now).filter(r=>inWindow(r,now,filter)&&!r.group&&name(r.name)&&source(r.url))
+  return freshRows(snapshot,now).filter(r=>inWindow(r,now,filter)&&!r.group&&name(r.name)&&source(r.url)&&!duplicatesOfficialLineup(r))
    .sort((a,b)=>Number(b.start<=now)-Number(a.start<=now)||a.start-b.start||a.name.localeCompare(b.name));
  }
  // Date-only announcements are separate from the live feed's timed windows.
@@ -153,7 +155,23 @@ const RaidSchedule=(()=>{
   start:time('2026-12-22T10:00',true),end:time('2026-12-28T20:00',true),
   url:'https://pokemongo.com/news/winter-holiday-2026',
   names:['Sudowoodo (Holiday)','Tangrowth (Holiday)','Charjabug (Holiday)','Clodsire (Holiday)']
+ },{
+  id:'winter-holiday-1star-2026',title:'Winter Holiday',kind:'Standard',tier:'1',shiny:true,
+  start:time('2026-12-22T10:00',true),end:time('2026-12-28T20:00',true),
+  url:'https://pokemongo.com/news/winter-holiday-2026',
+  names:['Dedenne (Holiday)','Wooloo (Holiday)','Rolycoly']
  }];
+ // Alternate names used for these exact outfits, not for ordinary encounters.
+ const winterFeedAliases=new Map([
+  ['Holiday Attire Dedenne','Dedenne (Holiday)'],['Holiday Wooloo','Wooloo (Holiday)'],
+  ['Winter Attire Charjabug','Charjabug (Holiday)'],['Winter Attire Clodsire','Clodsire (Holiday)'],
+  ['Winter Attire Sudowoodo','Sudowoodo (Holiday)'],['Winter Attire Tangrowth','Tangrowth (Holiday)']
+ ]);
+ function duplicatesOfficialLineup(row){
+  return officialTimedLineups.some(lineup=>lineup.url==='https://pokemongo.com/news/winter-holiday-2026'&&
+   lineup.kind===row.kind&&lineup.tier===row.tier&&lineup.start===row.start&&lineup.end===row.end&&
+   lineup.names.includes(winterFeedAliases.get(row.name)||row.name));
+ }
  function eventLineups(now,filter){
   return officialTimedLineups.filter(r=>r.end>now&&r.start<now+14*day&&(!filter||r.kind===filter))
    .map(r=>({...r,names:[...r.names]}));
