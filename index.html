@@ -163,7 +163,7 @@ body[data-weekend-theme] nav{border-top-color:var(--weekend-edge)}
 .weekend-art{color:var(--weekend-edge);display:grid;place-items:center}.weekend-art svg{width:42px;height:42px}
 .weekend-copy{display:grid;gap:2px;min-width:0;overflow-wrap:anywhere}.weekend-status{font-size:.7rem;font-weight:750;color:var(--weekend-edge)}.weekend-copy strong{font-size:.95rem;line-height:1.18}.weekend-copy small{font-size:.72rem;color:#e6dfef}
 #weekendOpenNews{min-height:44px;max-width:106px;font-size:.77rem;padding:8px 10px;background:#262f49;border:1px solid #a4afd1;line-height:1.1;white-space:normal}
-#newsEventsHeading{scroll-margin-top:18px}
+#newsEventsHeading,.event-title,.event-companion summary{scroll-margin-top:18px}
 @media(max-width:650px){#weekendHighlight{margin-inline:12px}}
 @media(max-width:350px){#weekendHighlight{grid-template-columns:30px minmax(0,1fr) auto;gap:6px;padding:7px}.weekend-art svg{width:30px;height:30px}#weekendOpenNews{max-width:78px;padding:7px}}
 @media(forced-colors:active){#weekendHighlight{border:1px solid CanvasText}#weekendOpenNews{border:1px solid ButtonText}}
@@ -530,12 +530,26 @@ function eventSafeDetail(value){
   if(active){dialog.close();tab='Hunts';render();focusHuntHeading(huntHeadingId(active.id));return;}
   beginSuggestedHunt(option,()=>{dialog.close();tab='Hunts';});
  }
+ function eventCardKey(event){
+  return event?.id?'id:'+event.id:JSON.stringify([newsEventNorm(event?.title),event?.start,event?.end]);
+ }
+ function eventCardHeading(root,key){
+  return Array.from(root?.querySelectorAll?.('[data-event-card-key]')||[])
+   .find(card=>card.dataset.eventCardKey===key)?.querySelector('.event-title');
+ }
+ function revealEventHeading(heading){
+  if(!heading)return;
+  let group=heading.closest('details[data-event-disclosure]');
+  while(group){group.open=true;group=group.parentElement?.closest('details[data-event-disclosure]')}
+  heading.tabIndex=-1;
+  return heading;
+ }
  function renderEventTile(e,highlight=false){
  const art=eventArtwork(e.category,e.title),official=Boolean(e.timeZone&&(featuredRaidDayIds.has(e.id)||e.id===cloneEveningFeatureId||verifiedPlayIds.has(e.id)));
  const url=official?e.url:eventSafeDetail(e.url);
  const link=url?'<a class="event-link" href="'+esc(url)+'" target="_blank" rel="noopener noreferrer" aria-label="Details: '+esc(e.title)+'"><span class="event-link-text">'+(official?'Official details':'Details')+'</span><svg class="event-link-arrow" width="13" height="13" viewBox="0 0 16 16" aria-hidden="true" focusable="false"><path d="M4 12 12 4M6.5 4H12v5.5" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></svg></a>':'';
  const actions=official?'<div class="event-feature-actions">'+(e.infoOnly?'':'<button type="button" class="secondary event-feature-plan" data-event-plan-key="'+esc(e.id)+'" onclick="openEventPlan('+esc(JSON.stringify(e.id))+')">Plan this event</button>')+link+'</div>':'';
- return '<article class="event-tile'+(highlight?' event-highlight':'')+(official?' event-official':'')+'" data-event-art="'+art.kind+'"><div class="event-art" aria-hidden="true">'+art.svg+'</div>'+
+ return '<article class="event-tile'+(highlight?' event-highlight':'')+(official?' event-official':'')+'" data-event-art="'+art.kind+'" data-event-card-key="'+esc(eventCardKey(e))+'"><div class="event-art" aria-hidden="true">'+art.svg+'</div>'+
   '<div><p class="event-meta">'+esc(e.category||'Pokémon GO event')+'</p><h3 class="event-title">'+esc(e.title)+'</h3><p class="event-when">'+(e.approximate?'About ':'')+eventRange(e.start,e.end,e.timeZone)+(e.timeLabel?' '+esc(e.timeLabel):'')+'</p>'+
   (e.note?'<p class="event-feature-note">'+esc(e.note)+'</p>':'')+actions+
   (e.companion?'<details class="event-companion" data-event-disclosure="'+esc(e.id)+'"'+(e.companionOpen?' open':'')+'><summary>Other Clone raids</summary><p>'+esc(e.companion.windows)+'</p><p>'+esc(e.companion.tiers)+'</p><p>'+esc(e.companion.shiny)+'</p></details>':'')+'</div>'+
@@ -550,6 +564,7 @@ function paintEventRegion(node,html){
  const focusedDisclosure=active?.tagName==='SUMMARY'&&node.contains?.(active)?active.parentElement?.dataset.eventDisclosure:'';
  const expanded=new Set(Array.from(node.querySelectorAll?.('details[data-event-disclosure][open]')||[],d=>d.dataset.eventDisclosure));
  const planner=node.contains?.(active)?active?.dataset?.eventPlanKey:'';
+ const focusedHeading=active?.classList?.contains('event-title')&&node.contains?.(active)?active.closest('[data-event-card-key]')?.dataset.eventCardKey:'';
  node.eventMarkup=html;
  node.innerHTML=html;
  for(const details of node.querySelectorAll?.('details[data-event-disclosure]')||[]){
@@ -561,6 +576,7 @@ function paintEventRegion(node,html){
   const plan=Array.from(node.querySelectorAll?.('[data-event-plan-key]')||[]).find(button=>button.dataset.eventPlanKey===planner);
   (plan||node.querySelector?.('#refreshEventCards'))?.focus({preventScroll:true});
  }
+ if(focusedHeading)(revealEventHeading(eventCardHeading(node,focusedHeading))||document.getElementById('newsEventsHeading'))?.focus({preventScroll:true});
  if(restoreRefresh)node.querySelector?.('#refreshEventCards')?.focus({preventScroll:true});
  if(restoreLink)Array.from(node.querySelectorAll?.('.event-link')||[]).find(a=>a.getAttribute('href')===href&&a.getAttribute('aria-label')===label)?.focus({preventScroll:true});
 }
@@ -756,7 +772,7 @@ const newsEventGroups=Object.freeze({all:'All event types',raids:'Raids & Max Ba
   const close=dialog.querySelector('.weekend-popup-close');
   close.onclick=()=>dialog.close();
   dialog.querySelector('.weekend-popup-dismiss').onclick=()=>dialog.close();
-  dialog.querySelector('.weekend-popup-details').onclick=()=>{dialog.close();openWeekendHighlights()};
+  dialog.querySelector('.weekend-popup-details').onclick=()=>{dialog.close();openWeekendHighlights(event)};
   const optout=dialog.querySelector('.weekend-popup-optout');
   if(optout)optout.onclick=()=>{
    const saved=setWeekendPopupsHidden(true);
@@ -804,13 +820,23 @@ const newsEventGroups=Object.freeze({all:'All event types',raids:'Raids & Max Ba
   }
   syncWeekendPopup(rows,now);
  }
- function openWeekendHighlights(){
+ function openWeekendHighlights(shown){
   const now=Date.now(),rows=weekendHighlights(now,eventFeed,featuredRaidEvents(now));
   if(!rows.length)return;
+  const selected=shown?rows.find(event=>eventCardKey(event)===eventCardKey(shown)):rows[0];
   tab='News';newsEventGroup='all';newsEventQuery=rows.length===1?String(rows[0].search||rows[0].title).slice(0,100):'';
-  render();
-  const heading=document.getElementById('newsEventsHeading');
-  heading?.focus({preventScroll:true});heading?.scrollIntoView({block:'start'});
+  render();renderLiveEvents();
+  const root=document.getElementById('liveEvents');
+  const morning=selected?.id==='clone-raid-day-morning-2026';
+  let target=selected?eventCardHeading(root,morning?'id:clone-raid-day-armored-mewtwo-2026':eventCardKey(selected)):null;
+  if(target){
+   revealEventHeading(target);
+   if(morning){
+    const companion=target.closest('article')?.querySelector('details.event-companion');
+    if(companion){companion.open=true;target=companion.querySelector('summary')||target;}
+   }
+  }else target=document.getElementById('newsEventsHeading');
+  target?.focus({preventScroll:true});target?.scrollIntoView({block:'start'});
  }
  function newsEventToolbar(){
   return '<div class="news-filterbar"><label for="newsEventSearch">Search events or Pokémon</label><div class="news-filterfields"><input id="newsEventSearch" type="search" maxlength="100" placeholder="e.g. Armored Mewtwo" value="'+esc(newsEventQuery)+'" oninput="setNewsEventSearch(this.value)"><select id="newsEventGroup" aria-label="Event type" onchange="setNewsEventGroup(this.value)">'+
