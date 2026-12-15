@@ -95,6 +95,7 @@ for(const file of ['index.html','beta/index.html']){
  const render=()=>{vm.runInContext(block,context);return context.out};
  let output=render();
  const summary=()=>output.split('<h3>Lifetime shiny hunt totals')[1].split('</section>')[0];
+ assert.match(output,/Browse suggestions/);
  assert.match(output,/<h3 id="activeHuntsHeading" tabindex="-1">Active hunts<\/h3>.*?Reshiram.*?>10<.*?Hundos/);
  assert.match(output,/<details class="card hunt-completed"><summary><strong>Completed hunts \(3\)<\/strong><\/summary>/);
  assert.ok(output.indexOf('Completed hunts (3)')<output.indexOf('Shadow Tornadus'));
@@ -151,12 +152,22 @@ context2.eventFeed={...oldFeed,checked:clock-86400000};
 assert.ok(choose('hundo').some(x=>x.name==='Armored Mewtwo')&&!choose('hundo').some(x=>x.name==='Bergmite'));
 context2.eventFeed=oldFeed;
 context2.data={hunts:[],pokemon:[{name:'Fixture inventory'}]};
+const movements=[];
+context2.document.getElementById=id=>id==='active-hunt-draft-hunt'||id==='huntSuggestionsHeading'?{
+ focus:()=>movements.push(['focus',id]),
+ scrollIntoView:()=>movements.push(['scroll',id])
+}:null;
+context2.jumpToSuggestedHunts();
+assert.deepEqual(movements,[['focus','huntSuggestionsHeading'],['scroll','huntSuggestionsHeading']]);
+movements.length=0;
 let n=0;
 context2.writeCollection=()=>{n+=1;throw Error('quota')};
 assert.equal(context2.startSuggestedHunt(shinies[0].key),false);
 assert.equal(context2.data.hunts.length,0);
+assert.deepEqual(movements,[]);
 context2.writeCollection=()=>{n+=1;};
 assert.equal(context2.startSuggestedHunt(shinies[0].key),true);
+assert.deepEqual(movements,[['focus','active-hunt-draft-hunt'],['scroll','active-hunt-draft-hunt']]);
 assert.deepEqual(plain(context2.data.hunts[0]),{id:'draft-hunt',name:'Bergmite',goal:'shiny',normal:0,shiny:0,hundo:0,shundo:0,history:[],suggestedEncounter:'Spotlight Hour'});
 assert.equal(context2.startSuggestedHunt(shinies[0].key),false);
 assert.equal(n,2);
