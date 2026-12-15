@@ -2,7 +2,7 @@
 (function(root){
  'use strict';
  const norm=v=>String(v??'').normalize('NFKD').replace(/\p{Diacritic}/gu,'').toLowerCase().replace(/♀/g,' f').replace(/♂/g,' m').replace(/[^a-z0-9]+/g,' ').trim();
- const categories=['Fusion','Crowned','Regional','Mega','Primal','Max battle','Costume','Shadow & Purified','Other forms'];
+ const categories=['Fusion','Crowned','Regional','Mega','Primal','Max battle','Costume','Shadow','Purified','Other forms'];
  const status={verified:'Form confirmed',listed:'Released species',reported:'Community Max roster',boss:'Boss only',unverified:'Form release unverified'};
  const weather={Sunny:['Fire','Grass','Ground'],Rain:['Water','Electric','Bug'],'Partly cloudy':['Normal','Rock'],Cloudy:['Fairy','Fighting','Poison'],Windy:['Dragon','Flying','Psychic'],Snow:['Ice','Steel'],Fog:['Dark','Ghost']};
  function defensives(typeTable,types){
@@ -30,19 +30,24 @@
     .map(name=>({name,data:entry.moves[kind+':'+name]??null}))};
   }).filter(group=>group.moves.length);
  }
- function search(entry,query='',type='',category='',includeUnverified=false){
-  const plain=norm(query),tokens=plain.split(' ').filter(Boolean),numeric=/^#?0*(\d+)$/.exec(String(query).trim());
+ function search(entry,query='',type='',category='',includeUnverified=false,onlyShiny=false){
+  const allTokens=norm(query).split(' ').filter(Boolean);
+  const shiny=onlyShiny||allTokens.includes('shiny');
+  const wantsShadow=category==='Shadow'||category==='Shadow & Purified'||(allTokens.includes('shadow')&&!allTokens.includes('rider'));
+  const wantsPurified=category==='Purified'||allTokens.includes('purified');
+  const variants=wantsPurified?'Purified':wantsShadow?'Shadow':'';
+  const tokens=allTokens.filter(t=>t!=='shiny'&&(!variants||!['shadow','purified'].includes(t)));
+  const numeric=/^0*(\d+)$/.exec(tokens.join(' '));
   const out=[];
   for(const p of entry.species){
    if(p.released!=='listed'&&!includeUnverified&&!(category==='Max battle'&&p.forms.some(f=>f.s==='reported'||f.s==='verified')))continue;
-   if(numeric&&Number(numeric[1])!==p.n)continue;
+   if((numeric&&Number(numeric[1])!==p.n)||(shiny&&!p.shiny))continue;
    const base=p.forms.find(f=>f.id===p.base)||p.forms[0];
-   const variants=category==='Shadow & Purified'||(tokens.includes('shadow')&&!tokens.includes('rider'))||tokens.includes('purified');
    const forms=variants?(p.shadow?[base]:[]):category||type||tokens.length&&!numeric?p.forms:[base];
    for(const form of forms){
     if(!form)continue;
     if(p.released!=='listed'&&!includeUnverified&&!['verified','reported'].includes(form.s))continue;
-    if(category&&category!=='Shadow & Purified'&&(category==='Other forms'?!['Form','Appearance'].includes(form.c):form.c!==category))continue;
+    if(category&&!['Shadow','Purified','Shadow & Purified'].includes(category)&&(category==='Other forms'?!['Form','Appearance'].includes(form.c):form.c!==category))continue;
     const details=dataOf(p,form);
     if(type&&!details.types.includes(type))continue;
     const descriptor=norm([p.name,form.l,form.c,form.id,...details.types,variants?'shadow purified':''].join(' '));
@@ -53,7 +58,50 @@
   }
   return out;
  }
- const Core={norm,categories,status,weather,defensives,cp,dataOf,attacks,search};
+ const shinySources={
+  changes:['Official encounter-rate changes (March 2026)','https://pokemongo.com/seasons/memories-in-motion'],
+  wild:['March 2026 wild encounter observations','https://www.reddit.com/r/TheSilphRoad/comments/1rp0ld2/the_flattening_of_shiny_rates_and_future/'],
+  cresselia:['Silph Research Group: Cresselia raids','https://www.reddit.com/r/TheSilphRoad/comments/btum0y/cresselia_shiny_rate/'],
+  mewtwo:['Community GO Fest Mewtwo sample (2026)','https://www.reddit.com/r/TheSilphRoad/comments/1v84rgg/analysis_global_go_fest_raid_drop_rates_empirical/'],
+  cd:['Silph Community Weekend observations','https://www.reddit.com/r/TheSilphRoad/comments/eauj6x/shiny_data_from_day_1_of_the_community_weekend/'],
+  riolu:['Silph Research Group: Riolu Hatch Day','https://www.reddit.com/r/TheSilphRoad/comments/15dobis/riolu_hatch_day_silph_research_group/'],
+  lapras:['Silph Research Group: Lapras Raid Day','https://www.reddit.com/r/TheSilphRoad/comments/bsty47/lapras_raid_day_shiny_rate/'],
+  clone:['Official Clone Special Raid Day announcement','https://pokemongo.com/news/clone-special-raid-day-2026'],
+  purified:['Official Shadow & Purified guide','https://scopelyexplore.helpshift.com/hc/en/5-pokemon-go/faq/1193-shadow-pokemon-purified-pokemon/'],
+  chingling:['Official Chingling Hatch Day announcement','https://pokemongo.com/news/chingling-hatch-day-2026']
+ };
+ const shinyBenchmarks=[
+  {id:'wild',label:'Ordinary wild encounters',den:512,grade:'Community benchmark',note:'A starting point for an eligible, unboosted encounter. An old “perma-boosted” label is not enough to assume a better wild rate today.',sources:['wild','changes']},
+  {id:'legendary',label:'Shiny-eligible Legendary raids',den:20,grade:'Measured in multiple raid samples',note:'For regular eligible Legendary encounters. A five-star label alone does not make a boss shiny-eligible.',sources:['cresselia','mewtwo']},
+  {id:'community',label:'Featured Community Day spawns',den:25,grade:'Historic community benchmark',note:'Use for the featured Pokémon during the announced boosted window, not for every spawn, evolution or hour of the event.',sources:['cd']},
+  {id:'raid-day',label:'Some boosted Raid or Hatch Days',den:10,grade:'Measured for specific events',note:'A useful benchmark only when the exact encounter is boosted. Measured at Lapras Raid Day and Riolu Hatch Day, not a guarantee for other events.',sources:['lapras','riolu','clone']},
+  {id:'eggs-raids',label:'Some eligible Eggs and 1–4★ raids',den:64,grade:'Lower-confidence estimate',note:'Community reports commonly use this rate after the March 2026 changes. The official announcement says odds increased compared with wild encounters, not that all pools have one fixed rate.',sources:['changes','wild']},
+  {id:'shadow',label:'Shadow encounters',den:null,grade:'No single credible rate',note:'Shadow raids, Grunts, Leaders and Giovanni are separate. GO confirmed higher odds for eligible Leaders and Giovanni than for Grunts, but did not publish the numbers. Do not transfer the ordinary Legendary raid estimate to a Shadow boss.',sources:['changes']},
+  {id:'research-max',label:'Research, Max Battles and special hatches',den:null,grade:'Event and encounter specific',note:'Check the exact Pokémon, form, encounter and event. “Increased chance” confirms a boost, not its size. A spotlight hour alone does not confirm a shiny boost.',sources:['chingling']}
+ ];
+ const shinySamples=[
+  {n:150,form:'normal',label:'Mewtwo · Global GO Fest raids',year:'July 2026',hits:21,count:400,source:'mewtwo'},
+  {n:488,form:'normal',label:'Cresselia · Regular Legendary raids',year:'June 2019',hits:85,count:1758,source:'cresselia'},
+  {n:131,form:'normal',label:'Lapras · Boosted Raid Day',year:'May 2019',hits:298,count:3065,source:'lapras'},
+  {n:447,form:'normal',label:'Riolu · Hatch Day',year:'July 2023',hits:43,count:434,source:'riolu'}
+ ];
+ const shinyExceptions=[
+  {n:150,form:'a',label:'Armored Mewtwo · Clone Special Raid Day',note:'Shiny unavailable for the 19 December 2026 event. Regular Mewtwo observations do not apply.',source:'clone'}
+ ];
+ function atLeastOne(n,den){
+  if(!Number.isInteger(n)||n<0||!Number.isFinite(den)||den<1)return null;
+  if(n===0)return 0;
+  return den===1?1:-Math.expm1(n*Math.log1p(-1/den));
+ }
+ function shinyInterval(hits,count){
+  if(!Number.isInteger(hits)||!Number.isInteger(count)||count<=0||hits<0||hits>count)return null;
+  const p=hits/count,z=1.959963984540054,z2=z*z,d=1+z2/count,centre=p+z2/(2*count);
+  const radius=z*Math.sqrt(p*(1-p)/count+z2/(4*count*count));
+  return [Math.max(0,(centre-radius)/d),Math.min(1,(centre+radius)/d)];
+ }
+ const observationFor=(n,id)=>shinySamples.filter(x=>x.n===n&&x.form===id);
+ const exceptionFor=(n,id)=>shinyExceptions.find(x=>x.n===n&&x.form===id);
+ const Core={norm,categories,status,weather,defensives,cp,dataOf,attacks,search,shinyBenchmarks,shinySamples,shinyInterval,atLeastOne,observationFor,exceptionFor};
  if(typeof module==='object'&&module.exports){module.exports=Core;return}
  const path=new URL('pokedex-data.json?v=1',document.currentScript.src);
  const el=(name,props,...children)=>{
@@ -63,7 +111,7 @@
  const strong=text=>el('strong',{text});
  const button=(text,fn,cls='secondary')=>el('button',{type:'button',class:cls,text,onclick:fn});
  const paragraph=(text,cls='muted')=>el('p',{class:cls,text});
- const safeSource=url=>{try{const u=new URL(url);return u.protocol==='https:'&&['pokemongo.com','pogoapi.net','github.com','mknepprath.github.io','godex.site'].includes(u.host)?u.href:''}catch{return ''}};
+ const safeSource=url=>{try{const u=new URL(url);return u.protocol==='https:'&&['pokemongo.com','pogoapi.net','github.com','mknepprath.github.io','godex.site','www.reddit.com','scopelyexplore.helpshift.com'].includes(u.host)?u.href:''}catch{return ''}};
  const link=(text,url)=>{
   const href=safeSource(url);return href?el('a',{href,target:'_blank',rel:'noopener noreferrer',text}):null;
  };
@@ -73,8 +121,61 @@
  const heading=(text,level='h3')=>el(level,{text});
  const dexNumber=n=>'#'+String(n).padStart(4,'0');
  const formStatus=(p,f)=>f.s==='boss'?status.boss:p.released==='conflicting'?'Sources disagree on release':p.released!=='listed'&&f.s!=='verified'?'Species release unverified':status[f.s];
- let bundle=null,pending=null,holder=null,found=null,detail=null,results=null,count=null,controls=null,cta=null,chosen=null,prior=null,browseScroll=0;
- const filters={q:'',type:'',category:'',include:false,limit:36};
+ let bundle=null,pending=null,holder=null,found=null,detail=null,results=null,count=null,controls=null,cta=null,chosen=null,prior=null,browseScroll=0,oddsView=null,dexMode=null,visiblePane='browse';
+ const filters={q:'',type:'',category:'',include:false,shiny:false,limit:36};
+ const pct=(p,digits=2)=>new Intl.NumberFormat('en-AU',{style:'percent',maximumFractionDigits:digits}).format(p);
+ const number=new Intl.NumberFormat('en-AU');
+ const evidence=id=>link(...shinySources[id]);
+ function sampleCard(sample){
+  const range=shinyInterval(sample.hits,sample.count);
+  return el('article',{class:'dex-odds-sample'},heading(sample.label,'h4'),
+   el('p',{},strong(pct(sample.hits/sample.count)), ' · '+number.format(sample.hits)+' shiny / '+number.format(sample.count)+' encounters'),
+   paragraph(sample.year+' · approximate 95% sample interval: '+pct(range[0])+'–'+pct(range[1])+'. Not a current rate.'),
+   evidence(sample.source));
+ }
+ function oddsCalculator(){
+  const select=el('select',{'aria-label':'Encounter estimate'},shinyBenchmarks.filter(x=>x.den).map(x=>option(x.label,x.id)));
+  select.value='legendary';
+  const quantity=el('input',{type:'number',inputmode:'numeric',min:'1',max:'10000',step:'1',value:'20'});
+  const status=el('p',{class:'dex-odds-result',role:'status','aria-live':'polite'});
+  const update=()=>{
+   const model=shinyBenchmarks.find(x=>x.id===select.value),n=Number(quantity.value);
+   if(!model?.den||!Number.isInteger(n)||n<1||n>10000){status.textContent='Enter a whole number from 1 to 10,000.';return;}
+   const value=atLeastOne(n,model.den);
+   status.replaceChildren(strong(value>.9999?'>99.99%':pct(value)), ' chance of at least one shiny in '+number.format(n)+' eligible '+(n===1?'encounter':'encounters')+'.');
+  };
+  select.addEventListener('change',update);quantity.addEventListener('input',update);update();
+  return el('section',{class:'dex-panel dex-odds-calculator'},heading('Chance across multiple encounters'),
+   el('div',{class:'dex-odds-fields'},el('label',{},'Encounter estimate',select),el('label',{},'Encounters',quantity)),
+   status,paragraph('Assumes each encounter has the same odds and is independent. A dry streak does not turn the next encounter into a guarantee.'));
+ }
+ function oddsPage(){
+  const p=el('div',{class:'dex-odds-view',hidden:''});
+  p.append(el('section',{class:'dex-header dex-odds-hero'},el('p',{class:'dex-kicker',text:'FIELD GUIDE · ENCOUNTER ESTIMATES'}),
+   el('h2',{tabindex:'-1',text:'Shiny odds'}),paragraph('Community estimates, not official percentages. Eligibility comes first: check the species, exact form and event. Sources reviewed 15 Dec 2026.')),
+   el('section',{class:'dex-panel dex-odds-benchmarks'},heading('Planning benchmarks'),
+    el('div',{class:'dex-odds-grid'},shinyBenchmarks.map(item=>el('article',{class:'dex-odds-card'},
+       heading(item.label,'h4'),el('p',{class:'dex-odds-rate',text:item.den?'≈ 1 in '+number.format(item.den)+' · '+pct(1/item.den):'Rate varies'}),
+       tagged(item.grade),el('details',{class:'dex-odds-proof'},el('summary',{text:'When this applies & sources'}),paragraph(item.note),el('div',{class:'dex-odds-links'},item.sources.map(evidence))))))),
+   oddsCalculator(),
+   el('section',{class:'dex-panel'},heading('Published encounter samples'),paragraph('These are measured outcomes for specific events, not forecasts for other bosses, forms or future rotations. Confidence intervals reflect sample size, not possible event changes.'),
+    shinySamples.map(sampleCard)),
+   el('section',{class:'dex-panel'},heading('Shadow, Purified and exceptions'),
+     paragraph('Purifying does not roll for a new shiny. An already-shiny Shadow stays shiny when purified. Most Purified Pokémon replace Frustration with Return.'),
+     evidence('purified'),paragraph('19 Dec 2026 example: Armored Mewtwo and Clone Pokémon were announced with no shiny encounter for that event. A “Raid Day” label or a shiny base species does not override this.'),
+     evidence('clone')));
+  return p;
+ }
+ function switchDexPage(page,focus=false){
+  if(!holder?.isConnected)return;
+  chosen=null;
+  detail.hidden=true;
+  found.hidden=page==='odds';
+  oddsView.hidden=page!=='odds';
+  for(const b of dexMode.children)b.setAttribute('aria-pressed',String(b.dataset.dexPage===page));
+  visiblePane=page;
+  if(focus){(page==='odds'?oddsView:found).querySelector('h2')?.focus({preventScroll:true});window.scrollTo(0,Math.max(0,holder.getBoundingClientRect().top+window.scrollY-8))}
+ }
  function load(){
   if(bundle)return Promise.resolve(bundle);
   if(pending)return pending;
@@ -95,16 +196,18 @@
  }
  function searchBar(){
   let q=el('input',{type:'search',placeholder:'Name, number, form or type',value:filters.q,autocomplete:'off'});
-  let type=el('select',{},option('Any type',''),Object.keys(bundle.typeTable).sort().map(x=>option(x,x)));
-  let category=el('select',{},option('All forms',''),categories.map(x=>option(x,x)));
-  let include=el('input',{type:'checkbox'});
-  type.value=filters.type;category.value=filters.category;include.checked=filters.include;
-  const update=()=>{Object.assign(filters,{q:q.value,type:type.value,category:category.value,include:include.checked,limit:36});renderResults()};
+  let type=el('select',{'aria-label':'Type'},option('Any type',''),Object.keys(bundle.typeTable).sort().map(x=>option(x,x)));
+  let category=el('select',{'aria-label':'Form category'},option('All forms',''),categories.map(x=>option(x,x)));
+  let include=el('input',{type:'checkbox'}), shiny=el('input',{type:'checkbox'});
+  type.value=filters.type;category.value=filters.category;include.checked=filters.include;shiny.checked=filters.shiny;
+  const update=()=>{Object.assign(filters,{q:q.value,type:type.value,category:category.value,include:include.checked,shiny:shiny.checked,limit:36});renderResults()};
   q.addEventListener('input',update);
-  for(const v of [type,category,include])v.addEventListener('change',update);
+  for(const v of [type,category,include,shiny])v.addEventListener('change',update);
   return el('div',{class:'dex-controls'},el('label',{class:'dex-q'},'Search the Pokédex',q),
    el('label',{},'Type',type),el('label',{},'Form category',category),
-   el('label',{class:'dex-check'},include,'Include species with unverified release'));
+   el('label',{class:'dex-check'},shiny,'Shiny recorded (species level)'),
+   el('label',{class:'dex-check'},include,'Include species with unverified release'),
+   paragraph('Shiny and Shadow records are species-level. Using both does not verify Shiny Shadow availability.','dex-filter-note'));
  }
  function goBack(){
   if(!holder?.isConnected)return;
@@ -112,15 +215,15 @@
   detail.hidden=true;found.hidden=false;window.scrollTo(0,browseScroll);if(prior?.isConnected)prior.focus({preventScroll:true});else controls.querySelector('input').focus({preventScroll:true});
  }
  function renderResults(){
-  const rows=search(bundle,filters.q,filters.type,filters.category,filters.include);
+  const rows=search(bundle,filters.q,filters.type,filters.category,filters.include,filters.shiny);
   count.textContent=rows.length+' '+(rows.length===1?'result':'results');
   results.replaceChildren();
   const list=el('div',{class:'dex-grid'});
   for(const {p,form,variants} of rows.slice(0,filters.limit)){
-   const stats=dataOf(p,form),formText=variants?'Shadow / Purified reference':form.id===p.base?p.forms.length+' '+(p.forms.length===1?'form':'forms'):form.l;
+   const stats=dataOf(p,form),formText=variants?variants+' reference (species level)':form.id===p.base?p.forms.length+' '+(p.forms.length===1?'form':'forms'):form.l;
    const pick=el('button',{type:'button',class:'dex-result','aria-label':p.name+' · '+formText,onclick:event=>{
      prior=event.currentTarget;browseScroll=window.scrollY;chosen={p,form,variants};
-     found.hidden=true;detail.hidden=false;drawDetail(true);
+     found.hidden=true;oddsView.hidden=true;detail.hidden=false;drawDetail(true);
    }},art(p,form),el('div',{},el('div',{class:'dex-number',text:dexNumber(p.n)}),strong(p.name),
       el('div',{class:'dex-result-form',text:formText}),el('div',{class:'dex-chips'},stats.types.map(typeTag))));
    list.append(pick);
@@ -192,14 +295,25 @@
   }
   detail.append(effectivenessSection(p,form,d),movesSection(p,form,d));
   const extra=[];
-  if(p.shiny)extra.push(paragraph('Shiny recorded for this species. Exact forms, costumes and event availability can differ.'));
-  if(p.shadow)extra.push(paragraph('Shadow and Purified are recorded at species level. Forms may differ. Shadow starts with Frustration; purifying normally replaces it with Return.'));
+  const excluded=exceptionFor(p.n,form.id),history=observationFor(p.n,form.id);
+  const shinyCards=[];
+  if(excluded)shinyCards.push(paragraph(excluded.note),evidence(excluded.source));
+  else if(p.shiny)shinyCards.push(paragraph('Shiny recorded for this species. The exact form, costume and encounter may differ.'));
+  else shinyCards.push(paragraph('No Shiny record in the species snapshot. This does not confirm that the Shiny is unavailable.'));
+  for(const sample of history)shinyCards.push(sampleCard(sample));
+  detail.append(el('section',{class:'dex-panel'},heading('Shiny availability'),shinyCards,button('See the shiny odds guide',()=>switchDexPage('odds',true))));
+  if(p.shadow){
+   const context=variants==='Purified'?'Purified: obtained by purifying a Shadow Pokémon. Purifying normally replaces Frustration with Return; it does not reroll whether the Pokémon is shiny.':
+    variants==='Shadow'?'Shadow: starts with Frustration. A species record does not confirm every form is available or shiny-eligible.':
+    'Shadow and Purified are recorded at species level. Exact forms may differ. Shadow starts with Frustration; purifying normally replaces it with Return.';
+   extra.push(paragraph(context),evidence('purified'));
+  }
   if(d.evolution.length)extra.push(el('ul',{},d.evolution.map(row=>{
    const target=bundle.species.find(x=>x.n===row[0]),label=(target?.name||dexNumber(row[0]))+(row[1]&&row[1]!=='Normal'?' ('+row[1].replaceAll('_',' ')+')':'');
    return el('li',{},button(label,e=>{if(!target)return;chosen={p:target,form:target.forms.find(v=>norm(v.id)===norm(row[1]).replaceAll(' ',''))||target.forms.find(v=>v.id===target.base)};drawDetail(true)}),
     row[2]?' '+row[2]+' Candy':'',row[3]?' + '+row[3]:'');
   })));
-  if(extra.length)detail.append(el('section',{class:'dex-panel'},heading(variants?'Shadow & Purified':'Other details'),extra));
+  if(extra.length)detail.append(el('section',{class:'dex-panel'},heading(variants||'Other details'),extra));
   if(focus){title.focus({preventScroll:true});window.scrollTo(0,Math.max(0,holder.getBoundingClientRect().top+window.scrollY-8))}
  }
  function mount(node){
@@ -212,11 +326,16 @@
    controls=searchBar();count=el('p',{class:'dex-count',role:'status','aria-live':'polite'});
    results=el('div',{});cta=el('div',{class:'dex-more'});
    found=el('div',{},el('div',{class:'dex-header'},el('p',{class:'dex-kicker',text:'FIELD GUIDE · POKÉMON GO'}),
-     heading('Pokédex','h2'),paragraph(catalogue+' species listed as released. Browse forms, stats and moves without changing your collection.')),
+     el('h2',{tabindex:'-1',text:'Pokédex'}),paragraph(catalogue+' species listed as released. Browse forms, stats and moves without changing your collection.')),
      controls,count,results,cta,el('details',{class:'dex-sources'},el('summary',{text:'Data and availability'}),
       paragraph('Snapshot: '+bundle.asOf+'. Released means documented in GO, not necessarily obtainable today. Some game-data, costume and Max forms are unverified or incomplete. This is a community reference, not the in-game Pokédex.'),
       link('PoGoAPI source data','https://pogoapi.net/documentation/'),' · ',link('Form and appearance reference','https://github.com/mknepprath/lily-dex-api'),' · ',link('Community Max roster','https://godex.site/maxdex')));
-   detail=el('div',{class:'dex-detail',hidden:''});node.replaceChildren(found,detail);renderResults();
+   detail=el('div',{class:'dex-detail',hidden:''});oddsView=oddsPage();
+   dexMode=el('div',{class:'dex-mode dex-page-nav',role:'group','aria-label':'Pokédex views'});
+   for(const [key,text] of [['browse','Browse species'],['odds','Shiny odds']]){
+    const b=button(text,()=>switchDexPage(key,true));b.dataset.dexPage=key;dexMode.append(b);
+   }
+   node.replaceChildren(dexMode,found,oddsView,detail);renderResults();switchDexPage(visiblePane,false);
   }).catch(()=>{
    if(holder===attempt&&attempt.isConnected)attempt.replaceChildren(paragraph('Couldn’t load the Pokédex. Check your connection and try again.','dex-empty'),button('Retry',()=>{mount(attempt)}))
   });
