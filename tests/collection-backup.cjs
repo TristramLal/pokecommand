@@ -287,3 +287,106 @@ test('combining backups keeps trainer name and level without mixing two profiles
  const protectedResult=await api.formatDownload(mixed.file,{password:pass},'fixture');
  assert.deepEqual((await api.preview(await api.unprotect(protectedResult.file,pass))).stagingProfile,p1);
 });
+
+function manualBackupFormHarness(filename){
+ const vm=require('node:vm');
+ const source=fs.readFileSync(path.join(__dirname,'..',filename),'utf8');
+ const start=source.indexOf('const combineRequests=new WeakMap();');
+ const end=source.indexOf('function backupBrowseControls()',start);
+ assert.ok(start>=0&&end>start);
+ const api={...require('../collection-backup.js')};
+ const data=structuredClone(records),saved=new Map([['collection',JSON.stringify(data)],['profile',JSON.stringify({version:1,name:'Synthetic trainer',level:30})]]);
+ let teams=[];
+ const nodes=new Map(),downloads=[],revoked=[],writes=[],onClose=[];
+ const link=()=>({hidden:true,href:'',download:'',hasAttribute(attr){return attr==='href'&&Boolean(this.href)},
+  removeAttribute(attr){assert.equal(attr,'href');this.href='';}});
+ const node=(key,value={})=>{nodes.set(key,value);return value};
+ node('#combinePrimary',{files:[]});node('#combineSecondary',{files:[]});node('#combineStatus',{textContent:''});
+ node('#combineConflicts',{hidden:true,replaceChildren(){},append(){}});
+ node('#combineDownload',link());node('#photoBackupDownload',link());node('#photoBackupStatus',{textContent:''});
+ const dialog={open:true,querySelector:key=>nodes.get(key),querySelectorAll:()=>[nodes.get('[data-backup-prepare]')],
+  addEventListener(event,fn){assert.equal(event,'close');onClose.push(fn)}};
+ for(const key of ['#combinePrimary','#combineSecondary'])nodes.get(key).closest=()=>dialog;
+ const button=()=>({isConnected:true,disabled:false,closest:()=>dialog});
+ node('#combinePrepare',button());node('[data-backup-prepare]',button());
+ const context=vm.createContext({Blob,data,encode,CollectionBackup:api,KEY:'collection',PARTIES_KEY:'teams',TRAINER_PROFILE_KEY:'profile',
+  MAX_TRAINER_LEVEL:80,trainerName:name=>name.trim().slice(0,48),
+  RaidParties:{list:()=>teams},
+  localStorage:{getItem:k=>saved.get(k)??null,setItem(k,v){writes.push(k);saved.set(k,v)}},
+  document:{createElement:()=>({textContent:''})},
+  URL:{createObjectURL(file){downloads.push(file);return 'blob:fixture-'+downloads.length},revokeObjectURL:v=>revoked.push(v)}});
+ vm.runInContext(source.slice(start,end),context,{filename});
+ return {context,api,dialog,nodes,saved,downloads,revoked,writes,data,onClose,setTeams(value){teams=value}};
+}
+function backupDeferred(){
+ let resolve;
+ const promise=new Promise(r=>{resolve=r});
+ return {resolve,promise};
+}
+
+for(const filename of ['index.html','beta/index.html']){
+ test(filename+' refuses a stale download while preparing a collection backup',async()=>{
+  const variants=[
+   [h=>h.saved.set('collection',JSON.stringify({...records,trainer:'Newer fictional collection'})),/collection or a team changed/],
+   [h=>h.saved.set('profile',JSON.stringify({version:1,name:'Newer fictional trainer',level:31})),/trainer profile changed/],
+   [h=>h.setTeams([{boss:{name:'Arcanine',kind:'Standard'},members:[{id:'a',name:'Pikachu'}]}]),/collection or a team changed/],
+   [h=>{h.dialog.open=false},null]
+  ];
+  for(const [interrupt,warning] of variants){
+   const h=manualBackupFormHarness(filename),entered=backupDeferred(),finish=backupDeferred();
+   h.api.askBackupPassword=async()=>({password:'Synthetic backup exercise'});
+   h.api.formatDownload=async(file,choice,base)=>{entered.resolve();await finish.promise;return require('../collection-backup.js').formatDownload(file,choice,base);};
+   const preparing=h.context.preparePhotoBackup(h.nodes.get('[data-backup-prepare]'),false);
+   await entered.promise;
+   interrupt(h);const savedAfterInterrupt=[...h.saved];
+   finish.resolve();await preparing;
+   if(warning)assert.match(h.nodes.get('#photoBackupStatus').textContent,warning);
+   assert.equal(h.nodes.get('#photoBackupDownload').hidden,true);
+   assert.equal(h.nodes.get('#photoBackupDownload').href,'');
+   assert.equal(h.nodes.get('[data-backup-prepare]').disabled,false);
+   assert.deepEqual(h.downloads,[]);
+   assert.deepEqual(h.writes,[]);
+   assert.deepEqual([...h.saved],savedAfterInterrupt,'Newer synthetic values are left alone');
+   assert.deepEqual(h.data,records);
+  }
+ });
+ test(filename+' cannot publish an old combined download after selected backups change',async()=>{
+  const h=manualBackupFormHarness(filename);
+  const [first,second,changed]=[json(records),json(records),json({...records,trainer:'New selection'})];
+  h.nodes.get('#combinePrimary').files=[first];
+  h.nodes.get('#combineSecondary').files=[second];
+  const link=h.nodes.get('#combineDownload');
+  link.href='blob:previous-download';link.hidden=false;
+  h.api.unlockFile=async file=>file;
+  h.api.askBackupPassword=async()=>({password:'Synthetic backup exercise'});
+  const entered=backupDeferred(),finish=backupDeferred();
+  h.api.formatDownload=async(file,choice,base)=>{entered.resolve();await finish.promise;return require('../collection-backup.js').formatDownload(file,choice,base)};
+  const preparing=h.context.prepareCombinedBackup(h.nodes.get('#combinePrepare'));
+  await entered.promise;
+  h.nodes.get('#combineSecondary').files=[changed];
+  h.context.clearCombinedBackup(h.nodes.get('#combineSecondary'));
+  finish.resolve();await preparing;
+  assert.deepEqual(h.revoked,['blob:previous-download']);
+  assert.equal(link.hidden,true);
+  assert.equal(link.href,'');
+  assert.deepEqual(h.downloads,[],'Old encrypted output never gets a URL');
+  assert.equal(h.nodes.get('#combinePrepare').disabled,false,'New inputs remain operable');
+  assert.deepEqual(h.writes,[]);
+  h.api.askBackupPassword=async()=>null;
+  await h.context.prepareCombinedBackup(h.nodes.get('#combinePrepare'));
+  assert.match(h.nodes.get('#combineStatus').textContent,/No combined backup was downloaded/);
+  assert.equal(link.hidden,true);
+  assert.deepEqual(h.downloads,[]);
+  assert.deepEqual(h.data,records);
+  h.api.askBackupPassword=async()=>({password:'Synthetic backup exercise'});
+  await h.context.prepareCombinedBackup(h.nodes.get('#combinePrepare'));
+  assert.equal(link.hidden,false,'An explicit retry creates one new download');
+  assert.match(link.download,/\.pcbackup$/);
+  assert.equal(h.downloads.length,1);
+  const opened=await require('../collection-backup.js').unprotect(h.downloads[0],'Synthetic backup exercise');
+  assert.deepEqual((await preview(opened)).records,records);
+  h.onClose.forEach(callback=>callback());
+  assert.deepEqual(h.revoked,['blob:previous-download','blob:fixture-1']);
+  assert.deepEqual(h.writes,[]);
+ });
+}
