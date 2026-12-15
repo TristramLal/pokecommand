@@ -1,0 +1,23 @@
+name: Private Friends pilot checks
+on:
+  push:
+    branches: [friends-pilot-rc, account-beta-ux-rc]
+permissions:
+  contents: read
+jobs:
+  browser:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: node account-staging/build.mjs
+      - run: node --test account-staging/friends/*.test.mjs account-staging/account-beta-entry.test.mjs account-staging/worker.test.mjs
+      - run: python -m pip install playwright==1.62.0
+      - run: python -m playwright install --with-deps chromium --only-shell
+      - run: python account-staging/friends/browser-test.py

@@ -1,6 +1,12 @@
 import staging,{StagingCollection} from './entry.mjs';
+import {ASSETS} from './bundle.mjs';
+import {forwardFriends,internalFriends} from './friends/transport.mjs';
 export class AccountBetaCollection extends StagingCollection {
- constructor(state){super(state,{originalsOnly:true});}
+ constructor(state){super(state,{originalsOnly:true});this.friendStorage=state.storage;}
+ async fetch(request){
+  if(new URL(request.url).origin==='https://friends-storage')return internalFriends(request,this.friendStorage);
+  return super.fetch(request);
+ }
 }
 
 const headers={'cache-control':'private, no-store','x-content-type-options':'nosniff','x-robots-tag':'noindex, nofollow','referrer-policy':'no-referrer'};
@@ -20,6 +26,21 @@ export function createAccountBeta(app){
   try{id=await ctx.access.getIdentity()}catch{return send('Sign in again to open your account collection.',403)}
   if(!id?.user_uuid||typeof id.email!=='string'||!allow.has(id.email.toLowerCase())||id.service_token_id||id.service_token_status)
    return send('This sign-in is not on the invite list.',403);
+  // Only the existing invite-only production origin defaults to on. Tests must opt in.
+  const friendsEnabled=env.ACCOUNT_FRIENDS_ENABLED==='true'||(
+   env.ACCOUNT_FRIENDS_ENABLED===undefined&&url.origin==='https://pokecommand-invite-account-beta.tristram-b30.workers.dev');
+  if(url.pathname==='/friends/'||url.pathname==='/friends/ui.js'){
+   if(!friendsEnabled)return send('Friends is not available yet.',404);
+   if(request.method!=='GET')return send('Method not allowed.',405);
+   const html=url.pathname==='/friends/';
+   return new Response(ASSETS[url.pathname],{headers:{...headers,
+    'content-type':html?'text/html; charset=utf-8':'text/javascript; charset=utf-8',
+    'content-security-policy':"default-src 'none'; script-src 'self'; style-src 'unsafe-inline'; connect-src 'self'; frame-ancestors 'none'; base-uri 'none'; form-action 'none'"}});
+  }
+  if(url.pathname==='/friends/state'){
+   if(!friendsEnabled)return send('Friends is not available yet.',404);
+   return forwardFriends(request,env,id.user_uuid);
+  }
   if(/^\/(?:private-import|rehearsal|import-lab)(?:\/|$)/.test(url.pathname))
    return send('Backup transfers and sample labs are not enabled in the account beta.',404);
   const comparing=url.pathname==='/compare/';
@@ -61,6 +82,7 @@ export function createAccountBeta(app){
     .replace('Prepare staging backup</button>','Prepare account backup</button>')
     .replace('Download staging JSON</a>','Download account JSON</a>')
     .replace(' <a href="/compare/">Compare your backup (read only)</a>','')
+    .replace('<p id="stage-status"',friendsEnabled?'<p><a href="/friends/" target="_blank" rel="noopener noreferrer">Friends (opens in a new tab)</a></p><p id="stage-status"':'<p id="stage-status"')
     .replace('<p id="stage-status"', '<p><a href="/">Account beta welcome</a> · <a href="https://tristramlal.github.io/pokecommand/" rel="noreferrer">Return to local PokéCommand</a></p><p id="stage-draft-review" hidden><a href="/?collection=1" target="_blank" rel="noopener noreferrer">Open saved account in a new tab</a>. Keep this tab open to refer to your unsaved edits. Closing or reloading it discards them. Opening the saved account does not copy or merge them.</p><p id="stage-status"')
     .replace('<h3>Generated backups only</h3>','<h3>Invite-only account</h3>')
     .replace('Do not use your real PokéCommand backup here. To export your saved staging copy, use Prepare staging backup at the top of the page.','This is separate from your offline collection. Open Account to save, check your other devices or download an account backup.')

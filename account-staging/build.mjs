@@ -20,6 +20,8 @@ assets['/import-lab/rehearsal.js']=assets['/rehearsal/rehearsal.js'];
 assets['/private-import/']=await read('account-staging/importer/index.html');
 assets['/private-import/app.js']=await read('account-staging/importer/app.js');
 assets['/private-import/backup.js']=(await read('collection-backup.js'))+'\n'+(await read('account-staging/photo-format.js'));
+assets['/friends/']=await read('account-staging/friends/page.html');
+assets['/friends/ui.js']=await read('account-staging/friends/ui.js');
 function replaceOnce(source,pattern,sub){
   const next=source.replace(pattern,sub);
   if(next===source)throw Error('Staging build cannot locate source anchor: '+pattern);
