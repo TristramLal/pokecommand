@@ -713,6 +713,16 @@ try:
     renewed=all_account_items(reopened)
     h=next(h for h in renewed['hunts'] if h['name']=='Armored Mewtwo')
     assert h['goal']=='hundo' and h['history']==[] and h['normal']==0
+    assert h['originalSuggestion']['name']=='Armored Mewtwo'
+    assert h['originalSuggestion']['odds']=='1 in 216'
+    assert h['originalSuggestion']['url']=='https://pokemongo.com/news/clone-special-raid-day-2026'
+    reopened.get_by_role('button',name='Hunts',exact=True).click()
+    archived=reopened.get_by_role('heading',name='Armored Mewtwo',exact=True).locator('..').locator('details.hunt-original')
+    archived.locator('summary').click()
+    expect(archived).to_contain_text('19 Dec')
+    expect(archived).to_contain_text('2:00 pm')
+    expect(archived).to_contain_text('5:00 pm')
+    expect(archived.get_by_role('link',name='Event source')).to_be_visible()
     print('PASS: selected Hundo suggestion creates one active hunt and syncs only on explicit save')
 
     witness.close()
