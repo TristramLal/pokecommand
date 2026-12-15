@@ -427,3 +427,54 @@ for(const file of ['index.html','beta/index.html']){
  assert.deepEqual(history.splice(0),[['focus',fallback,true],['scroll',fallback,'start']],'Entry via an event does not use an old Schedule origin');
 }
 console.log('Standard and Max Raid builders return to the same schedule control, or to Schedule when it has gone');
+
+for(const file of ['index.html','beta/index.html','beta/weekend-preview.html']){
+ const source=fs.readFileSync(path.join(__dirname,'..',file),'utf8');
+ const moves=[];
+ const shellHeading={focus(){moves.push('focus News')},scrollIntoView(){moves.push('scroll News')}};
+ const folds={outer:{open:false,parentElement:{closest:()=>null}}};
+ folds.inner={open:false,parentElement:{closest:()=>folds.outer}};
+ const summary={focus(){moves.push('focus Clone details')},scrollIntoView(){moves.push('scroll Clone details')}};
+ const companion={open:false,querySelector:()=>summary};
+ const first={title:'First event',start:1000,end:3000};
+ const shown={title:'Same name',start:1000,end:3000};
+ const wrongDay={title:'Same name',start:2000,end:4000};
+ const armored={id:'clone-raid-day-armored-mewtwo-2026',title:'Armored Mewtwo'};
+ const morning={id:'clone-raid-day-morning-2026',title:'Other Clone raids',search:'Clone Pikachu'};
+ const doc={getElementById:id=>id==='liveEvents'?root:shellHeading};
+ let rows=[first,shown,wrongDay],tiles=[],paint=0;
+ const root={querySelectorAll:selector=>selector==='[data-event-card-key]'?tiles:[],contains:()=>true};
+ const ctx=vm.createContext({document:doc,featuredRaidEvents:()=>[],weekendHighlights:()=>rows,
+  eventFeed:null,tab:'Today',newsEventGroup:'raids',newsEventQuery:'old',
+  newsEventNorm:s=>String(s??'').toLowerCase(),
+  render:()=>{},renderLiveEvents:()=>{paint++;}});
+ vm.runInContext(source.slice(source.indexOf(' function eventCardKey('),source.indexOf(' function renderEventTile(')),ctx);
+ vm.runInContext(source.slice(source.indexOf('function paintEventRegion('),source.indexOf('const newsEventGroups=')),ctx);
+ vm.runInContext(source.slice(source.indexOf(' function openWeekendHighlights('),source.indexOf(' function newsEventToolbar(')),ctx);
+ const tile=(event,label)=>{
+  const card={dataset:{eventCardKey:ctx.eventCardKey(event)},querySelector:()=>heading};
+  const heading={classList:{contains:v=>v==='event-title'},closest:s=>s==='article'?{querySelector:()=>companion}:s==='[data-event-card-key]'?card:folds.inner,
+   focus(options){assert.equal(options.preventScroll,true);moves.push('focus '+label)},
+   scrollIntoView(options){assert.equal(options.block,'start');moves.push('scroll '+label)}};
+  return card;
+ };
+ tiles=[tile(first,'first'),tile(wrongDay,'wrong day'),tile(shown,'shown'),tile(armored,'Armored')];
+ ctx.openWeekendHighlights(shown);
+ assert.equal(ctx.tab,'News');assert.equal(ctx.newsEventGroup,'all');assert.equal(ctx.newsEventQuery,'');
+ assert.equal(folds.inner.open,true);assert.equal(folds.outer.open,true);
+ assert.deepEqual(moves.splice(0),['focus shown','scroll shown'],'Multiple events should still scroll to the one shown');
+ doc.activeElement=tiles[2].querySelector('.event-title');
+ tiles=[tile(shown,'replacement')];
+ ctx.paintEventRegion(root,'new fixture markup');
+ assert.deepEqual(moves.splice(0),['focus replacement'],'Feed repaint retains keyboard focus on that exact event heading');
+ doc.activeElement=null;
+ rows=[morning,armored];tiles=[tile(armored,'Armored')];
+ ctx.openWeekendHighlights(morning);
+ assert.equal(companion.open,true);
+ assert.deepEqual(moves.splice(0),['focus Clone details','scroll Clone details']);
+ rows=[first];tiles=[tile(first,'first')];
+ ctx.openWeekendHighlights(shown);
+ assert.deepEqual(moves.splice(0),['focus News','scroll News'],'Do not focus an event window that ended after the popup opened');
+ assert.equal(paint,3);
+}
+console.log('Weekend popups focus their exact News card after rendering, including unfolded Clone details');
