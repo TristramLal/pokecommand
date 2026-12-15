@@ -137,3 +137,63 @@ test('live cross-device sign-in is an optional link in Settings, without a share
  assert.equal(source.split('pokecommand-invite-account-beta.tristram-b30.workers.dev').length,2);
  assert.doesNotMatch(read('sw.js'),/pokecommand-invite-account-beta/);
 });
+
+test('every local shell, icon and first-party runtime uses its exact cache URL',async()=>{
+ const installed=await worker(()=>Promise.reject(Error('offline'))).install();
+ const urls=new Set(installed.map(asset=>new URL(asset,origin).href));
+ assert.equal(urls.size,installed.length,'Cache URLs should be unique');
+ for(const asset of urls){
+  const parsed=new URL(asset);
+  assert.equal(parsed.origin,new URL(origin).origin,'Install must not depend on a third-party endpoint');
+  assert.ok(parsed.pathname.startsWith('/pokecommand/'),'App assets stay inside the service worker scope');
+  const relative=decodeURIComponent(parsed.pathname.slice('/pokecommand/'.length))||'index.html';
+  const file=path.join(__dirname,'..',relative);
+  assert.ok(fs.statSync(file).isFile()&&fs.statSync(file).size>0,'Missing checked-in cache asset '+relative);
+ }
+ const html=read('index.html');
+ const local=ref=>{
+  const u=new URL(ref,origin);
+  return u.origin===new URL(origin).origin;
+ };
+ const dependencies=[...html.matchAll(/<script\b[^>]*\bsrc="([^"]+)"/gi)].map(x=>x[1]).filter(local);
+ dependencies.push(...[...html.matchAll(/<link\b[^>]*\bhref="([^"]+)"/gi)].map(x=>x[1]).filter(local));
+ dependencies.push(...JSON.parse(read('manifest.webmanifest')).icons.map(icon=>icon.src));
+ dependencies.push(html.match(/<meta name="pokecommand-clone-art" content="([^"]+)"/)?.[1]);
+ assert.ok(dependencies.length>=14,'The fixture should exercise real shell dependencies');
+ for(const dependency of dependencies){
+  assert.ok(dependency,'Expected a nonempty shell asset path');
+  assert.ok(urls.has(new URL(dependency,origin).href),'Offline cache omits or versions differently: '+dependency);
+ }
+});
+
+test('an incomplete install never takes control or removes the last working cache',async()=>{
+ const events={},removed=[];
+ let available=false,skipWaiting=0,claims=0;
+ const self={registration:{scope:origin},addEventListener:(kind,handler)=>{events[kind]=handler},
+  skipWaiting:async()=>{skipWaiting++},clients:{claim:async()=>{claims++}}};
+ const caches={
+  open:async()=>({addAll:async(paths)=>{
+   assert.ok(paths.some(p=>p.endsWith('index.html')));
+   if(!available)throw Error('Temporary install failure: one asset unavailable');
+  }}),
+  keys:async()=>['pc-offline-live-previous','unrelated'],
+  delete:async key=>{removed.push(key)},
+ };
+ vm.runInNewContext(read('sw.js'),{self,caches,URL,Response});
+ const dispatch=async kind=>{
+  let pending;
+  events[kind]({waitUntil:promise=>{pending=promise}});
+  return pending;
+ };
+ await assert.rejects(dispatch('install'),/one asset unavailable/);
+ assert.equal(skipWaiting,0,'Stay on the working version if any required asset fails to cache');
+ assert.equal(claims,0);
+ assert.deepEqual(removed,[]);
+ available=true;
+ await dispatch('install');
+ assert.equal(skipWaiting,1,'A complete retry is allowed to activate');
+ assert.deepEqual(removed,[],'Installation does not delete any previous cache');
+ await dispatch('activate');
+ assert.deepEqual(removed,['pc-offline-live-previous']);
+ assert.equal(claims,1);
+});
