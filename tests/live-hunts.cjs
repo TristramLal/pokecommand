@@ -8,7 +8,7 @@ const initial=structuredClone(hunt);
 const collection=[{id:'existing-pokemon',name:'Eternatus'}];
 const data={hunts:[hunt],pokemon:structuredClone(collection),community:[]};
 let fail=true,confirmed=true,writes=0,stored=null;
-const ctx=vm.createContext({KEY:'pokecommand:data:v1',data,render:()=>{},alert:()=>{},confirm:()=>confirmed,localStorage:{setItem(key,value){
+const ctx=vm.createContext({tab:'Today',KEY:'pokecommand:data:v1',data,render:()=>{},alert:()=>{},confirm:()=>confirmed,localStorage:{setItem(key,value){
  assert.equal(key,'pokecommand:data:v1');
  if(fail)throw Error('quota');
  writes++;
@@ -97,7 +97,7 @@ for(const file of ['index.html','beta/index.html']){
  const summary=()=>output.split('<h3>Lifetime shiny hunt totals')[1].split('</section>')[0];
  assert.match(output,/Browse suggestions/);
  assert.match(output,/<h3 id="activeHuntsHeading" tabindex="-1">Active hunts<\/h3>.*?Reshiram.*?>10<.*?Hundos/);
- assert.match(output,/<details class="card hunt-completed"><summary><strong>Completed hunts \(3\)<\/strong><\/summary>/);
+ assert.match(output,/<details class="card hunt-completed"><summary id="completedHuntsSummary"><strong>Completed hunts \(3\)<\/strong><\/summary>/);
  assert.ok(output.indexOf('Completed hunts (3)')<output.indexOf('Shadow Tornadus'));
  assert.match(summary(),/Completed hunts only.*>71<.*>7<.*>9\.9%<.*Observed rate/);
  assert.match(output,/<h3>Shadow Tornadus<\/h3>.*?>61<.*?>6<.*?>9\.8%</);
@@ -257,3 +257,40 @@ for(const file of ['index.html','beta/index.html']){
  assert.deepEqual(focus,[],'Do not move someone who was focused elsewhere');
 }
 console.log('Active hunt counters preserve the focused tally or Undo button across redrawing and a failed save');
+
+for(const file of ['index.html','beta/index.html']){
+ const source=fs.readFileSync(path.join(__dirname,'..',file),'utf8');
+ const h={id:'focus-hunt',name:'Fixture Eevee',normal:1,history:[]},data={hunts:[h],pokemon:[{id:'untouched'}]};
+ let moves=[],writes=0,draws=0,fail=false,allow=true,warnings=0;
+ const state=vm.createContext({data,tab:'Hunts',confirm:()=>allow,
+  render:()=>{draws++},reportCollectionSaveError:()=>{warnings++},
+  writeCollection:()=>{if(fail)throw Error('quota');writes++},
+  document:{getElementById(id){assert.ok(draws>0);return {
+   focus(options){assert.equal(options.preventScroll,true);moves.push(['focus',id])},
+   scrollIntoView(options){assert.equal(options.block,'start');moves.push(['scroll',id])}
+  }}}
+ });
+ vm.runInContext(source.slice(source.indexOf('function focusHuntHeading('),source.indexOf('function jumpToSuggestedHunts(')),state);
+ vm.runInContext(source.slice(source.indexOf('function huntCompleted('),source.indexOf('function modal(')),state);
+ allow=false;
+ assert.equal(state.completeHunt(h.id),false);
+ assert.deepEqual([writes,draws,warnings,moves.length],[0,0,0,0]);
+ allow=true;
+ assert.equal(state.completeHunt(h.id),true);
+ assert.deepEqual(moves.splice(0),[['focus','completedHuntsSummary'],['scroll','completedHuntsSummary']]);
+ assert.match(source,/<details class="card hunt-completed"><summary id="completedHuntsSummary">/,'Moving focus never auto-opens the archive');
+ const completedAt=h.completedAt;
+ fail=true;
+ assert.equal(state.reopenHunt(h.id),false);
+ assert.equal(h.completedAt,completedAt);
+ assert.deepEqual([writes,draws,warnings,moves.length],[1,1,1,0],'A failed save leaves the current disclosure and focused control in place');
+ fail=false;
+ assert.equal(state.reopenHunt(h.id),true);
+ assert.deepEqual(moves.splice(0),[['focus','active-hunt-focus-hunt'],['scroll','active-hunt-focus-hunt']]);
+ assert.equal(h.normal,1);
+ assert.deepEqual(data.pokemon,[{id:'untouched'}]);
+ state.tab='News';
+ assert.equal(state.completeHunt(h.id),true);
+ assert.deepEqual(moves,[],'Never move focus on an unrelated tab');
+}
+console.log('Hunt completion and reopening move focus only after a successful save');
