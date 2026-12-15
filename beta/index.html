@@ -1,4 +1,4 @@
-<!doctype html><html lang="en-AU"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover"><meta name="theme-color" content="#11122b"><meta name="apple-mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-title" content="PokéCommand"><meta name="pokecommand-build" content="0.13.0-beta.155"><link rel="icon" type="image/svg+xml" href="../icon.svg?v=2"><link rel="apple-touch-icon" sizes="180x180" href="../icon-180.png"><title>PokéCommand Beta</title><style>
+<!doctype html><html lang="en-AU"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover"><meta name="theme-color" content="#11122b"><meta name="apple-mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-title" content="PokéCommand"><meta name="pokecommand-build" content="0.13.0-beta.156"><link rel="icon" type="image/svg+xml" href="../icon.svg?v=2"><link rel="apple-touch-icon" sizes="180x180" href="../icon-180.png"><title>PokéCommand Beta</title><style>
 :root{font-family:system-ui,-apple-system,sans-serif;color:#f4f1ff;background:#090c1c}*{box-sizing:border-box}body{margin:0}header{padding:23px 20px 16px;display:flex;justify-content:space-between;align-items:center}h1{font-size:23px;margin:0}h2{font-size:19px;margin:16px 0}h3{margin:0 0 12px}small,.muted{color:#a9aac5}main{max-width:650px;margin:auto;padding:0 17px 110px}.card{background:linear-gradient(140deg,#222344,#161a32);border:1px solid #34355e;border-radius:20px;padding:18px;margin:14px 0;box-shadow:0 8px 22px #0003}.hero{background:linear-gradient(130deg,#42328c,#172d63)}button,input,select,textarea{font:inherit}button{background:#6255ce;color:white;border:0;border-radius:12px;padding:11px 15px;cursor:pointer}button.secondary{background:#313455}button.warn{background:#8d3d60}input,select,textarea{width:100%;background:#11142a;border:1px solid #555579;color:white;border-radius:10px;padding:12px;margin:6px 0 12px}label{display:block;color:#c5c5dd;font-size:13px}nav{position:fixed;bottom:0;left:0;right:0;background:#111427ee;backdrop-filter:blur(15px);border-top:1px solid #363957;display:flex;justify-content:space-around;padding:10px 3px max(10px,env(safe-area-inset-bottom))}.row{display:flex;gap:8px;align-items:center;flex-wrap:wrap}.row>*{flex-shrink:0}.stats{display:grid;grid-template-columns:repeat(3,1fr);gap:9px}.stat{padding:12px;background:#10142c;border-radius:12px;text-align:center}.stat b{display:block;font-size:23px;color:#ffcf77}.pill{display:inline-block;padding:4px 9px;border-radius:15px;background:#38355e;font-size:12px;margin:3px}.notice{padding:12px;border-left:3px solid #e3ba61;background:#342d35;border-radius:8px;color:#ffe3b5}a{color:#aebdff}.spacer{height:6px}dialog{background:#171a33;color:white;border:1px solid #555579;border-radius:20px;width:min(94vw,500px);max-height:85vh;overflow:auto}dialog::backdrop{background:#000b}dialog{position:fixed;inset:0;margin:auto;padding:18px;width:min(94vw,500px);max-height:min(85dvh,700px);overflow-y:auto;overscroll-behavior:contain;-webkit-overflow-scrolling:touch}dialog input,dialog select,dialog textarea{font-size:16px;line-height:1.35}dialog label{font-size:14px}dialog form{min-width:0}dialog .row{position:sticky;bottom:-18px;background:#171a33;padding:12px 0 max(8px,env(safe-area-inset-bottom));z-index:1}html{touch-action:manipulation}body{overflow-x:hidden}button:focus-visible,input:focus-visible{outline:2px solid #ffcf77}@media(min-width:700px){nav{left:50%;transform:translateX(-50%);max-width:650px;border-radius:20px 20px 0 0}}
 
 /* Colourful collection refresh */body{background:radial-gradient(ellipse at 8% 0%,#2b1951 0%,transparent 37%),radial-gradient(ellipse at 94% 28%,#103b59 0%,transparent 42%),#090c1c}header{background:linear-gradient(110deg,#22134d99,#12384a77)}.card{background:linear-gradient(145deg,#30204d,#172f4c 65%,#19213d);border-color:#6d5eaa77}.hero{background:linear-gradient(120deg,#a13ba3,#5149c5 55%,#177d9d)}button{background:linear-gradient(125deg,#b347bb,#5958d8);box-shadow:0 3px 12px #0003}button.secondary{background:#3e416d}.stat{background:#161a40bb}.stat b{color:#ffd775}.pill{background:#45416e;color:#f9e9ff}nav{background:#191630f5}.poke-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;margin-top:16px}.poke-tile{min-width:0;margin:0;padding:10px;background:linear-gradient(150deg,#45326e,#193e62);border:1px solid #8171b1;border-radius:18px;overflow:hidden}.poke-tile h3{font-size:16px;margin:9px 0 5px;overflow-wrap:anywhere}.poke-tile .pill{font-size:11px}.poke-tile .row{gap:5px}.poke-tile button{font-size:12px;padding:8px}.poke-photo{width:100%;height:190px;object-fit:contain;border-radius:12px;background:#0d1227;display:block}.poke-placeholder{height:190px;display:grid;place-items:center;border-radius:12px;background:linear-gradient(140deg,#7054b6,#236c89);font-size:48px}.poke-tile p{font-size:12px;color:#d4d8f4;overflow-wrap:anywhere}@media(min-width:600px){.poke-grid{grid-template-columns:repeat(3,minmax(0,1fr))}}.poke-tile{cursor:pointer;transition:transform .15s}.poke-tile:active{transform:scale(.98)}.poke-tile:focus-visible{outline:3px solid #ffcf77}.poke-photo,.poke-placeholder{height:225px;object-fit:cover;object-position:center 28%;width:100%}.poke-tile .tile-hint{font-size:11px;color:#b8d7ff}.poke-detail-photo,#detailPhoto .poke-photo{width:100%;height:auto;max-height:46vh;object-fit:contain;background:#10152e;border-radius:14px}.poke-detail-grid{display:grid;grid-template-columns:1fr 1fr;gap:8px}.poke-detail-grid div{background:#22274a;padding:10px;border-radius:10px;overflow-wrap:anywhere}.poke-detail-grid small{display:block;margin-bottom:3px}@media(max-width:380px){.poke-photo,.poke-placeholder{height:190px}}.poke-tile{padding:8px;display:flex;flex-direction:column;gap:0}.poke-tile h3{margin:10px 3px 5px;font-size:16px;text-align:center}.poke-tile .tile-iv{font-size:.82em;color:#d9e9ff;white-space:nowrap}.poke-photo,.poke-placeholder{height:240px;object-fit:cover;object-position:center center;border-radius:12px}.poke-tile .poke-placeholder{height:240px}.poke-tile .pill,.poke-tile .tile-hint{display:none}#detailPhoto .poke-placeholder{height:200px}@media(max-width:380px){.poke-photo,.poke-placeholder,.poke-tile .poke-placeholder{height:210px}}.detail-field label{font-size:12px;margin:0 0 7px;color:#b7bce2}.detail-field input{margin:0;padding:8px;font-size:16px;min-width:0;width:100%}.detail-field strong{display:block;overflow-wrap:anywhere}.poke-detail-grid{margin-top:14px}
@@ -84,7 +84,50 @@ body[data-region="kalos"]{--region-a:#6195f0;--region-b:#f08dad;--region-c:#3349
  .event-highlight .event-art{width:57px}
 }
 .event-link-text-accessible{position:absolute;width:1px;height:1px;padding:0;margin:-1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
-</style><link rel="stylesheet" href="../pokedex.css?v=2"><script defer src="../pokedex.js?v=2"></script></head><body><header><div><small><span id="headerRegion">KANTO</span><span class="header-tagline"> · YOUR TRAINER HQ</span></small><h1><span class="brand-mark" aria-hidden="true">◈ </span>PokéCommand</h1><span id="appVersionBadge">Version 0.13.0-beta.155</span></div><div class="header-actions"><button class="secondary" onclick="safeAppUpdate(this)">↻ Update</button><button class="secondary" onclick="settings()">⚙ Settings</button></div></header><div id="startupRecovery" style="display:none;max-width:650px;margin:12px auto;padding:16px;background:#342d35;border-left:3px solid #e3ba61;border-radius:10px"><strong>PokéCommand could not start.</strong><p>Your saved Pokémon and hunts have not been erased. Use the independent Update button above to load the latest version.</p><button onclick="safeAppUpdate(this)">Retry update safely</button></div><script>
+/* Raids: one next action per card; detail and choice stay accessible. */
+.raid-workspace-title{margin-bottom:9px}
+.raid-schedule-at-a-glance{display:flex;gap:4px 10px;justify-content:space-between;flex-wrap:wrap;margin:0 0 8px}
+.raid-small{font-size:.77rem;line-height:1.37;color:#c1cee1;margin:3px 0;overflow-wrap:anywhere}
+.raid-compact-section{margin:13px 0 11px}
+.raid-compact-section h4{margin:0 0 7px;font-size:.94rem;letter-spacing:.015em;color:#f6f7ff}
+.raid-slots{display:grid;gap:6px}
+.raid-slot{background:#172841;border:1px solid #526785;border-radius:10px;padding:8px 9px;min-width:0}
+.raid-slot-top{display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;gap:8px}
+.raid-slot h5{font-size:.95rem;margin:0;line-height:1.22;overflow-wrap:anywhere}
+.raid-slot-kind{color:#b9dcf8;font-size:.68rem;font-weight:750;letter-spacing:.07em;text-transform:uppercase;margin:0 0 2px}
+.raid-slot .pill{margin:3px 0 0;padding:2px 6px;font-size:.66rem;line-height:1.24}
+.raid-slot-action{min-height:42px;max-width:126px;font-size:.77rem;padding:6px 9px;line-height:1.18;overflow-wrap:anywhere}
+.raid-disclosure{border:1px solid #506582;border-radius:10px;margin:6px 0;padding:0;background:#17253d}
+.raid-disclosure>summary{cursor:pointer;padding:9px 10px;line-height:1.3;color:#e9f2ff;min-height:40px;font-size:.82rem}
+.raid-disclosure>summary:focus-visible,.raid-saved-more>summary:focus-visible,.raid-plan-options>summary:focus-visible{outline:2px solid #ffdb9f;outline-offset:2px;border-radius:7px}
+.raid-disclosure-body{padding:0 9px 9px}
+.raid-slot>.raid-disclosure{border:0;margin:3px 0 0;background:transparent}
+.raid-slot>.raid-disclosure>summary{padding:4px 0;min-height:28px;color:#c3e3f9;font-size:.74rem}
+.raid-slot>.raid-disclosure>.raid-disclosure-body{padding:1px 0 2px;font-size:.79rem}
+.raid-disclosure-body p{margin:4px 0}
+.raid-disclosure-body a,.raid-small a{color:#bae0f5;text-underline-offset:2px}
+.raid-muted-tag{display:inline-block;font-size:.71rem;color:#cfdae9;margin-inline-start:7px}
+.raid-lineup-summary{display:inline-grid;gap:1px;vertical-align:top;max-width:calc(100% - 18px)}
+.raid-lineup-summary .raid-small{margin:0}.raid-lineup-summary .pill{justify-self:start}
+.raid-filter-actions{display:flex;gap:5px;flex-wrap:wrap;margin:4px 0 7px}
+.raid-empty{padding:10px;border:1px dashed #647b99;border-radius:9px;color:#d0deef;font-size:.84rem}
+.raid-plan-card{margin:8px 0;padding:9px 10px;border:1px solid #547091;border-radius:11px;background:#1d3954}
+.raid-plan-card h4{margin:0 0 4px;font-size:1rem}
+.raid-plan-options,.raid-saved-more{margin:6px 0 0;color:#c9e2f4;font-size:.81rem}
+.raid-plan-options>summary,.raid-saved-more>summary{cursor:pointer;padding:4px 0;min-height:30px}
+.raid-team-tools{border-top:1px solid #58718b;padding-top:8px;margin-top:10px;color:#d6e7f4;font-size:.83rem}
+.raid-team-tools summary{cursor:pointer;min-height:30px}
+.raid-builder-weak{margin:6px 0;color:#d9eaff;font-size:.8rem}
+.raid-search-actions .raid-small:empty,.raid-saved-card [role=status]:empty{display:none}
+.raid-saved-card{padding:8px 10px;border:1px solid #536b86;border-radius:10px;background:#192a43}
+.raid-saved-card strong{overflow-wrap:anywhere}
+@media(max-width:410px){
+ .raid-slot-action{max-width:105px}
+ .raid-slot-top{gap:6px}
+ .raid-mode-tabs button,.raid-filter-actions button{padding:6px 8px;min-height:41px;font-size:.76rem}
+ .raid-muted-tag{font-size:.68rem}
+}
+</style><link rel="stylesheet" href="../pokedex.css?v=2"><script defer src="../pokedex.js?v=2"></script></head><body><header><div><small><span id="headerRegion">KANTO</span><span class="header-tagline"> · YOUR TRAINER HQ</span></small><h1><span class="brand-mark" aria-hidden="true">◈ </span>PokéCommand</h1><span id="appVersionBadge">Version 0.13.0-beta.156</span></div><div class="header-actions"><button class="secondary" onclick="safeAppUpdate(this)">↻ Update</button><button class="secondary" onclick="settings()">⚙ Settings</button></div></header><div id="startupRecovery" style="display:none;max-width:650px;margin:12px auto;padding:16px;background:#342d35;border-left:3px solid #e3ba61;border-radius:10px"><strong>PokéCommand could not start.</strong><p>Your saved Pokémon and hunts have not been erased. Use the independent Update button above to load the latest version.</p><button onclick="safeAppUpdate(this)">Retry update safely</button></div><script>
 window.safeAppUpdate=async function(btn){
  const badge=document.getElementById('appVersionBadge');
  const current=document.querySelector('meta[name="pokecommand-build"]')?.content||'unknown';
@@ -860,11 +903,22 @@ function raidShinyBadge(row,verified=RaidSchedule.hasShiny(row)){
 function raidFeaturedAttack(row){
  return row.featuredAttack?'<p>Featured Charged Attack on catch: <b>'+esc(row.featuredAttack)+'</b></p>':'';
 }
+const raidShortDay=new Intl.DateTimeFormat('en-AU',{timeZone:'Australia/Brisbane',weekday:'short',day:'numeric',month:'short',year:'numeric'});
+const raidShortClock=new Intl.DateTimeFormat('en-AU',{timeZone:'Australia/Brisbane',hour:'numeric',minute:'2-digit',hour12:true});
+function raidCompactWindow(start,end){
+ const a=raidShortDay.format(start),b=raidShortDay.format(end);
+ const day=value=>raidRotationDate.format(value);
+ return a===b?day(start)+' · '+raidShortClock.format(start)+'–'+raidShortClock.format(end):
+  day(start)+' '+raidShortClock.format(start)+' to '+day(end)+' '+raidShortClock.format(end);
+}
+function raidDisclosure(key,summary,content,expanded,extra=''){
+ return '<details class="raid-disclosure" data-raid-disclosure="'+esc(key)+'"'+(expanded.has(key)?' open':'')+extra+'><summary>'+summary+'</summary><div class="raid-disclosure-body">'+content+'</div></details>';
+}
 function raidControlKey(node){
  if(!node)return '';
  if(node.id)return 'id:'+node.id;
- if(node.tagName==='SUMMARY')return 'summary:'+node.closest('[data-raid-rotation]')?.dataset.raidRotation;
- if(node.tagName==='A')return 'link:'+node.getAttribute('href');
+ if(node.tagName==='SUMMARY')return 'summary:'+node.closest('[data-raid-disclosure]')?.dataset.raidDisclosure;
+ if(node.tagName==='A')return 'link:'+node.closest('[data-raid-disclosure]')?.dataset.raidDisclosure+':'+node.getAttribute('href');
  return node.tagName+':'+JSON.stringify(node.dataset);
 }
 function renderRaidSchedule(){
@@ -875,46 +929,71 @@ function renderRaidSchedule(){
  const rows=RaidSchedule.visible(raidScheduleCache,now,raidScheduleFilter).filter(filterShiny),
   rotations=RaidSchedule.rotations(now,raidScheduleFilter,raidScheduleCache).filter(r=>!raidShinyOnly||r.names.some(n=>RaidSchedule.rotationMemberShiny(r,n))),
   lineups=RaidSchedule.eventLineups(now,raidScheduleFilter).filter(filterShiny);
- const expanded=new Set([...root.querySelectorAll('details[open][data-raid-rotation]')].map(node=>node.dataset.raidRotation));
+ const expanded=new Set([...root.querySelectorAll('details[open][data-raid-disclosure]')].map(node=>node.dataset.raidDisclosure));
  const fresh=raidScheduleCache&&Number.isFinite(raidScheduleCache.checked)&&now-raidScheduleCache.checked<86400000&&raidScheduleCache.checked<=now+60000;
- const status=raidScheduleBusy?'Checking schedule…':raidScheduleError?(fresh?'Refresh failed. Showing recent cached schedule.':'Schedule unavailable. Manual planners still work.'):fresh?'Schedule checked '+raidScheduleDate.format(raidScheduleCache.checked)+' AEST.':'No recent schedule available.';
- const viewKey=JSON.stringify([status,raidScheduleFilter,raidShinyOnly,rows,rotations,lineups,rows.map(r=>r.start<=now)]);
+ const status=raidScheduleBusy?'Checking schedule…':raidScheduleError?(fresh?'Refresh failed. Showing recent cached schedule.':'Schedule unavailable. Manual planners still work.'):fresh?'Updated '+raidScheduleDate.format(raidScheduleCache.checked)+' AEST.':'No recent feed update.';
+ const viewKey=JSON.stringify([status,raidScheduleFilter,raidShinyOnly,rows,rotations,lineups,rows.map(r=>r.start<=now),lineups.map(r=>r.start<=now)]);
  if(root.raidViewKey===viewKey)return;
  root.raidViewKey=viewKey;
  const focused=root.contains(document.activeElement)?raidControlKey(document.activeElement):'';
- root.innerHTML='<p class="muted">Announced windows in Brisbane time. This is not a list of nearby raids. Local availability and feed coverage can vary, especially for Shadow raids.</p><p class="muted" role="status">'+esc(status)+' <a href="https://leekduck.com/events/" target="_blank" rel="noopener">Leek Duck</a></p><button type="button" id="raidScheduleRefresh" class="secondary" '+(raidScheduleBusy?'aria-disabled="true"':'')+'>Refresh schedule</button><div class="raid-schedule-filters" aria-label="Battle type">'+['All',...RaidSchedule.kinds].map(k=>'<button type="button" class="secondary" data-raid-filter="'+k+'" aria-pressed="'+(k===(raidScheduleFilter||'All'))+'">'+k+'</button>').join('')+'</div><button type="button" id="raidShinyOnly" class="secondary" aria-pressed="'+raidShinyOnly+'">Shiny possible only</button>';
+ const filterLabel=(raidScheduleFilter||'All battle types')+(raidShinyOnly?' · Shiny possible':'');
+ const searchControls='<div class="raid-schedule-filters" role="group" aria-label="Battle type">'+['All',...RaidSchedule.kinds].map(k=>'<button type="button" class="secondary" data-raid-filter="'+k+'" aria-pressed="'+(k===(raidScheduleFilter||'All'))+'">'+k+'</button>').join('')+'</div>'+
+  '<div class="raid-filter-actions"><button type="button" id="raidShinyOnly" class="secondary" aria-pressed="'+raidShinyOnly+'">Shiny possible only</button> <button type="button" id="raidScheduleRefresh" class="secondary" '+(raidScheduleBusy?'aria-disabled="true"':'')+'>Refresh schedule</button></div>'+
+  '<p class="raid-small">Community feed: <a href="https://leekduck.com/events/" target="_blank" rel="noopener">Leek Duck</a>. The schedule lists announced windows, not gyms with live raids.</p>';
+ root.innerHTML='<div class="raid-schedule-at-a-glance"><p class="raid-small">Brisbane time (AEST) · Check Nearby for local raids.</p><p class="raid-small" role="status">'+esc(status)+'</p></div>'+
+  raidDisclosure('filters','<strong>Filters &amp; refresh</strong><span class="raid-muted-tag">'+esc(filterLabel)+'</span>',searchControls,expanded);
  const timed=rows.filter(r=>r.kind!=='Shadow');
- const groups=[['Current window',timed.filter(r=>r.start<=now)],['Upcoming',timed.filter(r=>r.start>now)],
-  ['Shadow rotation windows',rows.filter(r=>r.kind==='Shadow')]];
- for(const [label,list] of groups){
+ const groups=[['Current window','current',timed.filter(r=>r.start<=now)],['Upcoming','upcoming',timed.filter(r=>r.start>now)],
+  ['Shadow rotations','shadow',rows.filter(r=>r.kind==='Shadow')]];
+ const slot=r=>'<article class="raid-slot"><div class="raid-slot-top"><div><p class="raid-slot-kind">'+esc(r.kind+(r.tier?' · '+r.tier+'★':''))+'</p><h5>'+esc(r.name)+'</h5>'+
+  '<p class="raid-small">'+esc(r.kind==='Shadow'?raidRotationDate.format(r.start)+' to '+raidRotationDate.format(r.end-1):raidCompactWindow(r.start,r.end))+'</p>'+
+  raidShinyBadge(r)+'</div><button type="button" class="secondary raid-slot-action" data-plan-raid="'+esc(r.id)+'">Plan battle</button></div>'+
+  raidDisclosure('slot:'+r.id,RaidSchedule.catchCP(r.name,r.kind)?'Catch CP &amp; source':'Source',raidCatchHTML(r.name,r.kind)+'<p><a href="'+esc(r.url)+'" target="_blank" rel="noopener">Event source</a></p>',expanded)+'</article>';
+ for(const [label,key,list] of groups){
   if(!list.length)continue;
   const section=document.createElement('section');
-  section.innerHTML='<h4>'+label+'</h4>'+(label==='Shadow rotation windows'?'<p class="muted">These are rotation dates, not daily spawn times. Check Nearby in Pokémon GO for local availability.</p>':'')+list.map(r=>'<div class="raid-schedule-row"><strong>'+esc(r.name)+'</strong>'+raidShinyBadge(r)+'<p class="muted">'+esc(r.kind+(r.tier?' · '+r.tier+'★':''))+' · '+esc(raidScheduleDate.format(r.start))+' to '+esc(raidScheduleDate.format(r.end))+' AEST</p>'+raidCatchHTML(r.name,r.kind)+'<div class="row"><button type="button" class="secondary" data-plan-raid="'+esc(r.id)+'">Plan battle</button><a href="'+esc(r.url)+'" target="_blank" rel="noopener">Source</a></div></div>').join('');
+  section.className='raid-compact-section';
+  const visible=list.slice(0,5),more=list.slice(5);
+  section.innerHTML='<h4>'+label+'</h4>'+(key==='shadow'?'<p class="raid-small">Rotation dates only. Check Nearby for daily spawns.</p>':'')+
+   '<div class="raid-slots">'+visible.map(slot).join('')+'</div>'+
+   (more.length?raidDisclosure('more:'+key,'Show '+more.length+' more', '<div class="raid-slots">'+more.map(slot).join('')+'</div>',expanded):'');
   root.append(section);
  }
  if(lineups.length){
   const section=document.createElement('section');
-  section.innerHTML='<h4>Event raid lineup</h4>'+lineups.map(r=>'<section class="raid-schedule-row"><strong>'+esc(r.title)+' · '+esc(r.tier)+'★</strong><p class="muted">'+esc(raidScheduleDate.format(r.start))+' to '+esc(raidScheduleDate.format(r.end))+' AEST · Announced event window</p><p><a href="'+esc(r.url)+'" target="_blank" rel="noopener">Official announcement</a></p>'+r.names.map(name=>{
-   return '<div class="raid-schedule-row"><strong>'+esc(name)+'</strong>'+raidShinyBadge(r)+raidFeaturedAttack(r)+raidCatchHTML(name,r.kind)+
-    '<button type="button" class="secondary" data-lineup-id="'+esc(r.id)+'" data-lineup-boss="'+esc(name)+'">Plan vs '+esc(name)+'</button></div>';
-  }).join('')+'</section>').join('');
+  section.className='raid-compact-section';
+  section.innerHTML='<h4>Event raid lineups</h4>'+lineups.map(r=>{
+   const info='<span class="raid-lineup-summary"><strong>'+esc(r.title)+' · '+esc(r.tier)+'★</strong><span class="raid-small">'+esc(raidCompactWindow(r.start,r.end))+' · '+(r.start<=now?'Current window':'Upcoming')+'</span><span class="raid-small">'+esc(r.names.slice(0,2).join(', '))+(r.names.length>2?' + '+(r.names.length-2)+' more':'')+'</span></span>';
+   const bosses=r.names.map(name=>'<article class="raid-slot"><div class="raid-slot-top"><div><h5>'+esc(name)+'</h5>'+raidShinyBadge(r)+'</div>'+
+    '<button type="button" class="secondary raid-slot-action" data-lineup-id="'+esc(r.id)+'" data-lineup-boss="'+esc(name)+'">Plan vs '+esc(name)+'</button></div>'+
+    (r.featuredAttack||RaidSchedule.catchCP(name,r.kind)?raidDisclosure('boss:'+r.id+':'+name,'Catch details',raidFeaturedAttack(r)+raidCatchHTML(name,r.kind),expanded):'')+'</article>').join('');
+   return raidDisclosure('lineup:'+r.id,info,'<p class="raid-small"><a href="'+esc(r.url)+'" target="_blank" rel="noopener">Official announcement</a></p><div class="raid-slots">'+bosses+'</div>',expanded);
+  }).join('');
   root.append(section);
  }
  if(rotations.length){
   const section=document.createElement('section');
-  section.innerHTML='<h4>Announced rotations</h4>'+rotations.map(r=>'<details class="raid-schedule-row" data-raid-rotation="'+esc(r.id)+'"'+(expanded.has(r.id)?' open':'')+'><summary><strong>'+esc(r.title)+'</strong> · '+esc(raidRotationDate.format(r.start))+' to '+esc(raidRotationDate.format(r.end-1))+' · '+esc(r.tier)+'★'+raidShinyBadge(r)+'</summary><p class="muted">Daily boss times are not listed here. Plan ahead; this does not mean all bosses are available together.</p><p><a href="'+esc(r.url)+'" target="_blank" rel="noopener">'+(r.group?'Rotation source':'Official announcement')+'</a></p><div class="raid-schedule-filters" aria-label="Plan against a raid boss">'+r.names.filter(n=>!raidShinyOnly||RaidSchedule.rotationMemberShiny(r,n)).map(n=>'<button type="button" class="secondary" data-rotation-boss="'+esc(n)+'" data-rotation-id="'+esc(r.id)+'">'+esc(n)+'</button>').join('')+'</div></details>').join('');
+  section.className='raid-compact-section';
+  section.innerHTML='<h4>Announced rotations</h4>'+rotations.map(r=>{
+   const summary='<span class="raid-lineup-summary"><strong>'+esc(r.title)+' · '+esc(r.tier)+'★</strong><span class="raid-small">'+esc(raidRotationDate.format(r.start)+' to '+raidRotationDate.format(r.end-1))+'</span>'+raidShinyBadge(r)+'</span>';
+   const buttons=r.names.filter(n=>!raidShinyOnly||RaidSchedule.rotationMemberShiny(r,n)).map(n=>'<button type="button" class="secondary" data-rotation-boss="'+esc(n)+'" data-rotation-id="'+esc(r.id)+'">'+esc(n)+'</button>').join('');
+   return raidDisclosure('rotation:'+r.id,summary,'<p class="raid-small">Daily boss times are not listed. This does not mean all bosses are available together.</p><p class="raid-small"><a href="'+esc(r.url)+'" target="_blank" rel="noopener">'+(r.group?'Rotation source':'Official announcement')+'</a></p><div class="raid-schedule-filters" aria-label="Plan against a raid boss">'+buttons+'</div>',expanded,' data-raid-rotation="'+esc(r.id)+'"');
+  }).join('');
   root.append(section);
  }
- if(!rows.length&&!rotations.length&&!lineups.length){const p=document.createElement('p');p.className='muted';p.textContent=raidShinyOnly?'No confirmed shiny opportunities in this view. Turn off the filter to see unverified listings.':'No listed bosses for this view. You can still use Build Team.';root.append(p)}
+ if(!rows.length&&!rotations.length&&!lineups.length){
+  const p=document.createElement('p');
+  p.className='raid-empty';
+  p.textContent=raidShinyOnly?'No confirmed shiny opportunities in this view. Turn off the filter to see unverified listings.':'No listed bosses for this view. You can still use Build Team.';
+  root.append(p);
+ }
  root.querySelector('#raidScheduleRefresh').onclick=()=>refreshRaidSchedule(true);
  root.querySelector('#raidShinyOnly').onclick=()=>{
-  raidShinyOnly=!raidShinyOnly;renderRaidSchedule();
-  root.querySelector('#raidShinyOnly')?.focus({preventScroll:true});
+  raidShinyOnly=!raidShinyOnly;renderRaidSchedule();root.querySelector('#raidShinyOnly')?.focus({preventScroll:true});
  };
  root.querySelectorAll('[data-raid-filter]').forEach(b=>b.onclick=()=>{
   const filter=b.dataset.raidFilter;
-  raidScheduleFilter=filter==='All'?'':filter;
-  renderRaidSchedule();
+  raidScheduleFilter=filter==='All'?'':filter;renderRaidSchedule();
   root.querySelector('[data-raid-filter="'+filter+'"]')?.focus({preventScroll:true});
  });
  root.querySelectorAll('[data-plan-raid]').forEach(b=>b.onclick=()=>{
@@ -922,7 +1001,7 @@ function renderRaidSchedule(){
   if(raid)openScheduledRaid(raid);else renderRaidSchedule();
  });
  root.querySelectorAll('[data-lineup-boss]').forEach(b=>b.onclick=()=>{
-  const lineup=RaidSchedule.eventLineups(Date.now(),raidScheduleFilter).find(r=>r.id===b.dataset.lineupId);
+  const lineup=RaidSchedule.eventLineups(Date.now(),raidScheduleFilter).find(r=>r.id===b.dataset.lineupId&&filterShiny(r));
   if(lineup?.names.includes(b.dataset.lineupBoss))openScheduledRaid({name:b.dataset.lineupBoss,kind:lineup.kind,shiny:lineup.shiny,shinyUnavailable:lineup.shinyUnavailable,featuredAttack:lineup.featuredAttack});
   else renderRaidSchedule();
  });
@@ -933,7 +1012,7 @@ function renderRaidSchedule(){
  });
  if(focused){
   const replacement=[...root.querySelectorAll('button,summary,a')].find(node=>raidControlKey(node)===focused);
-  (replacement||root.querySelector('[data-raid-filter][aria-pressed=true]'))?.focus({preventScroll:true});
+  (replacement||root.querySelector('[data-raid-disclosure="filters"] summary'))?.focus({preventScroll:true});
  }
 }
 function refreshRaidSchedule(force=false){
@@ -959,12 +1038,12 @@ const raidViews={schedule:'Schedule',build:'Build Team',saved:'Saved Teams'};
 let raidView='schedule',raidMode='standard';
 function raidWorkspace(){
  const buttons=Object.entries(raidViews).map(([key,label])=>'<button type="button" class="secondary" data-raid-view="'+key+'" aria-controls="raidView-'+key+'" onclick="showRaidView(this.dataset.raidView)">'+label+'</button>').join('');
- return '<h2>Raids</h2><div class="raid-view-tabs" role="group" aria-label="Raid views">'+buttons+'</div>'+
-  '<div data-raid-panel id="raidView-schedule">'+card('Announced raid schedule','<div id="raidSchedule"></div>')+ '</div>'+
+ return '<h2 class="raid-workspace-title">Raids</h2><div class="raid-view-tabs" role="group" aria-label="Raid views">'+buttons+'</div>'+
+  '<div data-raid-panel id="raidView-schedule">'+card('Raid schedule','<div id="raidSchedule"></div>')+ '</div>'+
   '<div data-raid-panel id="raidView-build" hidden><div class="row raid-mode-tabs" role="group" aria-label="Battle type">'+
   ['standard','max'].map(key=>'<button class="secondary" type="button" data-raid-mode="'+key+'" aria-controls="raidMode-'+key+'" onclick="showRaidView(&quot;build&quot;,this.dataset.raidMode)">'+(key==='standard'?'Standard':'Max Battle')+'</button>').join('')+'</div>'+
-  '<div data-raid-panel id="raidMode-standard">'+card('Standard raid planner','<div data-trainer-raid-note>'+trainerRaidNote()+'</div><label>Choose boss<select id="boss" onchange="selectRaidBoss()" aria-describedby="raidPickerHelp"></select></label><small id="raidPickerHelp">Offline presets are for planning, not current listings.</small><div id="scheduledRaidPlanner"></div><div id="team"></div><div class="row"><button id="editRaidParty" type="button" class="secondary">Build or edit default team</button><button id="newRaidLineup" type="button" class="secondary">New named lineup</button></div>','','standardPlannerHeading')+ '</div>'+
-  '<div data-raid-panel id="raidMode-max" hidden>'+card('Max Battle planner','<div data-trainer-raid-note>'+trainerRaidNote()+'</div><p class="muted">Enter the weakness types of the Max Battle boss you are preparing for. This is a manual planning aid, not a live boss list.</p><label>Boss name (optional)<input id="maxBossName" placeholder="e.g. current Max Battle boss" oninput="storeMaxPlan();maxReadiness()"></label><label>Boss weaknesses (comma-separated types)<input id="maxWeaknesses" placeholder="e.g. Fighting, Ground" oninput="storeMaxPlan();maxReadiness()"></label><div id="maxTeam"></div>','','maxPlannerHeading')+ '</div></div>'+
+  '<div data-raid-panel id="raidMode-standard">'+card('Standard raid planner','<div data-trainer-raid-note>'+trainerRaidNote()+'</div><label>Choose boss<select id="boss" onchange="selectRaidBoss()" aria-describedby="raidPickerHelp"></select></label><small id="raidPickerHelp">Presets work offline and are not current bosses.</small><div id="scheduledRaidPlanner"></div><div id="team"></div><details class="raid-team-tools"><summary>Manage saved teams</summary><div class="row"><button id="editRaidParty" type="button" class="secondary">Build or edit default team</button><button id="newRaidLineup" type="button" class="secondary">New named lineup</button></div></details>','','standardPlannerHeading')+ '</div>'+
+  '<div data-raid-panel id="raidMode-max" hidden>'+card('Max Battle planner','<div data-trainer-raid-note>'+trainerRaidNote()+'</div><p class="muted">Plan with your Max-capable Pokémon. Enter the boss’s weaknesses for attack matches.</p><label>Boss name (optional)<input id="maxBossName" placeholder="e.g. current Max Battle boss" oninput="storeMaxPlan();maxReadiness()"></label><label>Boss weaknesses (comma-separated types)<input id="maxWeaknesses" placeholder="e.g. Fighting, Ground" oninput="storeMaxPlan();maxReadiness()"></label><div id="maxTeam"></div>','','maxPlannerHeading')+ '</div></div>'+
   '<div data-raid-panel id="raidView-saved" hidden>'+card('Saved raid teams','<div id="savedRaidParties"></div>')+ '</div>';
 }
 function showRaidView(view,mode=raidMode){
@@ -1038,7 +1117,10 @@ function paintScheduledPlanner(){
  const root=document.getElementById('scheduledRaidPlanner');
  if(!root)return;
  if(!plannedRaid){root.innerHTML='';return}
- root.innerHTML='<div class="notice"><b tabindex="-1" id="raidPlanHeading">Planning: '+esc(plannedRaid.name)+'</b>'+raidShinyBadge(plannedRaid,plannedRaid.shiny)+raidFeaturedAttack(plannedRaid)+raidCatchHTML(plannedRaid.name,plannedRaid.kind)+'<label>Boss weaknesses (comma-separated)<input id="raidPlanWeaknesses" value="'+esc(plannedRaid.weaknesses.join(', '))+'"></label><button type="button" class="secondary" id="raidReturnPreset">Use an offline preset</button></div>';
+ const wasOpen=root.querySelector('.raid-plan-options')?.open;
+ root.innerHTML='<div class="raid-plan-card"><h4 tabindex="-1" id="raidPlanHeading">Planning: '+esc(plannedRaid.name)+'</h4>'+raidShinyBadge(plannedRaid,plannedRaid.shiny)+
+  '<details class="raid-plan-options"'+((wasOpen||!plannedRaid.weaknesses.length)?' open':'')+'><summary>Boss details &amp; weaknesses</summary>'+
+  raidFeaturedAttack(plannedRaid)+raidCatchHTML(plannedRaid.name,plannedRaid.kind)+'<label>Boss weaknesses (comma-separated)<input id="raidPlanWeaknesses" value="'+esc(plannedRaid.weaknesses.join(', '))+'"></label><button type="button" class="secondary" id="raidReturnPreset">Use an offline preset</button></details></div>';
  root.querySelector('#raidReturnPreset').onclick=selectManualRaid;
  root.querySelector('#raidPlanWeaknesses').oninput=e=>{
   const typed=e.target.value.split(',').map(t=>t.trim().toLowerCase());
@@ -1059,7 +1141,7 @@ function renderRaidParties(){
  try{
   const parties=RaidParties.list(localStorage,PARTIES_KEY),owned=RaidParties.ownedById(data.pokemon);
   const query=root.querySelector('input[type=search]')?.value||'',pageSize=4;
-  root.innerHTML='<p class="muted">Keep a default team and separate named lineups for each boss and raid type. Teams are stored on this device. You can include them in a backup download under Settings. Max Battles use a separate planner.</p>'+
+  root.innerHTML='<p class="muted">Open a saved team to edit it. Copy or duplicate it under More actions.</p>'+
    (parties.length>pageSize?'<label>Find a saved lineup<input type="search" placeholder="Boss, raid type, lineup or Pokémon"></label><p class="muted" role="status"></p>':'')+
    '<div class="raid-list"></div><button type="button" class="secondary" hidden>Show more lineups</button>';
   const search=root.querySelector('input[type=search]'),summary=root.querySelector(':scope > [role=status]');
@@ -1072,11 +1154,11 @@ function renderRaidParties(){
    list.innerHTML=visible.length?visible.map((p,i)=>{
     const members=p.members.map(m=>{const member=owned.get(m.id);return member?member.nickname||member.name:m.name+' (missing from collection)'});
     const label=esc(p.boss.name)+' · '+esc(p.boss.kind)+' · '+esc(p.lineupName||'Default');
-    return '<div><div class="row"><button type="button" class="secondary" data-party-index="'+i+'">Open '+label+'</button>'+
+    return '<article class="raid-saved-card"><div class="raid-slot-top"><strong>'+label+'</strong><button type="button" class="secondary raid-slot-action" data-party-index="'+i+'" aria-label="Open '+label+'">Open</button></div>'+
+     '<p class="raid-small">'+members.map(esc).join(' · ')+'</p><details class="raid-saved-more"><summary>More actions</summary><div class="row">'+
      '<button type="button" class="secondary" data-copy-party-index="'+i+'" aria-label="Copy lineup for '+label+'">Copy lineup</button>'+
      '<button type="button" class="secondary" data-duplicate-party-index="'+i+'" aria-label="Duplicate lineup for '+label+'">Duplicate lineup</button></div>'+
-     '<p class="muted">'+members.map(esc).join(' · ')+'</p><div class="muted" role="status"></div>'+
-     '<div hidden><label>Lineup text<textarea rows="7" readonly></textarea></label></div></div>';
+     '<div class="raid-small" role="status"></div><div hidden><label>Lineup text<textarea rows="7" readonly></textarea></label></div></details></article>';
    }).join(''):parties.length?'':'<p>No teams saved yet. Choose a boss in Build Team to save your first lineup.</p>';
    list.querySelectorAll('[data-party-index]').forEach(el=>el.onclick=()=>{
     const party=visible[Number(el.dataset.partyIndex)];
@@ -1087,7 +1169,7 @@ function renderRaidParties(){
     openRaidPartyEditor(party.boss,party.lineupName,{creatingNamed:true,duplicating:true});
    });
    list.querySelectorAll('[data-copy-party-index]').forEach(el=>{
-    const group=el.parentElement.parentElement,status=group.querySelector('[role=status]'),field=group.querySelector('textarea'),fallback=field.closest('div');
+    const group=el.closest('.raid-saved-card'),status=group.querySelector('[role=status]'),field=group.querySelector('textarea'),fallback=field.closest('div');
     let attempt=0;
     el.onclick=async ()=>{
      const latest=++attempt;
@@ -1217,8 +1299,7 @@ function team(){
  const possible=RaidSchedule.goWeaknessSearch(weak);
  const possibleControls=possible?
   '<div class="row"><button type="button" class="secondary" id="copyPossibleRaidSearch">Find more in GO</button></div>'+
-  ''+
-  '<p class="muted" id="possibleRaidSearchStatus" role="status"></p>'+
+  '<p class="raid-small" id="possibleRaidSearchStatus" role="status"></p>'+
   '<div id="possibleRaidSearchFallback" hidden><label>Possible counters search string<textarea rows="2" readonly></textarea></label></div>':'';
  const lineupPreview=!lineup.length?'':
   '<ol class="raid-lineup-preview">'+
@@ -1227,15 +1308,14 @@ function team(){
    (kind==='moves'?'Confirmed move match':kind==='type'?esc(type)+'-type backup':'CP backup')+'</small></li>').join('')+'</ol>';
  const goControls=!go?'':!go.text?'<p class="muted">'+esc(go.reason)+'</p>':
   '<div class="row"><button type="button" id="copyTopRaidSearch">Copy my team</button></div>'+
-  '<p class="muted" id="topRaidSearchStatus" role="status"></p>'+
+  '<p class="raid-small" id="topRaidSearchStatus" role="status"></p>'+
   '<div id="topRaidSearchFallback" hidden><label>Pokémon GO search string<textarea rows="3" readonly></textarea></label></div>';
  const rows=(list,ranked)=>list.map((p,i)=>'<div class="raid-row" role="button" tabindex="0" data-raid-id="'+esc(p.id)+'"><div class="raid-avatar">'+pokemonPhotoTile(p,false)+'</div><div class="raid-summary"><strong>'+(ranked?(i+1)+'. ':'')+esc(p.nickname||p.name)+'</strong><div class="raid-meta">CP '+esc(p.cp||'?')+' · '+esc([p.atk,p.def,p.hp].every(v=>v!==undefined&&v!=='')?[p.atk,p.def,p.hp].join('/')+' IV':'IV not recorded')+'</div><div class="raid-moves"><span>'+esc(p.fast||'Fast move unknown')+'</span><span>'+esc(p.charged||'Charged move unknown')+'</span></div><small>'+esc(raidStatus(p))+'</small></div><span class="raid-arrow">›</span></div>').join('');
- root.innerHTML='<p class="muted">Boss weaknesses: <b>'+weak.map(esc).join(', ')+'</b>'+(doubles.length?' · Double weakness: <b>'+doubles.map(esc).join(', ')+'</b>':'')+'</p><h4>Suggested raid team'+(lineup.length?' ('+lineup.length+'/6)':'')+'</h4>'+
- '<div class="raid-search-actions">'+goControls+possibleControls+'</div>'+
- (possible?'<small>Paste either search into Pokémon GO. “Find more” looks for matching attacks across your whole GO inventory.</small>':'')+
- (go?.broad?'<p class="muted">Some team entries have limited search details. Check forms and duplicates in GO.</p>':'')+lineupPreview+
+ root.innerHTML='<p class="raid-builder-weak">Boss weaknesses: <b>'+weak.map(esc).join(', ')+'</b>'+(doubles.length?' · Double weakness: <b>'+doubles.map(esc).join(', ')+'</b>':'')+'</p><h4>Suggested raid team'+(lineup.length?' ('+lineup.length+'/6)':'')+'</h4>'+
+ lineupPreview+'<div class="raid-search-actions">'+goControls+possibleControls+'</div>'+
+ (go?.broad?'<p class="raid-small">Check forms and duplicates after pasting in GO.</p>':'')+
  (lineup.some(x=>x.kind!=='moves')?'<small>Type and CP backups don’t have a confirmed matching move.</small>':'')+
- (matches.length?'<details class="raid-all-counters"><summary>See all collection candidates</summary><p class="muted">Listed by move effectiveness, then move coverage and CP. Not a damage or survival ranking.</p>'+groups.map((group,i)=>{
+ (matches.length?'<details class="raid-all-counters"><summary>See all collection candidates</summary><p class="raid-small">Ranked by type and move coverage, not damage or survival. “Find more in GO” searches matching attacks across your entire GO inventory.</p>'+groups.map((group,i)=>{
   const list=matches.filter(p=>p.counter.group===group);
   return list.length?'<h4>'+group+'</h4><div class="raid-list">'+rows(list,i===0)+'</div>':i===0?'<p class="muted">No recorded moves hit a listed weakness.</p>':'';
  }).join('')+'</details>':'<p>Add Pokémon to your collection to see candidates.</p>');
@@ -1283,9 +1363,10 @@ function maxReadiness(){
   (rows.length?rows.map(({p,max},i)=>{
    const attack=label(max.attackName,max.attack)+' · '+(max.type||'Type unknown');
    const matchup=max.type&&valid.length?(max.match?' · Weakness match':' · No entered weakness match'):'';
-   return '<div class="raid-schedule-row"><b>'+esc(p.nickname||p.name)+'</b> · CP '+esc(p.cp||'?')+'<p class="muted">'+esc(max.mode)+'</p><p>'+esc(attack+matchup)+'</p>'+
-    (max.note?'<small>'+esc(max.note)+(max.reference?' · <a href="'+esc(max.reference)+'" target="_blank" rel="noopener">Move reference</a>':'')+'</small>':'')+'<p>'+esc(label('Max Guard',max.guard)+' · '+label('Max Spirit',max.spirit))+'</p>'+
-    '<button type="button" class="secondary" data-max-edit="'+i+'">Edit Max moves</button></div>';
+   return '<article class="raid-slot"><div class="raid-slot-top"><div><p class="raid-slot-kind">'+esc(max.mode)+'</p><h5>'+esc(p.nickname||p.name)+'</h5><p class="raid-small">CP '+esc(p.cp||'?')+' · '+esc(attack+matchup)+'</p></div></div>'+
+    '<details class="raid-saved-more"><summary>Guard, Spirit &amp; edit</summary><p class="raid-small">'+esc(label('Max Guard',max.guard)+' · '+label('Max Spirit',max.spirit))+'</p>'+
+    (max.note?'<p class="raid-small">'+esc(max.note)+(max.reference?' · <a href="'+esc(max.reference)+'" target="_blank" rel="noopener">Move reference</a>':'')+'</p>':'')+
+    '<button type="button" class="secondary raid-slot-action" data-max-edit="'+i+'">Edit Max moves</button></details></article>';
   }).join(''):'<p class="muted">No entries with the recorded information needed for this view. Check All for incomplete entries.</p>')+
   '<small>Shows recorded moves and type coverage, not damage, team size, or win odds. <a href="https://pokemongo.com/max-pokemon-battle" target="_blank" rel="noopener">Max Battle mechanics</a></small>';
  root.querySelectorAll('[data-max-role]').forEach(button=>button.onclick=()=>{
