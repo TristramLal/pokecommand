@@ -681,6 +681,8 @@ try:
     still_saved.clock.set_fixed_time('2026-12-15T20:00:00+10:00')
     still_saved.get_by_role('button',name='Hunts',exact=True).click()
     suggested=still_saved.locator('#huntSuggestions')
+    still_saved.get_by_role('button',name='Browse suggestions',exact=True).click()
+    expect(suggested.get_by_role('heading',name='Suggested hunts',exact=True)).to_be_focused()
     suggested.get_by_role('button',name='Hundo',exact=True).click()
     start=suggested.get_by_role('button',name='Start Armored Mewtwo Hundo hunt',exact=True)
     running=suggested.get_by_role('button',name='Running now',exact=True)
@@ -702,6 +704,7 @@ try:
     expect(still_saved.get_by_text('Hundo hunt started: Armored Mewtwo.',exact=True)).to_be_visible()
     expect(start).to_have_count(0)
     expect(still_saved.get_by_role('heading',name='Armored Mewtwo',exact=True)).to_be_visible()
+    expect(still_saved.get_by_role('heading',name='Armored Mewtwo',exact=True)).to_be_focused()
     assert still_saved.evaluate("data.hunts.find(h=>h.name==='Armored Mewtwo').goal")=='hundo'
     assert not any(h['name']=='Armored Mewtwo' for h in all_account_items(reopened)['hunts'])
     still_saved.get_by_role('button',name='Save to account').click()
