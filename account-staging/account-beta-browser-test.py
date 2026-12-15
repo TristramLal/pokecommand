@@ -223,11 +223,15 @@ try:
     assert first.evaluate('stageRevision')==1
     a.close()
     a2,second=device('A')
+    second.route('https://pogoapi.net/api/v1/pokemon_names.json',lambda route:route.fulfill(
+       json={'133':{'name':'Eevee'}},headers={'access-control-allow-origin':'*'}))
     second.goto(url+'/?collection=1')
     second.get_by_role('button',name='Pokémon',exact=True).click()
     expect(second.get_by_role('heading',name='Eevee · Account fixture')).to_be_visible()
     saved_eevee=second.get_by_role('heading',name='Eevee · Account fixture',exact=True)
     dex_search=second.get_by_role('searchbox',name='Search collection',exact=True)
+    second.wait_for_function('()=>dexNumber(data.pokemon[0])===133')
+    expect(saved_eevee.locator('..').get_by_text('#0133',exact=True)).to_be_visible()
     dex_search.fill('#0133')
     expect(saved_eevee).to_be_visible()
     dex_search.fill('#13')
