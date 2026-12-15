@@ -900,6 +900,18 @@ try:
     expect(archived.get_by_role('link',name='Event source')).to_be_visible()
     print('PASS: selected Hundo suggestion creates one active hunt and syncs only on explicit save')
 
+    # The morning Clone pop-up links straight to the separate afternoon raid.
+    reopened.clock.set_fixed_time('2026-12-19T09:00:00+10:00')
+    reopened.evaluate('renderLiveEvents()')
+    morning_popup=reopened.locator('#weekendEventPopup')
+    expect(morning_popup.get_by_role('heading',name='Other Clone raids',exact=True)).to_be_visible()
+    morning_popup.get_by_role('button',name='Armored Mewtwo Later',exact=True).click()
+    expect(morning_popup).to_be_hidden()
+    other_event=reopened.locator('#liveEvents').get_by_role('heading',name='Armored Mewtwo',exact=True)
+    expect(other_event).to_be_focused()
+    expect(other_event).to_be_in_viewport()
+    assert reopened.evaluate('stageDraft')==0
+
     # A synthetic signed-in weekend changes presentation only, even on Hunts.
     reopened.clock.set_fixed_time('2026-12-19T14:30:00+10:00')
     reopened.evaluate('renderLiveEvents()')

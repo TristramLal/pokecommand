@@ -468,3 +468,34 @@ for(const file of ['index.html']){
  assert.equal(paint,3);
 }
 console.log('Weekend popups focus their exact News card after rendering, including unfolded Clone details');
+
+for(const file of ['index.html']){
+ const source=fs.readFileSync(path.join(__dirname,'..',file),'utf8');
+ const entered=[],trace=[];
+ const make=()=>({focus(){trace.push('focus')}});
+ const controls=Object.fromEntries(['close','dismiss','details','optout'].map(key=>['.weekend-popup-'+key,make()]));
+ const extras=[0,1,2].map(i=>({dataset:{weekendExtra:String(i)}}));
+ const modal={open:false,dataset:{},innerHTML:'',querySelector:key=>controls[key],
+  querySelectorAll:()=>extras,close(){this.open=false},showModal(){this.open=true}};
+ const ctx=vm.createContext({document:{hidden:false,getElementById:id=>id==='weekendEventPopup'?modal:null,querySelector:()=>null},
+  weekendPopupSeen:new Set(),weekendPopupsHidden:()=>false,weekendVariant:()=>'',safeWeekendArt:()=>'',weekendPopupWindow:()=>'',
+  esc:x=>String(x).replaceAll('<','&lt;').replaceAll('>','&gt;'),eventArtwork:()=>({kind:'raid',svg:''}),
+  openWeekendHighlights:event=>entered.push(event)});
+ vm.runInContext(source.slice(source.indexOf(' function syncWeekendPopup('),source.indexOf(' function replayWeekendPopup(')),ctx);
+ const rows=['Primary','Later <event>','Third','Fourth','Fifth'].map((title,i)=>({id:'e'+i,title,start:i>0?300:100,end:500}));
+ ctx.syncWeekendPopup(rows,200);
+ assert.equal(modal.open,true);
+ assert.match(modal.innerHTML,/data-weekend-extra="0"><span>Later &lt;event&gt;<\/span> <small>Later|data-weekend-extra="0"><span>Later &lt;event&gt;<\/span><small>Later/);
+ assert.match(modal.innerHTML,/And 1 more on News/);
+ assert.doesNotMatch(modal.innerHTML,/Fifth/);
+ extras[0].onclick();
+ assert.equal(modal.open,false);
+ assert.equal(entered.at(-1),rows[1],'A secondary event opens its own exact card');
+ ctx.syncWeekendPopup(rows,200,true);
+ extras[2].onclick();
+ assert.equal(entered.at(-1),rows[3]);
+ ctx.syncWeekendPopup(rows,200,true);
+ controls['.weekend-popup-details'].onclick();
+ assert.equal(entered.at(-1),rows[0],'Primary details still open the featured event');
+}
+console.log('Weekend popups route each secondary event to its own News card');
