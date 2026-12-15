@@ -163,6 +163,14 @@ try:
     expect(hatch_plan).to_contain_text('claim the Incubator and XP before 5:00 pm AEST')
     expect(hatch_plan.get_by_role('button',name='Build my best team',exact=True)).to_have_count(0)
     expect(hatch_plan.get_by_role('button',name='Start Hundo hunt',exact=True)).to_have_count(0)
+    expect(hatch_plan).to_contain_text('double Candy')
+    with first.expect_download() as hatch_download:
+       hatch_plan.get_by_role('link',name='Download calendar file',exact=True).click()
+    hatch_ics=hatch_download.value.path().read_bytes().decode('utf-8').replace('\r\n ','')
+    assert 'DTSTART:20261226T010000Z\r\nDTEND:20261226T070000Z\r\n' in hatch_ics
+    assert 'SUMMARY:Chingling Hatch Day\r\n' in hatch_ics
+    assert hatch_ics.count('BEGIN:VEVENT\r\n')==1
+    print('PASS: Chingling Hatch Day offers an optional exact Queensland calendar download')
     hatch_plan.get_by_role('button',name='Close',exact=True).click()
     assert first.evaluate('stageDraft')==0
     first.get_by_role('button',name='Today',exact=True).click()

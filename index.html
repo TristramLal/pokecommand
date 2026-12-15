@@ -409,22 +409,28 @@ function eventSafeDetail(value){
  }
  function openVerifiedHatchPlan(event){
   const dl='before 5:00 pm AEST';
+  const rehearsal=document.body?.dataset?.weekendPreview==='true',calendar=rehearsal?'':eventPlanCalendar(event);
   modal('My Event Plan','<div class="event-plan-card"><section class="event-plan-block"><h3>'+esc(event.title)+'</h3>'+
-   '<p><strong data-event-plan-phase role="status">'+esc(eventPlanPhase(event))+'</strong></p><p>'+eventRange(event.start,event.end,event.timeZone)+' AEST</p></section>'+
+   '<p><strong data-event-plan-phase role="status">'+esc(eventPlanPhase(event))+'</strong></p><p>'+eventRange(event.start,event.end,event.timeZone)+' AEST</p>'+
+   eventPlanCalendarControl(event,calendar,'Hatch Day')+'</section>'+
    '<section class="event-plan-block"><h3>Hatch Day checklist</h3><ol><li>Spin PokéStops during the event for a better chance of getting event 2 km Eggs.</li>'+
-   '<li>Use the free half hatch distance. It does not stack with other event or GO Pass hatch-distance bonuses.</li>'+
+   '<li>Use the free half hatch distance. It does not stack with other event or GO Pass hatch-distance bonuses.</li><li>Hatch Eggs for double Candy during the event. That bonus does not stack either.</li>'+
    '<li>Complete the free Timed Research and claim the Incubator and XP '+dl+'.</li></ol>'+
    '<p>Shiny Chingling is boosted, but the official announcement gives no exact odds.</p>'+
    '<a href="'+esc(event.url)+'" rel="noopener noreferrer" target="_blank">Official Hatch Day details</a></section></div>');
   const dialog=document.getElementById('modal'),status=dialog.querySelector('[data-event-plan-phase]');
+  const link=calendar?dialog.querySelector('[data-event-plan-calendar]'):null;
+  const calendarURL=link?URL.createObjectURL(new Blob([calendar],{type:'text/calendar;charset=utf-8'})):'';
+  if(link){link.href=calendarURL;link.onclick=e=>{if(eventPlanPhase(event)==='Ended')e.preventDefault();};}
   let timer;
   function update(){
    const now=Date.now(),phase=eventPlanPhase(event,now);
    if(status.textContent!==phase)status.textContent=phase;
-   if(phase!=='Ended'&&document.body?.dataset?.weekendPreview!=='true')timer=setTimeout(update,Math.max(1,(phase==='Upcoming'?event.start:event.end)-now));
+   if(link)link.hidden=phase==='Ended';
+   if(phase!=='Ended'&&!rehearsal)timer=setTimeout(update,Math.max(1,(phase==='Upcoming'?event.start:event.end)-now));
   }
   update();
-  dialog.addEventListener('close',()=>clearTimeout(timer),{once:true});
+  dialog.addEventListener('close',()=>{clearTimeout(timer);if(calendarURL)URL.revokeObjectURL(calendarURL)},{once:true});
  }
  function eventPlanEvent(id,now=Date.now()){
   return [...featuredRaidEvents(now),...verifiedPlayEvents(eventFeed,now)].find(event=>event.id===id&&!event.infoOnly&&event.end>now);
@@ -434,8 +440,14 @@ function eventSafeDetail(value){
   if(now<event.end)return 'Running now';
   return 'Ended';
  }
+ function eventPlanCalendarControl(event,calendar,label){
+  if(!calendar)return '';
+  return '<a class="event-plan-calendar" data-event-plan-calendar download="pokecommand-'+esc(event.id)+'.ics">Download calendar file</a>'+
+   '<p class="muted">Open the file to add the Queensland '+label+' window. Nothing is added automatically.</p>';
+ }
  function eventPlanCalendar(event,now=Date.now()){
-  if(!event||event.infoOnly||!featuredRaidDayIds.has(event.id)||typeof event.title!=='string'||!event.title.trim()||
+  const hatch=event?.id===chinglingEventId&&event.planKind==='hatch';
+  if(!event||event.infoOnly||(!hatch&&!featuredRaidDayIds.has(event.id))||typeof event.title!=='string'||!event.title.trim()||
    ![event.start,event.end,now].every(t=>Number.isFinite(t)&&Math.abs(t)<=8640000000000000)||event.start>=event.end||now>=event.end)return '';
   const source=huntSuggestionLink(event.url);
   if(!source||!/^https:\/\/(?:www\.)?pokemongo\.com\//.test(source))return '';
@@ -455,7 +467,7 @@ function eventSafeDetail(value){
   const facts=['PokéCommand planned window for Queensland (AEST).',event.note,'Official event: '+source].filter(Boolean).join('\n');
   return ['BEGIN:VCALENDAR','VERSION:2.0','PRODID:-//PokéCommand//Event Plan//EN','CALSCALE:GREGORIAN','BEGIN:VEVENT',
    'UID:'+event.id+'-brisbane@tristramlal.github.io','DTSTAMP:'+stamp(now),'DTSTART:'+stamp(event.start),'DTEND:'+stamp(event.end),
-   'SUMMARY:'+text(event.title+' raid'),'DESCRIPTION:'+text(facts),'URL:'+source,'END:VEVENT','END:VCALENDAR'].map(fold).join('\r\n')+'\r\n';
+   'SUMMARY:'+text(event.title+(hatch?'':' raid')),'DESCRIPTION:'+text(facts),'URL:'+source,'END:VEVENT','END:VCALENDAR'].map(fold).join('\r\n')+'\r\n';
  }
  function eventPlanHunt(event){
   if(!event||event.kind!=='Standard')return null;
@@ -480,7 +492,7 @@ function eventSafeDetail(value){
    '<p><strong data-event-plan-phase role="status">'+esc(eventPlanPhase(event))+'</strong></p>'+
    '<p>'+eventRange(event.start,event.end,event.timeZone)+' '+esc(event.timeLabel)+'</p>'+
    (event.featuredAttack?'<p>Catches know <strong>'+esc(event.featuredAttack)+'</strong>.</p>':'')+
-   (calendar?'<a class="event-plan-calendar" data-event-plan-calendar download="pokecommand-'+esc(event.id)+'.ics">Download calendar file</a><p class="muted">Open the file to add the Queensland raid window. Nothing is added automatically.</p>':'')+
+   eventPlanCalendarControl(event,calendar,'raid')+
    '<p class="muted" data-event-plan-ended hidden>This raid window has ended. Existing hunts and teams are unchanged.</p></section>'+hunt+
    '<section class="event-plan-block"><h3>Raid team</h3>'+(weak.length?'<p>Weak to '+esc(weak.join(', '))+'.</p>':'')+
    '<button type="button" data-event-plan-team>Build my best team</button></section></div>');
