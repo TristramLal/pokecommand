@@ -133,6 +133,9 @@ body[data-region="kalos"]{--region-a:#6195f0;--region-b:#f08dad;--region-c:#3349
 .event-feature-actions .event-feature-plan,.event-feature-actions .event-link{min-width:0;min-height:44px;max-width:100%;width:auto;overflow-wrap:anywhere;white-space:normal}
 .event-feature-actions .event-link{flex-direction:row;gap:.35em;padding:5px 7px}
 .event-feature-actions .event-link-arrow{flex:none}
+.event-companion{margin:7px 0 0;padding:0 2px;color:#dbe7fd;font-size:.8rem;line-height:1.4}
+.event-companion summary{cursor:pointer;padding:8px 2px;font-weight:650}
+.event-companion p{margin:3px 0 7px;overflow-wrap:anywhere}
 @media(max-width:410px){.event-tile.event-official{grid-template-columns:57px minmax(0,1fr)}}
 .news-filterbar{margin:10px 0 12px;min-width:0}.news-filterbar>label{font-size:.86rem;font-weight:700;margin-bottom:5px}.news-filterfields{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,190px) auto;gap:7px;align-items:stretch}.news-filterfields input,.news-filterfields select,.news-filterfields button{min-width:0;max-width:100%;min-height:44px;margin:0}.news-result-count{font-size:.8rem;color:#e1e7f5;margin:6px 0}
 @media(max-width:600px){.news-filterfields{grid-template-columns:minmax(0,1fr) auto}.news-filterfields input{grid-column:1/-1;font-size:16px}.news-filterfields select{font-size:16px}}
@@ -275,12 +278,20 @@ function eventSafeDetail(value){
 }
 // Featured raids share the planner's official encounter window rather than the feed's all-day event window.
  const featuredRaidDayIds=new Set(['clone-raid-day-armored-mewtwo-2026']);
+ // Published companion windows share the same official announcement as Armored Mewtwo.
+ const cloneCompanion={
+  search:['Clone Pikachu','Clone Venusaur','Clone Charizard','Clone Blastoise'],
+  windows:'About 6:00 am–2:00 pm and 5:00–9:00 pm AEST on Saturday.',
+  tiers:'1★ Clone Pikachu · 3★ Clone Venusaur, Charizard and Blastoise.',
+  shiny:'None can be shiny during this event.'
+ };
  function featuredRaidDay(lineup){return featuredRaidDayIds.has(lineup.id)&&lineup.names.length===1}
  function featuredRaidEvents(now){
   if(typeof RaidSchedule==='undefined')return [];
   return RaidSchedule.eventLineups(now,'').filter(featuredRaidDay).map(lineup=>({
    ...lineup,title:lineup.names[0],feedTitle:lineup.title,category:lineup.title+' · '+lineup.tier+'★ raid',
-   timeZone:'Australia/Brisbane',timeLabel:'AEST',note:[
+   timeZone:'Australia/Brisbane',timeLabel:'AEST',
+   ...(lineup.id==='clone-raid-day-armored-mewtwo-2026'?{companion:cloneCompanion,pokemon:cloneCompanion.search}:{}),note:[
     lineup.featuredAttack?'Caught with '+lineup.featuredAttack+'.':'',
     lineup.shinyUnavailable?'No shiny for this event.':''
    ].filter(Boolean).join(' ')
@@ -298,7 +309,8 @@ function eventSafeDetail(value){
  const actions=official?'<div class="event-feature-actions"><button type="button" class="secondary event-feature-plan" onclick="openFeaturedEventRaid('+esc(JSON.stringify(e.id))+')">Plan battle</button>'+link+'</div>':'';
  return '<article class="event-tile'+(highlight?' event-highlight':'')+(official?' event-official':'')+'" data-event-art="'+art.kind+'"><div class="event-art" aria-hidden="true">'+art.svg+'</div>'+
   '<div><p class="event-meta">'+esc(e.category||'Pokémon GO event')+'</p><h3 class="event-title">'+esc(e.title)+'</h3><p class="event-when">'+eventRange(e.start,e.end,e.timeZone)+(e.timeLabel?' '+esc(e.timeLabel):'')+'</p>'+
-  (e.note?'<p class="event-feature-note">'+esc(e.note)+'</p>':'')+actions+'</div>'+
+  (e.note?'<p class="event-feature-note">'+esc(e.note)+'</p>':'')+actions+
+  (e.companion?'<details class="event-companion"'+(e.companionOpen?' open':'')+'><summary>Other Clone raids</summary><p>'+esc(e.companion.windows)+'</p><p>'+esc(e.companion.tiers)+'</p><p>'+esc(e.companion.shiny)+'</p></details>':'')+'</div>'+
   (official?'':link)+'</article>';
 }
 function paintEventRegion(node,html){
@@ -358,7 +370,9 @@ function renderLiveEvents(){
  const now=Date.now(),dashboard=tab==='Today';
  const terms=dashboard?[]:newsEventNorm(newsEventQuery).split(' ').filter(Boolean),group=dashboard?'all':newsEventGroup;
  const filtering=terms.length>0||group!=='all';
- const verified=featuredRaidEvents(now),official=verified.filter(e=>newsMatches(e,terms,group));
+ const verified=featuredRaidEvents(now),official=verified.filter(e=>newsMatches(e,terms,group)).map(e=>({
+  ...e,companionOpen:!!(terms.length&&e.companion&&!newsMatches({...e,pokemon:[]},terms,group))
+ }));
  const featuredTitles=new Set(official.map(e=>e.feedTitle.toLowerCase()));
  const items=(Array.isArray(eventFeed?.events)?eventFeed.events:[])
   .filter(e=>e&&typeof e.title==='string'&&Number.isFinite(new Date(e.end).getTime())&&e.end>now&&Number.isFinite(new Date(e.start).getTime())&&e.start<e.end&&(!dashboard||isDashboardEvent(e)))
