@@ -148,7 +148,7 @@ body[data-region="kalos"]{--region-a:#6195f0;--region-b:#f08dad;--region-c:#3349
 @media(max-width:410px){.event-tile.event-official{grid-template-columns:57px minmax(0,1fr)}}
 .news-filterbar{margin:10px 0 12px;min-width:0}.news-filterbar>label{font-size:.86rem;font-weight:700;margin-bottom:5px}.news-filterfields{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,165px) minmax(0,155px) auto;gap:7px;align-items:stretch}.news-filterfields input,.news-filterfields select,.news-filterfields button{min-width:0;max-width:100%;min-height:44px;margin:0}.news-result-count{font-size:.8rem;color:#e1e7f5;margin:6px 0}
 @media(max-width:600px){.news-filterfields{grid-template-columns:repeat(2,minmax(0,1fr))}.news-filterfields input{grid-column:1/-1;font-size:16px}.news-filterfields select{font-size:16px}.news-filterfields button{grid-column:2;justify-self:end}}
-#huntSuggestionsHeading,#completedHuntsSummary,.active-hunt h3{scroll-margin-top:18px}.hunt-original{margin-top:12px;border-top:1px solid #566889;padding-top:6px;font-size:.86rem;overflow-wrap:anywhere}.hunt-original summary{cursor:pointer;min-height:44px;padding:10px 0}.hunt-original p{margin:5px 0}.hunt-suggestions-list{display:grid;gap:8px;margin:10px 0}.hunt-suggestion{border:1px solid #566889;border-radius:12px;padding:8px 10px;display:grid;grid-template-columns:minmax(0,1fr) auto;gap:5px 8px;align-items:start;background:#172540}.hunt-suggestion h4{margin:1px 0 4px;overflow-wrap:anywhere}.hunt-suggestion p{margin:3px 0;font-size:.78rem;overflow-wrap:anywhere}.hunt-suggestion button,#huntSuggestions button{min-height:44px}.hunt-suggestion details{grid-column:1/-1;font-size:.82rem}.hunt-suggestion summary{cursor:pointer;padding:6px 0}#huntSuggestionStatus:empty{display:none}#huntSuggestions [aria-pressed=true]{outline:2px solid #c9b7fc;outline-offset:-2px}
+#huntSuggestionsHeading,#completedHuntsSummary,.active-hunt h3{scroll-margin-top:18px}.hunt-original{margin-top:12px;border-top:1px solid #566889;padding-top:6px;font-size:.86rem;overflow-wrap:anywhere}.hunt-original summary{cursor:pointer;min-height:44px;padding:10px 0}.hunt-original p{margin:5px 0}.hunt-order{display:flex;align-items:center;flex-wrap:wrap;gap:4px 10px;margin:8px 0}.hunt-order label{margin:0;font-size:.86rem}.hunt-order select{width:auto;max-width:100%;min-width:0;min-height:44px;font-size:16px;margin:0}.hunt-suggestions-list{display:grid;gap:8px;margin:10px 0}.hunt-suggestion{border:1px solid #566889;border-radius:12px;padding:8px 10px;display:grid;grid-template-columns:minmax(0,1fr) auto;gap:5px 8px;align-items:start;background:#172540}.hunt-suggestion h4{margin:1px 0 4px;overflow-wrap:anywhere}.hunt-suggestion p{margin:3px 0;font-size:.78rem;overflow-wrap:anywhere}.hunt-suggestion button,#huntSuggestions button{min-height:44px}.hunt-suggestion details{grid-column:1/-1;font-size:.82rem}.hunt-suggestion summary{cursor:pointer;padding:6px 0}#huntSuggestionStatus:empty{display:none}#huntSuggestions [aria-pressed=true]{outline:2px solid #c9b7fc;outline-offset:-2px}
 
 #weekendHighlight[hidden]{display:none!important}
 #weekendHighlight{--weekend-surface:#251f3d;--weekend-edge:#d5b6ff;max-width:616px;margin:10px auto 0;border:1px solid var(--weekend-edge);border-radius:14px;background:linear-gradient(115deg,var(--weekend-surface),#161d31 86%);display:grid;grid-template-columns:42px minmax(0,1fr) auto;align-items:center;gap:8px;padding:8px 10px;color:#f7f4ff;box-shadow:0 4px 14px #03071366}
@@ -1207,13 +1207,14 @@ const huntSuggestionSources=Object.freeze({
  wildIV:'https://pokemongohub.net/post/featured/researching-iv-mechanics-distribution-pokemon-go/',
  floor:'https://pokemongohub.net/post/guide/pokemon-go-iv-guide-explained/'
 });
-let suggestionGoal='shiny',huntSuggestionLimit=6,huntSuggestionsNowOnly=false;
+let suggestionGoal='shiny',huntSuggestionLimit=6,huntSuggestionsNowOnly=false,huntSuggestionOrder='rare';
+try{if(sessionStorage.getItem(KEY+':suggestion-order')==='best')huntSuggestionOrder='best'}catch{}
 function huntSuggestionIsCurrent(option,now){return !option.rotation&&option.start<=now&&now<option.end}
 function huntSpotlight(event){
  if(!newsEventNorm(event?.category).includes('spotlight hour')||!Array.isArray(event.wild))return [];
  return event.wild.filter(row=>row&&typeof row.name==='string'&&row.name.length<=80);
 }
-function huntSuggestionData(schedule,feed,now,goal,nowOnly=false){
+function huntSuggestionData(schedule,feed,now,goal,nowOnly=false,order='rare'){
  if(!['shiny','hundo'].includes(goal)||!Number.isFinite(now)||!schedule)return [];
  const list=[],day=86400000;
  function add(name,start,end,kind,den,odds,note,source,url,rotation=false,cp=null){
@@ -1251,9 +1252,12 @@ function huntSuggestionData(schedule,feed,now,goal,nowOnly=false){
   }
  }
  const rank=r=>huntSuggestionIsCurrent(r,now)?0:1;
- list.sort((a,b)=>b.den-a.den||rank(a)-rank(b)||a.start-b.start||a.name.localeCompare(b.name,'en-AU')||a.kind.localeCompare(b.kind));
+ const ties=(a,b)=>rank(a)-rank(b)||a.start-b.start||a.name.localeCompare(b.name,'en-AU')||a.kind.localeCompare(b.kind);
+ list.sort((a,b)=>b.den-a.den||ties(a,b));
  const seen=new Set();
- return list.filter(r=>{if(nowOnly&&!huntSuggestionIsCurrent(r,now))return false;const key=r.name.toLowerCase()+'|'+r.kind;if(seen.has(key))return false;seen.add(key);return true;});
+ const rows=list.filter(r=>{if(nowOnly&&!huntSuggestionIsCurrent(r,now))return false;const key=r.name.toLowerCase()+'|'+r.kind;if(seen.has(key))return false;seen.add(key);return true;});
+ if(order==='best')rows.sort((a,b)=>a.den-b.den||ties(a,b));
+ return rows;
 }
 function huntSuggestionLink(url){
  try{const u=new URL(url);return u.protocol==='https:'&&!u.username&&!u.password&&['pokemongo.com','www.pokemongo.com','leekduck.com','www.leekduck.com','www.reddit.com','pokemongohub.net','db.pokemongohub.net'].includes(u.hostname)?u.href:'';}catch{return ''}
@@ -1296,9 +1300,15 @@ function suggestionSavedHunt(option,id){
  return {id,name:option.name,goal:option.goal,normal:0,shiny:0,hundo:0,shundo:0,history:[],suggestedEncounter:option.kind,...(originalSuggestion?{originalSuggestion}:{})};
 }
 function currentHuntSuggestions(now=Date.now()){
- return huntSuggestionData(typeof RaidSchedule==='undefined'?null:RaidSchedule,eventFeed,now,suggestionGoal,huntSuggestionsNowOnly);
+ return huntSuggestionData(typeof RaidSchedule==='undefined'?null:RaidSchedule,eventFeed,now,suggestionGoal,huntSuggestionsNowOnly,huntSuggestionOrder);
 }
 function setHuntSuggestionGoal(goal){if(!['shiny','hundo'].includes(goal))return;if(suggestionGoal!==goal)huntSuggestionLimit=6;suggestionGoal=goal;paintHuntSuggestions();document.querySelector('[data-hunt-suggestion-goal="'+goal+'"]')?.focus({preventScroll:true})}
+function setHuntSuggestionOrder(order){
+ if(!['rare','best'].includes(order)||order===huntSuggestionOrder)return;
+ huntSuggestionOrder=order;huntSuggestionLimit=6;
+ try{sessionStorage.setItem(KEY+':suggestion-order',order)}catch{}
+ paintHuntSuggestions();
+}
 function paintHuntSuggestions(){
  const slot=document.getElementById('huntSuggestions');
  if(tab!=='Hunts'||!slot)return;
@@ -1312,7 +1322,8 @@ function paintHuntSuggestions(){
    '<button type="button" class="secondary" data-start-suggested-hunt="'+esc(option.key)+'" aria-label="Start '+title+' '+huntGoals[option.goal]+' hunt">Start hunt</button>'+
    '<details><summary>Odds and sources</summary><p>'+esc(option.note)+'</p><p>'+[huntSuggestionSourceLink('Odds reference',option.source),huntSuggestionSourceLink('Event source',option.url)].filter(Boolean).join(' · ')+'</p></details></article>';
  }).join('');
- const html='<h3 id="huntSuggestionsHeading" tabindex="-1">Suggested hunts</h3><p class="muted">Rarest first within each goal. Odds depend on how you encounter the Pokémon.</p><div class="row" role="group" aria-label="Suggested hunt goal">'+['shiny','hundo'].map(k=>'<button type="button" class="secondary" data-hunt-suggestion-goal="'+k+'" aria-pressed="'+(k===suggestionGoal)+'">'+huntGoals[k]+'</button>').join('')+'<button type="button" class="secondary" id="huntSuggestionsNow" aria-pressed="'+huntSuggestionsNowOnly+'">Running now</button></div>'+
+ const html='<h3 id="huntSuggestionsHeading" tabindex="-1">Suggested hunts</h3><p class="muted">Odds depend on how you encounter the Pokémon. Shiny odds are community estimates.</p><div class="row" role="group" aria-label="Suggested hunt goal">'+['shiny','hundo'].map(k=>'<button type="button" class="secondary" data-hunt-suggestion-goal="'+k+'" aria-pressed="'+(k===suggestionGoal)+'">'+huntGoals[k]+'</button>').join('')+'<button type="button" class="secondary" id="huntSuggestionsNow" aria-pressed="'+huntSuggestionsNowOnly+'">Running now</button></div>'+
+  '<div class="hunt-order"><label for="huntSuggestionOrder">Sort suggestions</label><select id="huntSuggestionOrder"><option value="rare"'+(huntSuggestionOrder==='rare'?' selected':'')+'>Rarest first</option><option value="best"'+(huntSuggestionOrder==='best'?' selected':'')+'>Best odds first</option></select></div>'+
   (huntSuggestionsNowOnly?'<p class="muted">Timed events only. Raid rotations with no confirmed daily window are hidden.</p>':'')+
   (rows?'<div class="hunt-suggestions-list">'+rows+'</div>':'<p class="muted">'+(eventFeedPending?'Checking announced encounters…':all.length?'All matching suggestions already have an active hunt.':huntSuggestionsNowOnly?'No matching timed events are running now. Turn off Running now to see upcoming events and rotations.':'No sourced matches right now. You can still start a hunt manually.')+'</p>')+
   (filtered.length>huntSuggestionLimit?'<button type="button" class="secondary" id="moreHuntSuggestions">Show more suggestions</button> ':'')+
@@ -1321,7 +1332,7 @@ function paintHuntSuggestions(){
  const focused=slot.contains(document.activeElement)?document.activeElement:null;
  const activeGoal=focused?.dataset.huntSuggestionGoal;
  const activeStart=focused?.dataset.startSuggestedHunt;
- const controlId=['refreshHuntSuggestions','huntSuggestionsNow','huntSuggestionsHeading'].includes(focused?.id)?focused.id:null;
+ const controlId=['refreshHuntSuggestions','huntSuggestionsNow','huntSuggestionsHeading','huntSuggestionOrder'].includes(focused?.id)?focused.id:null;
  const disclosures=new Set([...slot.querySelectorAll('details[open]')].map(e=>e.parentElement.querySelector('[data-start-suggested-hunt]')?.dataset.startSuggestedHunt));
  slot.huntSuggestionMarkup=html;slot.innerHTML=html;
  slot.querySelectorAll('[data-hunt-suggestion-goal]').forEach(b=>b.onclick=()=>setHuntSuggestionGoal(b.dataset.huntSuggestionGoal));
@@ -1330,6 +1341,7 @@ function paintHuntSuggestions(){
  if(more)more.onclick=()=>{const start=huntSuggestionLimit;huntSuggestionLimit+=6;paintHuntSuggestions();slot.querySelectorAll('[data-start-suggested-hunt]')[start]?.focus({preventScroll:true});};
  slot.querySelector('#huntSuggestionsNow').onclick=()=>{huntSuggestionsNowOnly=!huntSuggestionsNowOnly;huntSuggestionLimit=6;paintHuntSuggestions();slot.querySelector('#huntSuggestionsNow')?.focus({preventScroll:true});};
  slot.querySelector('#refreshHuntSuggestions').onclick=()=>refreshLiveEvents(true);
+ slot.querySelector('#huntSuggestionOrder').onchange=event=>setHuntSuggestionOrder(event.target.value);
  slot.querySelectorAll('details').forEach(d=>{if(disclosures.has(d.parentElement.querySelector('[data-start-suggested-hunt]')?.dataset.startSuggestedHunt))d.open=true});
  if(controlId)slot.querySelector('#'+controlId)?.focus({preventScroll:true});
  else if(activeGoal||activeStart)[...slot.querySelectorAll('[data-hunt-suggestion-goal],[data-start-suggested-hunt]')].find(b=>b.dataset.huntSuggestionGoal===activeGoal&&activeGoal||b.dataset.startSuggestedHunt===activeStart&&activeStart)?.focus({preventScroll:true});
