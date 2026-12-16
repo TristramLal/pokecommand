@@ -153,8 +153,8 @@ for(const [filename,script] of [['bulk-import.js',liveBulk],['beta/bulk-import.j
  });
 }
 
-require('node:test').test('Beta appraisal screenshot reports storage errors and leaves the original bytes unchanged on success',async()=>{
- const beta=read('beta/index.html');
+for(const target of ['index.html','beta/index.html'])require('node:test').test(target+' appraisal screenshot reports storage errors and leaves the original bytes unchanged on success',async()=>{
+ const beta=read(target);
  const start=beta.indexOf('async function savePokemonPhoto('),end=beta.indexOf('async function showPokemonPhotos()',start);
  assert.ok(start>=0&&end>start);
  assert.match(beta,/Pokémon saved, but its appraisal screenshot could not be stored on this device/);
@@ -181,5 +181,5 @@ require('node:test').test('Beta appraisal screenshot reports storage errors and 
  assert.match(beta,/name="pokecommand-build" content="([^"]+)"/);
  const metadata=beta.match(/name="pokecommand-build" content="([^"]+)"/)[1];
  const visible=beta.match(/id="appVersionBadge">Version ([^<]+)</)?.[1];
- assert.equal(metadata,visible,'The beta badge and update detector must identify this same build');
+ assert.equal(metadata,visible,'The version badge and update detector must identify this same build');
 });
