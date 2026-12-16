@@ -210,3 +210,8 @@ for(const target of ['index.html','beta/index.html'])require('node:test').test(t
  await assert.rejects(engine.savePokemonPhoto('fixture',new Uint8Array([1]),()=>{throw Error('Stale data');}),/Stale data/);
  assert.deepEqual([writes,closed],[0,1]);
 });
+
+const betaAppraisalGuide = read("beta/index.html").split("function importAppraisal(){", 2)[1].split("function previewAppraisal", 1)[0];
+assert.match(betaAppraisalGuide, /appraisal button above More Options/);
+assert.match(betaAppraisalGuide, /full screenshot.*name, CP, HP and all three IV bars/);
+assert.match(betaAppraisalGuide, /Review all values before saving/);
