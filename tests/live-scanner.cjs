@@ -184,8 +184,8 @@ for(const target of ['index.html','beta/index.html'])require('node:test').test(t
  assert.equal(metadata,visible,'The version badge and update detector must identify this same build');
 });
 
-require('node:test').test('Beta local photo replacement validates before writing and always releases its preview URL',async()=>{
- const beta=read('beta/index.html');
+for(const target of ['index.html','beta/index.html'])require('node:test').test(target+' local photo replacement validates before writing and always releases its preview URL',async()=>{
+ const beta=read(target);
  const start=beta.indexOf('const LOCAL_APPRAISAL_PHOTO_LIMIT'),end=beta.indexOf('function mountLocalPhotoEditor',start);
  assert.ok(start>=0&&end>start);
  const events=[];let corrupt=false;
