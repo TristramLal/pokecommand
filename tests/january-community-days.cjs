@@ -71,8 +71,8 @@ for(const [kind,slug,date] of slugs){
 console.log('PASS: Winter Marathon headline, Brisbane window, separate deadlines and authoritative feed matching');
 }
 
-{
- const source=fs.readFileSync(path.join(__dirname,'..','beta/index.html'),'utf8');
+for(const file of ['index.html','beta/index.html']){
+ const source=fs.readFileSync(path.join(__dirname,'..',file),'utf8');
  const norm=s=>String(s??'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase().replace(/[^a-z0-9]+/g,' ').trim();
  const ctx=vm.createContext({URL,newsEventNorm:norm});
  vm.runInContext(source.slice(source.indexOf('function eventSafeDetail('),source.indexOf('// Featured raids share')),ctx);
