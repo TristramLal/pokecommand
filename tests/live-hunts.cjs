@@ -295,8 +295,8 @@ for(const file of ['index.html','beta/index.html']){
 }
 console.log('Hunt completion and reopening move focus only after a successful save');
 
-require('node:test').test('Beta suggestion sort reorders only the existing estimates and preserves running-only eligibility',()=>{
- const beta=require('node:fs').readFileSync(require('node:path').join(__dirname,'../beta/index.html'),'utf8');
+for(const file of ['index.html','beta/index.html'])require('node:test').test(file+' suggestion sort reorders only the existing estimates and preserves running-only eligibility',()=>{
+ const beta=require('node:fs').readFileSync(require('node:path').join(__dirname,'..',file),'utf8');
  const options=vm.createContext({RaidSchedule:schedule,Date:context2.Date,document:{getElementById:()=>null},tab:'Hunts',URL,
   newsEventNorm:context2.newsEventNorm,eventFeed:oldFeed});
  vm.runInContext(beta.slice(beta.indexOf('const huntSuggestionSources='),beta.indexOf('function modal(')),options);
