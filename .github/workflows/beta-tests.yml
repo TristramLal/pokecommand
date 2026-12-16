@@ -16,6 +16,7 @@ on:
       - 'raid-schedule.js'
       - 'tests/raid-schedule.cjs'
       - 'tests/mobile-layout.cjs'
+      - 'tests/january-community-days.cjs'
       - 'tests/pwa-recovery.cjs'
       - 'raid-movesets.js'
       - 'tests/raid-movesets.cjs'
@@ -50,6 +51,7 @@ jobs:
       - run: node --check raid-schedule.js
       - run: node tests/raid-schedule.cjs
       - run: node tests/mobile-layout.cjs
+      - run: node tests/january-community-days.cjs
       - run: node tests/pwa-recovery.cjs
       - run: node --check raid-movesets.js
       - run: node tests/raid-movesets.cjs

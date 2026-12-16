@@ -6,7 +6,8 @@ const vm=require('node:vm');
 for(const file of ['index.html','beta/index.html']){
  const source=fs.readFileSync(path.join(__dirname,'..',file),'utf8');
  for(const match of source.matchAll(/<script>([\s\S]*?)<\/script>/g))new vm.Script(match[1],{filename:file});
- const now=Date.parse('2026-12-07T06:00:00Z');
+ // Keep the generic empty-feed fixture outside all verified fallback windows.
+ const now=Date.parse('2026-11-10T06:00:00Z');
  const nodes={todayEvent:{},liveEvents:{}};
  const context=vm.createContext({
   Date:class extends Date{static now(){return now}},tab:'Today',
@@ -133,7 +134,8 @@ for(const file of ['index.html','beta/index.html']){
  context.renderLiveEvents();
  assert.equal((nodes.liveEvents.innerHTML.match(/class="event-title">Armored Mewtwo/g)||[]).length,1);
  assert.doesNotMatch(nodes.liveEvents.innerHTML,/class="event-title">Clone Special Raid Day/);
- assert.match(nodes.liveEvents.innerHTML,/Show 3 more events.*Fixture event 26/);
+ const januaryCount=source.includes("id:'treecko-community-day-classic-2027'")?2:0;
+ assert.match(nodes.liveEvents.innerHTML,new RegExp('Show '+(3+januaryCount)+' more events.*Fixture event 26'));
  assert.deepEqual(JSON.parse(JSON.stringify(context.newsPokemonNames({research:[{name:'Café Pokémon'}],raids:[{name:'Café Pokémon'},{name:'Gengar'}],features:['Ignore me']}))),['Café Pokémon','Gengar']);
  context.eventFeed.events.push({title:'Clone Special Raid Day',category:'Raid Day',...dates,pokemon:['Clone Pikachu','Armored Mewtwo']});
  context.eventFeed.events.push({title:'Timed bonus',category:'Timed Research',...dates,pokemon:['Café Pokémon']});
@@ -206,7 +208,7 @@ for(const file of ['index.html','beta/index.html']){
  assert.deepEqual(highlight(dec19(17)).map(r=>r[0]),['Other Clone raids']);
  assert.equal(highlight(dec19(21)).length,0);
  // Test generic global and short event types, with a controlled app-local Saturday.
- const sat=new Date(2027,0,2,12).getTime(),early=sat-2*3600000,late=sat+2*3600000;
+ const sat=new Date(2027,0,9,12).getTime(),early=sat-2*3600000,late=sat+2*3600000;
  const fixtures=[
   {title:'Fixture Raid Day',category:'Raid Day',start:early,end:late},
   {title:'Fixture Hatch Day',category:'Event',start:early,end:late+10*60000},
@@ -338,7 +340,7 @@ for(const file of ['index.html','beta/index.html']){
  context.paintEventRegion(focusRegion,'unrelated focus');
  assert.equal(focusTrace.length,2,'Do not steal focus from another section');
  context.document.activeElement=null;
- verifiedNow=Date.parse('2026-12-12T20:00:00Z');
+ verifiedNow=Date.parse('2026-11-12T20:00:00Z');
  context.eventFeed={events:Array.from({length:25},(_,i)=>({title:'Fixture event '+i,category:'Event',start:verifiedNow+5000+i,end:verifiedNow+50000+i}))};
  context.renderLiveEvents();
  assert.match(nodes.liveEvents.innerHTML,/Show 1 more event<\/summary>/);
