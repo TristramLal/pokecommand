@@ -386,6 +386,16 @@ function eventSafeDetail(value){
    start:Date.parse('2026-12-26T11:00:00+10:00'),end:Date.parse('2026-12-26T17:00:00+10:00'),
    url:'https://pokemongo.com/news/chingling-hatch-day-2026',
    note:'Event 2 km Eggs and free Timed Research. Claim the research rewards by 5:00 pm AEST.'},
+  {id:'treecko-community-day-classic-2027',title:'Treecko Community Day Classic',feedTitle:'January Community Day Classic: Treecko',
+   feedKind:'treecko',previewDays:45,category:'Community Day Classic',pokemon:['Treecko'],
+   start:Date.parse('2027-01-02T14:00:00+10:00'),end:Date.parse('2027-01-02T17:00:00+10:00'),
+   url:'https://www.pokemongo.com/news/communitydayclassic-treecko-jan-2027',
+   note:'3× catch XP during the event. Evolve Grovyle into Sceptile for Frenzy Plant by 9:00 pm AEST. Regular-lure Treecko encounters continue until 9:00 pm.'},
+  {id:'charcadet-community-day-2027',title:'Charcadet Community Day',feedTitle:'January Community Day: Charcadet',
+   feedKind:'charcadet',previewDays:45,category:'Community Day',pokemon:['Charcadet'],
+   start:Date.parse('2027-01-16T14:00:00+10:00'),end:Date.parse('2027-01-16T17:00:00+10:00'),
+   url:'https://www.pokemongo.com/news/communityday-january-2027-charcadet',
+   note:'3× catch Stardust and 2× catch Candy during the event. By 9:00 pm AEST, evolve for Armor Cannon (Armarouge) or Bitter Blade (Ceruledge). With Charcadet as buddy, defeat 3 Psychic types for Armarouge or 3 Ghost types for Ceruledge.'},
   ...[27,28].map((day,i)=>({id:'alola-global-2027-day-'+(i+1),title:alolaGlobalTitle+' · Day '+(i+1),feedTitle:alolaGlobalTitle,
    category:'Pokémon GO Tour',start:Date.parse('2027-02-'+day+'T10:00:00+10:00'),end:Date.parse('2027-02-'+day+'T18:00:00+10:00'),
    url:'https://pokemongo.com/en/gotour/global',note:'Daily play window. No ticket required to participate.'}))
@@ -399,12 +409,16 @@ function eventSafeDetail(value){
   const start=Number(event?.start);
   const near=id=>Number.isFinite(start)&&Math.abs(start-verifiedPlayWindows.find(e=>e.id===id).start)<3*86400000;
   if(path==='/events/chingling-hatch-day-2026'||title==='chingling hatch day'&&near(chinglingEventId))return 'hatch';
+  if((path==='/events/january-communitydayclassic2027'||/^\/events\/(?:january-2027-)?treecko-community-day-classic(?:-2027)?$/.test(path))&&near('treecko-community-day-classic-2027')||
+     /^(?:(?:january(?: 2027)? )?community day classic(?: treecko)?|treecko community day classic(?: january 2027)?)$/.test(title)&&near('treecko-community-day-classic-2027'))return 'treecko';
+  if((path==='/events/january-communityday2027'||/^\/events\/(?:january-2027-)?charcadet-community-day(?:-2027)?$/.test(path))&&near('charcadet-community-day-2027')||
+     /^(?:(?:january(?: 2027)? )?community day charcadet|charcadet community day(?: january 2027)?|january(?: 2027)? community day)$/.test(title)&&near('charcadet-community-day-2027'))return 'charcadet';
   if(path==='/events/pokemon-go-tour-alola-global-2027'||/^pokemon go tour alola global(?: 2027)?(?: day [12])?$/.test(title)&&near('alola-global-2027-day-1'))return 'alola';
   return '';
  }
  function verifiedPlayEvents(feed,now=Date.now()){
   const kinds=new Set((Array.isArray(feed?.events)?feed.events:[]).map(verifiedPlayFeedKind));
-  return verifiedPlayWindows.filter(e=>e.end>now&&(kinds.has(e.planKind==='hatch'?'hatch':'alola')||e.start-now<=7*86400000))
+  return verifiedPlayWindows.filter(e=>e.end>now&&(kinds.has(e.feedKind||(e.planKind==='hatch'?'hatch':'alola'))||e.start-now<=(e.previewDays||7)*86400000))
    .map(e=>({...e,timeZone:'Australia/Brisbane',timeLabel:'AEST',planKind:e.planKind||'',infoOnly:e.planKind!=='hatch'}));
  }
  function openVerifiedHatchPlan(event){
