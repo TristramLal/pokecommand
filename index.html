@@ -380,6 +380,7 @@ function eventSafeDetail(value){
  // Official play windows override only these exact community listings. Do not
  // treat one continuous feed interval as continuous event gameplay overnight.
  const chinglingEventId='chingling-hatch-day-2026';
+ const marathonEventId='winter-marathon-warming-up-2027';
  const alolaGlobalTitle='Pokémon GO Tour: Alola – Global';
  const verifiedPlayWindows=Object.freeze([
   {id:chinglingEventId,title:'Chingling Hatch Day',category:'Hatch Day',planKind:'hatch',pokemon:['Chingling'],
@@ -396,6 +397,11 @@ function eventSafeDetail(value){
    start:Date.parse('2027-01-16T14:00:00+10:00'),end:Date.parse('2027-01-16T17:00:00+10:00'),
    url:'https://www.pokemongo.com/news/communityday-january-2027-charcadet',
    note:'3× catch Stardust and 2× catch Candy during the event. By 9:00 pm AEST, evolve for Armor Cannon (Armarouge) or Bitter Blade (Ceruledge). With Charcadet as buddy, defeat 3 Psychic types for Armarouge or 3 Ghost types for Ceruledge.'},
+  {id:marathonEventId,title:'Winter Marathon: Warming Up',feedKind:'marathon',
+   previewDays:45,category:'Event',weekendFeature:false,pokemon:['Clobbopus','Machop','Scraggy','Pikachu'],
+   start:Date.parse('2027-01-05T10:00:00+10:00'),end:Date.parse('2027-01-11T20:00:00+10:00'),
+   url:'https://pokemongo.com/news/winter-marathon-warming-up-2027',
+   note:'Shiny Clobbopus debuts, with boosted Shiny Machop and Scraggy odds. Free GO Pass: 2× PokéStop XP from Rank 10 and half hatch distance from Rank 20 for newly incubated Eggs. Claim free Timed Research by 8:00 pm AEST on 11 January; earned GO Pass rewards expire at 8:00 pm AEST on 13 January.'},
   ...[27,28].map((day,i)=>({id:'alola-global-2027-day-'+(i+1),title:alolaGlobalTitle+' · Day '+(i+1),feedTitle:alolaGlobalTitle,
    category:'Pokémon GO Tour',start:Date.parse('2027-02-'+day+'T10:00:00+10:00'),end:Date.parse('2027-02-'+day+'T18:00:00+10:00'),
    url:'https://pokemongo.com/en/gotour/global',note:'Daily play window. No ticket required to participate.'}))
@@ -413,6 +419,7 @@ function eventSafeDetail(value){
      /^(?:(?:january(?: 2027)? )?community day classic(?: treecko)?|treecko community day classic(?: january 2027)?)$/.test(title)&&near('treecko-community-day-classic-2027'))return 'treecko';
   if((path==='/events/january-communityday2027'||/^\/events\/(?:january-2027-)?charcadet-community-day(?:-2027)?$/.test(path))&&near('charcadet-community-day-2027')||
      /^(?:(?:january(?: 2027)? )?community day charcadet|charcadet community day(?: january 2027)?|january(?: 2027)? community day)$/.test(title)&&near('charcadet-community-day-2027'))return 'charcadet';
+  if((path==='/events/winter-marathon-warming-up-2027'||title==='winter marathon warming up')&&near(marathonEventId))return 'marathon';
   if(path==='/events/pokemon-go-tour-alola-global-2027'||/^pokemon go tour alola global(?: 2027)?(?: day [12])?$/.test(title)&&near('alola-global-2027-day-1'))return 'alola';
   return '';
  }
@@ -678,7 +685,7 @@ const newsEventGroups=Object.freeze({all:'All event types',raids:'Raids & Max Ba
  function weekendHighlights(now,feed,verified){
   const local=weekendBounds(now),aest=weekendBounds(now,true);
   if(!local&&!aest)return [];
-  const currentOfficial=[...verified,...verifiedPlayEvents(feed,now)].map(e=>({...e,featured:true,search:e.feedTitle||e.title}));
+  const currentOfficial=[...verified,...verifiedPlayEvents(feed,now).filter(e=>e.weekendFeature!==false)].map(e=>({...e,featured:true,search:e.feedTitle||e.title}));
   for(const e of verified){
    if(e.id==='clone-raid-day-armored-mewtwo-2026'){
     currentOfficial.push({...e,id:'clone-raid-day-morning-2026',title:'Other Clone raids',start:e.start-8*3600000,end:e.start,
