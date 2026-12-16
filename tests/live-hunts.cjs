@@ -294,3 +294,22 @@ for(const file of ['index.html','beta/index.html']){
  assert.deepEqual(moves,[],'Never move focus on an unrelated tab');
 }
 console.log('Hunt completion and reopening move focus only after a successful save');
+
+require('node:test').test('Beta suggestion sort reorders only the existing estimates and preserves running-only eligibility',()=>{
+ const beta=require('node:fs').readFileSync(require('node:path').join(__dirname,'../beta/index.html'),'utf8');
+ const options=vm.createContext({RaidSchedule:schedule,Date:context2.Date,document:{getElementById:()=>null},tab:'Hunts',URL,
+  newsEventNorm:context2.newsEventNorm,eventFeed:oldFeed});
+ vm.runInContext(beta.slice(beta.indexOf('const huntSuggestionSources='),beta.indexOf('function modal(')),options);
+ const rows=(goal,nowOnly,order)=>plain(options.huntSuggestionData(schedule,oldFeed,clock,goal,nowOnly,order));
+ for(const goal of ['shiny','hundo']){
+  const rare=rows(goal,false,'rare'),best=rows(goal,false,'best');
+  assert.ok(rare.length>1);
+  assert.deepEqual(rare.map(x=>x.key).sort(),best.map(x=>x.key).sort());
+  assert.deepEqual(rare.map(x=>x.den),best.map(x=>x.den).reverse());
+  assert.deepEqual(rows(goal,false,'not a selection'),rare);
+  const live=rows(goal,true,'best');
+  assert.ok(live.length>0&&live.every(h=>!h.rotation&&h.start<=clock&&clock<h.end));
+ }
+ assert.ok(rows('shiny',false,'best').every(h=>h.name!=='Armored Mewtwo'));
+ assert.deepEqual(rows('shundo',false,'best'),[],'Do not invent estimates for Shundo suggestions');
+});
