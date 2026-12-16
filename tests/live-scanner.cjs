@@ -217,3 +217,43 @@ for(const shell of [html,read("beta/index.html")]){
  assert.match(appraisalGuide, /full screenshot.*name, CP, HP and all three IV bars/);
  assert.match(appraisalGuide, /Review all values before saving/);
 }
+
+// Synthetic pixels, not captured player data. These guard known rail geometry
+// and conservative fallbacks; they do not certify any untested game layout.
+const pixelChecks=require('node:test');
+const scanners=vm.runInNewContext(scanner+'\n;[AppraisalScanner,BulkVideoAppraisalScanner]')
+ .concat(vm.runInNewContext(betaScanner+'\n;[AppraisalScanner]'));
+function appraisalFixture({width=390,height=844,values=[15,8,0],blank=false,drop=-1,gap=-1,dim=false,shift=0}={}){
+ const pixels=new Uint8ClampedArray(width*height*4);pixels.fill(dim?143:222);
+ const start=Math.round(width*.118),end=Math.round(width*.465),span=end-start;
+ const grey=dim?[82,82,84,255]:[175,175,179,255];
+ const orange=dim?[143,86,67,255]:[231,135,85,255];
+ if(!blank)[.776,.818,.86].forEach((position,rail)=>{
+  if(rail===drop)return;
+  const y=Math.round(height*(position+shift)),half=Math.ceil(height*.0045);
+  const fillWidth=Math.round(span*values[rail]/15);
+  for(let row=y-half;row<=y+half;row++)for(let col=0;col<span;col++){
+   const filled=col<fillWidth&&(rail!==gap||col>=span*.7);
+   pixels.set(filled?orange:grey,4*(row*width+start+col));
+  }
+ });
+ return {width,height,getContext:()=>({getImageData:()=>({data:pixels})})};
+}
+function actualIVs(result){return [result.atk,result.def,result.hp];}
+for(const [i,name] of ['regular screenshot','regular video','beta screenshot/video'].entries()){
+ const engine=scanners[i];
+ pixelChecks.test(name+' reads complete synthetic IV rails in full, dim and scaled frames',()=>{
+  for(const options of [{},{width:512,height:1112,values:[6,15,10],dim:true},{width:1170,height:2532,values:[0,4,15]}]){
+   const res=engine.scan(appraisalFixture(options));
+   assert.equal(res.reason,'');
+   assert.deepEqual(actualIVs(res),options.values||[15,8,0]);
+  }
+ });
+ pixelChecks.test(name+' leaves incomplete or unsupported synthetic frames for manual review',()=>{
+  for(const options of [{blank:true},{values:[0,0,0]},{drop:1},{gap:0},{shift:-.030},{width:844,height:390,blank:true}]){
+   const res=engine.scan(appraisalFixture(options));
+   assert.ok(res.reason,'Expected a specific reason for '+JSON.stringify(options));
+   assert.deepEqual(actualIVs(res),['','',''],'Do not prefill IVs when a frame cannot be verified');
+  }
+ });
+}
