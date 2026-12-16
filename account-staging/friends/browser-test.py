@@ -44,12 +44,18 @@ try:
     no.close()
     a.goto(BASE+'/?collection=1')
     a.get_by_role('button',name='Account',exact=True).click()
-    link=a.get_by_role('link',name='Friends (opens in a new tab)')
-    expect(link).to_have_attribute('rel','noopener noreferrer')
     assert a.evaluate('stageDraft')==0
-    with a.expect_popup() as popup:a.get_by_role('link',name='Friends (opens in a new tab)').click()
-    fa=popup.value
-    expect(fa.get_by_role('heading',name='Friends',exact=True)).to_be_visible()
+    count=len(c1.pages)
+    a.get_by_role('button',name='Friends',exact=True).click()
+    expect(a.get_by_role('heading',name='Friends',exact=True)).to_be_visible()
+    assert len(c1.pages)==count
+    assert a.url==BASE+'/?collection=1'
+    expect(a.locator('#view')).to_be_hidden()
+    a.get_by_role('button',name='Back to PokéCommand',exact=True).click()
+    expect(a.locator('#view')).to_be_visible()
+    a.get_by_role('button',name='Friends',exact=True).click()
+    assert a.evaluate('stageDraft')==0
+    fa=a
     opt_in(fa,'Fixture Aurora')
     open_friends(b);opt_in(b,'Fixture Birch');bc=code(b)
     fa.bring_to_front()

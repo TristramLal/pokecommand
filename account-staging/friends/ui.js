@@ -1,6 +1,11 @@
 'use strict';
+(() => {
 const content=document.querySelector('#friendContent'),statusLine=document.querySelector('#friendStatus'),refresh=document.querySelector('#friendRefresh');
 let epoch=0, busy=false, active=null, signedOut=false, accountScope=null;
+const pane=document.getElementById('friendsInline'),view=document.getElementById('view');
+const launch=document.getElementById('friendsInlineOpen'),close=document.getElementById('friendsInlineBack');
+const isOpen=()=>!pane||!pane.hidden;
+
 const node=(tag,text,cls)=>{const e=document.createElement(tag);if(text!==undefined)e.textContent=text;if(cls)e.className=cls;return e};
 const announce=(s)=>{statusLine.textContent=s};
 function button(title,fn,primary=false){
@@ -65,7 +70,7 @@ function disableControls(disabled){
  for(const field of content.querySelectorAll('button,input'))field.disabled=disabled;
 }
 async function act(command=null,success=''){
- if(busy||document.hidden||signedOut||command&&!accountScope)return;
+ if(!isOpen()||busy||document.hidden||signedOut||command&&!accountScope)return;
  const mine=epoch;
  const controller=new AbortController();active=controller;busy=true;
  disableControls(true);announce(command?'Updating Friends…':'Checking Friends…');
@@ -94,7 +99,7 @@ function clear(message){
  epoch++;accountScope=null;active?.abort();active=null;busy=false;content.replaceChildren();disableControls(signedOut);announce(message);
 }
 async function verifySession(){
- if(document.hidden||signedOut||busy||!content.childElementCount)return;
+ if(!isOpen()||document.hidden||signedOut||busy||!content.childElementCount)return;
  const checkedEpoch=epoch;
  try{
   const result=await fetch('/session',{cache:'no-store',redirect:'error',signal:AbortSignal.timeout(6000)});
@@ -112,4 +117,22 @@ if(typeof BroadcastChannel==='function'){
  const channel=new BroadcastChannel('pokecommand-staging-session');
  channel.onmessage=e=>{if(e.data==='signed-out'){signedOut=true;clear('You signed out. Reopen PokéCommand to sign in.');}};
 }
-act();
+function leave(restore){
+ if(!pane||pane.hidden)return;
+ pane.hidden=true;view.hidden=false;
+ clear('Open Friends to check again.');
+ if(restore){stageSetPanel(true);launch.focus();}
+}
+if(pane){
+ launch.addEventListener('click',()=>{
+  if(signedOut||!document.documentElement.hasAttribute('data-stage-open'))return;
+  stageSetPanel(false);pane.hidden=false;view.hidden=true;
+  const title=pane.querySelector('h1');title.focus();title.scrollIntoView({block:'start'});
+  act();
+ });
+ close.addEventListener('click',()=>leave(true));
+ document.getElementById('nav').addEventListener('click',()=>leave(false),true);
+ document.addEventListener('stage-cover',()=>clear('Checking your sign-in…'));
+ document.addEventListener('stage-open',()=>{if(isOpen())act();});
+}else act();
+})();

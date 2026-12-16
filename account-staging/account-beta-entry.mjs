@@ -66,7 +66,12 @@ export function createAccountBeta(app){
    return new Response(body,{status:response.status,headers:response.headers});
   }
   if(request.method==='GET'&&url.pathname==='/'&&response.ok){
+   const page=ASSETS['/friends/'];
+   const inner=page.match(/<main>[\s\S]*?<h1>Friends<\/h1>([\s\S]*?)<\/main>/)?.[1];
+   const inline=inner?'<section id="friendsInline" hidden aria-labelledby="friendsInlineHeading"><button class="secondary" id="friendsInlineBack" type="button">Back to PokéCommand</button><h1 id="friendsInlineHeading" tabindex="-1">Friends</h1>'+inner+'</section>':'';
    const body=(await response.text())
+    .replace('<main id="view"></main>',friendsEnabled?'<main id="view"></main>'+inline:'<main id="view"></main>')
+    .replace('</body>',friendsEnabled&&inline?'<script src="/friends/ui.js" defer></script></body>':'</body>')
     .replace(/(<aside id="stage-panel">[^]*?<\/aside>)(<header>[^]*?<\/header>)/,(_,panel,header)=>
       header.replace(/Staging · (0\.13\.[0-9]+)/,'Version $1')
         .replace('<div class="header-actions">','<div class="header-actions"><button id="stage-account-toggle" type="button" class="secondary" aria-controls="stage-panel" aria-expanded="false">Account</button>')+
@@ -82,13 +87,13 @@ export function createAccountBeta(app){
     .replace('Prepare staging backup</button>','Prepare account backup</button>')
     .replace('Download staging JSON</a>','Download account JSON</a>')
     .replace(' <a href="/compare/">Compare your backup (read only)</a>','')
-    .replace('<p id="stage-status"',friendsEnabled?'<p><a href="/friends/" target="_blank" rel="noopener noreferrer">Friends (opens in a new tab)</a></p><p id="stage-status"':'<p id="stage-status"')
+    .replace('<p id="stage-status"',friendsEnabled?'<p><button id="friendsInlineOpen" aria-controls="friendsInline" class="secondary" type="button">Friends</button></p><p id="stage-status"':'<p id="stage-status"')
     .replace('<p id="stage-status"', '<p><a href="/">Account beta welcome</a> · <a href="https://tristramlal.github.io/pokecommand/" rel="noreferrer">Return to local PokéCommand</a></p><p id="stage-draft-review" hidden><a href="/?collection=1" target="_blank" rel="noopener noreferrer">Open saved account in a new tab</a>. Keep this tab open to refer to your unsaved edits. Closing or reloading it discards them. Opening the saved account does not copy or merge them.</p><p id="stage-status"')
     .replace('<h3>Generated backups only</h3>','<h3>Invite-only account</h3>')
     .replace('Do not use your real PokéCommand backup here. To export your saved staging copy, use Prepare staging backup at the top of the page.','This is separate from your offline collection. Open Account to save, check your other devices or download an account backup.')
     .replace('Use a generated sample to test backup recovery, or open the separate 24 MiB rehearsal.','Existing device collections are not copied automatically.')
     .replace(/<p><button[^>]*>Go to sample backups<\/button> <a href="\/rehearsal\/">Open large backup rehearsal<\/a><\/p>/,'')
-    .replace('</style>','#stage-panel[hidden]{display:none} #stage-sample-preview,#stage-batch-preview,#stage-mixed-preview,#stage-destination-preview,a[href="/rehearsal/"],a[href="/import-lab/"]{display:none!important}</style>');
+    .replace('</style>','#friendsInline{max-width:64rem;margin:0 auto;padding:12px 14px 6rem}#friendsInline[hidden],main#view[hidden]{display:none!important}#friendsInline .actions{display:flex;flex-wrap:wrap;align-items:center;gap:.5rem} #friendsInline button,#friendsInline input{min-height:44px;max-width:100%} #friendsInline code{overflow-wrap:anywhere;user-select:all} #friendsInline .name{overflow-wrap:anywhere;font-weight:700} #stage-panel[hidden]{display:none} #stage-sample-preview,#stage-batch-preview,#stage-mixed-preview,#stage-destination-preview,a[href="/rehearsal/"],a[href="/import-lab/"]{display:none!important}</style>');
    return new Response(body,{status:response.status,headers:response.headers});
   }
   if(request.method==='GET'&&url.pathname==='/stage-client.js'&&response.ok){

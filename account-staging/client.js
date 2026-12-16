@@ -182,6 +182,7 @@ async function stageRecheck(){
     stageValid=true;
     document.documentElement.dataset.stageOpen='';
     stagePaintCollectionSync();
+    if(reopening)document.dispatchEvent(new Event('stage-open'));
     if(reopening&&document.getElementById('account-beta-reopen')&&typeof showPokemonPhotos==='function')showPokemonPhotos();
   } catch {
     if(check===stageCheck&&!stageClosed)stageCover('Staging is locked while offline or signed out. Reopen staging or try again.');
