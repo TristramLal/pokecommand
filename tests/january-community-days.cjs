@@ -70,3 +70,29 @@ for(const [kind,slug,date] of slugs){
 }
 console.log('PASS: Winter Marathon headline, Brisbane window, separate deadlines and authoritative feed matching');
 }
+
+{
+ const source=fs.readFileSync(path.join(__dirname,'..','beta/index.html'),'utf8');
+ const norm=s=>String(s??'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase().replace(/[^a-z0-9]+/g,' ').trim();
+ const ctx=vm.createContext({URL,newsEventNorm:norm});
+ vm.runInContext(source.slice(source.indexOf('function eventSafeDetail('),source.indexOf('// Featured raids share')),ctx);
+ vm.runInContext(source.slice(source.indexOf('const chinglingEventId='),source.indexOf(' function openVerifiedHatchPlan(')),ctx);
+ const now=Date.parse('2026-12-17T07:12:00+10:00');
+ const find=(feed,t)=>ctx.verifiedPlayEvents(feed,t).filter(e=>e.id==='duolingo-2026');
+ const result=find(null,now);
+ assert.equal(result.length,1);
+ const [event]=result;
+ assert.match(event.note,/21 Dec.*29 Dec.*31 Dec/);
+ assert.equal(event.end,Date.parse('2026-12-31T23:59:00+10:00'));
+ assert.equal(event.url,'https://www.pokemongo.com/news/duolingo-2026');
+ assert.equal(event.newsOnly,true);
+ assert.equal(event.weekendFeature,false);
+ assert.equal(find(null,event.end).length,0);
+ assert.equal(find(null,event.start-1).length,0);
+ const community={title:'Pokémon GO and Duolingo Timed Research',start:Date.parse('2026-11-17T10:00:00+10:00'),url:'https://leekduck.com/events/duolingo-timed-research-2026/'};
+ assert.equal(ctx.verifiedPlayFeedKind(community),'duolingo');
+ assert.equal(ctx.verifiedPlayFeedKind({...community,start:0}),'');
+ assert.equal(find({events:[community]},now).length,1);
+ assert.match(source,/!e.newsOnly&&isDashboardEvent\(e\)/);
+ console.log('PASS: Duolingo official deadlines, feed fallback, exact matching, expiry and News-only placement');
+}
