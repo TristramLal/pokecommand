@@ -2,7 +2,8 @@ const assert=require('node:assert/strict');
 const fs=require('node:fs');
 const vm=require('node:vm');
 const path=require('node:path');
-const beta=fs.readFileSync(path.join(__dirname,'../beta/index.html'),'utf8');
+for(const file of ['index.html','beta/index.html']){
+const beta=fs.readFileSync(path.join(__dirname,'..',file),'utf8');
 const start=beta.indexOf("const chinglingEventId=");
 const end=beta.indexOf(" function openVerifiedHatchPlan(");
 assert(start>=0&&end>start);
@@ -68,3 +69,4 @@ for(const [kind,slug,date] of slugs){
  assert.equal(safe.verifiedPlayFeedKind({url:'https://other.example.invalid/events/'+slug+'/',start:date}),'');
 }
 console.log('PASS: Winter Marathon headline, Brisbane window, separate deadlines and authoritative feed matching');
+}
