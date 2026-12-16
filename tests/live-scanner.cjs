@@ -183,3 +183,30 @@ for(const target of ['index.html','beta/index.html'])require('node:test').test(t
  const visible=beta.match(/id="appVersionBadge">Version ([^<]+)</)?.[1];
  assert.equal(metadata,visible,'The version badge and update detector must identify this same build');
 });
+
+require('node:test').test('Beta local photo replacement validates before writing and always releases its preview URL',async()=>{
+ const beta=read('beta/index.html');
+ const start=beta.indexOf('const LOCAL_APPRAISAL_PHOTO_LIMIT'),end=beta.indexOf('function mountLocalPhotoEditor',start);
+ assert.ok(start>=0&&end>start);
+ const events=[];let corrupt=false;
+ const ctx=vm.createContext({URL:{createObjectURL(file){events.push(file.type);return 'blob:fixture';},revokeObjectURL(url){events.push(url);}},
+  Image:class {constructor(){this.naturalWidth=3;this.naturalHeight=2;} async decode(){if(corrupt)throw Error('Invalid fixture');}}});
+ vm.runInContext(beta.slice(start,end),ctx);
+ assert.match(ctx.localAppraisalPhotoControls(),/Change appraisal photo/);
+ assert.match(ctx.localAppraisalPhotoControls(),/type="button"[^>]*data-local-photo-save disabled/);
+ assert.equal(await ctx.canOpenLocalAppraisalPhoto({type:'image/png',size:0}),false);
+ assert.equal(await ctx.canOpenLocalAppraisalPhoto({type:'image/svg+xml',size:50}),false);
+ assert.equal(await ctx.canOpenLocalAppraisalPhoto({type:'image/png',size:8*1024*1024+1}),false);
+ assert.deepEqual(events,[]);
+ assert.equal(await ctx.canOpenLocalAppraisalPhoto({type:'image/png',size:8*1024*1024}),true);
+ corrupt=true;
+ assert.equal(await ctx.canOpenLocalAppraisalPhoto({type:'image/jpeg',size:50}),false);
+ assert.deepEqual(events,['image/png','blob:fixture','image/jpeg','blob:fixture']);
+
+ let writes=0,closed=0;
+ const source=beta.slice(beta.indexOf('async function savePokemonPhoto('),beta.indexOf('async function showPokemonPhotos()'));
+ const engine=vm.createContext({photoDatabase:async()=>({transaction(){writes++;throw Error('Unexpected photo write');},close(){closed++;}})});
+ vm.runInContext(source,engine);
+ await assert.rejects(engine.savePokemonPhoto('fixture',new Uint8Array([1]),()=>{throw Error('Stale data');}),/Stale data/);
+ assert.deepEqual([writes,closed],[0,1]);
+});
