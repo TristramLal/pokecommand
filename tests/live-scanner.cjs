@@ -211,7 +211,9 @@ for(const target of ['index.html','beta/index.html'])require('node:test').test(t
  assert.deepEqual([writes,closed],[0,1]);
 });
 
-const betaAppraisalGuide = read("beta/index.html").split("function importAppraisal(){", 2)[1].split("function previewAppraisal", 1)[0];
-assert.match(betaAppraisalGuide, /appraisal button above More Options/);
-assert.match(betaAppraisalGuide, /full screenshot.*name, CP, HP and all three IV bars/);
-assert.match(betaAppraisalGuide, /Review all values before saving/);
+for(const shell of [html,read("beta/index.html")]){
+ const appraisalGuide = shell.split("function importAppraisal(){", 2)[1].split("function previewAppraisal", 1)[0];
+ assert.match(appraisalGuide, /appraisal button above More Options/);
+ assert.match(appraisalGuide, /full screenshot.*name, CP, HP and all three IV bars/);
+ assert.match(appraisalGuide, /Review all values before saving/);
+}
