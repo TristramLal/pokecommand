@@ -44,3 +44,27 @@ assert.match(beta,/eventFeed\.events\.filter\(e=>!verifiedPlayFeedKind\(e\)\)/);
 assert.match(beta,/!verifiedPlayFeedKind\(e\)&&isWeekendPlayEvent\(e\)/);
 assert.equal(search(ctx.verifiedPlayEvents(null,d('2026-10-01T00:00:00+10:00')),'charcadet').length,0);
 console.log('PASS: confirmed January event hours, move deadlines, fallback timing and feed de-dup classification');
+
+const safe=vm.createContext({URL,newsEventNorm:norm});
+vm.runInContext(beta.slice(beta.indexOf('function eventSafeDetail('),beta.indexOf('// Featured raids share')),safe);
+vm.runInContext(beta.slice(start,end),safe);
+const all=safe.verifiedPlayEvents(null,now);
+const marathon=search(all,'winter marathon')[0];
+assert.equal(marathon.start,d('2027-01-05T00:00:00Z'));
+assert.equal(marathon.end,d('2027-01-11T10:00:00Z'));
+assert.equal(marathon.timeZone,'Australia/Brisbane');
+assert.equal(marathon.weekendFeature,false,'A week-long event must not displace a dedicated weekend event');
+assert.match(marathon.note,/Shiny Clobbopus.*Rank 10.*Rank 20/);
+assert.match(marathon.note,/Timed Research by 8:00 pm AEST on 11 January; earned GO Pass rewards expire at 8:00 pm AEST on 13 January/);
+assert.equal(search(safe.verifiedPlayEvents(null,marathon.end),'winter marathon').length,0);
+const slugs=[
+ ['treecko','january-communitydayclassic2027',tree.start],
+ ['charcadet','january-communityday2027',char.start],
+ ['marathon','winter-marathon-warming-up-2027',marathon.start]
+];
+for(const [kind,slug,date] of slugs){
+ assert.equal(safe.verifiedPlayFeedKind({url:'https://leekduck.com/events/'+slug+'/',title:'January Event TBA',start:date}),kind);
+ assert.equal(safe.verifiedPlayFeedKind({url:'https://leekduck.com/events/'+slug+'/',start:date+8*86400000}),'');
+ assert.equal(safe.verifiedPlayFeedKind({url:'https://other.example.invalid/events/'+slug+'/',start:date}),'');
+}
+console.log('PASS: Winter Marathon headline, Brisbane window, separate deadlines and authoritative feed matching');
