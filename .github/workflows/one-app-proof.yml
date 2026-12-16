@@ -21,3 +21,4 @@ jobs:
       - run: python -m playwright install --with-deps chromium --only-shell
       - run: python tests/one-app/browser.py
       - run: python tests/one-app/browser-cache.py
+      - run: FIXTURE_APP_ROOT="$PWD" python tests/one-app/friends-reference/browser-e2e.py
