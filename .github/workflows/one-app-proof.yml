@@ -13,10 +13,11 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: '24'
-      - run: node --test tests/one-app/return-gate.test.mjs
+      - run: node --test tests/one-app/*.test.mjs
       - uses: actions/setup-python@v5
         with:
           python-version: '3.12'
       - run: python -m pip install playwright==1.62.0
       - run: python -m playwright install --with-deps chromium --only-shell
       - run: python tests/one-app/browser.py
+      - run: python tests/one-app/browser-cache.py
