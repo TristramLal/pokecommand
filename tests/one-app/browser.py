@@ -51,7 +51,11 @@ try:
        assert app.url.startswith(IDENTITY)
        app.get_by_role('link',name=answer,exact=True).click()
        expect(app.get_by_role('heading',name='PokéCommand',exact=True)).to_be_visible()
-       assert app.url==LIVE+'/' and len(ctx.pages)==1
+       want_invited=answer!='Cancel'
+       want_status='Signed in for Friends. This device’s collection stays open.' if want_invited else 'Using this device’s collection.'
+       expect(app.locator('#fixture-status')).to_have_text(want_status)
+       expect(app).to_have_url(LIVE+'/')
+       assert len(ctx.pages)==1
        assert app.evaluate(snapshot)==before
     enter('Cancel')
     expect(app.get_by_role('button',name='Friends (test)',exact=True)).to_be_hidden()
@@ -63,7 +67,9 @@ try:
     app.get_by_role('button',name='Sign out (test)',exact=True).click()
     expect(app.get_by_role('button',name='Friends (test)',exact=True)).to_be_hidden()
     assert app.evaluate(snapshot)==before
-    app.goto(LIVE+'/#fixture_state=bad&fixture_result=invited')
+    app.goto(LIVE+'/?case=invalid-return#fixture_state=bad&fixture_result=invited')
+    expect(app.locator('#fixture-status')).to_have_text('Using this device’s collection.')
+    expect(app).to_have_url(LIVE+'/?case=invalid-return')
     expect(app.get_by_role('button',name='Friends (test)',exact=True)).to_be_hidden()
     assert app.evaluate(snapshot)==before and app.evaluate('location.hash')==''
     assert all(method=='GET' for method,url in seen)
