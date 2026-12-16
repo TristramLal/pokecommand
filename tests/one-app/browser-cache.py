@@ -7,7 +7,9 @@ from playwright.sync_api import sync_playwright, expect
 class Handler(SimpleHTTPRequestHandler):
     def end_headers(self):
         self.send_header("Cache-Control", "no-store")
-        self.send_header("Content-Security-Policy", "default-src 'self' data: blob:; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; connect-src 'self'; img-src 'self' data: blob:; worker-src 'self'")
+        # Playwright's string preflight uses eval. Allow it only in this loopback
+        # test harness while still blocking third-party requests.
+        self.send_header("Content-Security-Policy", "default-src 'self' data: blob:; script-src 'self' 'unsafe-inline' 'unsafe-eval'; style-src 'self' 'unsafe-inline'; connect-src 'self'; img-src 'self' data: blob:; worker-src 'self'")
         return super().end_headers()
     def do_GET(self):
         if urlparse(self.path).query == "rehearsal=server-error":
@@ -32,7 +34,7 @@ try:
     ctx=browser.new_context(viewport={'width':390,'height':800},is_mobile=True,has_touch=True)
     app=ctx.new_page()
     app.goto(base)
-    app.wait_for_function('!!navigator.serviceWorker.controller')
+    app.wait_for_function('!!navigator.serviceWorker.controller', timeout=15000)
     app.evaluate("""async()=> {
       localStorage.setItem('pokecommand:data:v1',JSON.stringify({version:1,trainer:'Fixture trainer',pokemon:[{id:'cache-eevee',name:'Eevee',nickname:'Offline fixture'}],hunts:[],community:[]}));
       const photo=Uint8Array.from(atob('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+jHf0AAAAASUVORK5CYII='),c=>c.charCodeAt(0));
