@@ -117,7 +117,7 @@ try:
     featured=first.get_by_role('heading',name='Armored Mewtwo',exact=True).locator('xpath=ancestor::article[1]')
     expect(featured).to_contain_text('AEST')
     expect(featured.get_by_role('link',name='Details: Armored Mewtwo')).to_have_attribute('href','https://pokemongo.com/news/clone-special-raid-day-2026')
-    first.locator("article.event-official .event-link").evaluate('''a=>{
+    featured.get_by_role('link',name='Details: Armored Mewtwo',exact=True).evaluate('''a=>{
       const link=a.getBoundingClientRect(), label=a.querySelector('span').getBoundingClientRect();
       const card=a.closest('article').getBoundingClientRect();
       if(link.height<44 || Math.max(link.right,label.right)>card.right-4 ||
