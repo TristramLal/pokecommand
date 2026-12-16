@@ -21,11 +21,23 @@ const broker='__BROKER__', stateKey='pc-resume-state';
 const status=document.querySelector('#fixture-status');
 const challenge=()=>Array.from(crypto.getRandomValues(new Uint8Array(24)), b=>b.toString(16).padStart(2,'0')).join('');
 const hash=async(v)=>Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256',new TextEncoder().encode(v))),b=>b.toString(16).padStart(2,'0')).join('');
+let attempt=0;
 async function start(path){
- if(!navigator.onLine){status.textContent='Friends unavailable offline';return;}
- const state=challenge(), verifier=challenge();
- sessionStorage.setItem(stateKey,JSON.stringify({state,verifier,expires:Date.now()+90000}));
- location.assign(broker+'/'+path+'?state='+state+'&challenge='+await hash(verifier));
+ const current=++attempt;
+ const controller=new AbortController();
+ const limit=setTimeout(()=>controller.abort(),1800);
+ try{
+  if(!navigator.onLine)throw Error('Offline');
+  const check=await fetch(broker+'/health',{credentials:'omit',cache:'no-store',redirect:'error',signal:controller.signal});
+  if(check.status!==204)throw Error('Unavailable');
+  if(current!==attempt||document.visibilityState==='hidden')return;
+  const state=challenge(),verifier=challenge(),proof=await hash(verifier);
+  if(current!==attempt||document.visibilityState==='hidden')return;
+  sessionStorage.setItem(stateKey,JSON.stringify({state,verifier,expires:Date.now()+90000}));
+  location.assign(broker+'/'+path+'?state='+state+'&challenge='+proof);
+ }catch{
+  if(current===attempt)status.textContent='Friends unavailable offline';
+ }finally{clearTimeout(limit);}
 }
 document.querySelector('#fixture-begin').onclick=()=>start('connect');
 document.querySelector('#fixture-resume').onclick=()=>start('resume');
@@ -43,7 +55,7 @@ if(location.hash.startsWith(prefix)){
   .then(r=>r.ok?r.json():Promise.reject()).then(r=>{if(requestGeneration===generation)status.textContent=r.friend;}).catch(()=>{if(requestGeneration===generation)status.textContent='Could not reconnect. Try Resume Friends again.';});
  }else status.textContent='Sign-in attempt ended. Try again.';
 }else sessionStorage.removeItem(stateKey);
-addEventListener('pagehide',()=>{++generation;status.textContent='Not connected';});
+addEventListener('pagehide',()=>{++attempt;++generation;status.textContent='Not connected';});
 addEventListener('pageshow',event=>{if(event.persisted)clearRecovery();});
 </script>'''.replace('__BROKER__',BROKER)
 class Common(BaseHTTPRequestHandler):
@@ -99,6 +111,9 @@ class Broker(Common):
   import re
   u=urlparse(self.path); q=parse_qs(u.query)
   if u.path=='/disconnect':return self.send(405)
+  if u.path=='/health':
+   if self.headers.get('Origin')!=APP or self.headers.get('Cookie'):return self.send(403)
+   return self.send(204,Access_Control_Allow_Origin=APP,Vary='Origin')
   state=q.get('state',[''])[0]; challenge=q.get('challenge',[''])[0]
   if not re.fullmatch('[a-f0-9]{48}',state) or not re.fullmatch('[a-f0-9]{64}',challenge):return self.send(400)
   if u.path=='/connect':
@@ -160,9 +175,25 @@ try:
   response=tab.reload()
   assert response and response.from_service_worker
   check(tab,'Eevee','Not connected')
+  # Deliberately make the advisory flag stale to reproduce the CI race.
+  tab.evaluate("Object.defineProperty(navigator,'onLine',{get:()=>true,configurable:true})")
   tab.get_by_role('button',name='Resume Friends').click()
   check(tab,'Eevee','Friends unavailable offline')
   ctx.set_offline(False)
+  # A reachable app does not prove the separate session broker is reachable.
+  # The browser still reports online; a failed preflight must not leave the app.
+  tab.reload()
+  expect(tab.locator('#fixture-status')).to_have_text('Not connected')
+  assert tab.evaluate('navigator.onLine')
+  ctx.route(BROKER+'/health',lambda route:route.abort())
+  tab.get_by_role('button',name='Resume Friends').click()
+  check(tab,'Eevee','Friends unavailable offline')
+  ctx.unroute(BROKER+'/health')
+  # A 204 response is a network signal only. It must not render any Friends.
+  tab.reload()
+  expect(tab.locator('#fixture-status')).to_have_text('Not connected')
+  assert tab.evaluate(f"fetch('{BROKER}/health',{{credentials:'omit'}}).then(r=>r.status)")==204
+  check(tab,'Eevee','Not connected')
   tab.get_by_role('button',name='Disconnect').click()
   check(tab,'Eevee','Not connected')
   tab.get_by_role('button',name='Resume Friends').click()
