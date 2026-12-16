@@ -4,7 +4,7 @@ import {readFile} from 'node:fs/promises';
 import {resolve,extname} from 'node:path';
 const app=new URL('http://127.0.0.1:8692'),login=new URL('http://127.0.0.1:8693');
 const mime={'.html':'text/html','.js':'text/javascript','.mjs':'text/javascript','.json':'application/json','.css':'text/css','.svg':'image/svg+xml','.png':'image/png','.webmanifest':'application/manifest+json'};
-const files=new Set(['index.html','fixture.mjs','state.mjs','raid-schedule.js','collection-backup.js','raid-parties.js','raid-movesets.js','pokemon-art-index.js','pokemon-artwork.js','appraisal-scanner.js','bulk-import.js','icon.svg','pokedex.js','pokedex.css','pokedex-data.json','weekend-clone.svg','cloud-backup-core.js','cloud-backup-ui.js','sw.js','manifest.webmanifest','icon-192.png','icon-512.png']);
+const files=new Set(['index.html','fixture.mjs','state.mjs','return-gate.mjs','raid-schedule.js','collection-backup.js','raid-parties.js','raid-movesets.js','pokemon-art-index.js','pokemon-artwork.js','appraisal-scanner.js','bulk-import.js','icon.svg','pokedex.js','pokedex.css','pokedex-data.json','weekend-clone.svg','cloud-backup-core.js','cloud-backup-ui.js','sw.js','manifest.webmanifest','icon-192.png','icon-512.png']);
 function send(res,status,body,type='text/plain'){
  res.writeHead(status,{'content-type':type,'cache-control':'no-store','x-content-type-options':'nosniff','referrer-policy':'no-referrer'}).end(body);
 }
