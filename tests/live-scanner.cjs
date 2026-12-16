@@ -152,3 +152,34 @@ for(const [filename,script] of [['bulk-import.js',liveBulk],['beta/bulk-import.j
   assert.deepEqual(progress,['blob:synthetic']);
  });
 }
+
+require('node:test').test('Beta appraisal screenshot reports storage errors and leaves the original bytes unchanged on success',async()=>{
+ const beta=read('beta/index.html');
+ const start=beta.indexOf('async function savePokemonPhoto('),end=beta.indexOf('async function showPokemonPhotos()',start);
+ assert.ok(start>=0&&end>start);
+ assert.match(beta,/Pokémon saved, but its appraisal screenshot could not be stored on this device/);
+ for(const mode of ['saved','missing-error','interrupted']){
+  let stored,closed=0;
+  const photo=new Uint8Array([137,80,78,71]);
+  const tx={error:null,objectStore(name){assert.equal(name,'photos');return {put(file,id){
+   assert.equal(id,'synthetic-photo');
+   queueMicrotask(()=>{
+    if(mode==='missing-error')tx.onerror({target:{error:null}});
+    else if(mode==='interrupted')tx.onabort();
+    else{stored=file;tx.oncomplete();}
+   });
+  }}}};
+  const local=vm.createContext({queueMicrotask,photoDatabase:async()=>({transaction(store,direction){
+   assert.equal(store,'photos');assert.equal(direction,'readwrite');return tx;
+  },close(){closed++;}})});
+  vm.runInContext(beta.slice(start,end),local);
+  const result=local.savePokemonPhoto('synthetic-photo',photo);
+  if(mode==='saved'){await result;assert.equal(stored,photo);}
+  else{await assert.rejects(result,/Screenshot storage (failed|was interrupted)/);assert.equal(stored,undefined);}
+  assert.equal(closed,1);
+ }
+ assert.match(beta,/name="pokecommand-build" content="([^"]+)"/);
+ const metadata=beta.match(/name="pokecommand-build" content="([^"]+)"/)[1];
+ const visible=beta.match(/id="appVersionBadge">Version ([^<]+)</)?.[1];
+ assert.equal(metadata,visible,'The beta badge and update detector must identify this same build');
+});
