@@ -198,7 +198,15 @@ for(const file of ['index.html','beta/index.html']){
  verifiedNow+=1000;
  context.renderLiveEvents();
  assert.doesNotMatch(nodes.liveEvents.innerHTML,/Featured raids|event-title">Other Clone raids|event-title">Armored Mewtwo/);
- assert.match(nodes.liveEvents.innerHTML,/event-title">Clone Special Raid Day/,'All-day event bonuses can still appear after the raid window');
+ const afterHoursFix=typeof context.newsCloneBonusOnly==='function';
+ if(afterHoursFix){
+  assert.doesNotMatch(nodes.liveEvents.innerHTML,/event-title">Clone Special Raid Day/,'An ended raid must not revive as an all-day raid');
+  assert.match(nodes.liveEvents.innerHTML,/event-title">Clone Raid Day bonuses/);
+  assert.match(nodes.liveEvents.innerHTML,/Local raids have ended/);
+  context.setNewsEventSearch('armored mewtwo');
+  assert.doesNotMatch(nodes.liveEvents.innerHTML,/event-title">Clone Raid Day bonuses/);
+  context.resetNewsEventSearch();
+ }else assert.match(nodes.liveEvents.innerHTML,/event-title">Clone Special Raid Day/);
  // Weekend highlights prefer the actual raid windows even if the cached community feed reports an all-day listing.
  const dec19=(h,m=0)=>Date.UTC(2026,11,19,h-10,m);
  const featured=t=>context.featuredRaidEvents(t);
@@ -208,6 +216,17 @@ for(const file of ['index.html','beta/index.html']){
  assert.deepEqual(highlight(dec19(14)).map(r=>r[0]),['Armored Mewtwo']);
  assert.deepEqual(highlight(dec19(17)).map(r=>r[0]),['Other Clone raids']);
  assert.equal(highlight(dec19(21)).length,0);
+ if(afterHoursFix){
+  const umbrella={title:'Clone Special Raid Day',category:'Raid Day',start:dec19(0),end:dec19(23,59),pokemon:['Armored Mewtwo']};
+  const unrelated={title:'Fixture different Raid Day',category:'Raid Day',start:dec19(20),end:dec19(23)};
+  const freshAt=t=>({checked:t,events:[umbrella,unrelated]});
+  assert.deepEqual(highlight(dec19(20,59),freshAt(dec19(20,59))).map(r=>r[0]),['Other Clone raids','Fixture different Raid Day']);
+  for(const t of [dec19(21),dec19(21,15)]){
+   assert.deepEqual(highlight(t,freshAt(t)).map(r=>r[0]),['Fixture different Raid Day']);
+   assert.equal(context.newsCloneBonusOnly(umbrella,t).category,'Event bonuses');
+  }
+  assert.equal(context.newsCloneBonusOnly(umbrella,dec19(24)),null,'Stale All-day UTC data cannot spill the bonus into Sunday');
+ }
  // Test generic global and short event types, with a controlled app-local Saturday.
  const sat=new Date(2027,0,9,12).getTime(),early=sat-2*3600000,late=sat+2*3600000;
  const fixtures=[
