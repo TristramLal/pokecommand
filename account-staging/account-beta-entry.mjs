@@ -1,3 +1,4 @@
+import {checkProfileTransport,transportPath} from './profile-transport-check.mjs';
 import staging,{StagingCollection} from './entry.mjs';
 import {ASSETS} from './bundle.mjs';
 import {forwardFriends,internalFriends} from './friends/transport.mjs';
@@ -26,6 +27,7 @@ export function createAccountBeta(app){
   try{id=await ctx.access.getIdentity()}catch{return send('Sign in again to open your account collection.',403)}
   if(!id?.user_uuid||typeof id.email!=='string'||!allow.has(id.email.toLowerCase())||id.service_token_id||id.service_token_status)
    return send('This sign-in is not on the invite list.',403);
+  if(url.pathname===transportPath)return checkProfileTransport(request,env,id);
   // Only the existing invite-only production origin defaults to on. Tests must opt in.
   const friendsEnabled=env.ACCOUNT_FRIENDS_ENABLED==='true'||(
    env.ACCOUNT_FRIENDS_ENABLED===undefined&&url.origin==='https://pokecommand-invite-account-beta.tristram-b30.workers.dev');
