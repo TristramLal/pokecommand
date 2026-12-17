@@ -23,7 +23,7 @@ with ThreadingHTTPServer(('127.0.0.1',0),partial(Quiet,directory=Path(__file__).
    expect(region).to_have_count(0)
    page.get_by_role('button',name='News',exact=True).click()
    expect(region).to_be_visible()
-   expect(region.locator('li')).to_have_count(4)
+   expect(region.locator('li')).to_have_count(3)
    expect(region).to_contain_text('Dates only')
    expect(region.get_by_role('link',name='Official January update')).to_have_attribute('href','https://www.pokemongo.com/news/monthly-content-update-jan2027')
    assert page.evaluate('document.documentElement.scrollWidth<=innerWidth')

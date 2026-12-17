@@ -10,7 +10,7 @@ for(const file of ['index.html','beta/index.html']){
   const now=Date.parse('2026-12-17T11:22:00+10:00');
   const rows=scope.januaryDateNoticeRows(now,[],'all','upcoming');
   assert.deepEqual(Array.from(rows,x=>[x.title,x.startDay,x.endDay]),[
-   ['Super Mega Raid Day',9,9],['Gone Fishing',19,25],['Max Battle Day',23,23],['Super Mega Raid Day',30,30]]);
+   ['Gone Fishing',19,25],['Max Battle Day',23,23],['Super Mega Raid Day',30,30]]);
   assert.equal(scope.januaryDateNoticeRows(now,[],'all','active').length,0);
   assert.equal(scope.januaryDateNoticeRows(now,['gone'],'raids','upcoming').length,0);
   assert.equal(scope.januaryDateNoticeRows(now,['gone'],'all','upcoming').length,1);
@@ -19,7 +19,7 @@ for(const file of ['index.html','beta/index.html']){
   assert.equal(scope.januaryDateNoticeRows(Date.parse('2027-01-19T00:00:00+10:00'),['gone'],'all','all').length,1);
   const precise={title:'Super Mega Raid Day',start:Date.parse('2027-01-09T14:00:00+10:00'),end:Date.parse('2027-01-09T17:00:00+10:00')};
   assert.deepEqual(Array.from(scope.januaryDateNoticeRows(now,['mega'],'raids','all',[precise]),x=>x.startDay),[30]);
-  assert.equal(scope.januaryDateNoticeRows(now,['mega'],'raids','all',[{...precise,start:Date.parse('2027-01-09T00:00:00+10:00')}]).length,2);
+  assert.equal(scope.januaryDateNoticeRows(now,['mega'],'raids','all',[{...precise,start:Date.parse('2027-01-09T00:00:00+10:00')}]).length,1);
   const rendered=scope.renderJanuaryDateNotices(rows);
   assert.match(rendered,/Dates only/);
   assert.match(rendered,/Gone Fishing<\/b> · 19–25 January/);

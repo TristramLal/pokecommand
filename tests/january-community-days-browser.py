@@ -25,8 +25,12 @@ with ThreadingHTTPServer(('127.0.0.1',0),partial(Quiet,directory=Path(__file__).
             expect(card).to_contain_text(move)
             expect(card).to_contain_text('9:00 pm AEST')
             expect(card.get_by_role('link',name='Details: '+title)).to_have_attribute('href','https://www.pokemongo.com/news/'+url_key)
+        froslass=page.locator('#view article.event-tile').filter(has=page.get_by_text('Froslass Super Mega Raid Day',exact=True))
+        expect(froslass).to_have_count(1)
+        expect(froslass).to_contain_text('Remote Raid limit: 20')
+        expect(froslass.get_by_role('link',name='Details: Froslass Super Mega Raid Day')).to_have_attribute('href','https://pokemongo.com/news/froslass-super-mega-raid-day-2027')
         assert page.evaluate('()=>document.documentElement.scrollWidth<=innerWidth')
-        for day,title in [(2,'Treecko Community Day Classic'),(16,'Charcadet Community Day')]:
+        for day,title in [(2,'Treecko Community Day Classic'),(9,'Froslass Super Mega Raid Day'),(16,'Charcadet Community Day')]:
             prefix=f'2027-01-{day:02}'
             page.clock.set_fixed_time(datetime.fromisoformat(prefix+'T12:30:00+10:00'))
             page.reload(wait_until='domcontentloaded')
@@ -35,6 +39,11 @@ with ThreadingHTTPServer(('127.0.0.1',0),partial(Quiet,directory=Path(__file__).
             expect(dialog).to_contain_text('later today')
             dialog.get_by_role('button',name='See event details').click()
             expect(page.locator('#view article.event-tile').filter(has=page.get_by_text(title,exact=True))).to_have_count(1)
+            if day==9:
+                page.clock.set_fixed_time(datetime.fromisoformat(prefix+'T14:00:00+10:00'))
+                page.reload(wait_until='domcontentloaded')
+                expect(dialog.get_by_role('heading',name=title)).to_be_visible()
+                expect(dialog).not_to_contain_text('later today')
             page.reload(wait_until='domcontentloaded')
             dialog.get_by_role('button',name='Hide pop-ups for today').click()
             page.clock.set_fixed_time(datetime.fromisoformat(prefix+'T14:01:00+10:00'))
@@ -45,6 +54,6 @@ with ThreadingHTTPServer(('127.0.0.1',0),partial(Quiet,directory=Path(__file__).
             expect(dialog).not_to_be_visible()
             page.get_by_role('button',name='News',exact=True).click()
             expect(page.locator('#view article.event-tile').filter(has=page.get_by_text(title,exact=True))).to_have_count(0)
-        print('PASS: both official cards and weekend popups, direct details, daily hide, and no post-event carryover')
+        print('PASS: all three official cards and weekend popups, direct details, daily hide, and no post-event carryover')
         c.close();b.close()
     s.shutdown()

@@ -96,3 +96,28 @@ for(const file of ['index.html','beta/index.html']){
  assert.match(source,/!e.newsOnly&&isDashboardEvent\(e\)/);
  console.log('PASS: Duolingo official deadlines, feed fallback, exact matching, expiry and News-only placement');
 }
+
+for(const file of ['index.html','beta/index.html']){
+ const source=fs.readFileSync(path.join(__dirname,'..',file),'utf8');
+ const norm=s=>String(s??'').toLowerCase().replace(/[^a-z0-9]+/g,' ').trim();
+ const ctx=vm.createContext({URL,newsEventNorm:norm});
+ vm.runInContext(source.slice(source.indexOf('function eventSafeDetail('),source.indexOf('// Featured raids share')),ctx);
+ vm.runInContext(source.slice(source.indexOf('const chinglingEventId='),source.indexOf(' function openVerifiedHatchPlan(')),ctx);
+ const t=s=>Date.parse(s),now=t('2026-12-18T10:00:00+10:00');
+ const rows=[
+  {title:'Super Mega Raid Day',start:t('2027-01-09T00:00:00+10:00')},
+  {title:'Froslass Super Mega Raid Day',start:t('2027-01-09T14:00:00+10:00')},
+  {title:'Details TBA',url:'https://leekduck.com/events/froslass-super-mega-raid-day-2027/',start:t('2027-01-09T14:00:00+10:00')},
+  {title:'Super Mega Raid Day',start:t('2027-01-30T00:00:00+10:00')},
+  {title:'Global Challenge',start:t('2027-01-09T11:00:00+10:00')}
+ ];
+ assert.deepEqual(rows.map(ctx.verifiedPlayFeedKind),['froslass','froslass','froslass','','']);
+ const find=at=>ctx.verifiedPlayEvents({events:rows},at).filter(e=>e.id==='froslass-super-mega-raid-day-2027');
+ assert.equal(find(now).length,1);
+ const [raid]=find(now);
+ assert.equal(raid.start,t('2027-01-09T04:00:00Z')); assert.equal(raid.end,t('2027-01-09T07:00:00Z'));
+ assert.equal(raid.url,'https://pokemongo.com/news/froslass-super-mega-raid-day-2027');
+ assert.match(raid.note,/5:00 pm AEST.*Remote Raid limit: 20.*separate/);
+ assert.equal(find(raid.end).length,0);
+}
+console.log('PASS: Froslass event appears once, bonus windows are separate, and January 30 stays independent');
