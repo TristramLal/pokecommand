@@ -136,7 +136,7 @@ for(const file of ['index.html','beta/index.html']){
  assert.doesNotMatch(nodes.liveEvents.innerHTML,/class="event-title">Clone Special Raid Day/);
  const januaryCount=source.includes("id:'treecko-community-day-classic-2027'")?2:0;
  const marathonCount=source.includes("id:marathonEventId")?1:0;
- assert.match(nodes.liveEvents.innerHTML,new RegExp('Show '+(3+januaryCount+marathonCount)+' more events.*Fixture event 26'));
+ assert.match(nodes.liveEvents.innerHTML,new RegExp('Show '+(3+januaryCount+marathonCount+(source.includes('const winterHolidayEventId=')?2:0))+' more events.*Fixture event 26'));
  assert.deepEqual(JSON.parse(JSON.stringify(context.newsPokemonNames({research:[{name:'Café Pokémon'}],raids:[{name:'Café Pokémon'},{name:'Gengar'}],features:['Ignore me']}))),['Café Pokémon','Gengar']);
  context.eventFeed.events.push({title:'Clone Special Raid Day',category:'Raid Day',...dates,pokemon:['Clone Pikachu','Armored Mewtwo']});
  context.eventFeed.events.push({title:'Timed bonus',category:'Timed Research',...dates,pokemon:['Café Pokémon']});
