@@ -480,10 +480,15 @@ for(const file of ['index.html','beta/index.html','beta/weekend-preview.html']){
  ctx.openWeekendHighlights(morning);
  assert.equal(companion.open,true);
  assert.deepEqual(moves.splice(0),['focus Clone details','scroll Clone details']);
+ if(source.includes(' const cloneMorningFeatureId=')){
+  tiles=[tile(armored,'Armored'),tile(morning,'Morning Clones')];
+  ctx.openWeekendHighlights(morning);
+  assert.deepEqual(moves.splice(0),['focus Morning Clones','scroll Morning Clones']);
+ }
  rows=[first];tiles=[tile(first,'first')];
  ctx.openWeekendHighlights(shown);
  assert.deepEqual(moves.splice(0),['focus News','scroll News'],'Do not focus an event window that ended after the popup opened');
- assert.equal(paint,3);
+ assert.equal(paint,source.includes(' const cloneMorningFeatureId=')?4:3);
 }
 console.log('Weekend popups focus their exact News card after rendering, including unfolded Clone details');
 
@@ -513,6 +518,8 @@ console.log('Weekend popups focus their exact News card after rendering, includi
    isLocalWeekend:[0,6].includes(new Date(now).getDay()),
    localEventShown:events.some(e=>e===local),
    armoredShown:events.some(e=>e.id===selected.id),
+   morning:official.filter(e=>e.id==='clone-raid-day-morning-2026'),
+   morningAtCutover:c.featuredRaidEvents(Date.parse('2026-12-19T04:00:00Z')).some(e=>e.id==='clone-raid-day-morning-2026'),
   }));
  `;
  for(const file of ['index.html','beta/index.html']){
@@ -521,6 +528,13 @@ console.log('Weekend popups focus their exact News card after rendering, includi
    const p=spawnSync(process.execPath,['-e',childSource,file],{cwd:path.join(__dirname,'..'),env:{...process.env,TZ:tz},encoding:'utf8',timeout:8000});
    assert.equal(p.status,0,'Timezone fixture failed in '+tz+': '+p.stderr);
    const snapshot=JSON.parse(p.stdout);
+   const dedicatedMorning=fs.readFileSync(path.join(__dirname,'..',file),'utf8').includes(' const cloneMorningFeatureId=');
+   assert.equal(snapshot.morning.length,dedicatedMorning?1:0);
+   if(dedicatedMorning){
+    assert.deepEqual([snapshot.morning[0].start,snapshot.morning[0].end],[Date.parse('2026-12-18T20:00:00Z'),Date.parse('2026-12-19T04:00:00Z')]);
+    assert.equal(snapshot.morning[0].infoOnly,true);
+   }
+   assert.equal(snapshot.morningAtCutover,false);
    assert.equal(snapshot.armoredShown,true,'Queensland Saturday is identified even on a device still on Friday');
    assert.equal(snapshot.localEventShown,snapshot.isLocalWeekend,'Unverified local events follow the device day instead');
    assert.match(snapshot.raid,/DTSTART:20261219T040000Z\r\nDTEND:20261219T070000Z/);
