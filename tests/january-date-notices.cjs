@@ -2,7 +2,7 @@ const {test}=require('node:test');
 const {readFileSync}=require('node:fs');
 const vm=require('node:vm');
 const assert=require('node:assert/strict');
-for(const file of ['beta/index.html']){
+for(const file of ['index.html','beta/index.html']){
  test(file+' keeps date-only January announcements out of live play and calendar paths',()=>{
   const src=readFileSync(file,'utf8');
   const scope=vm.createContext({esc:x=>x,Date});
