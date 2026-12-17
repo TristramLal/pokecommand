@@ -62,14 +62,15 @@ with Popen(['node','account-staging/browser-server.mjs']) as server:
                 page.evaluate('''() => {
                     const original=File.prototype.text;
                     File.prototype.text=function(){
-                      return new Promise(resolve=>{window.fixtureFinishBackup=async()=>{
+                      return new Promise(resolve=>{document.documentElement.setAttribute('data-fixture-read-paused','yes');window.fixtureFinishBackup=async()=>{
                         File.prototype.text=original;
+                        document.documentElement.removeAttribute('data-fixture-read-paused');
                         resolve(await original.call(this));
                       };});
                     };
                 }''')
                 page.locator('#source').set_input_files(blob)
-                page.wait_for_function('typeof window.fixtureFinishBackup === "function"')
+                expect(page.locator('html')).to_have_attribute('data-fixture-read-paused','yes')
                 page.evaluate("Object.defineProperty(document,'hidden',{configurable:true,value:true});document.dispatchEvent(new Event('visibilitychange'))")
                 expect(page.get_by_role('status')).to_contain_text('Comparison cleared')
                 page.evaluate("window.fixtureFinishBackup()")
