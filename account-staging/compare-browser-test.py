@@ -28,7 +28,7 @@ with Popen(['node','account-staging/browser-server.mjs']) as server:
                 account=ctx.request.get(base+'/session').json()['account']
                 if user=='A':
                     state={'revision':0,'snapshot':{'collection':{'version':1,'pokemon':[pokemon[0]],'hunts':[],'community':[{'id':'fixture-meet','name':'NOT_FOR_HTML','date':'2026-12-24T10:00','place':'Fixture','notes':''}]},'profile':{'version':1,'name':'SECRET_PROFILE','level':40},'photos':[],'teams':[]}}
-                    wr=ctx.request.put(base+'/state',data=state,headers={'Origin':base,'x-stage-account':account})
+                    wr=ctx.request.put(base+('/metadata' if os.environ.get('PC_ACCOUNT_BETA_FIXTURE')=='1' else '/state'),data=state,headers={'Origin':base,'x-stage-account':account})
                     assert wr.ok,wr.text()
                 assert ctx.request.post(base+'/compare/',data={'would':'send'}).status==405
                 page=ctx.new_page(); errors=[]; requests=[]
@@ -47,7 +47,37 @@ with Popen(['node','account-staging/browser-server.mjs']) as server:
                 expect(page.locator('#adds')).to_contain_text(wanted)
                 expect(page.locator('#matches')).to_have_text(('1' if user=='A' else '0')+' possible repeat scan(s), still counted as additions.')
                 assert len(requests)==1,requests
+                page.evaluate("Object.defineProperty(document,'hidden',{configurable:true,value:true});document.dispatchEvent(new Event('visibilitychange'))")
+                expect(page.locator('#results')).to_be_hidden()
+                expect(page.locator('#adds')).to_have_text('')
+                expect(page.get_by_role('status')).to_contain_text('Comparison cleared')
+                page.evaluate("delete document.hidden;document.dispatchEvent(new Event('visibilitychange'))")
+                expect(page.locator('#source')).to_be_enabled()
+                page.locator('#source').set_input_files(blob)
+                expect(page.locator('#adds')).to_contain_text(wanted)
+                assert len(requests)==1,requests
                 assert page.evaluate('document.documentElement.scrollWidth <= innerWidth')
+                # Pause a real local file read, hide the app, then release the stale work.
+                page.locator('#clear').click()
+                page.evaluate('''() => {
+                    const original=File.prototype.text;
+                    File.prototype.text=function(){
+                      return new Promise(resolve=>{window.fixtureFinishBackup=async()=>{
+                        File.prototype.text=original;
+                        resolve(await original.call(this));
+                      };});
+                    };
+                }''')
+                page.locator('#source').set_input_files(blob)
+                page.wait_for_function('typeof window.fixtureFinishBackup === "function"')
+                page.evaluate("Object.defineProperty(document,'hidden',{configurable:true,value:true});document.dispatchEvent(new Event('visibilitychange'))")
+                expect(page.get_by_role('status')).to_contain_text('Comparison cleared')
+                page.evaluate("window.fixtureFinishBackup()")
+                page.evaluate("delete document.hidden;document.dispatchEvent(new Event('visibilitychange'))")
+                expect(page.locator('#results')).to_be_hidden()
+                expect(page.locator('#adds')).to_have_text('')
+                page.locator('#source').set_input_files(blob)
+                expect(page.locator('#adds')).to_contain_text(wanted)
                 page.locator('#clear').click()
                 expect(page.locator('#results')).to_be_hidden()
                 page.get_by_label('Also compare trainer profile and meetups').check()
