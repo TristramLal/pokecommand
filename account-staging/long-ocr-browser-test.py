@@ -166,6 +166,29 @@ with TemporaryDirectory(prefix='pc-long-video-fixture-') as td:
             if webkit:
                 page.evaluate("""() => {
                   window.pcFixtureSnapshots=[];
+                  // The unmodified control produced transparent frames at every sampled seek.
+                  // Change only DOM attachment; leave the media loading and scanner logic intact.
+                  const analyse=bulkAnalyse;
+                  bulkAnalyse=async (...args) => {
+                    const create=document.createElement;
+                    let scanVideo=null, pending;
+                    document.createElement=function(tag,...rest){
+                      const node=create.call(this,tag,...rest);
+                      if(tag==='video'&&!scanVideo){
+                        scanVideo=node;
+                        node.setAttribute('aria-hidden','true');
+                        node.tabIndex=-1;
+                        Object.assign(node.style,{position:'fixed',left:'1px',bottom:'1px',width:'2px',
+                          height:'2px',opacity:'.01',pointerEvents:'none'});
+                        document.querySelector('dialog[open]').append(node);
+                      }
+                      return node;
+                    };
+                    try { pending=analyse(...args); }
+                    finally { document.createElement=create; }
+                    try { await pending; }
+                    finally { scanVideo?.remove(); }
+                  };
                   const original=bulkSampleVideoFrame;
                   bulkSampleVideoFrame=async (...args) => {
                     const pixels=await original(...args);
@@ -190,6 +213,9 @@ with TemporaryDirectory(prefix='pc-long-video-fixture-') as td:
               revision:stageRevision, snapshots:window.pcFixtureSnapshots || []
             })""")
             if webkit: print('Scanner frame samples:',output['snapshots'],flush=True)
+            if webkit:
+                assert output['snapshots'] and all(s['attached'] and s['background'][3]==255 for s in output['snapshots']), output
+                expect(page.locator('dialog[open] video')).to_have_count(0)
             assert output['revision']==0,output
             assert [r['name'] for r in output['rows']]==['Eevee','Pikachu'],output
             assert output['rows'][0]['time']<60<=output['rows'][1]['time'],output
