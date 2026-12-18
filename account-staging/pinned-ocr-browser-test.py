@@ -46,6 +46,16 @@ try:
    assert 'CP2451' in re.sub(r'\s+','',outcome['single']),outcome
    assert all(s==200 for s in ocr_responses.values()) and len(ocr_responses)==4,ocr_responses
    assert 'eng.traineddata.gz' in ocr_responses and 'worker.min.js' in ocr_responses,ocr_responses
+   offline_name=page.evaluate('''async ()=>{
+    const canvas=document.createElement('canvas');canvas.width=430;canvas.height=930;
+    const c=canvas.getContext('2d');c.fillStyle='white';c.fillRect(0,0,430,930);
+    c.fillStyle='black';c.font='bold 30px sans-serif';c.fillText('This Eevee was caught.',34,775);
+    baseStatsDB=null;dexMap={};
+    const regions=await bulkOCRRegions(canvas);
+    return bulkKnownSpecies(regions.map(q=>q.text||'').join(String.fromCharCode(10)));
+   }''')
+   assert offline_name=='Eevee',offline_name
+
    # Generated 1.2 second VP8 clip (white field), no trainer or device recording.
    sample=base64.b64decode('GkXfo59ChoEBQveBAULygQRC84EIQoKEd2VibUKHgQJChYECGFOAZwEAAAAAAANaEU2bdLpNu4tTq4QVSalmU6yBoU27i1OrhBZUrmtTrIHWTbuMU6uEElTDZ1OsggEkTbuMU6uEHFO7a1OsggNE7AEAAAAAAABZAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAVSalmsCrXsYMPQkBNgIxMYXZmNjEuNy4xMDNXQYxMYXZmNjEuNy4xMDNEiYhAksAAAAAAABZUrmvJrgEAAAAAAABA14EBc8WIHpaSbWo0cu6cgQAitZyDdW5kiIEAhoVWX1ZQOIOBASPjg4QF9eEA4JGwgZC6ggEAmoECVbCEVbmBARJUw2f7c3OfY8CAZ8iZRaOHRU5DT0RFUkSHjExhdmY2MS43LjEwM3Nz1mPAi2PFiB6Wkm1qNHLuZ8ihRaOHRU5DT0RFUkSHlExhdmM2MS4xOS4xMDEgbGlidnB4Z8ihRaOIRFVSQVRJT05Eh5MwMDowMDowMS4yMDAwMDAwMDAAH0O2dUGa54EAo+GBAACA0AkAnQEqkAAAAQBHCIWFiIWEiAICAAYWBPcGgWSfa9ubJzh7Jzh7Jzh7Jzh7Jzh7Jzh7Jzh7Jzh7Jzh7Jzh7Jzh7Jzh7Jzh7Jzh7Jzh7Jzh7Jzh7JzhkAP7/o94Ao5qBAGQAUQIAARAQABgAGFgv9AAIgOsAXYbAAKOagQDIAFECAAEQEAAYABhYL/QACIDrAF2GwACjmoEBLABRAgABEBAAGAAYWC/0AAiA6wBdhsAAo5qBAZAAUQIAARAQABgAGFgv9AAIgOsAXYbAAKOagQH0AFECAAEQEAAYABhYL/QACIDrAF2GwACjmoECWABRAgABEBAAGAAYWC/0AAiA6wBdhsAAo5qBArwAUQIAARAQFGAAYWC/0AAiA6wBdhsAAKOagQMgAFECAAEQEAAYABhYL/QACIDrAF2GwACjmoEDhABRAgABEBAAGAAYWC/0AAiA6wBdhsAAo5qBA+gAUQIAARAQABgAGFgv9AAIgOsAXYbAAKOagQRMAFECAAEQEAAYABhYL/QACIDrAF2GwAAcU7trkbuPs4EAt4r3gQHxggGk8IED')
    video=ctx.new_page()

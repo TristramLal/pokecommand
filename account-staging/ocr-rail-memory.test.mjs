@@ -39,3 +39,14 @@ test('cropped reads preserve exact IVs and diagnostics in portrait at every supp
 test('unsupported recordings allocate no rail pixel buffer',()=>{
  const f=fixture(844,390);assert.equal(bounded.scan(f.canvas).reason,'Unsupported aspect ratio');assert.equal(f.calls.length,0);
 });
+
+test('video names resolve from the shipped Pokédex even if both optional reference calls fail',()=>{
+ const bulk=ASSETS['/bulk-import.js'];
+ const selected=bulk.slice(bulk.indexOf('function bulkKnownSpecies('),bulk.indexOf('function bulkParseText('));
+ const scan=vm.runInNewContext(selected+';bulkKnownSpecies',{data:{pokemon:[]},baseStatsDB:null,dexMap:{}});
+ assert.equal(scan('CP 452\nThis Eevee was caught.'),'Eevee');
+ assert.equal(scan('Pikachu\n82 / 82 HP'),'Pikachu');
+ assert.equal(scan('Mewtwo'),'Mewtwo');
+ assert.equal(scan('Eevee\nPikachu'),'');
+ assert.equal(scan('Could be something unknown'),'');
+});

@@ -198,6 +198,14 @@ assets['/bulk-import.js']=replaceOnce(assets['/bulk-import.js'],
 assets['/bulk-import.js']=replaceOnce(assets['/bulk-import.js'],
  "bulkCleanupVideo(video,url,state);",
  "if(canvas){canvas.width=0;canvas.height=0;}if(probe){probe.width=0;probe.height=0;}bulkCleanupVideo(video,url,state);");
+// Offline name references are already shipped in the app's Pokédex. Keep
+// recognition available when the separate stats API cannot be reached.
+const localOcrNames=[...new Set(JSON.parse(assets['/pokedex-data.json']).species.map(row=>row.name))];
+if(localOcrNames.length<900||!localOcrNames.every(n=>typeof n==='string'&&n.length&&n.length<=100))
+ throw Error('Incomplete local OCR species reference');
+assets['/bulk-import.js']=replaceOnce(assets['/bulk-import.js'],
+ " for(const name of Object.keys(dexMap))add(name,name);",
+ ()=> " for(const name of Object.keys(dexMap))add(name,name);\n for(const name of "+JSON.stringify(localOcrNames)+")add(name,name);");
 const pinnedOCR='https://cdn.jsdelivr.net/npm/tesseract.js@5/dist/tesseract.min.js';
 const accountOcrStartup=await read('account-staging/ocr-startup.js');
 const ocrOptions="{workerPath:'/account-ocr/worker.min.js',corePath:'/account-ocr',langPath:'/account-ocr',workerBlobURL:false,cacheMethod:'none'}";
