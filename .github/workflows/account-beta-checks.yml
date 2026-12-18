@@ -38,3 +38,17 @@ jobs:
           download tesseract-core-simd-lstm.wasm.js tesseract.js-core@5.1.1/tesseract-core-simd-lstm.wasm.js
           download eng.traineddata.gz @tesseract.js-data/eng@1.0.0/4.0.0_best_int/eng.traineddata.gz
           python account-staging/pinned-ocr-browser-test.py
+      - name: Isolate WebKit OCR startup (no video or account data)
+        if: github.ref_name == 'account-install-canary-qa'
+        shell: bash
+        run: |
+          python -m playwright install --with-deps webkit
+          export PC_OCR_FIXTURE_DIRECTORY="$(mktemp -d)"
+          download() {
+            curl -fsSL --max-time 30 "https://cdn.jsdelivr.net/npm/$2" -o "$PC_OCR_FIXTURE_DIRECTORY/$1" ||
+              curl -fsSL --max-time 30 "https://unpkg.com/$2" -o "$PC_OCR_FIXTURE_DIRECTORY/$1"
+          }
+          download tesseract-core-lstm.wasm.js tesseract.js-core@5.1.1/tesseract-core-lstm.wasm.js
+          download tesseract-core-simd-lstm.wasm.js tesseract.js-core@5.1.1/tesseract-core-simd-lstm.wasm.js
+          download eng.traineddata.gz @tesseract.js-data/eng@1.0.0/4.0.0_best_int/eng.traineddata.gz
+          python account-staging/ocr-webkit-test.py
