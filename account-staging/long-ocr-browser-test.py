@@ -1,6 +1,6 @@
 """Run opt-in against the owner fixture: two minutes of generated appraisals.
 
-Requires Pillow, ffmpeg with libvpx, Chromium/Playwright and the three
+Requires Pillow, ffmpeg with libvpx/libx264, Playwright and the three
 byte-pinned large OCR members in PC_OCR_FIXTURE_DIRECTORY. No real footage.
 """
 from pathlib import Path
@@ -17,7 +17,7 @@ root=Path(__file__).resolve().parent.parent
 webkit=os.environ.get('PC_LONG_OCR_WEBKIT')=='1'
 font=os.environ.get('PC_TEST_FONT','/usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf')
 assert Path(os.environ['PC_OCR_FIXTURE_DIRECTORY']).is_dir()
-def generate(directory):
+def generate(directory, mp4=False):
     for name in ['Eevee','Pikachu']:
         frame=Image.new('RGB',(w,h),(222,222,222))
         draw=ImageDraw.Draw(frame)
@@ -30,8 +30,8 @@ def generate(directory):
             draw.rectangle((x0,y-8,x1-1,y+8),fill=(175,175,179))
             draw.rectangle((x0,y-8,x0+round((x1-x0)*value/15)-1,y+8),fill=(231,135,85))
         frame.save(directory/(name+'.png'))
-    clip=directory/('synthetic-appraisals.mp4' if webkit else 'synthetic-appraisals.webm')
-    codec=['-c:v','libx264','-preset','ultrafast','-movflags','+faststart'] if webkit else ['-c:v','libvpx','-deadline','realtime','-cpu-used','8']
+    clip=directory/('synthetic-appraisals.mp4' if mp4 else 'synthetic-appraisals.webm')
+    codec=['-c:v','libx264','-preset','ultrafast','-profile:v','baseline','-movflags','+faststart'] if mp4 else ['-c:v','libvpx','-deadline','realtime','-cpu-used','8']
     subprocess.run(['ffmpeg','-hide_banner','-loglevel','error',
         '-loop','1','-framerate','8','-i',str(directory/'Eevee.png'),
         '-loop','1','-framerate','8','-i',str(directory/'Pikachu.png'),
@@ -41,7 +41,7 @@ def generate(directory):
     return clip
 
 with TemporaryDirectory(prefix='pc-long-video-fixture-') as td:
-    clip=generate(Path(td))
+    clip=generate(Path(td),mp4=webkit)
     server=subprocess.Popen(['node','account-staging/browser-server.mjs'],cwd=root,
         env={**os.environ,'PC_ACCOUNT_BETA_FIXTURE':'1','PC_OWNER_PANEL_FIXTURE':'1'})
     try:
@@ -64,7 +64,37 @@ with TemporaryDirectory(prefix='pc-long-video-fixture-') as td:
             page.goto(base+'/?collection=1')
             expect(page.locator('html')).to_have_attribute('data-stage-open','',timeout=30000)
             page.evaluate('()=>{bulkGuide()}')
-            page.locator('#bulkVideoFile').set_input_files(clip)
+            file_input=page.locator('#bulkVideoFile')
+            file_input.set_input_files(clip)
+            if webkit:
+                # Separate the runner's codec support from the app's scanner.
+                def probe():
+                    return file_input.evaluate("""input => new Promise(resolve => {
+                      const v=document.createElement('video'), file=input.files[0];
+                      const url=URL.createObjectURL(file);
+                      let timer;
+                      const finish=outcome => {
+                        clearTimeout(timer);
+                        v.onloadeddata=v.onerror=null;
+                        const result={outcome,mime:file.type,support:v.canPlayType(file.type),
+                                      code:v.error?.code||0,duration:v.duration||0};
+                        v.removeAttribute('src'); v.load(); URL.revokeObjectURL(url);
+                        resolve(result);
+                      };
+                      v.muted=true; v.playsInline=true; v.preload='auto';
+                      v.onloadeddata=()=>finish('decoded');
+                      v.onerror=()=>finish('error');
+                      timer=setTimeout(()=>finish('timeout'),12000);
+                      v.src=url;
+                    })""")
+                result=probe()
+                print('WebKit H.264 fixture codec probe:',result,flush=True)
+                if result['outcome']!='decoded':
+                    clip=generate(Path(td),mp4=False)
+                    file_input.set_input_files(clip)
+                    result=probe()
+                    print('WebKit VP8 fixture codec probe:',result,flush=True)
+                assert result['outcome']=='decoded' and abs(result['duration']-120)<1,result
             page.locator('#bulkAnalyse').click()
             expect(page.locator('#bulkVideoStatus')).to_have_text(re.compile(r'^(?:Scan finished|Video analysis stopped|Video scan stopped)'),timeout=420000)
             expect(page.get_by_role('dialog')).to_be_visible()
@@ -81,4 +111,4 @@ with TemporaryDirectory(prefix='pc-long-video-fixture-') as td:
             assert all(method in ('GET','HEAD') for method,_ in requests),requests
             browser.close()
     finally: server.terminate();server.wait(timeout=5)
-print('PASS: two-minute signed-in '+('WebKit MP4' if webkit else 'Chromium VP8')+' scan; both appraisal segments decoded and recognised, nothing imported.')
+print('PASS: two-minute signed-in '+(('WebKit '+clip.suffix) if webkit else 'Chromium VP8')+' scan; both appraisal segments decoded and recognised, nothing imported.')
