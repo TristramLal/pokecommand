@@ -89,7 +89,7 @@
   try{parsed=JSON.parse(await file.text());}catch{throw Error('This is not a readable JSON backup.');}
   return validate(parsed);
  }
- async function build(records,readPhotos,encode,teams,stagingProfile){
+ async function build(records,readPhotos,encode,teams){
   checkRecords(records);
   const ids=recordIds(records),saved=ids.length?await readPhotos(ids):[];
   if(!Array.isArray(saved)||saved.length!==ids.length)throw Error('Could not read the saved photos.');
@@ -103,7 +103,6 @@
   const photos=[];
   for(let i=0;i<saved.length;i++)if(saved[i])photos.push({id:ids[i],type:saved[i].type,data:await encode(saved[i])});
   const envelope=envelopeFor(records,photos,teams);
-  if(stagingProfile!==undefined) envelope.stagingProfile=stagingProfile;
   const checked=validate(envelope);
   const file=new Blob([JSON.stringify(envelope)],{type:'application/json'});
   if(file.size>maxFile)throw Error('The backup exceeds the 36 MB limit. Try preparing a backup without photos.');

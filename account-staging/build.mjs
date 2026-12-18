@@ -95,7 +95,12 @@ replace(/(function editPokemon\(id\)\{[^\n]+?)(,f=>\{let obj=\{id:id\|\|uid\(\)\
 // The Pokémon tile opens the inline editor, not the Add Pokémon form.
 replace(/^function showPokemonDetail\(id\)\{[^\n]+/m,line=>{
  const photoPicker="'<div id=\"detailPhotoPicker\" hidden><label for=\"detailAppraisal\">Change appraisal photo (optional)</label><input id=\"detailAppraisal\" type=\"file\" accept=\"image/*,.heic,.heif,.avif\"><p class=\"muted\">Choose a photo, then tap Save changes and Save to account.</p><p id=\"detailPhotoStatus\" role=\"status\"></p></div>'";
+ if(line.includes('+localAppraisalPhotoControls()+')){
+  line=replaceOnce(line,"+localAppraisalPhotoControls()+","+(document.getElementById('account-beta-reopen')?"+photoPicker+":'')+");
+  line=replaceOnce(line,'mountLocalPhotoEditor(d,p);','');
+ }else{
  line=replaceOnce(line,"+pokemonPhotoTile(p)+'</div><p", "+pokemonPhotoTile(p)+'</div>'+(document.getElementById('account-beta-reopen')?"+photoPicker+":'')+'<p");
+ }
  line=replaceOnce(line,"let editing=false;function toggle(on){editing=on;",`const picker=d.querySelector('#detailPhotoPicker'),fileInput=d.querySelector('#detailAppraisal'),photoStatus=d.querySelector('#detailPhotoStatus');
  const detailSave=d.querySelector('#detailSave');
  let editing=false;function toggle(on){editing=on;
@@ -158,11 +163,33 @@ assets['/bulk-import.js']=replaceOnce(assets['/bulk-import.js'],
 assets['/bulk-import.js']=replaceOnce(assets['/bulk-import.js'],
  "+' Review their details in your collection.');",
  "+("+accountBulkDraft+"?' Tap Save to account and wait for confirmation. Closing this tab first will lose these imports.':' Review their details in your collection.'));");
+// Use version-pinned, same-origin OCR assets for both entry points.
+const pinnedOCR='https://cdn.jsdelivr.net/npm/tesseract.js@5/dist/tesseract.min.js';
+const ocrOptions="{workerPath:'/account-ocr/worker.min.js',corePath:'/account-ocr',langPath:'/account-ocr',workerBlobURL:false,cacheMethod:'none'}";
+replace(pinnedOCR,'/account-ocr/tesseract.min.js');
+replace("Tesseract.recognize(draft.file,'eng')","Tesseract.recognize(draft.file,'eng',"+ocrOptions+")");
+replace("Tesseract.recognize(c,'eng',{","Tesseract.recognize(c,'eng',{..."+ocrOptions+",");
+assets['/bulk-import.js']=replaceOnce(assets['/bulk-import.js'],pinnedOCR,'/account-ocr/tesseract.min.js');
+assets['/bulk-import.js']=replaceOnce(assets['/bulk-import.js'],"Tesseract.createWorker('eng',1)","Tesseract.createWorker('eng',1,"+ocrOptions+")");
+if(/cdn\.jsdelivr\.net|tessdata\.projectnaptha\.com/.test(shell+assets['/bulk-import.js']))
+ throw Error('Unpinned account OCR asset origin remains');
 if(/pokecommand-diagnostics\.|BULK_DIAG_ENDPOINT|bulkTurnstileToken|challenges\.cloudflare\.com\/turnstile/i.test(assets['/bulk-import.js']))
  throw Error('Automatic scan reporting or its verification script is present in the private build.');
+if(!shell.includes('// The authenticated shell can finish opening after the initial render.')){
+ replace('\nrender();if(!Object.keys(dexMap).length)',`
+ // Wait for genuine staging account readiness before presenting the same pop-up.
+ if(document.getElementById('stage-gate')){
+  new MutationObserver(()=>{
+   if(document.documentElement.hasAttribute('data-stage-open'))showWeekendHighlight();
+   else if(document.getElementById('weekendEventPopup')?.open)document.getElementById('weekendEventPopup').close();
+  }).observe(document.documentElement,{attributes:true,attributeFilter:['data-stage-open']});
+ }
+ render();if(!Object.keys(dexMap).length)`);
+}
 if(/serviceWorker|CLOUDFLARE_BACKUP|collection-backup\.tristram/.test(shell))throw Error('Live update or backup path present in staging shell.');
 const compareScript=(await Promise.all(['collection-backup.js','account-staging/photo-format.js','account-staging/compare-core.js','account-staging/compare-ui.js'].map(read))).join('\n');
 if(/<\/script/i.test(compareScript))throw Error('Comparison script must not close its containing element.');
 const compareHash=createHash('sha256').update(compareScript).digest('base64');
 const comparePage=(await read('account-staging/compare.html')).replace('__COMPARISON_SCRIPT__',()=>compareScript);
-await writeFile(new URL('./bundle.mjs',import.meta.url),'export const SHELL='+JSON.stringify(shell)+';\nexport const ASSETS='+JSON.stringify(assets)+';\nexport const REHEARSAL_SPEC='+JSON.stringify(fixedSpec())+';\nexport const IMPORT_LAB_SPEC='+JSON.stringify(importLabSpec())+';\nexport const COMPARE_PAGE='+JSON.stringify(comparePage)+';\nexport const COMPARE_HASH='+JSON.stringify(compareHash)+';\n');
+const installIcon=await readFile(new URL('icon-192.png',root));
+await writeFile(new URL('./bundle.mjs',import.meta.url),'export const ACCOUNT_INSTALL_ICON_B64='+JSON.stringify(installIcon.toString('base64'))+';\nexport const SHELL='+JSON.stringify(shell)+';\nexport const ASSETS='+JSON.stringify(assets)+';\nexport const REHEARSAL_SPEC='+JSON.stringify(fixedSpec())+';\nexport const IMPORT_LAB_SPEC='+JSON.stringify(importLabSpec())+';\nexport const COMPARE_PAGE='+JSON.stringify(comparePage)+';\nexport const COMPARE_HASH='+JSON.stringify(compareHash)+';\n');

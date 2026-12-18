@@ -13,12 +13,12 @@ const base = {
 };
 const CSP = [
   "default-src 'none'",
-  "script-src 'self' 'unsafe-inline' 'wasm-unsafe-eval' https://cdn.jsdelivr.net",
+  "script-src 'self' 'unsafe-inline' 'wasm-unsafe-eval'",
   "style-src 'self' 'unsafe-inline'",
   "img-src 'self' blob: data: https://raw.githubusercontent.com",
   "media-src 'self' blob:",
-  "connect-src 'self' https://pogoapi.net https://pokelitee.github.io https://cdn.jsdelivr.net https://tessdata.projectnaptha.com",
-  "worker-src blob:",
+  "connect-src 'self' https://pogoapi.net https://pokelitee.github.io",
+  "worker-src 'self' blob:",
   "base-uri 'none'", "frame-ancestors 'none'", "form-action 'self'"
 ].join('; ');
 function renderApp(account, {revision,snapshot,chunked=false}) {

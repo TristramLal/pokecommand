@@ -368,12 +368,15 @@ stageExport.addEventListener('click',async()=>{
     indicator.textContent='Preparing a backup of the saved staging copy…';
     const records=JSON.parse(localStorage.getItem(stageCollectionKey)||'null')??
       {version:1,trainer:'Trainer',pokemon:[],hunts:[],community:[]};
-    const profile=JSON.parse(localStorage.getItem(stageProfileKey)||'null');
+    const rawProfile=localStorage.getItem(stageProfileKey);
+    const sharedEnvelope=typeof portableBackupWithProfile==='function'&&typeof portableBackupProfile==='function';
+    const profile=sharedEnvelope?portableBackupProfile(rawProfile):JSON.parse(rawProfile||'null');
     const {file,photoCount}=await CollectionBackup.build(records,async ids=>{
       const saved=await stageSavedPhotos(new Set(ids));return ids.map(id=>saved.get(id));
-    },encodeBackupPhoto,RaidParties.list(localStorage,stageTeamPrefix),profile??undefined);
+    },encodeBackupPhoto,RaidParties.list(localStorage,stageTeamPrefix),sharedEnvelope?undefined:(profile??undefined));
+    const completeFile=sharedEnvelope?portableBackupWithProfile(file,profile):file;
     stageAssertActive();
-    const download=await CollectionBackup.formatDownload(file,choice,(accountMode?'pokecommand-account-r':'pokecommand-private-staging-r')+revision);
+    const download=await CollectionBackup.formatDownload(completeFile,choice,(accountMode?'pokecommand-account-r':'pokecommand-private-staging-r')+revision);
     stageAssertActive();
     // The final check happens after encryption, too, in case another device saved while preparing the file.
     const check=await fetch('/saved-revision',{cache:'no-store',redirect:'error',headers:{'x-stage-account':stageAccount},signal:AbortSignal.timeout(6000)});

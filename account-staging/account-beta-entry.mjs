@@ -1,6 +1,10 @@
+import {pinnedPackageReader} from './ocr-package-source.mjs';
+import {privateOcrReader} from './private-ocr-assets.mjs';
+import {servePinnedOcr} from './pinned-ocr.mjs';
+import {installAssets,attachInstallMetadata} from './install-routes.mjs';
 import {checkProfileTransport,transportPath} from './profile-transport-check.mjs';
 import staging,{StagingCollection} from './entry.mjs';
-import {ASSETS} from './bundle.mjs';
+import {ASSETS,ACCOUNT_INSTALL_ICON_B64} from './bundle.mjs';
 import {forwardFriends,internalFriends} from './friends/transport.mjs';
 export class AccountBetaCollection extends StagingCollection {
  constructor(state){super(state,{originalsOnly:true});this.friendStorage=state.storage;}
@@ -15,7 +19,7 @@ const send=(body,status=200,html=false)=>new Response(body,{status,headers:{...h
  'content-type':html?'text/html; charset=utf-8':'text/plain; charset=utf-8',
  ...(html?{'content-security-policy':"default-src 'none'; style-src 'unsafe-inline'; frame-ancestors 'none'; base-uri 'none'; form-action 'none'"}:{})}});
 const welcome='<!doctype html><html lang="en-AU"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>PokéCommand account beta</title><style>body{background:#172f48;color:#eef8ff;font:1.05rem/1.6 system-ui;max-width:33rem;margin:auto;padding:1.2rem}a{color:#a7f2ec}</style><h1>Invite-only account beta</h1><p>This is a separate account collection. Your original PokéCommand and its offline collection stay on your device. Nothing is copied or uploaded by signing in. A new account starts empty.</p><p><a href="/?collection=1">Open my account collection</a></p><p><a href="/compare/">Preview an existing backup (read only)</a></p><p><a href="https://tristramlal.github.io/pokecommand/" rel="noreferrer">Return to local PokéCommand</a></p></html>';
-export function createAccountBeta(app){
+export function createAccountBeta(app,{installIcon=null,readOcrBytes=null}={}){
  return {async fetch(request,env,ctx){
   const url=new URL(request.url);
   const allow=new Set(String(env.ACCOUNT_BETA_ALLOWED_EMAILS??'').split(',').map(s=>s.trim().toLowerCase()).filter(s=>/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(s)));
@@ -27,6 +31,16 @@ export function createAccountBeta(app){
   try{id=await ctx.access.getIdentity()}catch{return send('Sign in again to open your account collection.',403)}
   if(!id?.user_uuid||typeof id.email!=='string'||!allow.has(id.email.toLowerCase())||id.service_token_id||id.service_token_status)
    return send('This sign-in is not on the invite list.',403);
+  const ocrReader=readOcrBytes??(env.ACCOUNT_OCR_SOURCE==='pinned-packages'?pinnedPackageReader():privateOcrReader(env.ACCOUNT_OCR_ASSETS));
+  const ocr=await servePinnedOcr(request,ocrReader);
+  if(ocr)return ocr;
+  const installAllowed=typeof env.ACCOUNT_INSTALL_ALLOWED_EMAIL==='string'&&
+   env.ACCOUNT_INSTALL_ALLOWED_EMAIL.trim().toLowerCase()===id.email.toLowerCase();
+  const approvedIcon=installIcon??(installAllowed?Uint8Array.from(atob(ACCOUNT_INSTALL_ICON_B64),c=>c.charCodeAt(0)):null);
+  if(approvedIcon){
+   const install=installAssets(request,approvedIcon);
+   if(install)return install;
+  }
   if(url.pathname===transportPath)return checkProfileTransport(request,env,id);
   // Only the existing invite-only production origin defaults to on. Tests must opt in.
   const friendsEnabled=env.ACCOUNT_FRIENDS_ENABLED==='true'||(
@@ -96,7 +110,8 @@ export function createAccountBeta(app){
     .replace('Use a generated sample to test backup recovery, or open the separate 24 MiB rehearsal.','Existing device collections are not copied automatically.')
     .replace(/<p><button[^>]*>Go to sample backups<\/button> <a href="\/rehearsal\/">Open large backup rehearsal<\/a><\/p>/,'')
     .replace('</style>','#friendsInline{max-width:64rem;margin:0 auto;padding:12px 14px 6rem}#friendsInline[hidden],main#view[hidden]{display:none!important}#friendsInline .actions{display:flex;flex-wrap:wrap;align-items:center;gap:.5rem} #friendsInline button,#friendsInline input{min-height:44px;max-width:100%} #friendsInline code{overflow-wrap:anywhere;user-select:all} #friendsInline .name{overflow-wrap:anywhere;font-weight:700} #stage-panel[hidden]{display:none} #stage-sample-preview,#stage-batch-preview,#stage-mixed-preview,#stage-destination-preview,a[href="/rehearsal/"],a[href="/import-lab/"]{display:none!important}</style>');
-   return new Response(body,{status:response.status,headers:response.headers});
+   const painted=new Response(body,{status:response.status,headers:response.headers});
+   return approvedIcon?attachInstallMetadata(request,painted):painted;
   }
   if(request.method==='GET'&&url.pathname==='/stage-client.js'&&response.ok){
    const body=(await response.text()).replaceAll('Save test snapshot','Save to account')
