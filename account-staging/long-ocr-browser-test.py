@@ -163,14 +163,33 @@ with TemporaryDirectory(prefix='pc-long-video-fixture-') as td:
                 if result['outcome']!='decoded':
                     print('WebKit independent HTTP VP8:',isolated_http_probe(browser,clip),flush=True)
                 assert result['outcome']=='decoded' and abs(result['duration']-120)<1,result
+            if webkit:
+                page.evaluate("""() => {
+                  window.pcFixtureSnapshots=[];
+                  const original=bulkSampleVideoFrame;
+                  bulkSampleVideoFrame=async (...args) => {
+                    const pixels=await original(...args);
+                    const [video,canvas,ctx,,,t]=args;
+                    if([.1,.2,1,20,59,60,61,95,119].some(sample=>Math.abs(sample-t)<.001)){
+                      const w=canvas.width,h=canvas.height;
+                      const colour=(x,y)=>[...ctx.getImageData(Math.round(w*x),Math.round(h*y),1,1).data];
+                      const result=BulkVideoAppraisalScanner.scan(canvas);
+                      window.pcFixtureSnapshots.push({t,w,h,current:video.currentTime,ready:video.readyState,
+                        attached:video.isConnected,background:colour(.1,.1),rails:[.776,.818,.86].map(y=>colour(.17,y)),
+                        bars:result.reason?{reason:result.reason,detail:result.diagnostic}:{atk:result.atk,def:result.def,hp:result.hp}});
+                    }
+                    return pixels;
+                  };
+                }""")
             page.locator('#bulkAnalyse').click()
             expect(page.locator('#bulkVideoStatus')).to_have_text(re.compile(r'^(?:Scan finished|Video analysis stopped|Video scan stopped)'),timeout=420000)
             expect(page.get_by_role('dialog')).to_be_visible()
             output=page.evaluate("""() => ({
               rows:bulkState.rows.map(({name,time,atk,def,hp})=>({name,time,ivs:[atk,def,hp]})),
               events:bulkState.logs.filter(x=>['video-metadata','scan-summary','scan-error'].includes(x.stage)),
-              revision:stageRevision
+              revision:stageRevision, snapshots:window.pcFixtureSnapshots || []
             })""")
+            if webkit: print('Scanner frame samples:',output['snapshots'],flush=True)
             assert output['revision']==0,output
             assert [r['name'] for r in output['rows']]==['Eevee','Pikachu'],output
             assert output['rows'][0]['time']<60<=output['rows'][1]['time'],output
