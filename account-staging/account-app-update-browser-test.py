@@ -52,6 +52,24 @@ try:
    command.click()
    expect(apply).to_be_visible()
    expect(section.get_by_role('status')).to_have_text('An app update is available.')
+   # A sign-in redirect or bad build response must clear a previously offered update.
+   # Simulate the response in the fixture only; do not contact the real sign-in page.
+   update_url=base+'/account-app-build'
+   page.unroute(update_url)
+   page.route(update_url,lambda r:r.fulfill(status=302,headers={'location':base+'/'}))
+   command.click()
+   expect(section.get_by_role('status')).to_contain_text('Try again when signed in and online')
+   expect(apply).to_be_hidden()
+   assert page.url==base+'/?collection=1'
+   page.unroute(update_url)
+   page.route(update_url,lambda r:r.fulfill(json={'build':'not-a-build'}))
+   command.click()
+   expect(section.get_by_role('status')).to_contain_text('Try again when signed in and online')
+   expect(apply).to_be_hidden()
+   page.unroute(update_url)
+   page.route(update_url,lambda r:r.fulfill(json={'build':'d'*32}))
+   command.click()
+   expect(apply).to_be_visible()
    assert section.get_by_role('button',name='Check for updates from other devices').count()==0
    page.evaluate('stageDraft=1')
    apply.click()
