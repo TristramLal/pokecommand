@@ -1,0 +1,47 @@
+"""Read-only mobile rehearsal with fixture dates and no network requests."""
+from functools import partial
+from http.server import SimpleHTTPRequestHandler, ThreadingHTTPServer
+from pathlib import Path
+from playwright.sync_api import expect, sync_playwright
+import os, threading
+
+TITLE='Gigantamax Inteleon Special Max Battle Event'
+class Quiet(SimpleHTTPRequestHandler):
+    def log_message(self,*args): pass
+
+with ThreadingHTTPServer(('127.0.0.1',0),partial(Quiet,directory=Path(__file__).resolve().parents[1])) as server:
+    threading.Thread(target=server.serve_forever,daemon=True).start()
+    origin='http://127.0.0.1:'+str(server.server_port)
+    with sync_playwright() as pw:
+        browser=pw.chromium.launch(executable_path=os.environ.get('FIXTURE_CHROME'))
+        for path in ['/','/beta/']:
+            for zone,stamp,in_region in [('Australia/Brisbane','2027-01-17T03:00:00Z',True),('Pacific/Kiritimati','2027-01-16T23:00:00Z',True),('America/Los_Angeles','2027-01-17T21:00:00Z',False)]:
+                with browser.new_context(viewport={'width':320,'height':780},is_mobile=True,has_touch=True,timezone_id=zone,service_workers='block') as ctx:
+                    ctx.route('**/*',lambda r:r.continue_() if r.request.url.startswith(origin+'/') else r.abort())
+                    p=ctx.new_page()
+                    p.clock.set_fixed_time(stamp)
+                    p.goto(origin+path)
+                    popup=p.locator('#weekendEventPopup')
+                    cards=p.locator('article.event-tile').filter(has=p.get_by_role('heading',name=TITLE,exact=True))
+                    if in_region:
+                        expect(popup.get_by_role('heading',name=TITLE,exact=True)).to_be_visible()
+                        expect(popup.locator('time').first).to_contain_text('2:00 pm')
+                        expect(popup.locator('time').last).to_contain_text('5:00 pm')
+                        popup.get_by_role('button',name='See event details').click()
+                        expect(cards).to_have_count(1)
+                        expect(cards).to_contain_text('UTC+8 to UTC+14 only')
+                        assert p.evaluate('document.documentElement.scrollWidth<=innerWidth')
+                        p.evaluate('reopenWeekendVisit()')
+                        expect(popup.get_by_role('heading',name=TITLE,exact=True)).to_be_visible()
+                        popup.get_by_role('button',name='Hide pop-ups for today').click()
+                        p.reload()
+                        expect(popup).not_to_be_visible()
+                        p.clock.set_fixed_time('2027-01-17T08:00:00Z')
+                        p.evaluate('renderLiveEvents()')
+                        expect(cards).to_have_count(0)
+                    else:
+                        expect(popup).not_to_be_visible()
+                        p.get_by_role('button',name='News',exact=True).click()
+                        expect(cards).to_have_count(0)
+        browser.close()
+print('PASS: both mobile builds show the local Inteleon window, details and daily hide only in eligible time zones.')
