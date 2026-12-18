@@ -1,13 +1,17 @@
-// Unpublished adapter. Place only AFTER the existing invite/session gate.
+// Installation metadata belongs after the existing invite/session gate.
 const manifestPath='/account.webmanifest',iconPath='/account-icon.png';
+// iOS may fetch Home Screen artwork without the account session. Reuse only the
+// original public artwork at its immutable revision; account routes stay private.
+const publicArtwork='https://raw.githubusercontent.com/TristramLal/pokecommand/b143429a2b4419ce26977ec422f525e1b31a0619/';
 const headers={'cache-control':'private, no-store','x-content-type-options':'nosniff','x-robots-tag':'noindex, nofollow','referrer-policy':'no-referrer'};
 const config={
  name:'PokéCommand Account',short_name:'PokéCommand Account',
  id:'/signed-in-pokecommand',start_url:'/?collection=1',scope:'/',display:'standalone',
  background_color:'#090c1c',theme_color:'#11122b',
- icons:[{src:iconPath,sizes:'192x192',type:'image/png'}]
+ icons:[{src:publicArtwork+'icon-192.png',sizes:'192x192',type:'image/png',purpose:'any'},
+  {src:publicArtwork+'icon-512.png',sizes:'512x512',type:'image/png',purpose:'any maskable'}]
 };
-const installTags='<link rel="manifest" href="'+manifestPath+'" crossorigin="use-credentials"><link rel="apple-touch-icon" href="'+iconPath+'">';
+const installTags='<link rel="manifest" href="'+manifestPath+'" crossorigin="use-credentials"><link rel="apple-touch-icon" sizes="180x180" href="'+publicArtwork+'icon-180.png">';
 export function installAssets(request,icon){
  const url=new URL(request.url);
  if(url.pathname!==manifestPath&&url.pathname!==iconPath)return null;

@@ -24,6 +24,18 @@ try:
    page=ctx.new_page()
    opened=page.goto(base+'/?collection=1')
    assert opened.status==200
+   touch=page.locator('link[rel=apple-touch-icon]')
+   original='https://raw.githubusercontent.com/TristramLal/pokecommand/b143429a2b4419ce26977ec422f525e1b31a0619/'
+   assert touch.count()==1 and touch.get_attribute('sizes')=='180x180'
+   assert touch.get_attribute('href')==original+'icon-180.png'
+   assert 'https://raw.githubusercontent.com' in opened.headers['content-security-policy']
+   manifest=ctx.request.get(base+'/account.webmanifest').json()
+   assert manifest['id']=='/signed-in-pokecommand' and manifest['start_url']=='/?collection=1'
+   assert [(i['src'],i['sizes']) for i in manifest['icons']]==[
+    (original+'icon-192.png','192x192'),(original+'icon-512.png','512x512')]
+   anonymous=browser.new_context()
+   assert anonymous.request.get(base+'/account.webmanifest').status==403
+   anonymous.close()
    marked=page.locator('meta[name=pc-account-build-id]').get_attribute('content')
    endpoint=ctx.request.get(base+'/account-app-build')
    assert endpoint.json()=={'build':marked} and endpoint.headers['cache-control']=='private, no-store'
@@ -57,4 +69,4 @@ try:
    assert all(method=='GET' for method in seen),seen
   browser.close()
 finally:server.terminate();server.wait(timeout=5)
-print('PASS: Settings build check, explicit update, dirty/unconfirmed save protection, no account writes.')
+print('PASS: Original install artwork, private manifest, explicit update, save protection, no account writes.')
