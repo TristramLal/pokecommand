@@ -37,6 +37,7 @@ jobs:
           download tesseract-core-lstm.wasm.js tesseract.js-core@5.1.1/tesseract-core-lstm.wasm.js
           download tesseract-core-simd-lstm.wasm.js tesseract.js-core@5.1.1/tesseract-core-simd-lstm.wasm.js
           download eng.traineddata.gz @tesseract.js-data/eng@1.0.0/4.0.0_best_int/eng.traineddata.gz
+          node --test account-staging/pinned-ocr.test.mjs
           python account-staging/pinned-ocr-browser-test.py
       - name: Isolate WebKit OCR startup (no video or account data)
         if: github.ref_name == 'account-install-canary-qa'

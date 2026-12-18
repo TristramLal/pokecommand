@@ -31,3 +31,38 @@ test('pinned server fallback rejects corrupt content and sends no account creden
  assert.equal(await reader('https://elsewhere.invalid',len),null);
  assert.equal(requests.length,2);
 });
+
+test('an OCR model cache rejects unknown assets and revalidates any cached bytes',async()=>{
+ const {cacheVerifiedOcrModels}=await import('./ocr-model-cache.mjs');
+ const reads=[],puts=[],background=[];
+ const model='eng.traineddata.gz',size=OCR_PINS[model][0];
+ const cacheStorage={open:async name=>{
+  assert.equal(name,'pokecmd-public-ocr-models-v1');
+  return {match:async key=>{
+   assert.deepEqual([...key.headers],[]);
+   assert.equal(key.url,'https://fixture.invalid/__pokecmd_internal_model_cache/'+OCR_PINS[model][1]);
+   return new Response(new Uint8Array(size),{headers:{'content-length':String(size)}});
+  },put:async(...args)=>puts.push(args)};
+ }};
+ const read=cacheVerifiedOcrModels(async(name,bytes)=>{reads.push([name,bytes]);return null;},
+  'https://fixture.invalid',{cacheStorage,waitUntil:job=>background.push(job)});
+ assert.equal(await read('tesseract.min.js',OCR_PINS['tesseract.min.js'][0]),null);
+ assert.equal(await read(model,size),null);
+ assert.deepEqual(reads,[[model,size]]);
+ assert.deepEqual(puts,[]);
+ assert.deepEqual(background,[]);
+});
+test('verified model stays available through a repeat vendor outage', {skip:!process.env.PC_OCR_FIXTURE_DIRECTORY},async()=>{
+ const {cacheVerifiedOcrModels}=await import('./ocr-model-cache.mjs');
+ const name='eng.traineddata.gz',size=OCR_PINS[name][0];
+ const fixture=await readFile(process.env.PC_OCR_FIXTURE_DIRECTORY+'/'+name);
+ const pending=[];
+ let entry,remote=0;
+ const cacheStorage={open:async()=>({match:async()=>entry?.clone(),put:async(_key,res)=>{entry=res.clone();}})};
+ const read=cacheVerifiedOcrModels(async()=>++remote===1?fixture:null,'https://fixture.invalid',
+  {cacheStorage,waitUntil:job=>pending.push(job)});
+ assert.ok(await matchesPinnedOcr(name,await read(name,size)));
+ await Promise.all(pending);
+ assert.ok(await matchesPinnedOcr(name,await read(name,size)));
+ assert.equal(remote,1);
+});
