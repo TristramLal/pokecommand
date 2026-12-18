@@ -128,7 +128,10 @@ export function createAccountBeta(app,{installIcon=null,readOcrBytes=null}={}){
     .replaceAll('Staging is locked while offline or signed out. Reopen staging or try again.','Your account is locked while offline or signed out. Reopen account beta or try again.')
     .replaceAll('Leave staging without saving your test changes?','Leave the account beta without saving your changes?')
     .replaceAll('Unsaved staging changes are still here. Save or finish them before checking for another device’s changes.','Your unsaved edits are still here. Open the saved account in a new tab to see the latest save without closing this draft.')
-    .replaceAll('Checking for saved staging changes…','Checking for saved account changes…')
+    .replaceAll('Checking for saved staging changes…','Checking for saves from your other devices…')
+    .replaceAll('Could not check the saved staging copy. Nothing was changed.','Couldn’t check for saves from your other devices. Nothing changed. Try again.')
+    .replaceAll('Could not verify the saved staging copy. Nothing was changed.','Couldn’t verify the latest account save. Nothing changed. Try again.')
+    .replaceAll('Staging changed during the check. Try again.','Your account changed during the check. Try again.')
     .replaceAll('You have the latest saved staging copy.','You have the latest saved account collection.')
     .replaceAll('Opening the newer saved staging copy…','Opening the newer saved account collection…');
    return new Response(body,{status:response.status,headers:response.headers});

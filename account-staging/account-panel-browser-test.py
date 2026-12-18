@@ -40,6 +40,18 @@ try:
     assert panel.get_by_role('button',name='Save to account').evaluate('e=>e.getBoundingClientRect().height>=44')
     with page.expect_response(lambda r:r.url.endswith('/saved-revision')):
      panel.get_by_role('button',name='Check for updates from other devices').click()
+    status=panel.locator('#stage-status')
+    expect(status).to_have_text('You have the latest saved account collection.')
+    revision_url=origin+'/saved-revision'
+    page.route(revision_url,lambda r:r.fulfill(status=503))
+    panel.get_by_role('button',name='Check for updates from other devices').click()
+    expect(status).to_have_text('Couldn’t check for saves from your other devices. Nothing changed. Try again.')
+    page.unroute(revision_url)
+    page.route(revision_url,lambda r:r.fulfill(json={'revision':None}))
+    panel.get_by_role('button',name='Check for updates from other devices').click()
+    expect(status).to_have_text('Couldn’t verify the latest account save. Nothing changed. Try again.')
+    assert page.url==origin+'/?collection=1'
+    page.unroute(revision_url)
     panel.get_by_text('More account options').click()
     expect(panel.get_by_role('link',name='Sign out')).to_be_visible()
     expect(panel.locator('#stage-export')).to_have_count(1)
