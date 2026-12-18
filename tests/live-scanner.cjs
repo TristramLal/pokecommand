@@ -128,7 +128,10 @@ for(const [filename,script] of [['bulk-import.js',liveBulk],['beta/bulk-import.j
 
   const progress=[];
   let unblockOCR,metadataReads=0,referenceReads=0,resetLoads=0;
-  const video={load(){resetLoads++},pause(){},removeAttribute(){}};
+  let attached=false,detachments=0;
+  const video={style:{},setAttribute(key,value){assert.equal(key,'aria-hidden');assert.equal(value,'true')},
+   load(){resetLoads++},pause(){},removeAttribute(){},remove(){assert.equal(attached,true);attached=false;detachments++}};
+  dialog.append=node=>{assert.equal(node,video);assert.equal(attached,false);attached=true;};
   Object.assign(bulkContext,{
    URL:{createObjectURL:()=> 'blob:synthetic',revokeObjectURL:url=>progress.push(url)},
    bulkLoadOCR:()=>new Promise(resolve=>{unblockOCR=resolve}),
@@ -141,6 +144,7 @@ for(const [filename,script] of [['bulk-import.js',liveBulk],['beta/bulk-import.j
   state.busy=false;state.file={name:'sample.mov'};
   const scan=bulkContext.bulkAnalyse();
   assert.equal(state.busy,true);
+  assert.equal(attached,true,'The decoder is attached while starting recognition');
   dialog.dispatch('cancel');dialog.open=false;dialog.dispatch('close');
   bulkContext.bulkGuide();
   unblockOCR();
@@ -148,6 +152,8 @@ for(const [filename,script] of [['bulk-import.js',liveBulk],['beta/bulk-import.j
   assert.equal(referenceReads,0,'Dismissal avoids the next recognition phase');
   assert.equal(metadataReads,0,'Dismissal must not start video decoding');
   assert.equal(resetLoads,1,'The only video load after cancellation is cleanup');
+  assert.equal(detachments,1,'A cancelled decoder detaches exactly once');
+  assert.equal(attached,false);
   assert.equal(state.busy,false);
   assert.deepEqual(progress,['blob:synthetic']);
  });
