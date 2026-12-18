@@ -41,16 +41,17 @@ const env={...(['1','preview'].includes(process.env.PC_ENABLE_IMPORT)?{STAGING_I
  STAGING_REHEARSAL:fixtureBinding(StagingRehearsal)};
 const ocrFixtureDirectory=process.env.PC_OCR_FIXTURE_DIRECTORY;
 const accountApp=process.env.PC_OWNER_PANEL_FIXTURE==='1'?
- createAccountBeta(worker,{installIcon:readFileSync(new URL('../icon-192.png',import.meta.url)),
-  ...(ocrFixtureDirectory?{readOcrBytes:async name=>{
-   // Force the two bundled executables to work without an upstream reader.
-   if(!/^(?:tesseract-core-(?:simd-)?lstm\.wasm\.js|eng\.traineddata\.gz)$/.test(name))throw Error('fixture upstream unavailable');
-   return readFileSync(ocrFixtureDirectory+'/'+name);
-  }}:{})}):accounts;
+ createAccountBeta(worker,{installIcon:readFileSync(new URL('../icon-192.png',import.meta.url))}):accounts;
 const useAccounts=process.env.PC_ACCOUNT_BETA_FIXTURE==='1';
 const FixtureAccountCollection=process.env.PC_INCUMBENT_STORAGE_FIXTURE==='1'?
  (await import('./account-canary-entry.mjs')).AccountBetaCollection:AccountBetaCollection;
-const accountEnv={ACCOUNT_BETA_ENABLED:'true',ACCOUNT_BETA_ORIGIN:origin,ACCOUNT_BETA_AUD:audience,ACCOUNT_FRIENDS_ENABLED:process.env.PC_FRIENDS_FIXTURE==='1'?'true':'false',ACCOUNT_BETA_ALLOWED_EMAILS:process.env.PC_FRIENDS_FIXTURE==='1'?'A@example.test,B@example.test,C@example.test':'A@example.test,B@example.test',ACCOUNT_BETA_COLLECTIONS:fixtureBinding(FixtureAccountCollection)};
+const accountEnv={ACCOUNT_BETA_ENABLED:'true',ACCOUNT_BETA_ORIGIN:origin,ACCOUNT_BETA_AUD:audience,ACCOUNT_FRIENDS_ENABLED:process.env.PC_FRIENDS_FIXTURE==='1'?'true':'false',ACCOUNT_BETA_ALLOWED_EMAILS:process.env.PC_FRIENDS_FIXTURE==='1'?'A@example.test,B@example.test,C@example.test':'A@example.test,B@example.test',ACCOUNT_BETA_COLLECTIONS:fixtureBinding(FixtureAccountCollection),
+ ...(ocrFixtureDirectory?{ACCOUNT_OCR_STATIC:{fetch(request){
+  const path=new URL(request.url).pathname;
+  const name=/^\/__ocr_release_assets\/(tesseract-core-(?:simd-)?lstm\.wasm\.js|eng\.traineddata\.gz)$/.exec(path)?.[1];
+  if(!name||request.headers.has('cookie')||request.headers.has('authorization'))return new Response(null,{status:404});
+  return new Response(readFileSync(ocrFixtureDirectory+'/'+name));
+ }}}:{})};
 createServer(async (incoming,outgoing)=>{
   const raw=new URL(incoming.url,origin);
   // Synthetic local identities only. This server only listens on loopback.

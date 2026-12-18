@@ -26,12 +26,13 @@ async function readExact(fetchAsset,url,expected){
    }
   }finally{reader.releaseLock()}
 }
+export function packageUrls(name){return Object.hasOwn(members,name)?sources.map(base=>base+members[name]):[];}
 export function pinnedPackageReader(fetchAsset=fetch){
  return async(name,expected)=>{
   if(!Object.hasOwn(members,name)||OCR_PINS[name][0]!==expected)return null;
-  for(const base of sources){
+  for(const url of packageUrls(name)){
    try{
-    const bytes=await readExact(fetchAsset,base+members[name],expected);
+    const bytes=await readExact(fetchAsset,url,expected);
     if(await matchesPinnedOcr(name,bytes))return bytes;
    }catch{}
   }

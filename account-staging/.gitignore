@@ -1,2 +1,5 @@
 bundle.mjs
 .wrangler/
+
+/ocr-static/
+/ocr-static.pending/

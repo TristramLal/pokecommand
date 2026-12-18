@@ -241,7 +241,7 @@ const comparePage=(await read('account-staging/compare.html')).replace('__COMPAR
 const appUpdateScript=await read('account-staging/account-app-update.js');
 const buildInputs=await Promise.all(['account-staging/account-beta-entry.mjs','account-staging/account-panel.mjs',
  'account-staging/account-app-update.mjs','account-staging/confirmed-delete.mjs','account-staging/install-routes.mjs','account-staging/pinned-ocr.mjs',
- 'account-staging/ocr-package-source.mjs'].map(read));
+ 'account-staging/ocr-package-source.mjs','account-staging/static-ocr-source.mjs'].map(read));
 const embeddedOcr={};
 for(const name of ['tesseract.min.js','worker.min.js']){
  const bytes=await readFile(new URL('account-staging/vendor/ocr/'+name,root));

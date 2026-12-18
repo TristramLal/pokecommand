@@ -12,3 +12,8 @@ class_name = "AccountBetaCollection"
 [[migrations]]
 tag = "account-beta-v1"
 new_sqlite_classes = ["AccountBetaCollection"]
+
+[assets]
+directory = "./ocr-static"
+binding = "ACCOUNT_OCR_STATIC"
+run_worker_first = true

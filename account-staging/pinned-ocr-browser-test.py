@@ -18,7 +18,7 @@ try:
  else:raise RuntimeError('fixture server did not start')
  with sync_playwright() as pw:
   browser=pw.chromium.launch(executable_path=os.environ.get('FIXTURE_CHROME'))
-  with browser.new_context(viewport={'width':390,'height':830},is_mobile=True,has_touch=True) as ctx:
+  with browser.new_context(viewport={'width':390,'height':830},is_mobile=True,has_touch=True,user_agent='Mozilla/5.0 (iPhone; CPU iPhone OS 18_0 like Mac OS X) AppleWebKit/605.1.15') as ctx:
    ctx.add_cookies([{'name':'fixture','value':'A','url':origin}])
    ctx.route('**/*',lambda r:r.continue_() if r.request.url.startswith(origin+'/') else r.abort())
    page=ctx.new_page()
@@ -69,16 +69,20 @@ try:
     Tesseract.createWorker=(_language,_mode,opts)=>{opts.errorHandler(new Error('fixture engine unavailable'));return new Promise(()=>{});};
    }''')
    video.locator('#bulkAnalyse').click()
-   video.wait_for_function("() => !bulkState.busy && document.querySelector('#bulkVideoStatus').textContent.includes('Keep this recording selected')",timeout=30000)
+   video.wait_for_function("() => !bulkState.busy && document.querySelector('#bulkVideoStatus').textContent.includes('Keep this recording selected')",timeout=10000)
    assert video.locator('#bulkVideoFile').evaluate('input=>input.files.length')==1
    assert video.evaluate('!bulkState.busy && bulkWorkerPromise===null && stageRevision===0')
    video.evaluate('() => { Tesseract.createWorker=window.fixtureCreate; delete window.fixtureCreate; }')
 
-   video.locator('#bulkAnalyse').click()
-   video.wait_for_function("() => !bulkState.busy",timeout=30000)
+   with video.expect_response(lambda r:r.url.endswith('/account-ocr/tesseract-core-lstm.wasm.js') and r.ok,timeout=40000):
+    video.locator('#bulkAnalyse').click()
+   video.wait_for_function("() => !bulkState.busy",timeout=50000)
    assert video.evaluate("() => bulkState.logs.some(log=>log.stage==='video-metadata')")
    assert 'Scan finished' in video.locator('#bulkVideoStatus').inner_text()
    assert video.evaluate('stageRevision')==0
+   assert video.evaluate("() => /iPhone/.test(navigator.userAgent)")
+   assert ctx.request.get(origin+'/__ocr_release_assets/eng.traineddata.gz').status==404
+
   browser.close()
 finally:server.terminate();server.wait(timeout=5)
 print('PASS: both OCR entry points read synthetic CP 2451; a fresh signed-in video scan loads and completes without importing.')

@@ -37,4 +37,6 @@ jobs:
           download tesseract-core-lstm.wasm.js tesseract.js-core@5.1.1/tesseract-core-lstm.wasm.js
           download tesseract-core-simd-lstm.wasm.js tesseract.js-core@5.1.1/tesseract-core-simd-lstm.wasm.js
           download eng.traineddata.gz @tesseract.js-data/eng@1.0.0/4.0.0_best_int/eng.traineddata.gz
+          PC_OCR_ASSET_BUILD_FIXTURE="$PC_OCR_FIXTURE_DIRECTORY" node account-staging/build-account-ocr-assets.mjs
+          export PC_OCR_FIXTURE_DIRECTORY="$PWD/account-staging/ocr-static/__ocr_release_assets"
           python account-staging/pinned-ocr-browser-test.py

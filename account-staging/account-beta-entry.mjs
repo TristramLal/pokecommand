@@ -1,6 +1,7 @@
 import {confirmedDeleteHeader, readConfirmedDeleteHeader, serveConfirmedDelete} from './confirmed-delete.mjs';
 import {accountAppUpdateRoute,addAccountAppUpdate} from './account-app-update.mjs';
 import {tidyOwnerAccountPanel} from './account-panel.mjs';
+import {workerStaticOcrReader} from './static-ocr-source.mjs';
 import {pinnedPackageReader} from './ocr-package-source.mjs';
 import {privateOcrReader} from './private-ocr-assets.mjs';
 import {servePinnedOcr,bundledOcrReader} from './pinned-ocr.mjs';
@@ -36,7 +37,8 @@ export function createAccountBeta(app,{installIcon=null,readOcrBytes=null}={}){
   try{id=await ctx.access.getIdentity()}catch{return send('Sign in again to open your account collection.',403)}
   if(!id?.user_uuid||typeof id.email!=='string'||!allow.has(id.email.toLowerCase())||id.service_token_id||id.service_token_status)
    return send('This sign-in is not on the invite list.',403);
-  const ocrReader=readOcrBytes??(env.ACCOUNT_OCR_SOURCE==='pinned-packages'?pinnedPackageReader():privateOcrReader(env.ACCOUNT_OCR_ASSETS));
+  const ocrReader=readOcrBytes??workerStaticOcrReader(env.ACCOUNT_OCR_STATIC,
+   env.ACCOUNT_OCR_SOURCE==='pinned-packages'?pinnedPackageReader():privateOcrReader(env.ACCOUNT_OCR_ASSETS));
   const ocr=await servePinnedOcr(request,bundledOcrReader(ACCOUNT_OCR_BUNDLE,ocrReader));
   if(ocr)return ocr;
   const installAllowed=typeof env.ACCOUNT_INSTALL_ALLOWED_EMAIL==='string'&&
