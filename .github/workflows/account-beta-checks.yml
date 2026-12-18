@@ -7,7 +7,7 @@ permissions:
 jobs:
   account:
     runs-on: ubuntu-latest
-    timeout-minutes: 12
+    timeout-minutes: 20
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -42,6 +42,8 @@ jobs:
       - name: Isolate WebKit OCR startup (no video or account data)
         if: github.ref_name == 'account-install-canary-qa'
         shell: bash
+        env:
+          PC_RUN_LONG_WEBKIT: ${{ contains(github.event.head_commit.message, '[long-webkit]') }}
         run: |
           python -m playwright install --with-deps webkit
           export PC_OCR_FIXTURE_DIRECTORY="$(mktemp -d)"
@@ -53,3 +55,8 @@ jobs:
           download tesseract-core-simd-lstm.wasm.js tesseract.js-core@5.1.1/tesseract-core-simd-lstm.wasm.js
           download eng.traineddata.gz @tesseract.js-data/eng@1.0.0/4.0.0_best_int/eng.traineddata.gz
           python account-staging/ocr-webkit-test.py
+          if [[ "$PC_RUN_LONG_WEBKIT" == true ]]; then
+            python -m pip install Pillow==12.0.0
+            command -v ffmpeg >/dev/null
+            PC_LONG_OCR_WEBKIT=1 python account-staging/long-ocr-browser-test.py
+          fi
