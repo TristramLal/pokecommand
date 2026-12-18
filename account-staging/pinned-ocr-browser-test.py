@@ -62,7 +62,7 @@ try:
    video.wait_for_function("() => !bulkState.busy && document.querySelector('#bulkVideoStatus').textContent.includes('Keep this recording selected')",timeout=30000)
    assert video.locator('#bulkVideoFile').evaluate('input=>input.files.length')==1
    assert video.evaluate('!bulkState.busy && bulkWorkerPromise===null && stageRevision===0')
-   video.evaluate('Tesseract.createWorker=window.fixtureCreate')
+   video.evaluate('() => { Tesseract.createWorker=window.fixtureCreate; delete window.fixtureCreate; }')
 
    video.locator('#bulkAnalyse').click()
    video.wait_for_function("() => !bulkState.busy",timeout=30000)
