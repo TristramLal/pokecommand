@@ -57,6 +57,8 @@ jobs:
           python account-staging/ocr-webkit-test.py
           if [[ "$PC_RUN_LONG_WEBKIT" == true ]]; then
             python -m pip install Pillow==12.0.0
+            sudo apt-get update -qq
+            sudo apt-get install -y --no-install-recommends ffmpeg gstreamer1.0-libav fonts-dejavu-core
             command -v ffmpeg >/dev/null
             PC_LONG_OCR_WEBKIT=1 python account-staging/long-ocr-browser-test.py
           fi
