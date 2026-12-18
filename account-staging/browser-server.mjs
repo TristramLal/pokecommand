@@ -39,13 +39,24 @@ function fixtureBinding(ctor){
 }
 const env={...(['1','preview'].includes(process.env.PC_ENABLE_IMPORT)?{STAGING_IMPORT_ENABLED:process.env.PC_ENABLE_IMPORT==='1'?'true':'preview',STAGING_IMPORT_EMAIL:'A@example.test'}:{}), STAGING_ORIGIN:origin,STAGING_ACCESS_AUD:audience,STAGING_COLLECTIONS:fixtureBinding(StagingCollection),
  STAGING_REHEARSAL:fixtureBinding(StagingRehearsal)};
+const slowReaderMode=process.env.PC_SYNTHETIC_MIRRORS;
+const simulatedProvider=async (url,options)=>{
+ const parsed=new URL(url),name=parsed.pathname.split('/').pop();
+ if(!['cdn.jsdelivr.net','unpkg.com'].includes(parsed.hostname))throw Error('Unexpected fixture hostname');
+ return await new Promise((resolve,reject)=>{
+  const controller=options.signal;
+  const timer=setTimeout(()=>resolve(new Response(readFileSync(ocrFixtureDirectory+'/'+name))),parsed.hostname==='cdn.jsdelivr.net'?30000:6000);
+  controller.addEventListener('abort',()=>{clearTimeout(timer);reject(Error('fixture timeout'))},{once:true});
+ });
+};
+const slowReader=slowReaderMode?(await import(slowReaderMode==='sequential'?'./ocr-sequential-baseline.mjs':'./ocr-package-source.mjs')).pinnedPackageReader(simulatedProvider):null;
 const ocrFixtureDirectory=process.env.PC_OCR_FIXTURE_DIRECTORY;
 const accountApp=process.env.PC_OWNER_PANEL_FIXTURE==='1'?
  createAccountBeta(worker,{installIcon:readFileSync(new URL('../icon-192.png',import.meta.url)),
-  ...(ocrFixtureDirectory?{readOcrBytes:async name=>{
+  ...(ocrFixtureDirectory?{readOcrBytes:async (name,expected)=>{
    // Force the two bundled executables to work without an upstream reader.
    if(!/^(?:tesseract-core-(?:simd-)?lstm\.wasm\.js|eng\.traineddata\.gz)$/.test(name))throw Error('fixture upstream unavailable');
-   return readFileSync(ocrFixtureDirectory+'/'+name);
+   return slowReader?slowReader(name,expected):readFileSync(ocrFixtureDirectory+'/'+name);
   }}:{})}):accounts;
 const useAccounts=process.env.PC_ACCOUNT_BETA_FIXTURE==='1';
 const FixtureAccountCollection=process.env.PC_INCUMBENT_STORAGE_FIXTURE==='1'?
