@@ -7,7 +7,7 @@ from pathlib import Path
 from tempfile import TemporaryDirectory
 from urllib.error import HTTPError
 from urllib.request import urlopen
-import os, subprocess, time
+import os, re, subprocess, time
 from PIL import Image, ImageDraw, ImageFont
 from playwright.sync_api import sync_playwright, expect
 
@@ -62,11 +62,11 @@ with TemporaryDirectory(prefix='pc-long-video-fixture-') as td:
             page=context.new_page()
             page.on('request',lambda r:requests.append((r.method,r.url)))
             page.goto(base+'/?collection=1')
-            page.wait_for_function("document.documentElement.hasAttribute('data-stage-open')")
-            page.evaluate('bulkGuide()')
+            expect(page.locator('html')).to_have_attribute('data-stage-open','',timeout=30000)
+            page.evaluate('()=>{bulkGuide()}')
             page.locator('#bulkVideoFile').set_input_files(clip)
             page.locator('#bulkAnalyse').click()
-            page.wait_for_function('()=>!bulkState.busy',timeout=420000)
+            expect(page.locator('#bulkVideoStatus')).to_have_text(re.compile(r'^(?:Scan finished|Video analysis stopped|Video scan stopped)'),timeout=420000)
             expect(page.get_by_role('dialog')).to_be_visible()
             output=page.evaluate("""() => ({
               rows:bulkState.rows.map(({name,time,atk,def,hp})=>({name,time,ivs:[atk,def,hp]})),
