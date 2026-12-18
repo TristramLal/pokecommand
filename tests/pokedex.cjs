@@ -67,12 +67,11 @@ assert.deepEqual(GO.defensives(dex.typeTable,GO.dataOf(regionalSandshrew.p,regio
 const noVariantClaim={...dex,species:[{...p(27),n:9999,shadow:true}]};
 assert.equal(GO.search(noVariantClaim,'Alolan Sandshrew','','Shadow',true).length,0);
 assert.equal(GO.search(dex,'Alolan Vulpix','','Regional')[0].form.id,'alola');
-
 assert.ok(GO.search(dex,'Charizard','','Max battle').some(r=>r.form.id==='gigantamax'));
 assert.ok(GO.search(dex,'Pikachu','','Costume').length>20);
 assert.equal(GO.cp([277,220,200],dex.cp['40']),4099);
 assert.deepEqual(f(818,'gigantamax').g,['G-Max Hydrosnipe','Water']);
-for(const file of ['index.html','account-staging/build.mjs'])assert.match(fs.readFileSync(require('node:path').join(__dirname,'..',file),'utf8'),/pokedex\.js/);
+for(const file of ['index.html','beta/index.html','sw.js'])assert.match(fs.readFileSync(require('node:path').join(__dirname,'..',file),'utf8'),/pokedex\.js\?v=3/);
 console.log('Pokédex coverage, exact forms, separate special moves, release uncertainty, matchup multipliers, CP and search passed');
 
 assert.equal(GO.search(dex,'Shiny Pikachu')[0].p.n,25);

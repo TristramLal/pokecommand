@@ -284,3 +284,41 @@ console.log('Boss picker preserves current, upcoming, rotation, and offline dist
 assert.equal(schedule.goWeaknessSearch(schedule.weak('Cresselia')), '@bug,@ghost,@dark');
 assert.equal(schedule.goWeaknessSearch([' ground ', 'Ground', 'fIGhting', '', null, 3, 'water&!shadow']), '@ground,@fighting');
 assert.equal(schedule.goWeaknessSearch([]), '');
+
+const isWinter=r=>r.id==='winter-holiday-3star-2026';
+const winterStart=Date.parse('2026-12-22T10:00:00+10:00');
+const winterEnd=Date.parse('2026-12-28T20:00:00+10:00');
+const winter=schedule.eventLineups(winterStart-1,'Standard').find(isWinter);
+assert.deepEqual(winter.names,['Sudowoodo (Holiday)','Tangrowth (Holiday)','Charjabug (Holiday)','Clodsire (Holiday)']);
+assert.deepEqual([winter.start,winter.end,winter.tier,schedule.hasShiny(winter)],[winterStart,winterEnd,'3',true]);
+assert.equal(schedule.eventLineups(winterStart,'Max').some(isWinter),false,'Mega Glalie Super Max is not a Max Battle');
+assert.equal(schedule.eventLineups(winterEnd,'Standard').some(isWinter),false);
+for(const [now,label] of [[winterStart-1,'Upcoming'],[winterStart,'Current']]){
+ const choices=schedule.plannerChoices(null,now).find(g=>g.label.startsWith(label)).raids;
+ for(const boss of winter.names)assert.ok(choices.some(r=>r.name===boss)&&schedule.weak(boss).length);
+}
+assert.deepEqual(schedule.weak('Charjabug (Holiday)'),['Fire','Rock']);
+console.log('Winter Holiday 3-star lineup uses the correct Brisbane window, exact costumes and raid planner group');
+
+const isWinterOne=r=>r.id==='winter-holiday-1star-2026';
+const winterOne=schedule.eventLineups(winterStart,'Standard').find(isWinterOne);
+assert.deepEqual(winterOne.names,['Dedenne (Holiday)','Wooloo (Holiday)','Rolycoly']);
+assert.deepEqual([winterOne.start,winterOne.end,winterOne.tier,schedule.hasShiny(winterOne)],[winterStart,winterEnd,'1',true]);
+assert.equal(schedule.eventLineups(winterEnd,'Standard').some(isWinterOne),false);
+assert.deepEqual(schedule.weak('Dedenne (Holiday)'),['Ground','Poison']);
+assert.deepEqual(schedule.weak('Wooloo (Holiday)'),['Fighting']);
+assert.deepEqual(schedule.weak('Rolycoly'),['Water','Grass','Fighting','Ground','Steel']);
+const winterFeedRow={kind:'Standard',tier:'1',start:winterStart,end:winterEnd,url:'https://leekduck.com/events/winter-holiday-2026/'};
+const winterFeed={checked:winterStart,rows:[
+ {...winterFeedRow,name:'Holiday Attire Dedenne'},
+ {...winterFeedRow,name:'Rolycoly'},
+ {...winterFeedRow,name:'Winter Attire Charjabug',tier:'3'},
+ {...winterFeedRow,name:'Dedenne'},
+ {...winterFeedRow,name:'Rolycoly',start:winterStart-60*60*1000},
+]};
+assert.deepEqual(schedule.visible(winterFeed,winterStart,'').map(r=>r.name),['Rolycoly','Dedenne']);
+const winterPicker=schedule.plannerChoices(winterFeed,winterStart).find(g=>g.label.startsWith('Current')).raids;
+for(const name of winterOne.names)assert.equal(winterPicker.filter(r=>r.name===name).length,1);
+assert.equal(winterPicker.some(r=>r.name==='Holiday Attire Dedenne'),false);
+assert.equal(winterPicker.some(r=>r.name==='Dedenne'),true);
+console.log('Winter Holiday one-star lineup suppresses only exact, same-window costume duplicates');

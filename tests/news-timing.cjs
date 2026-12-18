@@ -2,7 +2,7 @@ const assert=require('node:assert/strict');
 const fs=require('node:fs');
 const path=require('node:path');
 const vm=require('node:vm');
-for(const file of ['index.html']){
+for(const file of ['index.html','beta/index.html']){
  const src=fs.readFileSync(path.join(__dirname,'..',file),'utf8');
  const state={newsEventSearch:{value:'Pikachu',focus(){}},newsEventGroup:{value:'raids'},newsEventWindow:{value:'active'}};
  const context=vm.createContext({document:{getElementById:id=>state[id]},renderLiveEvents(){}});

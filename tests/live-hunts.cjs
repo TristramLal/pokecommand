@@ -79,7 +79,7 @@ assert.match(html,/Complete hunt/);
 assert.match(html,/Reopen hunt/);
 assert.match(html,/data\.hunts\.filter\(h=>!huntCompleted\(h\)\)\.length\+.*Active hunts/);
 
-for(const file of ['index.html']){
+for(const file of ['index.html','beta/index.html']){
  const source=fs.readFileSync(path.join(__dirname,'..',file),'utf8');
  const h={...initial,completedAt:'2026-12-02T00:00:00Z'};
  const second={id:'second',name:'Kyurem',normal:'9',shiny:'1',completedAt:'2026-12-01T00:00:00Z'};
@@ -226,7 +226,7 @@ assert.equal(ctx.completedHuntResult(longHistory).recent.length,8);
 assert.equal(ctx.completedHuntResult(longHistory).firstHit.index,1);
 console.log('Completed Hunt History: exact first hit, legacy and incomplete logs, eight latest rows, and no changes to saved records passed');
 
-for(const file of ['index.html']){
+for(const file of ['index.html','beta/index.html']){
  const source=fs.readFileSync(path.join(__dirname,'..',file),'utf8');
  const focus=[],h={id:'synthetic-hunt',name:'Fixture Eevee',normal:0,history:[]};
  let failFocusSave=false,saved=0,painted=0;
@@ -258,7 +258,7 @@ for(const file of ['index.html']){
 }
 console.log('Active hunt counters preserve the focused tally or Undo button across redrawing and a failed save');
 
-for(const file of ['index.html']){
+for(const file of ['index.html','beta/index.html']){
  const source=fs.readFileSync(path.join(__dirname,'..',file),'utf8');
  const h={id:'focus-hunt',name:'Fixture Eevee',normal:1,history:[]},data={hunts:[h],pokemon:[{id:'untouched'}]};
  let moves=[],writes=0,draws=0,fail=false,allow=true,warnings=0;
@@ -294,3 +294,22 @@ for(const file of ['index.html']){
  assert.deepEqual(moves,[],'Never move focus on an unrelated tab');
 }
 console.log('Hunt completion and reopening move focus only after a successful save');
+
+for(const file of ['index.html','beta/index.html'])require('node:test').test(file+' suggestion sort reorders only the existing estimates and preserves running-only eligibility',()=>{
+ const beta=require('node:fs').readFileSync(require('node:path').join(__dirname,'..',file),'utf8');
+ const options=vm.createContext({RaidSchedule:schedule,Date:context2.Date,document:{getElementById:()=>null},tab:'Hunts',URL,
+  newsEventNorm:context2.newsEventNorm,eventFeed:oldFeed});
+ vm.runInContext(beta.slice(beta.indexOf('const huntSuggestionSources='),beta.indexOf('function modal(')),options);
+ const rows=(goal,nowOnly,order)=>plain(options.huntSuggestionData(schedule,oldFeed,clock,goal,nowOnly,order));
+ for(const goal of ['shiny','hundo']){
+  const rare=rows(goal,false,'rare'),best=rows(goal,false,'best');
+  assert.ok(rare.length>1);
+  assert.deepEqual(rare.map(x=>x.key).sort(),best.map(x=>x.key).sort());
+  assert.deepEqual(rare.map(x=>x.den),best.map(x=>x.den).reverse());
+  assert.deepEqual(rows(goal,false,'not a selection'),rare);
+  const live=rows(goal,true,'best');
+  assert.ok(live.length>0&&live.every(h=>!h.rotation&&h.start<=clock&&clock<h.end));
+ }
+ assert.ok(rows('shiny',false,'best').every(h=>h.name!=='Armored Mewtwo'));
+ assert.deepEqual(rows('shundo',false,'best'),[],'Do not invent estimates for Shundo suggestions');
+});

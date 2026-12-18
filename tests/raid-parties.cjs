@@ -193,6 +193,33 @@ for(const filename of ['index.html','beta/index.html']){
 }
 console.log('Raid readiness distinguishes gaps from unknowns and excludes limited move substitutions');
 
+test('GO team searches produce the expected union of species/CP pairs across missing and repeated fields',()=>{
+ // Interpret the documented app syntax: comma alternatives within each
+ // clause, with every &-separated clause required. The expected result is
+ // computed independently as the union of each selected roster record.
+ const dexes=[25,26,150,249],powers=[100,200,300,400];
+ let seed=20261219;
+ const choose=items=>{seed=(Math.imul(seed,1664525)+1013904223)>>>0;return items[(seed>>>16)%items.length]};
+ for(let fixture=0;fixture<256;fixture++){
+  const rows=Array.from({length:1+(fixture%6)},(_,i)=>{
+   const kind=choose(['both','both','species','cp']);
+   return {id:'synthetic-'+i,dex:kind==='cp'?null:choose(dexes),cp:kind==='species'?null:choose(powers)};
+  });
+  const result=parties.goCounterSearch(rows,p=>p.dex);
+  assert.ok(result?.text&&result.text.length<=300);
+  assert.equal(result.broad,rows.some(r=>!r.dex||!r.cp));
+  const clauses=result.text.split('&').map(clause=>clause.split(','));
+  assert.ok(clauses.every(tokens=>tokens.every(token=>/^(?:cp)?[1-9]\d*$/.test(token))));
+  for(const dex of [...dexes,999])for(const cp of [...powers,999]){
+   const a=clauses.every(tokens=>tokens.includes(String(dex))||tokens.includes('cp'+cp));
+   const b=rows.some(r=>(r.dex===null||r.dex===dex)&&(r.cp===null||r.cp===cp));
+   assert.equal(a,b,'Unexpected match on fixture '+fixture+' for #'+dex+' at CP '+cp+': '+result.text);
+  }
+  assert.deepEqual(parties.goCounterSearch([...rows].reverse(),r=>r.dex).text.split('&').map(s=>s.split(',').sort().join(',')).sort(),
+    clauses.map(tokens=>[...tokens].sort().join(',')).sort(),'Search coverage must not depend on team ordering');
+ }
+});
+
 test('saved lineup GO search follows the saved IDs and current collection stats without copying labels',()=>{
  const picks=[{id:'private-a',name:'Pikachu',nickname:'Not pasted',dex:25,cp:700},
   {id:'private-b',name:'Raichu',form:'Alola',dex:26,cp:1350}];

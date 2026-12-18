@@ -44,11 +44,11 @@ test('handles corrupt files or blocked photo access without claiming success',as
 test('stable and beta load the backup API and stable precaches it',()=>{
  for(const file of ['index.html','beta/index.html']){
   const source=fs.readFileSync(path.join(__dirname,'..',file),'utf8');
-  assert.ok(source.includes("collection-backup.js?v="+(file==="index.html"?9:7)+"\""));
+  assert.match(source,/src="\.\.??\/collection-backup\.js\?v=9"/);
   assert.match(source,/previewBackupFile\(this\)/);
   assert.match(source,/replace|replaces/i);
  }
- assert.match(fs.readFileSync(path.join(__dirname,'../sw.js'),'utf8'),/collection-backup\.js\?v=7/);
+ assert.match(fs.readFileSync(path.join(__dirname,'../sw.js'),'utf8'),/collection-backup\.js\?v=9/);
 });
 
 test('combines legacy and photo backups without changing them',async()=>{
@@ -197,6 +197,27 @@ test('plans a Pokémon-only recovery that never replaces same-ID entries',()=>{
  assert.throws(()=>require('../collection-backup.js').planPokemonRecovery(current,{...source,pokemon:[{id:'bad',name:'Gengar',cp:{malformed:1}}]}),/not safe/);
 });
 
+test('opens a fixed synthetic v1 download from published 0.13.81',async()=>{
+ const {createHash}=require('node:crypto');
+ const {protectedKind,unprotect}=require('../collection-backup.js');
+ // Frozen output from release 8367410, using entirely fictional records and a public test password.
+ // Do not regenerate with the current writer: this catches paired reader/writer incompatibilities.
+ const golden=
+  'UENCQUNLVVAxCkw+roHXlM3QSzWf2r/LxvOd76wbMpXbXEbUrqBqtvk+zCVUhXeFjkU1kVM9uUL+uyCnyac6xtg6' +
+  '5z1Hc4aLW8ETUdS7TnoW2VADrpaKijFs1jrpjxgd9lblbx/KWyxSqVKumTu3EjeGCkus7Argmp7i9w2vBlFpaXgC' +
+  'pzYS9zmRvh9E/FK0bc1knbfcoXk7IJ4GndxzlNN2qep7qvWL+2g71r/AgyIu+kWMcMWRHADu41hBl4ctBkT9aOpc' +
+  'GQ5PmzDe6sQ4mstzYSzN6LmhEcHOYd0GnCmjuQ0F7RdKIMpEtRmFjSAAQSc7jKm7JSOwSS4/rtILo5CG0BgTkMu0' +
+  'FSGcSUZ8PA==';
+ const file=new Blob([Buffer.from(golden,'base64')],{type:'application/octet-stream'});
+ assert.equal(await protectedKind(file),1);
+ const opened=await unprotect(file,'Public test fixture only');
+ const digest=createHash('sha256').update(Buffer.from(await opened.arrayBuffer())).digest('hex');
+ assert.equal(digest,'4f49a4a35b86b1d7da6733376f4b79ba2a43b3c227a3072fcda1b11615dbf343');
+ const sample=await preview(opened);
+ assert.deepEqual(sample.records.pokemon,[{id:'synthetic-1',name:'Eevee'}]);
+ assert.deepEqual(sample.photos,[{id:'synthetic-1',type:'image/png',data:'ASr/'}]);
+});
+
 test('protected backups preserve exact bytes and fail closed on wrong passwords or altered bytes',async()=>{
  const api=require('../collection-backup.js'),pass='Synthetic passphrase for backup testing',versioned={...records,trainer:'Fixture Sky',hunts:[{id:'hunt',name:'Private fixture hunt'}]};
  const team={boss:{kind:'Standard',name:'Fixture boss'},members:[{id:'a',name:'Pikachu'}],lineupName:'Fixture lineup'};
@@ -266,3 +287,193 @@ test('combining backups keeps trainer name and level without mixing two profiles
  const protectedResult=await api.formatDownload(mixed.file,{password:pass},'fixture');
  assert.deepEqual((await api.preview(await api.unprotect(protectedResult.file,pass))).stagingProfile,p1);
 });
+
+function manualBackupFormHarness(filename){
+ const vm=require('node:vm');
+ const source=fs.readFileSync(path.join(__dirname,'..',filename),'utf8');
+ const start=source.indexOf('const combineRequests=new WeakMap();');
+ const end=source.indexOf('function backupBrowseControls()',start);
+ assert.ok(start>=0&&end>start);
+ const api={...require('../collection-backup.js')};
+ const data=structuredClone(records),saved=new Map([['collection',JSON.stringify(data)],['profile',JSON.stringify({version:1,name:'Synthetic trainer',level:30})]]);
+ let teams=[];
+ const nodes=new Map(),downloads=[],revoked=[],writes=[],onClose=[];
+ const link=()=>({hidden:true,href:'',download:'',hasAttribute(attr){return attr==='href'&&Boolean(this.href)},
+  removeAttribute(attr){assert.equal(attr,'href');this.href='';}});
+ const node=(key,value={})=>{nodes.set(key,value);return value};
+ node('#combinePrimary',{files:[]});node('#combineSecondary',{files:[]});node('#combineStatus',{textContent:''});
+ node('#combineConflicts',{hidden:true,replaceChildren(){},append(){}});
+ node('#combineDownload',link());node('#photoBackupDownload',link());node('#photoBackupStatus',{textContent:''});
+ const dialog={open:true,querySelector:key=>nodes.get(key),querySelectorAll:()=>[nodes.get('[data-backup-prepare]')],
+  addEventListener(event,fn){assert.equal(event,'close');onClose.push(fn)}};
+ for(const key of ['#combinePrimary','#combineSecondary'])nodes.get(key).closest=()=>dialog;
+ const button=()=>({isConnected:true,disabled:false,closest:()=>dialog});
+ node('#combinePrepare',button());node('[data-backup-prepare]',button());
+ const context=vm.createContext({Blob,data,encode,CollectionBackup:api,KEY:'collection',PARTIES_KEY:'teams',TRAINER_PROFILE_KEY:'profile',
+  MAX_TRAINER_LEVEL:80,trainerName:name=>name.trim().slice(0,48),
+  RaidParties:{list:()=>teams},
+  localStorage:{getItem:k=>saved.get(k)??null,setItem(k,v){writes.push(k);saved.set(k,v)}},
+  document:{createElement:()=>({textContent:''})},
+  URL:{createObjectURL(file){downloads.push(file);return 'blob:fixture-'+downloads.length},revokeObjectURL:v=>revoked.push(v)}});
+ vm.runInContext(source.slice(start,end),context,{filename});
+ return {context,api,dialog,nodes,saved,downloads,revoked,writes,data,onClose,setTeams(value){teams=value}};
+}
+function backupDeferred(){
+ let resolve;
+ const promise=new Promise(r=>{resolve=r});
+ return {resolve,promise};
+}
+
+for(const filename of ['index.html','beta/index.html']){
+ test(filename+' refuses a stale download while preparing a collection backup',async()=>{
+  const variants=[
+   [h=>h.saved.set('collection',JSON.stringify({...records,trainer:'Newer fictional collection'})),/collection or a team changed/],
+   [h=>h.saved.set('profile',JSON.stringify({version:1,name:'Newer fictional trainer',level:31})),/trainer profile changed/],
+   [h=>h.setTeams([{boss:{name:'Arcanine',kind:'Standard'},members:[{id:'a',name:'Pikachu'}]}]),/collection or a team changed/],
+   [h=>{h.dialog.open=false},null]
+  ];
+  for(const [interrupt,warning] of variants){
+   const h=manualBackupFormHarness(filename),entered=backupDeferred(),finish=backupDeferred();
+   h.api.askBackupPassword=async()=>({password:'Synthetic backup exercise'});
+   h.api.formatDownload=async(file,choice,base)=>{entered.resolve();await finish.promise;return require('../collection-backup.js').formatDownload(file,choice,base);};
+   const preparing=h.context.preparePhotoBackup(h.nodes.get('[data-backup-prepare]'),false);
+   await entered.promise;
+   interrupt(h);const savedAfterInterrupt=[...h.saved];
+   finish.resolve();await preparing;
+   if(warning)assert.match(h.nodes.get('#photoBackupStatus').textContent,warning);
+   assert.equal(h.nodes.get('#photoBackupDownload').hidden,true);
+   assert.equal(h.nodes.get('#photoBackupDownload').href,'');
+   assert.equal(h.nodes.get('[data-backup-prepare]').disabled,false);
+   assert.deepEqual(h.downloads,[]);
+   assert.deepEqual(h.writes,[]);
+   assert.deepEqual([...h.saved],savedAfterInterrupt,'Newer synthetic values are left alone');
+   assert.deepEqual(h.data,records);
+  }
+ });
+ test(filename+' cannot publish an old combined download after selected backups change',async()=>{
+  const h=manualBackupFormHarness(filename);
+  const [first,second,changed]=[json(records),json(records),json({...records,trainer:'New selection'})];
+  h.nodes.get('#combinePrimary').files=[first];
+  h.nodes.get('#combineSecondary').files=[second];
+  const link=h.nodes.get('#combineDownload');
+  link.href='blob:previous-download';link.hidden=false;
+  h.api.unlockFile=async file=>file;
+  h.api.askBackupPassword=async()=>({password:'Synthetic backup exercise'});
+  const entered=backupDeferred(),finish=backupDeferred();
+  h.api.formatDownload=async(file,choice,base)=>{entered.resolve();await finish.promise;return require('../collection-backup.js').formatDownload(file,choice,base)};
+  const preparing=h.context.prepareCombinedBackup(h.nodes.get('#combinePrepare'));
+  await entered.promise;
+  h.nodes.get('#combineSecondary').files=[changed];
+  h.context.clearCombinedBackup(h.nodes.get('#combineSecondary'));
+  finish.resolve();await preparing;
+  assert.deepEqual(h.revoked,['blob:previous-download']);
+  assert.equal(link.hidden,true);
+  assert.equal(link.href,'');
+  assert.deepEqual(h.downloads,[],'Old encrypted output never gets a URL');
+  assert.equal(h.nodes.get('#combinePrepare').disabled,false,'New inputs remain operable');
+  assert.deepEqual(h.writes,[]);
+  h.api.askBackupPassword=async()=>null;
+  await h.context.prepareCombinedBackup(h.nodes.get('#combinePrepare'));
+  assert.match(h.nodes.get('#combineStatus').textContent,/No combined backup was downloaded/);
+  assert.equal(link.hidden,true);
+  assert.deepEqual(h.downloads,[]);
+  assert.deepEqual(h.data,records);
+  h.api.askBackupPassword=async()=>({password:'Synthetic backup exercise'});
+  await h.context.prepareCombinedBackup(h.nodes.get('#combinePrepare'));
+  assert.equal(link.hidden,false,'An explicit retry creates one new download');
+  assert.match(link.download,/\.pcbackup$/);
+  assert.equal(h.downloads.length,1);
+  const opened=await require('../collection-backup.js').unprotect(h.downloads[0],'Synthetic backup exercise');
+  assert.deepEqual((await preview(opened)).records,records);
+  h.onClose.forEach(callback=>callback());
+  assert.deepEqual(h.revoked,['blob:previous-download','blob:fixture-1']);
+  assert.deepEqual(h.writes,[]);
+ });
+}
+
+for(const scanner of ['bulk-import.js','beta/bulk-import.js']){
+ test(scanner+' review, image-save interruption and protected recovery use the same Pokémon IDs',async()=>{
+  const vm=require('node:vm');
+  const backup=require('../collection-backup.js');
+  const src=fs.readFileSync(path.join(__dirname,'..',scanner),'utf8');
+  const start=src.indexOf('function bulkDuplicateKey(');
+  const end=src.indexOf('function bulkSelectReview(',start);
+  assert.ok(start>=0&&end>start,scanner+' must use the versioned review and commit path');
+
+  const screenshots=[new Blob(['generated proof A'],{type:'image/png'}),new Blob(['generated proof B'],{type:'image/png'})];
+  const existing={id:'saved-1',name:'Eevee',form:'',cp:'512',atk:'12',def:'11',hp:'10',nickname:'Keep this local edit'};
+  const data={version:1,pokemon:[structuredClone(existing)],hunts:[{id:'example-hunt'}],community:[{id:'example-meetup'}]};
+  const original=structuredClone(data);
+  const review=[
+   {name:'Eevee',form:'',flags:'',cp:'512',currentHP:'70',maxHP:'90',atk:'12',def:'11',hp:'10'},
+   {name:'Gengar',form:'',flags:'',cp:'1620',currentHP:'105',maxHP:'101',atk:'15',def:'13',hp:'10'}
+  ];
+  const photos=new Map([['saved-1',photo]]),messages=[],confirmations=[],events=[];
+  let accept=false,canWrite=true,storageAvailable=true,revision=0,assigned=0,photoAttempts=0,closed=0,persisted=structuredClone(data);
+  const root={querySelectorAll(selector){
+   if(selector==='[data-bulk-include]:checked')return [0,1].map(i=>({dataset:{bulkInclude:String(i)}}));
+   const index=selector.match(/^\[data-bulk-row="(\d+)"\]$/)?.[1];
+   return Object.entries(review[index]??{}).map(([field,value])=>({dataset:{bulkField:field},value}));
+  }};
+  const ctx=vm.createContext({
+   bulkState:{busy:false,rows:screenshots.map(blob=>({blob}))},data,
+   uid:()=> 'candidate-'+(++assigned),dexMap:{eevee:133,gengar:94},
+   alert:message=>messages.push(message),confirm:message=>{confirmations.push(message);return accept},
+   collectionCanWrite:()=>canWrite,render:()=>{},bulkLog:stage=>events.push(stage),
+   document:{getElementById:id=>id==='bulkResults'?root:id==='modal'?{close(){closed++}}:null},
+   save:()=>{if(!storageAvailable)throw Error('Synthetic storage full');persisted=structuredClone(data);revision++;return true},
+   savePokemonPhoto:async(id,frame)=>{photoAttempts++;if(frame===screenshots[1])throw Error('Synthetic image save interrupted');photos.set(id,frame);}
+  });
+  vm.runInContext(src.slice(start,end),ctx,{filename:scanner});
+
+  await ctx.bulkCommit();
+  assert.match(messages.at(-1),/invalid maximum HP/);
+  assert.equal(confirmations.length,0);
+  assert.deepEqual(data,original);
+  review[1].currentHP='98';
+  await ctx.bulkCommit();
+  assert.match(confirmations.at(-1),/1 already in your collection/);
+  assert.deepEqual(data,original,'Cancelling an ambiguous import must not add or replace records');
+
+  accept=true;canWrite=false;
+  await ctx.bulkCommit();
+  assert.equal(revision,0);
+  assert.equal(photoAttempts,0);
+  assert.deepEqual(data,original,'A newer saved revision holds both record and photo writes');
+  canWrite=true;storageAvailable=false;
+  await ctx.bulkCommit();
+  assert.ok(events.includes('import-rolled-back'));
+  assert.equal(revision,0);
+  assert.equal(photoAttempts,0);
+  assert.deepEqual(data,original,'Storage failure restores the original in-memory collection');
+
+  storageAvailable=true;
+  await ctx.bulkCommit();
+  assert.equal(revision,1);
+  assert.equal(closed,1);
+  assert.equal(photoAttempts,2);
+  assert.equal(ctx.bulkState.busy,false);
+  assert.match(messages.at(-1),/Imported 2 Pokémon.*1 appraisal image\(s\) could not be saved/);
+  assert.deepEqual(persisted.pokemon[0],existing);
+  assert.deepEqual(persisted.hunts,original.hunts);
+  assert.deepEqual(persisted.community,original.community);
+  const [copiedStats,added]=persisted.pokemon.slice(1);
+  assert.equal(copiedStats.name,'Eevee');
+  assert.equal(added.name,'Gengar');
+  assert.equal(photos.get(copiedStats.id),screenshots[0]);
+  assert.equal(photos.has(added.id),false);
+  assert.equal(photos.get(existing.id),photo);
+
+  const exportFile=await backup.build(persisted,async ids=>ids.map(id=>photos.get(id)),encode,[]);
+  const password='Public synthetic recovery fixture';
+  const protectedFile=await backup.protect(exportFile.file,password);
+  const decoded=await backup.preview(await backup.unprotect(protectedFile,password));
+  assert.deepEqual(decoded.records,persisted);
+  assert.deepEqual(decoded.photos,[{id:'saved-1',type:'image/png',data:await encode(photo)},
+    {id:copiedStats.id,type:'image/png',data:await encode(screenshots[0])}]);
+  const recovery=backup.planPokemonRecovery(original,decoded.records);
+  assert.equal(recovery.skipped,1);
+  assert.deepEqual(recovery.add,[copiedStats,added]);
+  assert.deepEqual(original.pokemon,[existing],'Recovery planning never rewrites the older collection');
+ });
+}

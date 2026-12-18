@@ -3,10 +3,10 @@ const fs=require('node:fs');
 const path=require('node:path');
 const vm=require('node:vm');
 
-for(const file of ['index.html']){
+for(const file of ['index.html','beta/index.html']){
  const source=fs.readFileSync(path.join(__dirname,'..',file),'utf8');
  for(const match of source.matchAll(/<script>([\s\S]*?)<\/script>/g))new vm.Script(match[1],{filename:file});
- // Keep generic empty-feed testing outside the verified event fallback windows.
+ // Keep the generic empty-feed fixture outside all verified fallback windows.
  const now=Date.parse('2026-11-10T06:00:00Z');
  const nodes={todayEvent:{},liveEvents:{}};
  const context=vm.createContext({
@@ -18,15 +18,27 @@ for(const file of ['index.html']){
    {title:'Expired Raid Hour',category:'Raid Hour',start:now-300,end:now},
    {title:'Other news',category:'News',start:now-100,end:now+200},
    {title:'First Raid Hour',category:'Raid Hour',start:now+200,end:now+400},
-  ]},eventDate:v=>new Date(v).toISOString(),esc:String,card:(title,body)=>'<article>'+title+body+'</article>',
+  ]},esc:String,URL,
  });
  vm.runInContext(source.slice(source.indexOf('function isDashboardEvent('),source.indexOf('async function refreshLiveEvents(')),context);
  context.renderLiveEvents();
  assert.match(nodes.todayEvent.innerHTML,/Happening now.*Current Spotlight Hour/);
  assert.match(nodes.todayEvent.innerHTML,/Community event feed.*Refresh events/);
+ assert.match(nodes.todayEvent.innerHTML,/event-highlight.*data-event-art="spotlight"/);
+ assert.match(nodes.todayEvent.innerHTML,/<time datetime=/);
+ assert.match(nodes.liveEvents.innerHTML,/Coming up/);
+ assert.match(nodes.liveEvents.innerHTML,/data-event-art="raid"/);
+ assert.equal(context.eventSafeDetail('https://leekduck.com/events/a/'),'https://leekduck.com/events/a/');
+ assert.equal(context.eventSafeDetail('https://leekduck.com.example.com/events/a/'),'');
+ assert.equal(context.eventSafeDetail('javascript:alert(1)'),'');
+
  assert.doesNotMatch(nodes.liveEvents.innerHTML,/Current Spotlight Hour|Expired Raid Hour|Other news/);
  assert.ok(nodes.liveEvents.innerHTML.indexOf('First Raid Hour')<nodes.liveEvents.innerHTML.indexOf('Second Raid Hour'));
  assert.equal(nodes.liveEvents.hidden,false);
+ context.tab='News';context.renderLiveEvents();
+ assert.match(nodes.liveEvents.innerHTML,/Happening now.*Other news/);
+ assert.match(nodes.liveEvents.innerHTML,/Current Spotlight Hour/);
+ context.tab='Today';context.renderLiveEvents();
  context.eventFeed.events.splice(1,1);
  context.eventFeedError='Offline';
  context.renderLiveEvents();
@@ -122,9 +134,9 @@ for(const file of ['index.html']){
  context.renderLiveEvents();
  assert.equal((nodes.liveEvents.innerHTML.match(/class="event-title">Armored Mewtwo/g)||[]).length,1);
  assert.doesNotMatch(nodes.liveEvents.innerHTML,/class="event-title">Clone Special Raid Day/);
- const jan=source.includes("id:'treecko-community-day-classic-2027'")?2:0;
- const marathon=source.includes('id:marathonEventId')?1:0;
- assert.match(nodes.liveEvents.innerHTML,new RegExp('Show '+(3+jan+marathon)+' more events.*Fixture event 26'));
+ const januaryCount=source.includes("id:'treecko-community-day-classic-2027'")?2:0;
+ const marathonCount=source.includes("id:marathonEventId")?1:0;
+ assert.match(nodes.liveEvents.innerHTML,new RegExp('Show '+(3+januaryCount+marathonCount+(source.includes('const froslassEventId=')?1:0)+(source.includes('const winterHolidayEventId=')?2:0))+' more events.*Fixture event 26'));
  assert.deepEqual(JSON.parse(JSON.stringify(context.newsPokemonNames({research:[{name:'Café Pokémon'}],raids:[{name:'Café Pokémon'},{name:'Gengar'}],features:['Ignore me']}))),['Café Pokémon','Gengar']);
  context.eventFeed.events.push({title:'Clone Special Raid Day',category:'Raid Day',...dates,pokemon:['Clone Pikachu','Armored Mewtwo']});
  context.eventFeed.events.push({title:'Timed bonus',category:'Timed Research',...dates,pokemon:['Café Pokémon']});
@@ -211,12 +223,33 @@ for(const file of ['index.html']){
   assert.deepEqual(highlight(dec19(20,59),freshAt(dec19(20,59))).map(r=>r[0]),['Other Clone raids','Fixture different Raid Day']);
   for(const t of [dec19(21),dec19(21,15)]){
    assert.deepEqual(highlight(t,freshAt(t)).map(r=>r[0]),['Fixture different Raid Day']);
-   assert.equal(context.newsCloneBonusOnly(umbrella,t).category,'Event bonuses');
+   assert.equal(context.newsCloneBonusOnly(t).category,'Event bonuses');
   }
-  assert.equal(context.newsCloneBonusOnly(umbrella,dec19(24)),null,'Stale All-day UTC data cannot spill the bonus into Sunday');
+  assert.equal(context.newsCloneBonusOnly(dec19(24)),null,'Stale All-day UTC data cannot spill the bonus into Sunday');
+  const alias={...umbrella,title:'Clone Raid Day bonuses'};
+  for(const feed of [null,{checked:dec19(21),events:[umbrella,alias]}]){
+   context.eventFeed=feed;
+   context.eventFeedError=feed?'':'Offline';
+   context.tab='News';
+   for(const hour of [dec19(21),dec19(23,59)]){
+    verifiedNow=hour;
+    context.renderLiveEvents();
+    assert.equal((nodes.liveEvents.innerHTML.match(/event-title">Clone Raid Day bonuses/g)||[]).length,1);
+    assert.match(nodes.liveEvents.innerHTML,/six free passes total/);
+    assert.doesNotMatch(nodes.liveEvents.innerHTML,/event-title">Armored Mewtwo/);
+    const card=nodes.liveEvents.innerHTML.match(/data-event-card-key="id:clone-raid-day-pass-bonus-2026">[^]*?<\/article>/)?.[0];
+    assert.ok(card);
+    assert.doesNotMatch(card,/Plan this event/);
+   }
+   verifiedNow=dec19(24);
+   context.renderLiveEvents();
+   assert.doesNotMatch(nodes.liveEvents.innerHTML,/event-title">Clone Raid Day bonuses/);
+  }
+  context.tab='News';
+
  }
  // Test generic global and short event types, with a controlled app-local Saturday.
- const sat=new Date(2027,0,9,12).getTime(),early=sat-2*3600000,late=sat+2*3600000;
+ const sat=new Date(2027,0,24,12).getTime(),early=sat-2*3600000,late=sat+2*3600000;
  const fixtures=[
   {title:'Fixture Raid Day',category:'Raid Day',start:early,end:late},
   {title:'Fixture Hatch Day',category:'Event',start:early,end:late+10*60000},
@@ -246,7 +279,7 @@ for(const file of ['index.html']){
  assert.equal(body.dataset.weekendTheme,undefined);
  delete nodes.weekendHighlight;
 
- assert.match(source,file==='index.html'?/id="todayEvent".*id="liveEvents" hidden.*Welcome back,/:/id="todayEvent".*Welcome back,.*id="liveEvents" hidden/);
+ assert.match(source,/id="todayEvent".*id="liveEvents" hidden.*Welcome back,/);
  assert.match(source,/raidViews=\{schedule:'Schedule',build:'Build Team',saved:'Saved Teams'\}/);
  assert.match(source,/id="raidView-build" hidden/);
  assert.match(source,/id="raidMode-max" hidden/);
@@ -394,7 +427,9 @@ for(const [file,prefix] of [['index.html','pokecommand'],['beta/index.html','pok
 }
 console.log('Trainer profile storage isolation, legacy fallback and perk thresholds passed');
 
-for(const file of ['index.html']){
+require("./pokedex.cjs");
+
+for(const file of ['index.html','beta/index.html']){
  const src=fs.readFileSync(path.join(__dirname,'..',file),'utf8');
  const history=[],panels={};
  const makeButton=key=>({tagName:'BUTTON',dataset:key,focus(opts){history.push(['focus',this,opts.preventScroll])},
@@ -440,7 +475,8 @@ for(const file of ['index.html']){
  assert.deepEqual(history.splice(0),[['focus',fallback,true],['scroll',fallback,'start']],'Entry via an event does not use an old Schedule origin');
 }
 console.log('Standard and Max Raid builders return to the same schedule control, or to Schedule when it has gone');
-for(const file of ['index.html']){
+
+for(const file of ['index.html','beta/index.html','beta/weekend-preview.html']){
  const source=fs.readFileSync(path.join(__dirname,'..',file),'utf8');
  const moves=[];
  const shellHeading={focus(){moves.push('focus News')},scrollIntoView(){moves.push('scroll News')}};
@@ -496,7 +532,64 @@ for(const file of ['index.html']){
 }
 console.log('Weekend popups focus their exact News card after rendering, including unfolded Clone details');
 
-for(const file of ['index.html']){
+// Run the exact official asset logic in another device timezone, rather than
+// assuming the Node runner's local clock always matches the player's.
+{
+ const {spawnSync}=require('node:child_process');
+ const childSource=`
+  const fs=require('node:fs'),vm=require('node:vm');
+  const source=fs.readFileSync(process.argv[1],'utf8');
+  const pull=(a,b)=>source.slice(source.indexOf(a),source.indexOf(b));
+  const c=vm.createContext({RaidSchedule:require('./raid-schedule.js'),esc:String,TextEncoder,URL,
+   newsEventNorm:s=>String(s??'').toLowerCase().replace(/[^a-z0-9]+/g,' ').trim(),
+   huntSuggestionLink:s=>s});
+  vm.runInContext(pull('function eventRange(',' function eventCardKey(')+pull(' function weekendBounds(',' const weekendPopupSeen='),c);
+  const now=Date.parse('2026-12-18T22:30:00Z');
+  const local={title:'Synthetic Community Day',category:'Community Day',start:now-300000,end:now+300000};
+  const feed={checked:now,events:[local]};
+  const official=c.featuredRaidEvents(now);
+  const selected=official.find(e=>e.id==='clone-raid-day-armored-mewtwo-2026');
+  const events=c.weekendHighlights(now,feed,official);
+  const hatch=c.verifiedPlayEvents(null,Date.parse('2026-12-25T00:00:00Z')).find(e=>e.id==='chingling-hatch-day-2026');
+  console.log(JSON.stringify({
+   raid:c.eventPlanCalendar(selected,now).replace(/\\r\\n /g,''),
+   hatch:c.eventPlanCalendar(hatch,Date.parse('2026-12-25T00:00:00Z')).replace(/\\r\\n /g,''),
+   bonuses:c.cloneRaidBonusPlan(selected),
+   isLocalWeekend:[0,6].includes(new Date(now).getDay()),
+   localEventShown:events.some(e=>e===local),
+   armoredShown:events.some(e=>e.id===selected.id),
+   morning:official.filter(e=>e.id==='clone-raid-day-morning-2026'),
+   morningAtCutover:c.featuredRaidEvents(Date.parse('2026-12-19T04:00:00Z')).some(e=>e.id==='clone-raid-day-morning-2026'),
+  }));
+ `;
+ for(const file of ['index.html','beta/index.html']){
+  let reference;
+  for(const tz of ['Australia/Brisbane','America/Los_Angeles','Europe/London','Pacific/Auckland']){
+   const p=spawnSync(process.execPath,['-e',childSource,file],{cwd:path.join(__dirname,'..'),env:{...process.env,TZ:tz},encoding:'utf8',timeout:8000});
+   assert.equal(p.status,0,'Timezone fixture failed in '+tz+': '+p.stderr);
+   const snapshot=JSON.parse(p.stdout);
+   const dedicatedMorning=fs.readFileSync(path.join(__dirname,'..',file),'utf8').includes(' const cloneMorningFeatureId=');
+   assert.equal(snapshot.morning.length,dedicatedMorning?1:0);
+   if(dedicatedMorning){
+    assert.deepEqual([snapshot.morning[0].start,snapshot.morning[0].end],[Date.parse('2026-12-18T20:00:00Z'),Date.parse('2026-12-19T04:00:00Z')]);
+    assert.equal(snapshot.morning[0].infoOnly,true);
+   }
+   assert.equal(snapshot.morningAtCutover,false);
+   assert.equal(snapshot.armoredShown,true,'Queensland Saturday is identified even on a device still on Friday');
+   assert.equal(snapshot.localEventShown,snapshot.isLocalWeekend,'Unverified local events follow the device day instead');
+   assert.match(snapshot.raid,/DTSTART:20261219T040000Z\r\nDTEND:20261219T070000Z/);
+   assert.match(snapshot.hatch,/DTSTART:20261226T010000Z\r\nDTEND:20261226T070000Z/);
+   assert.match(snapshot.bonuses,/Fri, 18 Dec.*8:00.*Sun, 20 Dec.*7:59.*AEST/);
+   const {raid,hatch,bonuses}=snapshot;
+   const output={raid,hatch,bonuses};
+   if(reference)assert.deepEqual(output,reference,file+' official windows must not drift in '+tz);
+   else reference=output;
+  }
+ }
+}
+console.log('Official Queensland weekend display, raid/hatch exports and pass bonuses stay stable across four device timezones');
+
+for(const file of ['index.html','beta/index.html','beta/weekend-preview.html']){
  const source=fs.readFileSync(path.join(__dirname,'..',file),'utf8');
  const entered=[],trace=[];
  const make=()=>({focus(){trace.push('focus')}});
