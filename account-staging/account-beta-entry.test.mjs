@@ -39,3 +39,24 @@ test('the collection path uses only the separate account binding and never passe
   ACCOUNT_BETA_COLLECTIONS:focused,STAGING_IMPORT_ENABLED:'true',STAGING_COLLECTIONS:{idFromName(){throw Error('wrong namespace')}}},ctx());
  assert.match(await r.text(),/Invite-only account beta/);
 });
+
+test('opening help keeps the original denial and leaves account APIs and other origin responses unchanged',async()=>{
+ const {addAccountOpenHelp}=await import('./account-open-help.mjs');
+ const denied='Sign in again to open your account collection.';
+ const plain=()=>new Response(denied,{status:403,headers:{'content-type':'text/plain; charset=utf-8'}});
+ const env={ACCOUNT_BETA_ORIGIN:origin};
+ const html=(path='/'+ '?collection=1',host=origin)=>new Request(host+path,{headers:{accept:'text/html,application/xhtml+xml'}});
+ const recovery=addAccountOpenHelp({fetch:plain});
+ const document=await recovery.fetch(html(),env);
+ assert.equal(document.status,403);
+ assert.equal(document.headers.get('location'),null);
+ assert.equal(document.headers.get('cache-control'),'private, no-store');
+ assert.match(await document.text(),/href="\/\?collection=1">Try opening PokéCommand again/);
+ for(const req of [html('/session'),html('/?collection=1&extra=1'),html('/?collection=1','https://another.example'),new Request(origin+'/?collection=1')]){
+  const response=await recovery.fetch(req,env);
+  assert.equal(response.status,403);
+  assert.equal(await response.text(),denied);
+ }
+ const noInvite=addAccountOpenHelp({fetch:()=>new Response('This sign-in is not on the invite list.',{status:403})});
+ assert.equal(await(await noInvite.fetch(html(),env)).text(),'This sign-in is not on the invite list.');
+});
