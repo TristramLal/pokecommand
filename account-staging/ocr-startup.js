@@ -108,7 +108,8 @@ async function bulkShowAccountScanSummary(button){
  const box=document.getElementById('pc-ocr-summary');
  if(!box||!button?.isConnected)return;
  box.hidden=false;
- box.value=bulkAccountScanSummary(bulkState.logs);
+ const build=document.querySelector('meta[name=pc-account-build-id]')?.content;
+ box.value=bulkAccountScanSummary(bulkState.logs)+(/^[a-f0-9]{32}$/.test(build??'')?'\nAccount build: '+build.slice(0,8):'');
  box.focus();box.select();
  try{await navigator.clipboard.writeText(box.value);if(button.isConnected)button.textContent='Scanner summary copied';}
  catch{if(button.isConnected)button.textContent='Select scanner summary';}

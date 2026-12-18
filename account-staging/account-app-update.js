@@ -1,6 +1,8 @@
 /* Account build checks never query or write the collection. Reload is explicit. */
 function accountAppUpdateControls(){
- return '<section aria-label="App updates"><h3>App updates</h3><p><button type="button" class="secondary" id="accountCheckAppUpdate">Check for app updates</button> <button type="button" id="accountApplyAppUpdate" hidden>Update app</button></p><p class="muted" id="accountAppUpdateStatus" role="status" aria-live="polite"></p></section>';
+ const build=document.querySelector('meta[name=pc-account-build-id]')?.content;
+ const label=/^[a-f0-9]{32}$/.test(build??'')?'<p class="muted" id="pc-running-account-build">Account build <code>'+build.slice(0,8)+'</code></p>':'';
+ return '<section aria-label="App updates"><h3>App updates</h3>'+label+'<p><button type="button" class="secondary" id="accountCheckAppUpdate">Check for app updates</button> <button type="button" id="accountApplyAppUpdate" hidden>Update app</button></p><p class="muted" id="accountAppUpdateStatus" role="status" aria-live="polite"></p></section>';
 }
 (()=>{
  const current=document.querySelector('meta[name=pc-account-build-id]')?.content;
@@ -24,8 +26,9 @@ function accountAppUpdateControls(){
    window.location.reload();return;
   }
   if(pending)return;
+  apply.hidden=true;delete apply.dataset.build;
   if(!navigator.onLine){status.textContent='You’re offline. Reconnect to check for app updates.';return;}
-  pending=true;btn.disabled=true;apply.hidden=true;delete apply.dataset.build;
+  pending=true;btn.disabled=true;
   status.textContent='Checking for app updates…';
   try{
    const result=await fetch('/account-app-build',{cache:'no-store',redirect:'error',signal:AbortSignal.timeout(8000)});

@@ -43,6 +43,8 @@ try:
    page.on('request',lambda r:seen.append(r.method))
    page.get_by_role('button',name='Settings',exact=False).click()
    section=page.get_by_role('region',name='App updates',exact=True)
+   running=section.locator('#pc-running-account-build')
+   expect(running).to_have_text('Account build '+marked[:8])
    command=section.get_by_role('button',name='Check for app updates',exact=True)
    apply=section.get_by_role('button',name='Update app',exact=True)
    command.click()
@@ -52,6 +54,16 @@ try:
    command.click()
    expect(apply).to_be_visible()
    expect(section.get_by_role('status')).to_have_text('An app update is available.')
+   expect(running).to_have_text('Account build '+marked[:8])
+   # Exercise the offline recheck without firing the account lock event.
+   page.evaluate("Object.defineProperty(navigator,'onLine',{value:false,configurable:true})")
+   command.click()
+   expect(section.get_by_role('status')).to_have_text('You’re offline. Reconnect to check for app updates.')
+   expect(apply).to_be_hidden()
+   expect(running).to_have_text('Account build '+marked[:8])
+   page.evaluate("delete navigator.onLine")
+   command.click()
+   expect(apply).to_be_visible()
    # A sign-in redirect or bad build response must clear a previously offered update.
    # Simulate the response in the fixture only; do not contact the real sign-in page.
    update_url=base+'/account-app-build'

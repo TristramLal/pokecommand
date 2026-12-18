@@ -97,6 +97,9 @@ try:
    video.get_by_role('button',name='Copy scanner summary',exact=True).click()
    result=video.get_by_role('textbox',name='Scanner summary').input_value()
    assert 'Status: Finished' in result and 'generated.webm' not in result
+   build=video.locator('meta[name=pc-account-build-id]').get_attribute('content')
+   assert 'Account build: '+build[:8] in result
+
    video.get_by_text('Scan part of the recording',exact=True).click()
    video.get_by_label('Start at (seconds)').fill('0.5')
    video.get_by_label('Stop at (seconds)').fill('0.9')
