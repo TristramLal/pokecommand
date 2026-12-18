@@ -1,6 +1,8 @@
 /* Account build checks never query or write the collection. Reload is explicit. */
 function accountAppUpdateControls(){
- return '<section aria-label="App updates"><h3>App updates</h3><p><button type="button" class="secondary" id="accountCheckAppUpdate">Check for app updates</button> <button type="button" id="accountApplyAppUpdate" hidden>Update app</button></p><p class="muted" id="accountAppUpdateStatus" role="status" aria-live="polite"></p></section>';
+ const id=document.querySelector('meta[name=pc-account-build-id]')?.content;
+ const number=/^[a-f0-9]{32}$/.test(id??'')?' <small>Account build <code>'+id.slice(0,8)+'</code></small>':'';
+ return '<section aria-label="App updates"><h3>App updates</h3><p>'+number+'</p><p><button type="button" class="secondary" id="accountCheckAppUpdate">Check for app updates</button> <button type="button" id="accountApplyAppUpdate" hidden>Update app</button></p><p class="muted" id="accountAppUpdateStatus" role="status" aria-live="polite"></p></section>';
 }
 (()=>{
  const current=document.querySelector('meta[name=pc-account-build-id]')?.content;
@@ -33,9 +35,9 @@ function accountAppUpdateControls(){
    const {build}=await result.json();
    if(!valid(build))throw Error('Invalid release fingerprint');
    if(!status.isConnected||!apply.isConnected)return;
-   if(build===current){status.textContent='PokéCommand is up to date.';return;}
+   if(build===current){status.textContent='PokéCommand is up to date (account build '+current.slice(0,8)+').';return;}
    apply.dataset.build=build;apply.hidden=false;
-   status.textContent='An app update is available.';
+   status.textContent='An app update is available. Account build '+current.slice(0,8)+' → '+build.slice(0,8)+'.';
   }catch{
    if(status.isConnected)status.textContent='Couldn’t check for app updates. Try again when signed in and online.';
   }finally{pending=false;if(btn.isConnected)btn.disabled=false;}

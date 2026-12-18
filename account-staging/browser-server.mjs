@@ -1,6 +1,7 @@
 // Local-only browser test harness. This file is not imported by the Worker entry.
 import {createServer} from 'node:http';
 import {existsSync,readFileSync} from 'node:fs';
+import {pinnedPackageReader} from './ocr-package-source.mjs';
 import {DatabaseSync} from 'node:sqlite';
 import worker,{StagingCollection,StagingRehearsal} from './entry.mjs';
 import accounts,{AccountBetaCollection,createAccountBeta} from './account-beta-entry.mjs';
@@ -40,13 +41,21 @@ function fixtureBinding(ctor){
 const env={...(['1','preview'].includes(process.env.PC_ENABLE_IMPORT)?{STAGING_IMPORT_ENABLED:process.env.PC_ENABLE_IMPORT==='1'?'true':'preview',STAGING_IMPORT_EMAIL:'A@example.test'}:{}), STAGING_ORIGIN:origin,STAGING_ACCESS_AUD:audience,STAGING_COLLECTIONS:fixtureBinding(StagingCollection),
  STAGING_REHEARSAL:fixtureBinding(StagingRehearsal)};
 const ocrFixtureDirectory=process.env.PC_OCR_FIXTURE_DIRECTORY;
+let firstFixtureLanguage=true;
+const fixtureReader=ocrFixtureDirectory&&pinnedPackageReader(async url=>{
+ const name=new URL(url).pathname.split('/').at(-1);
+ if(!/^(?:tesseract-core-(?:simd-)?lstm\.wasm\.js|eng\.traineddata\.gz)$/.test(name))return new Response(null,{status:404});
+ if(process.env.PC_OCR_FIXTURE_FIRST_503==='1'&&name==='eng.traineddata.gz'&&firstFixtureLanguage){
+  firstFixtureLanguage=false;console.log('Fixture language download: simulated HTTP 503');
+  return new Response(null,{status:503});
+ }
+ const bytes=readFileSync(ocrFixtureDirectory+'/'+name);
+ if(name==='eng.traineddata.gz')console.log('Fixture language download: returning pinned bytes');
+ return new Response(bytes);
+});
 const accountApp=process.env.PC_OWNER_PANEL_FIXTURE==='1'?
  createAccountBeta(worker,{installIcon:readFileSync(new URL('../icon-192.png',import.meta.url)),
-  ...(ocrFixtureDirectory?{readOcrBytes:async name=>{
-   // Force the two bundled executables to work without an upstream reader.
-   if(!/^(?:tesseract-core-(?:simd-)?lstm\.wasm\.js|eng\.traineddata\.gz)$/.test(name))throw Error('fixture upstream unavailable');
-   return readFileSync(ocrFixtureDirectory+'/'+name);
-  }}:{})}):accounts;
+  ...(fixtureReader?{readOcrBytes:fixtureReader}:{})}):accounts;
 const useAccounts=process.env.PC_ACCOUNT_BETA_FIXTURE==='1';
 const FixtureAccountCollection=process.env.PC_INCUMBENT_STORAGE_FIXTURE==='1'?
  (await import('./account-canary-entry.mjs')).AccountBetaCollection:AccountBetaCollection;

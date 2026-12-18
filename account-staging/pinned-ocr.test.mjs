@@ -31,3 +31,34 @@ test('pinned server fallback rejects corrupt content and sends no account creden
  assert.equal(await reader('https://elsewhere.invalid',len),null);
  assert.equal(requests.length,2);
 });
+test('a transient upstream response gets one pinned retry',async()=>{
+ const name='worker.min.js',len=OCR_PINS[name][0],requests=[];
+ const valid=await readFile(new URL('./vendor/ocr/'+name,import.meta.url));
+ const reader=pinnedPackageReader(async(url,init)=>{
+  assert.equal(init.credentials,'omit');
+  assert.equal(init.redirect,'error');
+  requests.push(url);
+  return requests.length===1?new Response(null,{status:503}):new Response(valid);
+ });
+ const bytes=await reader(name,len);
+ assert.ok(await matchesPinnedOcr(name,bytes));
+ assert.equal(requests.length,2);
+ assert.equal(requests[0],requests[1]);
+});
+test('persistent upstream faults cannot exceed one additional fetch total',async()=>{
+ const name='worker.min.js',len=OCR_PINS[name][0],requests=[];
+ const reader=pinnedPackageReader(async(url)=>{requests.push(url);return new Response(null,{status:504});});
+ assert.equal(await reader(name,len),null);
+ assert.equal(requests.length,3);
+ assert.equal(new Set(requests).size,2);
+});
+test('rate limited and unverified bytes are not retried',async()=>{
+ const name='worker.min.js',len=OCR_PINS[name][0],requests=[];
+ const reader=pinnedPackageReader(async(url)=>{
+  requests.push(url);
+  return requests.length===1?new Response(null,{status:429}):new Response(new Uint8Array(len));
+ });
+ assert.equal(await reader(name,len),null);
+ assert.equal(requests.length,2);
+ assert.equal(new Set(requests).size,2);
+});

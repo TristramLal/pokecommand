@@ -22,6 +22,7 @@ try:
    ctx.add_cookies([{'name':'fixture','value':'A','url':base}])
    ctx.route('**/*',lambda r:r.continue_() if r.request.url.startswith(base+'/') else r.abort())
    page=ctx.new_page()
+   page.clock.set_fixed_time(1797213600000)  # Weekday fixture; avoid real weekend alerts.
    opened=page.goto(base+'/?collection=1')
    assert opened.status==200
    touch=page.locator('link[rel=apple-touch-icon]')
@@ -45,13 +46,14 @@ try:
    section=page.get_by_role('region',name='App updates',exact=True)
    command=section.get_by_role('button',name='Check for app updates',exact=True)
    apply=section.get_by_role('button',name='Update app',exact=True)
+   expect(section.locator('code')).to_have_text(marked[:8])
    command.click()
-   expect(section.get_by_role('status')).to_have_text('PokéCommand is up to date.')
+   expect(section.get_by_role('status')).to_have_text(f'PokéCommand is up to date (account build {marked[:8]}).')
    expect(apply).to_be_hidden()
    page.route(base+'/account-app-build',lambda r:r.fulfill(json={'build':'d'*32}))
    command.click()
    expect(apply).to_be_visible()
-   expect(section.get_by_role('status')).to_have_text('An app update is available.')
+   expect(section.get_by_role('status')).to_have_text(f'An app update is available. Account build {marked[:8]} → dddddddd.')
    # A sign-in redirect or bad build response must clear a previously offered update.
    # Simulate the response in the fixture only; do not contact the real sign-in page.
    update_url=base+'/account-app-build'

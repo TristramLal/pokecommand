@@ -22,6 +22,7 @@ try:
    ctx.add_cookies([{'name':'fixture','value':'A','url':origin}])
    ctx.route('**/*',lambda r:r.continue_() if r.request.url.startswith(origin+'/') else r.abort())
    page=ctx.new_page()
+   page.clock.set_fixed_time(1797213600000)  # Weekday fixture; avoid real weekend alerts.
    ocr_responses={}
    page.on('response',lambda r:ocr_responses.update({r.url.rsplit('/',1)[-1]:r.status}) if r.url.startswith(origin+'/account-ocr/') else None)
    main=page.goto(origin+'/?collection=1')
@@ -59,6 +60,7 @@ try:
    # Generated 1.2 second VP8 clip (white field), no trainer or device recording.
    sample=base64.b64decode('GkXfo59ChoEBQveBAULygQRC84EIQoKEd2VibUKHgQJChYECGFOAZwEAAAAAAANaEU2bdLpNu4tTq4QVSalmU6yBoU27i1OrhBZUrmtTrIHWTbuMU6uEElTDZ1OsggEkTbuMU6uEHFO7a1OsggNE7AEAAAAAAABZAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAVSalmsCrXsYMPQkBNgIxMYXZmNjEuNy4xMDNXQYxMYXZmNjEuNy4xMDNEiYhAksAAAAAAABZUrmvJrgEAAAAAAABA14EBc8WIHpaSbWo0cu6cgQAitZyDdW5kiIEAhoVWX1ZQOIOBASPjg4QF9eEA4JGwgZC6ggEAmoECVbCEVbmBARJUw2f7c3OfY8CAZ8iZRaOHRU5DT0RFUkSHjExhdmY2MS43LjEwM3Nz1mPAi2PFiB6Wkm1qNHLuZ8ihRaOHRU5DT0RFUkSHlExhdmM2MS4xOS4xMDEgbGlidnB4Z8ihRaOIRFVSQVRJT05Eh5MwMDowMDowMS4yMDAwMDAwMDAAH0O2dUGa54EAo+GBAACA0AkAnQEqkAAAAQBHCIWFiIWEiAICAAYWBPcGgWSfa9ubJzh7Jzh7Jzh7Jzh7Jzh7Jzh7Jzh7Jzh7Jzh7Jzh7Jzh7Jzh7Jzh7Jzh7Jzh7Jzh7Jzh7JzhkAP7/o94Ao5qBAGQAUQIAARAQABgAGFgv9AAIgOsAXYbAAKOagQDIAFECAAEQEAAYABhYL/QACIDrAF2GwACjmoEBLABRAgABEBAAGAAYWC/0AAiA6wBdhsAAo5qBAZAAUQIAARAQABgAGFgv9AAIgOsAXYbAAKOagQH0AFECAAEQEAAYABhYL/QACIDrAF2GwACjmoECWABRAgABEBAAGAAYWC/0AAiA6wBdhsAAo5qBArwAUQIAARAQFGAAYWC/0AAiA6wBdhsAAKOagQMgAFECAAEQEAAYABhYL/QACIDrAF2GwACjmoEDhABRAgABEBAAGAAYWC/0AAiA6wBdhsAAo5qBA+gAUQIAARAQABgAGFgv9AAIgOsAXYbAAKOagQRMAFECAAEQEAAYABhYL/QACIDrAF2GwAAcU7trkbuPs4EAt4r3gQHxggGk8IED')
    video=ctx.new_page()
+   video.clock.set_fixed_time(1797213600000)  # Weekday fixture; avoid real weekend alerts.
    video.goto(origin+'/?collection=1')
    video.wait_for_function("document.documentElement.hasAttribute('data-stage-open')")
    video.evaluate('bulkGuide()')
