@@ -191,5 +191,10 @@ const compareScript=(await Promise.all(['collection-backup.js','account-staging/
 if(/<\/script/i.test(compareScript))throw Error('Comparison script must not close its containing element.');
 const compareHash=createHash('sha256').update(compareScript).digest('base64');
 const comparePage=(await read('account-staging/compare.html')).replace('__COMPARISON_SCRIPT__',()=>compareScript);
+const appUpdateScript=await read('account-staging/account-app-update.js');
+const buildInputs=await Promise.all(['account-staging/account-beta-entry.mjs','account-staging/account-panel.mjs',
+ 'account-staging/account-app-update.mjs','account-staging/install-routes.mjs','account-staging/pinned-ocr.mjs',
+ 'account-staging/ocr-package-source.mjs'].map(read));
+const appBuild=createHash('sha256').update(JSON.stringify([shell,assets,appUpdateScript,...buildInputs])).digest('hex').slice(0,32);
 const installIcon=await readFile(new URL('icon-192.png',root));
-await writeFile(new URL('./bundle.mjs',import.meta.url),'export const ACCOUNT_INSTALL_ICON_B64='+JSON.stringify(installIcon.toString('base64'))+';\nexport const SHELL='+JSON.stringify(shell)+';\nexport const ASSETS='+JSON.stringify(assets)+';\nexport const REHEARSAL_SPEC='+JSON.stringify(fixedSpec())+';\nexport const IMPORT_LAB_SPEC='+JSON.stringify(importLabSpec())+';\nexport const COMPARE_PAGE='+JSON.stringify(comparePage)+';\nexport const COMPARE_HASH='+JSON.stringify(compareHash)+';\n');
+await writeFile(new URL('./bundle.mjs',import.meta.url),'export const ACCOUNT_APP_BUILD_ID='+JSON.stringify(appBuild)+';\nexport const ACCOUNT_APP_UPDATE_SCRIPT='+JSON.stringify(appUpdateScript)+';\nexport const ACCOUNT_INSTALL_ICON_B64='+JSON.stringify(installIcon.toString('base64'))+';\nexport const SHELL='+JSON.stringify(shell)+';\nexport const ASSETS='+JSON.stringify(assets)+';\nexport const REHEARSAL_SPEC='+JSON.stringify(fixedSpec())+';\nexport const IMPORT_LAB_SPEC='+JSON.stringify(importLabSpec())+';\nexport const COMPARE_PAGE='+JSON.stringify(comparePage)+';\nexport const COMPARE_HASH='+JSON.stringify(compareHash)+';\n');

@@ -24,3 +24,4 @@ jobs:
       - run: python account-staging/account-beta-browser-test.py
       - run: python account-staging/compare-browser-test.py
       - run: python account-staging/account-panel-browser-test.py
+      - run: python account-staging/account-app-update-browser-test.py

@@ -1,0 +1,60 @@
+"""Exercise Settings on the local owner-only fixture, with no real accounts or network."""
+from pathlib import Path
+from urllib.request import urlopen
+from urllib.error import HTTPError
+from playwright.sync_api import sync_playwright,expect
+import os,time,subprocess
+base='http://127.0.0.1:8794'
+server=subprocess.Popen(['node',str(Path(__file__).with_name('browser-server.mjs'))],
+ env={**os.environ,'PC_ACCOUNT_BETA_FIXTURE':'1','PC_OWNER_PANEL_FIXTURE':'1'})
+try:
+ for _ in range(60):
+  try:
+   with urlopen(base+'/account-app-build'):raise AssertionError('anonymous build request admitted')
+  except HTTPError as error:
+   assert error.code==403
+   break
+  except OSError:time.sleep(.1)
+ else:raise RuntimeError('fixture server did not start')
+ with sync_playwright() as pw:
+  browser=pw.chromium.launch(executable_path=os.environ.get('PC_CHROMIUM'))
+  with browser.new_context(viewport={'width':320,'height':800},is_mobile=True,has_touch=True) as ctx:
+   ctx.add_cookies([{'name':'fixture','value':'A','url':base}])
+   ctx.route('**/*',lambda r:r.continue_() if r.request.url.startswith(base+'/') else r.abort())
+   page=ctx.new_page()
+   opened=page.goto(base+'/?collection=1')
+   assert opened.status==200
+   marked=page.locator('meta[name=pc-account-build-id]').get_attribute('content')
+   endpoint=ctx.request.get(base+'/account-app-build')
+   assert endpoint.json()=={'build':marked} and endpoint.headers['cache-control']=='private, no-store'
+   seen=[]
+   page.on('request',lambda r:seen.append(r.method))
+   page.get_by_role('button',name='Settings',exact=False).click()
+   section=page.get_by_role('region',name='App updates',exact=True)
+   command=section.get_by_role('button',name='Check for app updates',exact=True)
+   apply=section.get_by_role('button',name='Update app',exact=True)
+   command.click()
+   expect(section.get_by_role('status')).to_have_text('PokéCommand is up to date.')
+   expect(apply).to_be_hidden()
+   page.route(base+'/account-app-build',lambda r:r.fulfill(json={'build':'d'*32}))
+   command.click()
+   expect(apply).to_be_visible()
+   expect(section.get_by_role('status')).to_have_text('An app update is available.')
+   assert section.get_by_role('button',name='Check for updates from other devices').count()==0
+   page.evaluate('stageDraft=1')
+   apply.click()
+   expect(section.get_by_role('status')).to_contain_text('Save any changes')
+   assert page.evaluate('stageDraft')==1
+   assert page.url==base+'/?collection=1'
+   page.evaluate('stageDraft=stageSaved;stageSaveUnconfirmed=true')
+   apply.click()
+   expect(section.get_by_role('status')).to_contain_text('Save any changes')
+   page.evaluate('stageSaveUnconfirmed=false')
+   with page.expect_navigation(wait_until='domcontentloaded') as refresh:
+    apply.click()
+   assert refresh.value.ok and page.url==base+'/?collection=1'
+   expect(page.get_by_role('button',name='Account',exact=True)).to_be_visible()
+   assert all(method=='GET' for method in seen),seen
+  browser.close()
+finally:server.terminate();server.wait(timeout=5)
+print('PASS: Settings build check, explicit update, dirty/unconfirmed save protection, no account writes.')
