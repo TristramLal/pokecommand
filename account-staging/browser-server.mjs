@@ -39,8 +39,14 @@ function fixtureBinding(ctor){
 }
 const env={...(['1','preview'].includes(process.env.PC_ENABLE_IMPORT)?{STAGING_IMPORT_ENABLED:process.env.PC_ENABLE_IMPORT==='1'?'true':'preview',STAGING_IMPORT_EMAIL:'A@example.test'}:{}), STAGING_ORIGIN:origin,STAGING_ACCESS_AUD:audience,STAGING_COLLECTIONS:fixtureBinding(StagingCollection),
  STAGING_REHEARSAL:fixtureBinding(StagingRehearsal)};
+const ocrFixtureDirectory=process.env.PC_OCR_FIXTURE_DIRECTORY;
 const accountApp=process.env.PC_OWNER_PANEL_FIXTURE==='1'?
- createAccountBeta(worker,{installIcon:readFileSync(new URL('../icon-192.png',import.meta.url))}):accounts;
+ createAccountBeta(worker,{installIcon:readFileSync(new URL('../icon-192.png',import.meta.url)),
+  ...(ocrFixtureDirectory?{readOcrBytes:async name=>{
+   // Force the two bundled executables to work without an upstream reader.
+   if(!/^(?:tesseract-core-(?:simd-)?lstm\.wasm\.js|eng\.traineddata\.gz)$/.test(name))throw Error('fixture upstream unavailable');
+   return readFileSync(ocrFixtureDirectory+'/'+name);
+  }}:{})}):accounts;
 const useAccounts=process.env.PC_ACCOUNT_BETA_FIXTURE==='1';
 const FixtureAccountCollection=process.env.PC_INCUMBENT_STORAGE_FIXTURE==='1'?
  (await import('./account-canary-entry.mjs')).AccountBetaCollection:AccountBetaCollection;

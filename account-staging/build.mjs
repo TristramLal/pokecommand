@@ -1,5 +1,6 @@
 import {readFile, writeFile} from 'node:fs/promises';
 import {createHash} from 'node:crypto';
+import {OCR_PINS} from './pinned-ocr.mjs';
 import {fixedSpec,importLabSpec} from './rehearsal/fixture.mjs';
 const root = new URL('../',import.meta.url);
 const read=name=>readFile(new URL(name,root),'utf8');
@@ -195,6 +196,14 @@ const appUpdateScript=await read('account-staging/account-app-update.js');
 const buildInputs=await Promise.all(['account-staging/account-beta-entry.mjs','account-staging/account-panel.mjs',
  'account-staging/account-app-update.mjs','account-staging/confirmed-delete.mjs','account-staging/install-routes.mjs','account-staging/pinned-ocr.mjs',
  'account-staging/ocr-package-source.mjs'].map(read));
-const appBuild=createHash('sha256').update(JSON.stringify([shell,assets,appUpdateScript,...buildInputs])).digest('hex').slice(0,32);
+const embeddedOcr={};
+for(const name of ['tesseract.min.js','worker.min.js']){
+ const bytes=await readFile(new URL('account-staging/vendor/ocr/'+name,root));
+ const [length,digest]=OCR_PINS[name];
+ if(bytes.length!==length||createHash('sha256').update(bytes).digest('hex')!==digest)
+  throw Error('Bundled OCR asset does not match its reviewed pin: '+name);
+ embeddedOcr[name]=bytes.toString('base64');
+}
+const appBuild=createHash('sha256').update(JSON.stringify([shell,assets,appUpdateScript,embeddedOcr,...buildInputs])).digest('hex').slice(0,32);
 const installIcon=await readFile(new URL('icon-192.png',root));
-await writeFile(new URL('./bundle.mjs',import.meta.url),'export const ACCOUNT_APP_BUILD_ID='+JSON.stringify(appBuild)+';\nexport const ACCOUNT_APP_UPDATE_SCRIPT='+JSON.stringify(appUpdateScript)+';\nexport const ACCOUNT_INSTALL_ICON_B64='+JSON.stringify(installIcon.toString('base64'))+';\nexport const SHELL='+JSON.stringify(shell)+';\nexport const ASSETS='+JSON.stringify(assets)+';\nexport const REHEARSAL_SPEC='+JSON.stringify(fixedSpec())+';\nexport const IMPORT_LAB_SPEC='+JSON.stringify(importLabSpec())+';\nexport const COMPARE_PAGE='+JSON.stringify(comparePage)+';\nexport const COMPARE_HASH='+JSON.stringify(compareHash)+';\n');
+await writeFile(new URL('./bundle.mjs',import.meta.url),'export const ACCOUNT_OCR_BUNDLE='+JSON.stringify(embeddedOcr)+';\nexport const ACCOUNT_APP_BUILD_ID='+JSON.stringify(appBuild)+';\nexport const ACCOUNT_APP_UPDATE_SCRIPT='+JSON.stringify(appUpdateScript)+';\nexport const ACCOUNT_INSTALL_ICON_B64='+JSON.stringify(installIcon.toString('base64'))+';\nexport const SHELL='+JSON.stringify(shell)+';\nexport const ASSETS='+JSON.stringify(assets)+';\nexport const REHEARSAL_SPEC='+JSON.stringify(fixedSpec())+';\nexport const IMPORT_LAB_SPEC='+JSON.stringify(importLabSpec())+';\nexport const COMPARE_PAGE='+JSON.stringify(comparePage)+';\nexport const COMPARE_HASH='+JSON.stringify(compareHash)+';\n');

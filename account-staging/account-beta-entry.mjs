@@ -3,11 +3,11 @@ import {accountAppUpdateRoute,addAccountAppUpdate} from './account-app-update.mj
 import {tidyOwnerAccountPanel} from './account-panel.mjs';
 import {pinnedPackageReader} from './ocr-package-source.mjs';
 import {privateOcrReader} from './private-ocr-assets.mjs';
-import {servePinnedOcr} from './pinned-ocr.mjs';
+import {servePinnedOcr,bundledOcrReader} from './pinned-ocr.mjs';
 import {installAssets,attachInstallMetadata} from './install-routes.mjs';
 import {checkProfileTransport,transportPath} from './profile-transport-check.mjs';
 import staging,{StagingCollection} from './entry.mjs';
-import {ASSETS,ACCOUNT_INSTALL_ICON_B64,ACCOUNT_APP_BUILD_ID,ACCOUNT_APP_UPDATE_SCRIPT} from './bundle.mjs';
+import {ASSETS,ACCOUNT_OCR_BUNDLE,ACCOUNT_INSTALL_ICON_B64,ACCOUNT_APP_BUILD_ID,ACCOUNT_APP_UPDATE_SCRIPT} from './bundle.mjs';
 import {forwardFriends,internalFriends} from './friends/transport.mjs';
 export class AccountBetaCollection extends StagingCollection {
  constructor(state){super(state,{originalsOnly:true});this.friendStorage=state.storage;}
@@ -37,7 +37,7 @@ export function createAccountBeta(app,{installIcon=null,readOcrBytes=null}={}){
   if(!id?.user_uuid||typeof id.email!=='string'||!allow.has(id.email.toLowerCase())||id.service_token_id||id.service_token_status)
    return send('This sign-in is not on the invite list.',403);
   const ocrReader=readOcrBytes??(env.ACCOUNT_OCR_SOURCE==='pinned-packages'?pinnedPackageReader():privateOcrReader(env.ACCOUNT_OCR_ASSETS));
-  const ocr=await servePinnedOcr(request,ocrReader);
+  const ocr=await servePinnedOcr(request,bundledOcrReader(ACCOUNT_OCR_BUNDLE,ocrReader));
   if(ocr)return ocr;
   const installAllowed=typeof env.ACCOUNT_INSTALL_ALLOWED_EMAIL==='string'&&
    env.ACCOUNT_INSTALL_ALLOWED_EMAIL.trim().toLowerCase()===id.email.toLowerCase();

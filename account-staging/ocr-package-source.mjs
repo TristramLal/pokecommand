@@ -1,6 +1,7 @@
 // A no-bucket release variant: download only fixed public package members.
 // Browser routes still require an invite and verify every byte against sealed pins.
-const host='https://cdn.jsdelivr.net/npm/';
+import {matchesPinnedOcr,OCR_PINS} from './pinned-ocr.mjs';
+const sources=['https://cdn.jsdelivr.net/npm/','https://unpkg.com/'];
 const members=Object.freeze({
  'tesseract.min.js':'tesseract.js@5.1.1/dist/tesseract.min.js',
  'worker.min.js':'tesseract.js@5.1.1/dist/worker.min.js',
@@ -8,13 +9,10 @@ const members=Object.freeze({
  'tesseract-core-simd-lstm.wasm.js':'tesseract.js-core@5.1.1/tesseract-core-simd-lstm.wasm.js',
  'eng.traineddata.gz':'@tesseract.js-data/eng@1.0.0/4.0.0_best_int/eng.traineddata.gz'
 });
-export function pinnedPackageReader(fetchAsset=fetch){
- return async(name,expected)=>{
-  if(!Object.hasOwn(members,name)||!Number.isSafeInteger(expected)||expected<1||expected>4_000_000)return null;
-  const url=host+members[name];
+async function readExact(fetchAsset,url,expected){
   const response=await fetchAsset(url,{
    method:'GET',redirect:'error',credentials:'omit',referrerPolicy:'no-referrer',
-   signal:AbortSignal.timeout(12000)
+   signal:AbortSignal.timeout(7000)
   });
   if(response.status!==200||response.redirected||(response.url&&response.url!==url)||!response.body)return null;
   const reader=response.body.getReader(),bytes=new Uint8Array(expected);
@@ -27,5 +25,16 @@ export function pinnedPackageReader(fetchAsset=fetch){
     bytes.set(value,cursor);cursor+=value.byteLength;
    }
   }finally{reader.releaseLock()}
+}
+export function pinnedPackageReader(fetchAsset=fetch){
+ return async(name,expected)=>{
+  if(!Object.hasOwn(members,name)||OCR_PINS[name][0]!==expected)return null;
+  for(const base of sources){
+   try{
+    const bytes=await readExact(fetchAsset,base+members[name],expected);
+    if(await matchesPinnedOcr(name,bytes))return bytes;
+   }catch{}
+  }
+  return null;
  };
 }
