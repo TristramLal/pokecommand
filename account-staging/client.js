@@ -246,6 +246,13 @@ stageCheckSaved.addEventListener('click',async()=>{
   finally{stageCheckSaved.disabled=false;}
 });
 
+const stageConfirmedPhotoDeletions=new Set();
+function stagePokemonDeletePrompt(p){
+  return 'Delete '+p.name+' from your collection'+(stageRemoteIds.has(p.id)?' along with its saved appraisal photo':'')+'? This cannot be undone.';
+}
+function stageMarkConfirmedDelete(id){
+  if(stageBoot.chunked&&stageRemoteIds.has(id))stageConfirmedPhotoDeletions.add(id);
+}
 const stageSnapshotLimit = 1024*1024;
 const stageBytes = value => new TextEncoder().encode(value).byteLength;
 
@@ -401,7 +408,7 @@ stageExport.addEventListener('click',async()=>{
 document.getElementById('stage-save').addEventListener('click',async()=>{
   const indicator=document.getElementById('stage-status'), button=document.getElementById('stage-save');
   if(stageSaving)return;
-  let draft, metadataUnconfirmed=false;
+  let draft, metadataUnconfirmed=false, photoDeletes=[];
   try {
     stageAssertActive();
     if(stageReadingPhoto)throw Error('Wait for the appraisal to finish loading, then use Save test snapshot again.');
@@ -416,9 +423,12 @@ document.getElementById('stage-save').addEventListener('click',async()=>{
     let localPhotos=new Map([...stagePhotos].filter(([id])=>ids.has(id)));
     let combined, body, reply, resized=false;
     if(stageBoot.chunked){
-      if([...stageRemoteIds].some(id=>!ids.has(id)))throw Error('This edit would detach a saved appraisal. Nothing was saved.');
+      photoDeletes=[...stageRemoteIds].filter(id=>!ids.has(id));
+      if(photoDeletes.some(id=>!stageConfirmedPhotoDeletions.has(id)))throw Error('This edit would detach a saved appraisal. Nothing was saved.');
+      if(photoDeletes.length&&(stagePendingPhotoSave||localPhotos.size))throw Error('This save includes both a photo upload and a Pokémon deletion. Nothing was saved.');
+      if(photoDeletes.length&&encodeURIComponent(JSON.stringify(photoDeletes)).length>6000)throw Error('Save fewer Pokémon deletions at a time. Nothing was saved.');
       const snapshot={collection,profile,teams,photos:[]};
-      combined=new Map([...stageRemoteIds].map(id=>[id,null]));
+      combined=new Map([...stageRemoteIds].filter(id=>ids.has(id)).map(id=>[id,null]));
       if(stagePendingPhotoSave||localPhotos.size){
         if(!stagePendingPhotoSave)stagePendingPhotoSave=await stageMakePhotoSave(stageRevision,draft,snapshot,localPhotos);
         const run=stagePendingPhotoSave;
@@ -439,7 +449,8 @@ document.getElementById('stage-save').addEventListener('click',async()=>{
     metadataUnconfirmed=stageBoot.chunked;
     const response=await fetch(stageBoot.chunked?'/metadata':'/state',{
       method:'PUT',cache:'no-store',redirect:'error',signal:AbortSignal.timeout(10000),
-      headers:{'content-type':'application/json','x-stage-account':stageAccount},
+      headers:{'content-type':'application/json','x-stage-account':stageAccount,
+        ...(photoDeletes.length?{'x-pc-confirmed-delete':encodeURIComponent(JSON.stringify(photoDeletes))}:{})},
       body
     });
     if(stageClosed)return;
@@ -453,6 +464,7 @@ document.getElementById('stage-save').addEventListener('click',async()=>{
     stageLastSaveAt=Date.now();stageSaveUnconfirmed=false;stageNewerSave=false;
     if(stageDraft===stageSaved)stageDraftReview(false);
     stageRemoteIds=new Set(combined.keys());stageRemoteCache.clear();
+    for(const id of photoDeletes){stageConfirmedPhotoDeletions.delete(id);stageRemoteTypes.delete(id);}
     for(const [id,blob] of localPhotos)if(stagePhotos.get(id)===blob)stagePhotos.delete(id);
     indicator.textContent=stageDraft===draft?(resized?'Test snapshot saved. Large test photos were resized.':'Test snapshot saved.'):'Saved. New changes are still unsaved.';
   }catch(error) {

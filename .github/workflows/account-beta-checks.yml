@@ -17,7 +17,7 @@ jobs:
         with:
           python-version: '3.12'
       - run: node account-staging/build-account-canary.mjs
-      - run: node --test account-staging/account-beta-entry.test.mjs account-staging/worker.test.mjs account-staging/compare.test.cjs account-staging/sample-import.test.cjs account-staging/importer/recovery.test.mjs account-staging/select-account-release.test.mjs
+      - run: node --test account-staging/confirmed-delete.test.mjs account-staging/account-beta-entry.test.mjs account-staging/worker.test.mjs account-staging/compare.test.cjs account-staging/sample-import.test.cjs account-staging/importer/recovery.test.mjs account-staging/select-account-release.test.mjs
       - run: for f in tests/*.cjs beta/tests.cjs; do node "$f" || exit; done
       - run: python -m pip install playwright==1.62.0
       - run: python -m playwright install --with-deps chromium --only-shell
@@ -25,3 +25,4 @@ jobs:
       - run: python account-staging/compare-browser-test.py
       - run: python account-staging/account-panel-browser-test.py
       - run: python account-staging/account-app-update-browser-test.py
+      - run: python account-staging/confirmed-delete-browser-test.py

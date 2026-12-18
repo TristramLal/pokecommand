@@ -1,3 +1,4 @@
+import {confirmedDeleteHeader, readConfirmedDeleteHeader, serveConfirmedDelete} from './confirmed-delete.mjs';
 import {accountAppUpdateRoute,addAccountAppUpdate} from './account-app-update.mjs';
 import {tidyOwnerAccountPanel} from './account-panel.mjs';
 import {pinnedPackageReader} from './ocr-package-source.mjs';
@@ -11,6 +12,8 @@ import {forwardFriends,internalFriends} from './friends/transport.mjs';
 export class AccountBetaCollection extends StagingCollection {
  constructor(state){super(state,{originalsOnly:true});this.friendStorage=state.storage;}
  async fetch(request){
+  const deletion=await serveConfirmedDelete(request,this.importer);
+  if(deletion)return deletion;
   if(new URL(request.url).origin==='https://friends-storage')return internalFriends(request,this.friendStorage);
   return super.fetch(request);
  }
@@ -68,7 +71,22 @@ export function createAccountBeta(app,{installIcon=null,readOcrBytes=null}={}){
   if(request.method==='GET'&&url.pathname==='/'&&url.searchParams.get('collection')!=='1')
    return send(welcome,200,true); // A sign-in/landing view does not touch account storage.
   const store=env.ACCOUNT_BETA_COLLECTIONS;
-  const scopes={idFromName:name=>store.idFromName('account-beta-v1:'+name),get:key=>store.get(key)};
+  const deletionHeader=url.pathname==='/metadata'&&request.method==='PUT'?request.headers.get(confirmedDeleteHeader):null;
+  let confirmed=null;
+  if(deletionHeader!==null){
+   if(!approvedIcon)return send('This deletion flow is not available here.',403);
+   try{confirmed=readConfirmedDeleteHeader(deletionHeader);}
+   catch{return send('The appraisal deletion was not confirmed. Nothing was saved.',400);}
+  }
+  const scopes={idFromName:name=>store.idFromName('account-beta-v1:'+name),get:key=>{
+   const stub=store.get(key);
+   if(!confirmed)return stub;
+   return {fetch(target,init){
+    if(target!=='https://staging-storage/metadata'||init?.method!=='PUT')
+     return new Response(null,{status:400,headers});
+    return stub.fetch('https://staging-storage/confirmed-delete',{...init,headers:{[confirmedDeleteHeader]:deletionHeader}});
+   }};
+  }};
   const response=await app.fetch(request,{STAGING_ORIGIN:env.ACCOUNT_BETA_ORIGIN,
    STAGING_ACCESS_AUD:env.ACCOUNT_BETA_AUD,STAGING_COLLECTIONS:scopes},ctx);
   if(comparing&&response.ok){
@@ -116,7 +134,10 @@ export function createAccountBeta(app,{installIcon=null,readOcrBytes=null}={}){
     .replace('Use a generated sample to test backup recovery, or open the separate 24 MiB rehearsal.','Existing device collections are not copied automatically.')
     .replace(/<p><button[^>]*>Go to sample backups<\/button> <a href="\/rehearsal\/">Open large backup rehearsal<\/a><\/p>/,'')
     .replace('</style>','#friendsInline{max-width:64rem;margin:0 auto;padding:12px 14px 6rem}#friendsInline[hidden],main#view[hidden]{display:none!important}#friendsInline .actions{display:flex;flex-wrap:wrap;align-items:center;gap:.5rem} #friendsInline button,#friendsInline input{min-height:44px;max-width:100%} #friendsInline code{overflow-wrap:anywhere;user-select:all} #friendsInline .name{overflow-wrap:anywhere;font-weight:700} #stage-panel[hidden]{display:none} #stage-sample-preview,#stage-batch-preview,#stage-mixed-preview,#stage-destination-preview,a[href="/rehearsal/"],a[href="/import-lab/"]{display:none!important}</style>');
-   const painted=new Response(approvedIcon?addAccountAppUpdate(tidyOwnerAccountPanel(body),ACCOUNT_APP_BUILD_ID):body,{status:response.status,headers:response.headers});
+   const deleteAction="if(collectionCanWrite()&&confirm('Delete '+p.name+' from your collection? This cannot be undone.')){data.pokemon=data.pokemon.filter(x=>x.id!==id);save()}";
+   const markedDelete=approvedIcon?body.replace(deleteAction,
+    "if(collectionCanWrite()&&confirm(stagePokemonDeletePrompt(p))){stageMarkConfirmedDelete(id);data.pokemon=data.pokemon.filter(x=>x.id!==id);save()}"):body;
+   const painted=new Response(approvedIcon?addAccountAppUpdate(tidyOwnerAccountPanel(markedDelete),ACCOUNT_APP_BUILD_ID):body,{status:response.status,headers:response.headers});
    return approvedIcon?attachInstallMetadata(request,painted):painted;
   }
   if(request.method==='GET'&&url.pathname==='/stage-client.js'&&response.ok){
