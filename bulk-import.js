@@ -753,6 +753,7 @@ function bulkCleanupVideo(video,url,state){
   ['pause',()=>video.pause()],
   ['remove-source',()=>video.removeAttribute('src')],
   ['load-reset',()=>video.load()],
+  ['detach-video',()=>video.remove?.()],
   ['release-url',()=>{if(url)URL.revokeObjectURL(url)}]
  ]){
   try{run()}catch(e){bulkLog('video-cleanup-error',{step,error:String(e?.message||e)})}
@@ -773,6 +774,11 @@ async function bulkAnalyse(){
  let video=document.createElement('video');video.preload='auto';video.muted=true;video.playsInline=true;
  let url=null;
  try{
+  // WebKit can report a ready seek but draw blank pixels from a detached decoder.
+  // Keep this tiny, silent, non-interactive element in the open scanner until cleanup.
+  video.setAttribute('aria-hidden','true');video.tabIndex=-1;
+  Object.assign(video.style,{position:'fixed',left:'1px',bottom:'1px',width:'2px',height:'2px',opacity:'.01',pointerEvents:'none'});
+  (document.getElementById('modal')||document.body).append(video);
   url=URL.createObjectURL(state.file);state.videoUrl=url;
   bulkStatus('Loading OCR engine…');await bulkLoadOCR();
   if(state.cancel)return;
