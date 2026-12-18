@@ -9,10 +9,10 @@ const members=Object.freeze({
  'tesseract-core-simd-lstm.wasm.js':'tesseract.js-core@5.1.1/tesseract-core-simd-lstm.wasm.js',
  'eng.traineddata.gz':'@tesseract.js-data/eng@1.0.0/4.0.0_best_int/eng.traineddata.gz'
 });
-async function readExact(fetchAsset,url,expected){
+async function readExact(fetchAsset,url,expected,signal){
   const response=await fetchAsset(url,{
    method:'GET',redirect:'error',credentials:'omit',referrerPolicy:'no-referrer',
-   signal:AbortSignal.timeout(7000)
+   signal
   });
   if(response.status!==200||response.redirected||(response.url&&response.url!==url)||!response.body)return null;
   const reader=response.body.getReader(),bytes=new Uint8Array(expected);
@@ -26,15 +26,44 @@ async function readExact(fetchAsset,url,expected){
    }
   }finally{reader.releaseLock()}
 }
-export function pinnedPackageReader(fetchAsset=fetch){
+// Start the existing backup early only when the primary stalls. Keep the
+// original per-request budget, known URLs and exact byte/hash verification.
+export function pinnedPackageReader(fetchAsset=fetch,{hedgeMs=1500,budgetMs=7000}={}){
  return async(name,expected)=>{
   if(!Object.hasOwn(members,name)||OCR_PINS[name][0]!==expected)return null;
-  for(const base of sources){
+  const requests=sources.map(()=>new AbortController());
+  let hedge,startBackup;
+  const read=async(index)=>{
+   const controller=requests[index],deadline=setTimeout(()=>controller.abort(),budgetMs);
    try{
-    const bytes=await readExact(fetchAsset,base+members[name],expected);
-    if(await matchesPinnedOcr(name,bytes))return bytes;
-   }catch{}
-  }
-  return null;
+    const bytes=await readExact(fetchAsset,sources[index]+members[name],expected,controller.signal);
+    return await matchesPinnedOcr(name,bytes)?bytes:null;
+   }catch{return null}
+   finally{clearTimeout(deadline)}
+  };
+  return await new Promise(resolve=>{
+   let finished=false,failures=0,backupStarted=false;
+   function complete(data){
+    if(finished)return;
+    finished=true;
+    clearTimeout(hedge);
+    requests.forEach(c=>c.abort());
+    resolve(data);
+   }
+   function outcome(bytes){
+    if(finished)return;
+    if(bytes){complete(bytes);return;}
+    if(++failures===2){complete(null);return;}
+    startBackup();
+   }
+   startBackup=()=>{
+    if(finished||backupStarted)return;
+    backupStarted=true;
+    clearTimeout(hedge);
+    void read(1).then(outcome);
+   };
+   hedge=setTimeout(startBackup,hedgeMs);
+   void read(0).then(outcome);
+  });
  };
 }

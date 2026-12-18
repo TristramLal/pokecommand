@@ -1853,12 +1853,12 @@ console.log('Strict bulk import numeric regression passed');
  // Two short appraisal holds, with a clear swipe between them. The second
  // hold's first OCR attempt is unreadable; there is time for a quick retry.
  const from=s.indexOf('function bulkBarStability('), to=s.indexOf('function bulkReview(){',from);
- const video={duration:3.8,videoWidth:600,videoHeight:1300,load(){}};
+ const video={duration:3.8,videoWidth:600,videoHeight:1300,style:{},setAttribute(){},load(){}};
  const state={file:{name:'two-appraisals.mov'},rows:[],busy:false};
  const checked=[],reviewed=[],logs=[];let sample=0,secondAttempts=0;
  const canvas={getContext:()=>({})};
  const ctx=vm.createContext({
-  bulkState:state,document:{getElementById:()=>null,createElement:tag=>tag==='video'?video:canvas},
+  bulkState:state,document:{getElementById:()=>null,body:{append(node){assert.equal(node,video)}},createElement:tag=>tag==='video'?video:canvas},
   URL:{createObjectURL:()=> 'blob:video'},
   bulkLog:(stage,details)=>logs.push({stage,details}),bulkStatus:()=>{},
   bulkLoadOCR:async()=>{},bulkEnsureReferences:async()=>{},bulkVideoReady:async()=>{},
