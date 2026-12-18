@@ -87,3 +87,13 @@ test('local scan summary never exports recording names, OCR text, or raw errors'
  assert.match(summary,/Text-reader errors: 1/);
  assert.doesNotMatch(summary,/Personal|Private OCR|Account name|https|Token|secret|stack/);
 });
+
+test('video section rejects invalid times and caps work without resetting original time',async()=>{
+ const vm=await import('node:vm');
+ const src=await readFile(new URL('./ocr-startup.js',import.meta.url),'utf8');
+ const range=vm.runInNewContext(src+';bulkAccountVideoRange');
+ assert.equal(JSON.stringify(range(120)),JSON.stringify({start:0,end:120,capped:false}));
+ assert.equal(JSON.stringify(range(120,'45','90')),JSON.stringify({start:45,end:90,capped:false}));
+ assert.equal(JSON.stringify(range(800,'45,5','')),JSON.stringify({start:45.5,end:405.5,capped:true}));
+ for(const [from,to] of [['-5',''],['120',''],['49','48'],['10','130'],['foo','']])assert.throws(()=>range(120,from,to));
+});

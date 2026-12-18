@@ -97,6 +97,14 @@ try:
    video.get_by_role('button',name='Copy scanner summary',exact=True).click()
    result=video.get_by_role('textbox',name='Scanner summary').input_value()
    assert 'Status: Finished' in result and 'generated.webm' not in result
+   video.get_by_text('Scan part of the recording',exact=True).click()
+   video.get_by_label('Start at (seconds)').fill('0.5')
+   video.get_by_label('Stop at (seconds)').fill('0.9')
+   video.locator('#bulkAnalyse').click()
+   video.wait_for_function("() => !bulkState.busy",timeout=30000)
+   assert video.evaluate("() => bulkState.logs.some(log=>log.stage==='scan-range' && log.start===.5 && log.end===.9)")
+   assert video.evaluate('bulkState.file.size')==len(sample)
+
    assert video.evaluate('stageRevision')==0
 
   browser.close()

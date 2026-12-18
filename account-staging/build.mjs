@@ -209,6 +209,22 @@ assets['/bulk-import.js']=replaceOnce(assets['/bulk-import.js'],
 const pinnedOCR='https://cdn.jsdelivr.net/npm/tesseract.js@5/dist/tesseract.min.js';
 const accountOcrStartup=await read('account-staging/ocr-startup.js');
 assets['/bulk-import.js']=replaceOnce(assets['/bulk-import.js'],
+ '</label><p class="muted" id="bulkVideoStatus">',
+ '</label><details><summary>Scan part of the recording</summary><p>Enter times in seconds to retry a section without trimming your original.</p><label>Start at (seconds)<input id="pc-ocr-range-start" type="text" inputmode="decimal" maxlength="8" placeholder="0"></label><label>Stop at (seconds)<input id="pc-ocr-range-end" type="text" inputmode="decimal" maxlength="8" placeholder="End of recording"></label></details><p class="muted" id="bulkVideoStatus">');
+assets['/bulk-import.js']=replaceOnce(assets['/bulk-import.js'],
+ "let state=bulkState;state.busy=true;state.cancel=false;state.rows=[];bulkLog('scan-start',{filename:state.file.name});",
+ "let state=bulkState;state.busy=true;state.cancel=false;state.rows=[];bulkLog('scan-start',{filename:state.file.name});\n const rangeStart=document.getElementById('pc-ocr-range-start')?.value,rangeEnd=document.getElementById('pc-ocr-range-end')?.value;");
+assets['/bulk-import.js']=replaceOnce(assets['/bulk-import.js'],
+ "const interval=.1,count=Math.min(3600,Math.ceil(video.duration/interval));\n  if(video.duration>360)bulkStatus('Long recording: scanning the first six minutes. Split longer recordings.');",
+ "const range=bulkAccountVideoRange(video.duration,rangeStart,rangeEnd);\n  bulkLog('scan-range',{start:range.start,end:range.end});\n  const interval=.1,count=Math.min(3600,Math.ceil((range.end-range.start)/interval));\n  if(range.capped)bulkStatus('Long recording: scanning up to six minutes from the chosen start.');");
+assets['/bulk-import.js']=replaceOnce(assets['/bulk-import.js'],
+ "let t=Math.min(video.duration-.05,i*interval+.1);",
+ "let t=Math.min(Math.max(range.start,range.end-.05),range.start+i*interval+.1);");
+assets['/bulk-import.js']=replaceOnce(assets['/bulk-import.js'],
+ "Math.round(Math.min(video.duration,360))+'s · '",
+ "Math.round(range.end)+'s · '");
+
+assets['/bulk-import.js']=replaceOnce(assets['/bulk-import.js'],
  '</li></ol></details><label>Or select appraisal screenshots',
  '</li></ol><button type="button" class="secondary" onclick="bulkCheckAccountTextReader(this)">Test text reader</button><p id="pc-ocr-check-status" role="status"></p><button type="button" class="secondary" onclick="bulkShowAccountScanSummary(this)">Copy scanner summary</button><textarea id="pc-ocr-summary" aria-label="Scanner summary" rows="8" readonly hidden></textarea></details><label>Or select appraisal screenshots');
 const ocrOptions="{workerPath:'/account-ocr/worker.min.js',corePath:'/account-ocr',langPath:'/account-ocr',workerBlobURL:false,cacheMethod:'none'}";

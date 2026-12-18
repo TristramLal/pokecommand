@@ -113,3 +113,17 @@ async function bulkShowAccountScanSummary(button){
  try{await navigator.clipboard.writeText(box.value);if(button.isConnected)button.textContent='Scanner summary copied';}
  catch{if(button.isConnected)button.textContent='Select scanner summary';}
 }
+
+function bulkAccountVideoRange(duration,from='',to=''){
+ const number=(value,fallback)=>{
+  const typed=String(value??'').trim();
+  if(!typed)return fallback;
+  if(!/^\d{1,5}(?:[.,]\d{1,2})?$/.test(typed))throw new Error('Enter the scan times in seconds, such as 45 or 90');
+  return Number(typed.replace(',','.'));
+ };
+ const start=number(from,0),wantedEnd=number(to,duration);
+ if(!Number.isFinite(duration)||duration<=0||start>=duration||wantedEnd>duration||wantedEnd<=start)
+  throw new Error('Choose a start and end within this recording, with the end after the start');
+ const end=Math.min(wantedEnd,start+360);
+ return {start,end,capped:end<wantedEnd};
+}
