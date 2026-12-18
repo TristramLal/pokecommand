@@ -54,6 +54,7 @@ jobs:
       - run: node tests/mobile-layout.cjs
       - run: node tests/january-community-days.cjs
       - run: node --test tests/january-date-notices.cjs
+      - run: node tests/january-pass-content.cjs
       - run: node tests/pwa-recovery.cjs
       - run: node --check raid-movesets.js
       - run: node tests/raid-movesets.cjs

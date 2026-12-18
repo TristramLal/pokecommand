@@ -136,7 +136,7 @@ for(const file of ['index.html','beta/index.html']){
  assert.doesNotMatch(nodes.liveEvents.innerHTML,/class="event-title">Clone Special Raid Day/);
  const januaryCount=source.includes("id:'treecko-community-day-classic-2027'")?2:0;
  const marathonCount=source.includes("id:marathonEventId")?1:0;
- assert.match(nodes.liveEvents.innerHTML,new RegExp('Show '+(3+januaryCount+marathonCount+(source.includes('const froslassEventId=')?1:0)+(source.includes('const winterHolidayEventId=')?2:0))+' more events.*Fixture event 26'));
+ assert.match(nodes.liveEvents.innerHTML,new RegExp('Show '+(3+januaryCount+marathonCount+(source.includes('const goneFishingEventId=')?2:0)+(source.includes('const froslassEventId=')?1:0)+(source.includes('const winterHolidayEventId=')?2:0))+' more events.*Fixture event 26'));
  assert.deepEqual(JSON.parse(JSON.stringify(context.newsPokemonNames({research:[{name:'Café Pokémon'}],raids:[{name:'Café Pokémon'},{name:'Gengar'}],features:['Ignore me']}))),['Café Pokémon','Gengar']);
  context.eventFeed.events.push({title:'Clone Special Raid Day',category:'Raid Day',...dates,pokemon:['Clone Pikachu','Armored Mewtwo']});
  context.eventFeed.events.push({title:'Timed bonus',category:'Timed Research',...dates,pokemon:['Café Pokémon']});
@@ -249,7 +249,7 @@ for(const file of ['index.html','beta/index.html']){
 
  }
  // Test generic global and short event types, with a controlled app-local Saturday.
- const sat=new Date(2027,0,24,12).getTime(),early=sat-2*3600000,late=sat+2*3600000;
+ const sat=new Date(2027,0,31,12).getTime(),early=sat-2*3600000,late=sat+2*3600000;
  const fixtures=[
   {title:'Fixture Raid Day',category:'Raid Day',start:early,end:late},
   {title:'Fixture Hatch Day',category:'Event',start:early,end:late+10*60000},
