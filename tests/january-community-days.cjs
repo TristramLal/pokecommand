@@ -41,7 +41,7 @@ assert.equal(ctx.verifiedPlayFeedKind(duplicate[2]),'');
 assert.equal(ctx.verifiedPlayFeedKind(duplicate[3]),'');
 assert.equal(search(ctx.verifiedPlayEvents({events:duplicate},now),'treecko').length,1);
 assert.equal(search(ctx.verifiedPlayEvents({events:duplicate},now),'charcadet').length,1);
-assert.match(beta,/eventFeed\.events\.filter\(e=>!verifiedPlayFeedKind\(e\)\)/);
+assert.match(beta,/eventFeed\.events\.filter\(e=>!verifiedPlayFeedKind\(e\)\&\&!cloneRaidUmbrella\(e\)\)/);
 assert.match(beta,/!verifiedPlayFeedKind\(e\)&&isWeekendPlayEvent\(e\)/);
 assert.equal(search(ctx.verifiedPlayEvents(null,d('2026-10-01T00:00:00+10:00')),'charcadet').length,0);
 console.log('PASS: confirmed January event hours, move deadlines, fallback timing and feed de-dup classification');

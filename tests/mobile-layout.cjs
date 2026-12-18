@@ -223,9 +223,30 @@ for(const file of ['index.html','beta/index.html']){
   assert.deepEqual(highlight(dec19(20,59),freshAt(dec19(20,59))).map(r=>r[0]),['Other Clone raids','Fixture different Raid Day']);
   for(const t of [dec19(21),dec19(21,15)]){
    assert.deepEqual(highlight(t,freshAt(t)).map(r=>r[0]),['Fixture different Raid Day']);
-   assert.equal(context.newsCloneBonusOnly(umbrella,t).category,'Event bonuses');
+   assert.equal(context.newsCloneBonusOnly(t).category,'Event bonuses');
   }
-  assert.equal(context.newsCloneBonusOnly(umbrella,dec19(24)),null,'Stale All-day UTC data cannot spill the bonus into Sunday');
+  assert.equal(context.newsCloneBonusOnly(dec19(24)),null,'Stale All-day UTC data cannot spill the bonus into Sunday');
+  const alias={...umbrella,title:'Clone Raid Day bonuses'};
+  for(const feed of [null,{checked:dec19(21),events:[umbrella,alias]}]){
+   context.eventFeed=feed;
+   context.eventFeedError=feed?'':'Offline';
+   context.tab='News';
+   for(const hour of [dec19(21),dec19(23,59)]){
+    verifiedNow=hour;
+    context.renderLiveEvents();
+    assert.equal((nodes.liveEvents.innerHTML.match(/event-title">Clone Raid Day bonuses/g)||[]).length,1);
+    assert.match(nodes.liveEvents.innerHTML,/six free passes total/);
+    assert.doesNotMatch(nodes.liveEvents.innerHTML,/event-title">Armored Mewtwo/);
+    const card=nodes.liveEvents.innerHTML.match(/data-event-card-key="id:clone-raid-day-pass-bonus-2026">[^]*?<\/article>/)?.[0];
+    assert.ok(card);
+    assert.doesNotMatch(card,/Plan this event/);
+   }
+   verifiedNow=dec19(24);
+   context.renderLiveEvents();
+   assert.doesNotMatch(nodes.liveEvents.innerHTML,/event-title">Clone Raid Day bonuses/);
+  }
+  context.tab='News';
+
  }
  // Test generic global and short event types, with a controlled app-local Saturday.
  const sat=new Date(2027,0,24,12).getTime(),early=sat-2*3600000,late=sat+2*3600000;
