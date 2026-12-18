@@ -8,6 +8,9 @@ from tempfile import TemporaryDirectory
 from urllib.error import HTTPError
 from urllib.request import urlopen
 import os, re, subprocess, time
+from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+from functools import partial
+from threading import Thread
 from PIL import Image, ImageDraw, ImageFont
 from playwright.sync_api import sync_playwright, expect
 
@@ -40,6 +43,63 @@ def generate(directory, mp4=False):
         '-b:v','500k','-g','32','-y',str(clip)],check=True,timeout=90)
     return clip
 
+class LocalMediaProbe(BaseHTTPRequestHandler):
+    def __init__(self,*args,clip,**kwargs):
+        self.clip=clip
+        super().__init__(*args,**kwargs)
+    def do_GET(self):
+        if self.path=='/':
+            self.send_response(200)
+            self.send_header('Content-Type','text/html')
+            self.end_headers()
+            self.wfile.write(b'<title>Synthetic video codec check</title>')
+            return
+        if self.path!='/fixture':
+            self.send_error(404)
+            return
+        data=self.clip.read_bytes()
+        match=re.fullmatch(r'bytes=(\d+)-(\d*)',self.headers.get('Range',''))
+        start=int(match[1]) if match else 0
+        end=min(int(match[2]),len(data)-1) if match and match[2] else len(data)-1
+        if start>end:
+            self.send_error(416)
+            return
+        self.send_response(206 if match else 200)
+        self.send_header('Content-Type','video/mp4' if self.clip.suffix=='.mp4' else 'video/webm')
+        self.send_header('Accept-Ranges','bytes')
+        self.send_header('Content-Length',str(end-start+1))
+        if match:
+            self.send_header('Content-Range',f'bytes {start}-{end}/{len(data)}')
+        self.end_headers()
+        try: self.wfile.write(data[start:end+1])
+        except (BrokenPipeError,ConnectionResetError): pass
+
+def isolated_http_probe(browser,clip):
+    with ThreadingHTTPServer(('127.0.0.1',0),partial(LocalMediaProbe,clip=clip)) as http:
+        thread=Thread(target=http.serve_forever,daemon=True)
+        thread.start()
+        page=browser.new_page(**{'viewport':{'width':390,'height':830}})
+        try:
+            page.goto(f'http://127.0.0.1:{http.server_port}/')
+            return page.evaluate("""() => new Promise(resolve => {
+                const v=document.createElement('video');
+                let timer;
+                const finish=outcome => {
+                    clearTimeout(timer);
+                    resolve({outcome,code:v.error?.code||0,duration:v.duration||0});
+                };
+                v.muted=true; v.playsInline=true; v.preload='auto';
+                v.onloadeddata=()=>finish('decoded');
+                v.onerror=()=>finish('error');
+                timer=setTimeout(()=>finish('timeout'),12000);
+                document.body.append(v);
+                v.src='/fixture';
+            })""")
+        finally:
+            page.close()
+            http.shutdown()
+            thread.join()
+
 with TemporaryDirectory(prefix='pc-long-video-fixture-') as td:
     clip=generate(Path(td),mp4=webkit)
     server=subprocess.Popen(['node','account-staging/browser-server.mjs'],cwd=root,
@@ -58,7 +118,7 @@ with TemporaryDirectory(prefix='pc-long-video-fixture-') as td:
             context.add_cookies([{'name':'fixture','value':'A','url':base}])
             # Real engine and browser decoding, but no external references or uploads.
             requests=[]
-            context.route('**/*',lambda route:route.continue_() if route.request.url.startswith(base+'/') else route.abort())
+            context.route('**/*',lambda route:route.continue_() if route.request.url.startswith((base+'/','blob:'+base+'/')) else route.abort())
             page=context.new_page()
             page.on('request',lambda r:requests.append((r.method,r.url)))
             page.goto(base+'/?collection=1')
@@ -73,27 +133,35 @@ with TemporaryDirectory(prefix='pc-long-video-fixture-') as td:
                       const v=document.createElement('video'), file=input.files[0];
                       const url=URL.createObjectURL(file);
                       let timer;
+                      let policy='';
+                      const onCsp=e=>{ policy=e.effectiveDirective; };
+                      window.addEventListener('securitypolicyviolation',onCsp);
                       const finish=outcome => {
                         clearTimeout(timer);
                         v.onloadeddata=v.onerror=null;
                         const result={outcome,mime:file.type,support:v.canPlayType(file.type),
-                                      code:v.error?.code||0,duration:v.duration||0};
-                        v.removeAttribute('src'); v.load(); URL.revokeObjectURL(url);
+                                      code:v.error?.code||0,duration:v.duration||0,policy};
+                        window.removeEventListener('securitypolicyviolation',onCsp);
+                        v.removeAttribute('src'); v.load(); v.remove(); URL.revokeObjectURL(url);
                         resolve(result);
                       };
                       v.muted=true; v.playsInline=true; v.preload='auto';
                       v.onloadeddata=()=>finish('decoded');
                       v.onerror=()=>finish('error');
                       timer=setTimeout(()=>finish('timeout'),12000);
+                      document.body.append(v);
                       v.src=url;
                     })""")
                 result=probe()
                 print('WebKit H.264 fixture codec probe:',result,flush=True)
                 if result['outcome']!='decoded':
+                    print('WebKit independent HTTP H.264:',isolated_http_probe(browser,clip),flush=True)
                     clip=generate(Path(td),mp4=False)
                     file_input.set_input_files(clip)
                     result=probe()
                     print('WebKit VP8 fixture codec probe:',result,flush=True)
+                if result['outcome']!='decoded':
+                    print('WebKit independent HTTP VP8:',isolated_http_probe(browser,clip),flush=True)
                 assert result['outcome']=='decoded' and abs(result['duration']-120)<1,result
             page.locator('#bulkAnalyse').click()
             expect(page.locator('#bulkVideoStatus')).to_have_text(re.compile(r'^(?:Scan finished|Video analysis stopped|Video scan stopped)'),timeout=420000)
