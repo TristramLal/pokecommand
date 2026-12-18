@@ -100,7 +100,9 @@ export function createAccountBeta(app,{installIcon=null,readOcrBytes=null}={}){
     .replace('Use test Pokémon only. This copy is separate from the live app. Save a test snapshot before leaving.',
              'This is your separate account collection. Your device-local collection is unchanged.')
     .replace('Checking this staging sign-in…','Checking your account sign-in…')
-    .replace('<a href="/">Reopen staging</a>', '<a id="account-beta-reopen" href="/">Reopen account beta</a>')
+    .replace('<a href="/">Reopen staging</a>', approvedIcon
+      ? '<a id="account-beta-reopen" data-pc-same-app href="/?collection=1">Reopen PokéCommand</a>'
+      : '<a id="account-beta-reopen" href="/">Reopen account beta</a>')
     .replace('Save test snapshot</button>','Save to account</button>')
     .replace('Use Save test snapshot to keep this staging profile.',
              'Select Save profile, then Save to account to see it on your other devices. No Pokémon GO sign-in needed.')

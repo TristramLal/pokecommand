@@ -61,6 +61,19 @@ try:
     expect(page.get_by_role('heading',name='Friends',exact=True)).to_be_visible()
     page.get_by_role('button',name='Back to PokéCommand').click()
     expect(page.locator('#view')).to_be_visible()
+    # A temporarily covered app may still have local changes. Reopening must
+    # stay in the signed-in route, but must not discard that draft.
+    page.evaluate('stageDraft=stageSaved+1; stageCover()')
+    reopen=page.get_by_role('link',name='Reopen PokéCommand',exact=True)
+    expect(reopen).to_have_attribute('href','/?collection=1')
+    reopen.click()
+    expect(page.locator('#stage-gate-text')).to_contain_text('Tap Try again to reconnect')
+    assert page.evaluate('stageDraft===stageSaved+1')
+    page.evaluate('stageDraft=stageSaved; stageCover()')
+    with page.expect_navigation(wait_until='domcontentloaded') as reloaded:
+     reopen.click()
+    assert reloaded.value.ok and page.url==origin+'/?collection=1'
+    expect(page.get_by_role('button',name='Account',exact=True)).to_be_visible()
     assert all(method in ['GET','HEAD'] for method,_ in seen),seen
   browser.close()
 finally:server.terminate();server.wait(timeout=5)

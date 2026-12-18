@@ -208,6 +208,11 @@ addEventListener('beforeunload',event=>{
   if(!stageClosed&&stageDraft!==stageSaved){event.preventDefault();event.returnValue=''}
 });
 document.getElementById('stage-retry').addEventListener('click',stageRecheck);
+document.querySelector('#account-beta-reopen[data-pc-same-app]')?.addEventListener('click',event=>{
+  if(stageClosed||(!stageSaving&&!stageReadingPhoto&&!stagePendingPhotoSave&&!stageImportPending&&!stageSaveUnconfirmed&&stageDraft===stageSaved))return;
+  event.preventDefault();
+  document.getElementById('stage-gate-text').textContent='Keep this app open. Tap Try again to reconnect, then save your changes before reopening.';
+});
 const stageCheckSaved = document.getElementById('stage-check-saved');
 function stageDraftReview(show) {
   const review=document.getElementById('stage-draft-review');
