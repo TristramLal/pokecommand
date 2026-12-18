@@ -2,7 +2,7 @@
 from pathlib import Path
 from urllib.request import urlopen
 from urllib.error import HTTPError
-from playwright.sync_api import sync_playwright
+from playwright.sync_api import sync_playwright,expect
 import os,time,subprocess,re,base64
 origin='http://127.0.0.1:8794'
 server=subprocess.Popen(['node',str(Path(__file__).with_name('browser-server.mjs'))],
@@ -55,6 +55,12 @@ try:
     return bulkKnownSpecies(regions.map(q=>q.text||'').join(String.fromCharCode(10)));
    }''')
    assert offline_name=='Eevee',offline_name
+   page.evaluate('bulkGuide()')
+   page.get_by_text('How to record on iPhone',exact=True).click()
+   page.get_by_role('button',name='Test text reader',exact=True).click()
+   expect(page.locator("#pc-ocr-check-status")).to_contain_text("Text reader passed.")
+   assert page.evaluate("bulkState.file===null && bulkState.rows.length===0 && stageRevision===0")
+
 
    # Generated 1.2 second VP8 clip (white field), no trainer or device recording.
    sample=base64.b64decode('GkXfo59ChoEBQveBAULygQRC84EIQoKEd2VibUKHgQJChYECGFOAZwEAAAAAAANaEU2bdLpNu4tTq4QVSalmU6yBoU27i1OrhBZUrmtTrIHWTbuMU6uEElTDZ1OsggEkTbuMU6uEHFO7a1OsggNE7AEAAAAAAABZAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAVSalmsCrXsYMPQkBNgIxMYXZmNjEuNy4xMDNXQYxMYXZmNjEuNy4xMDNEiYhAksAAAAAAABZUrmvJrgEAAAAAAABA14EBc8WIHpaSbWo0cu6cgQAitZyDdW5kiIEAhoVWX1ZQOIOBASPjg4QF9eEA4JGwgZC6ggEAmoECVbCEVbmBARJUw2f7c3OfY8CAZ8iZRaOHRU5DT0RFUkSHjExhdmY2MS43LjEwM3Nz1mPAi2PFiB6Wkm1qNHLuZ8ihRaOHRU5DT0RFUkSHlExhdmM2MS4xOS4xMDEgbGlidnB4Z8ihRaOIRFVSQVRJT05Eh5MwMDowMDowMS4yMDAwMDAwMDAAH0O2dUGa54EAo+GBAACA0AkAnQEqkAAAAQBHCIWFiIWEiAICAAYWBPcGgWSfa9ubJzh7Jzh7Jzh7Jzh7Jzh7Jzh7Jzh7Jzh7Jzh7Jzh7Jzh7Jzh7Jzh7Jzh7Jzh7Jzh7Jzh7JzhkAP7/o94Ao5qBAGQAUQIAARAQABgAGFgv9AAIgOsAXYbAAKOagQDIAFECAAEQEAAYABhYL/QACIDrAF2GwACjmoEBLABRAgABEBAAGAAYWC/0AAiA6wBdhsAAo5qBAZAAUQIAARAQABgAGFgv9AAIgOsAXYbAAKOagQH0AFECAAEQEAAYABhYL/QACIDrAF2GwACjmoECWABRAgABEBAAGAAYWC/0AAiA6wBdhsAAo5qBArwAUQIAARAQFGAAYWC/0AAiA6wBdhsAAKOagQMgAFECAAEQEAAYABhYL/QACIDrAF2GwACjmoEDhABRAgABEBAAGAAYWC/0AAiA6wBdhsAAo5qBA+gAUQIAARAQABgAGFgv9AAIgOsAXYbAAKOagQRMAFECAAEQEAAYABhYL/QACIDrAF2GwAAcU7trkbuPs4EAt4r3gQHxggGk8IED')

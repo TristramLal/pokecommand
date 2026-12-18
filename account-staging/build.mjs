@@ -208,6 +208,9 @@ assets['/bulk-import.js']=replaceOnce(assets['/bulk-import.js'],
  ()=> " for(const name of Object.keys(dexMap))add(name,name);\n for(const name of "+JSON.stringify(localOcrNames)+")add(name,name);");
 const pinnedOCR='https://cdn.jsdelivr.net/npm/tesseract.js@5/dist/tesseract.min.js';
 const accountOcrStartup=await read('account-staging/ocr-startup.js');
+assets['/bulk-import.js']=replaceOnce(assets['/bulk-import.js'],
+ '</li></ol></details><label>Or select appraisal screenshots',
+ '</li></ol><button type="button" class="secondary" onclick="bulkCheckAccountTextReader(this)">Test text reader</button><p id="pc-ocr-check-status" role="status"></p></details><label>Or select appraisal screenshots');
 const ocrOptions="{workerPath:'/account-ocr/worker.min.js',corePath:'/account-ocr',langPath:'/account-ocr',workerBlobURL:false,cacheMethod:'none'}";
 replace(pinnedOCR,'/account-ocr/tesseract.min.js');
 replace("Tesseract.recognize(draft.file,'eng')","Tesseract.recognize(draft.file,'eng',"+ocrOptions+")");

@@ -44,3 +44,35 @@ function bulkAccountOcrReady(){
  void ready.catch(()=>{if(bulkWorkerPromise===ready)bulkWorkerPromise=null});
  return ready;
 }
+
+async function bulkCheckAccountTextReader(button){
+ if(bulkState.busy||!button?.isConnected)return;
+ const status=document.getElementById('pc-ocr-check-status');
+ if(!status)return;
+ button.disabled=true;
+ status.textContent='Checking the text reader with a built-in sample…';
+ let canvas;
+ try{
+  await bulkLoadOCR();
+  await bulkAccountOcrReady();
+  if(!status.isConnected)return;
+  canvas=document.createElement('canvas');canvas.width=650;canvas.height=130;
+  const g=canvas.getContext('2d');
+  if(!g)throw new Error('Canvas unavailable.');
+  g.fillStyle='white';g.fillRect(0,0,650,130);
+  g.fillStyle='black';g.font='bold 60px sans-serif';g.fillText('CP 2451',28,85);
+  const result=await bulkRecognize(canvas,'CP0123456789','7');
+  if(status.isConnected)status.textContent=/\bCP\s*2451\b/i.test(result?.data?.text??'')
+   ? 'Text reader passed. No recording or collection was used.'
+   : 'The text reader opened, but didn’t read the built-in sample correctly.';
+ }catch(error){
+  if(!status.isConnected)return;
+  const message=String(error?.message??'');
+  status.textContent=message.startsWith('The scanner ')&&message.length<180
+    ? message.split(' Keep this recording')[0]
+    : 'The text reader couldn’t run the built-in sample. No recording was used.';
+ }finally{
+  if(canvas){canvas.width=0;canvas.height=0;}
+  if(button.isConnected)button.disabled=false;
+ }
+}
