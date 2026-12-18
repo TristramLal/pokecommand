@@ -824,7 +824,7 @@ async function bulkAnalyse(){
    if(stableFrames<1){previousBars='';barStable=0;segmentRow=null;skippedMotion++;continue}
    // Check the appraisal rails on every sampled frame, not just OCR frames.
    let bars={atk:'',def:'',hp:''},barError='';
-   try{const result=BulkVideoAppraisalScanner.scan(canvas);if(result.reason)barError=result.reason+' '+JSON.stringify(result.diagnostic);else bars={atk:result.atk,def:result.def,hp:result.hp}}catch(e){barError=e.message}
+   try{const result=AppraisalScanner.scan(canvas);if(result.reason)barError=result.reason+' '+JSON.stringify(result.diagnostic);else bars={atk:result.atk,def:result.def,hp:result.hp}}catch(e){barError=e.message}
    const signature=barError?'':[bars.atk,bars.def,bars.hp].join('/');
    if(signature!==previousBars)segmentRow=null;
    barStable=bulkBarStability(previousBars,barStable,signature);
