@@ -166,12 +166,17 @@ assets['/bulk-import.js']=replaceOnce(assets['/bulk-import.js'],
  "+("+accountBulkDraft+"?' Tap Save to account and wait for confirmation. Closing this tab first will lose these imports.':' Review their details in your collection.'));");
 // Use version-pinned, same-origin OCR assets for both entry points.
 const pinnedOCR='https://cdn.jsdelivr.net/npm/tesseract.js@5/dist/tesseract.min.js';
+const accountOcrStartup=await read('account-staging/ocr-startup.js');
 const ocrOptions="{workerPath:'/account-ocr/worker.min.js',corePath:'/account-ocr',langPath:'/account-ocr',workerBlobURL:false,cacheMethod:'none'}";
 replace(pinnedOCR,'/account-ocr/tesseract.min.js');
 replace("Tesseract.recognize(draft.file,'eng')","Tesseract.recognize(draft.file,'eng',"+ocrOptions+")");
 replace("Tesseract.recognize(c,'eng',{","Tesseract.recognize(c,'eng',{..."+ocrOptions+",");
 assets['/bulk-import.js']=replaceOnce(assets['/bulk-import.js'],pinnedOCR,'/account-ocr/tesseract.min.js');
 assets['/bulk-import.js']=replaceOnce(assets['/bulk-import.js'],"Tesseract.createWorker('eng',1)","Tesseract.createWorker('eng',1,"+ocrOptions+")");
+assets['/bulk-import.js']=replaceOnce(assets['/bulk-import.js'],'let bulkWorkerPromise=null;',
+  ()=> 'let bulkWorkerPromise=null;\n'+accountOcrStartup);
+assets['/bulk-import.js']=replaceOnce(assets['/bulk-import.js'],"bulkStatus('Loading OCR engine…');await bulkLoadOCR();",
+  "bulkStatus('Loading OCR engine…');await bulkLoadOCR();\n  if(!state.cancel){bulkStatus('Preparing the text reader…');await bulkAccountOcrReady();}");
 if(/cdn\.jsdelivr\.net|tessdata\.projectnaptha\.com/.test(shell+assets['/bulk-import.js']))
  throw Error('Unpinned account OCR asset origin remains');
 if(/pokecommand-diagnostics\.|BULK_DIAG_ENDPOINT|bulkTurnstileToken|challenges\.cloudflare\.com\/turnstile/i.test(assets['/bulk-import.js']))

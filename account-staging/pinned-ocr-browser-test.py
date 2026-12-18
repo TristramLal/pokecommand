@@ -53,8 +53,18 @@ try:
    video.wait_for_function("document.documentElement.hasAttribute('data-stage-open')")
    video.evaluate('bulkGuide()')
    video.locator('#bulkVideoFile').set_input_files({'name':'generated.webm','mimeType':'video/webm','buffer':sample})
-   with video.expect_response(lambda r:r.url==origin+'/account-ocr/tesseract.min.js' and r.ok):
-    video.locator('#bulkAnalyse').click()
+   # Force the callback-style failure seen when a dependency cannot initialise.
+   # Do not remove or reselect the file before retrying.
+   video.evaluate('''async ()=>{await bulkLoadOCR(); window.fixtureCreate=Tesseract.createWorker;
+    Tesseract.createWorker=(_language,_mode,opts)=>{opts.errorHandler(new Error('fixture engine unavailable'));return new Promise(()=>{});};
+   }''')
+   video.locator('#bulkAnalyse').click()
+   video.wait_for_function("() => !bulkState.busy && document.querySelector('#bulkVideoStatus').textContent.includes('Keep this recording selected')",timeout=30000)
+   assert video.locator('#bulkVideoFile').evaluate('input=>input.files.length')==1
+   assert video.evaluate('!bulkState.busy && bulkWorkerPromise===null && stageRevision===0')
+   video.evaluate('Tesseract.createWorker=window.fixtureCreate')
+
+   video.locator('#bulkAnalyse').click()
    video.wait_for_function("() => !bulkState.busy",timeout=30000)
    assert video.evaluate("() => bulkState.logs.some(log=>log.stage==='video-metadata')")
    assert 'Scan finished' in video.locator('#bulkVideoStatus').inner_text()
