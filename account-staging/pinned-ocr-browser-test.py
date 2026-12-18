@@ -93,6 +93,12 @@ try:
    assert video.evaluate("() => bulkState.logs.some(log=>log.stage==='video-metadata')")
    assert 'Scan finished' in video.locator('#bulkVideoStatus').inner_text()
    assert video.evaluate('stageRevision')==0
+   video.get_by_text('How to record on iPhone',exact=True).click()
+   video.get_by_role('button',name='Copy scanner summary',exact=True).click()
+   result=video.get_by_role('textbox',name='Scanner summary').input_value()
+   assert 'Status: Finished' in result and 'generated.webm' not in result
+   assert video.evaluate('stageRevision')==0
+
   browser.close()
 finally:server.terminate();server.wait(timeout=5)
 print('PASS: both OCR entry points read synthetic CP 2451; a fresh signed-in video scan loads and completes without importing.')

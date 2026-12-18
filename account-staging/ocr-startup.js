@@ -76,3 +76,40 @@ async function bulkCheckAccountTextReader(button){
   if(button.isConnected)button.disabled=false;
  }
 }
+
+// Share useful timing evidence without filenames, account or OCR text,
+// URLs, images, or exception strings that may contain private input.
+function bulkAccountScanSummary(log){
+ const stages=new Set(['guide-opened','video-selected','scan-start','video-metadata','frame','frame-merged',
+  'candidate-kept','scan-summary','scan-finished','scan-error','video-frame-error','ocr-error','ocr-worker-recovery']);
+ const events=Array.isArray(log)?log.filter(e=>e&&stages.has(e.stage)).slice(-1200):[];
+ let duration=null,last=null,checks=0,results=0,frameErrors=0,readerErrors=0,outcome='Waiting';
+ const seconds=value=>typeof value==='number'&&Number.isFinite(value)&&value>=0&&value<=21600?Math.round(value):null;
+ const count=value=>Number.isSafeInteger(value)&&value>=0&&value<=100000?value:0;
+ for(const e of events){
+  if(e.stage==='scan-start'){last=null;duration=null;checks=0;results=0;frameErrors=0;readerErrors=0;outcome='Started';}
+  if(e.stage==='video-metadata'){duration=seconds(e.duration);outcome='Reading video';}
+  const time=seconds(e.seconds);
+  if(time!==null&&['frame','frame-merged','candidate-kept','video-frame-error','ocr-error'].includes(e.stage))last=Math.max(last??0,time);
+  if(e.stage==='frame')checks++;
+  if(e.stage==='candidate-kept')results++;
+  if(e.stage==='video-frame-error')frameErrors++;
+  if(e.stage==='ocr-error'||e.stage==='ocr-worker-recovery')readerErrors++;
+  if(e.stage==='scan-summary'){checks=count(e.ocrAttempts);results=count(e.candidates);}
+  if(e.stage==='scan-error')outcome='Stopped';
+  if(e.stage==='scan-finished')outcome='Finished';
+ }
+ return ['PokéCommand scanner summary (no recording or personal details)','Status: '+outcome,
+  'Recording length: '+(duration===null?'not read':duration+'s'),
+  'Last sampled position: '+(last===null?'not reached':last+'s'),
+  'Text checks: '+checks,'Review candidates: '+results,'Video read errors: '+frameErrors,'Text-reader errors: '+readerErrors].join('\n');
+}
+async function bulkShowAccountScanSummary(button){
+ const box=document.getElementById('pc-ocr-summary');
+ if(!box||!button?.isConnected)return;
+ box.hidden=false;
+ box.value=bulkAccountScanSummary(bulkState.logs);
+ box.focus();box.select();
+ try{await navigator.clipboard.writeText(box.value);if(button.isConnected)button.textContent='Scanner summary copied';}
+ catch{if(button.isConnected)button.textContent='Select scanner summary';}
+}

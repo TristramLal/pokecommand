@@ -66,3 +66,24 @@ test('verified model stays available through a repeat vendor outage', {skip:!pro
  assert.ok(await matchesPinnedOcr(name,await read(name,size)));
  assert.equal(remote,1);
 });
+
+test('local scan summary never exports recording names, OCR text, or raw errors',async()=>{
+ const vm=await import('node:vm');
+ const src=await readFile(new URL('./ocr-startup.js',import.meta.url),'utf8');
+ const summary=vm.runInNewContext(src+';bulkAccountScanSummary')([
+  {stage:'scan-start',filename:'Personal recording.mov'},
+  {stage:'video-metadata',duration:119.7},
+  {stage:'frame',seconds:13.1,text:'Private OCR text',parsed:{name:'Account name'}},
+  {stage:'video-frame-error',seconds:43.7,error:'Sensitive https://example.test/media'},
+  {stage:'ocr-worker-recovery',error:'Token abc'},
+  {stage:'surprise secret',seconds:10},
+  {stage:'scan-error',filename:'photo',error:'Some raw stack'}
+ ]);
+ assert.match(summary,/Status: Stopped/);
+ assert.match(summary,/Recording length: 120s/);
+ assert.match(summary,/Last sampled position: 44s/);
+ assert.match(summary,/Text checks: 1/);
+ assert.match(summary,/Video read errors: 1/);
+ assert.match(summary,/Text-reader errors: 1/);
+ assert.doesNotMatch(summary,/Personal|Private OCR|Account name|https|Token|secret|stack/);
+});
