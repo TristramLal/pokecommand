@@ -74,6 +74,13 @@ try:
      reopen.click()
     assert reloaded.value.ok and page.url==origin+'/?collection=1'
     expect(page.get_by_role('button',name='Account',exact=True)).to_be_visible()
+    page.get_by_role('button',name='Pokémon',exact=True).click()
+    expect(page.locator('#myPokemonSyncStatus')).to_have_text('No account save yet')
+    expect(page.get_by_role('button',name='Account sync',exact=True)).to_have_count(0)
+    assert page.locator('#stage-save').count()==1
+    page.get_by_role('button',name='Account',exact=True).click()
+    expect(panel.get_by_role('button',name='Save to account',exact=True)).to_be_visible()
+    expect(panel.get_by_role('button',name='Check for updates from other devices',exact=True)).to_be_visible()
     assert all(method in ['GET','HEAD'] for method,_ in seen),seen
   browser.close()
 finally:server.terminate();server.wait(timeout=5)

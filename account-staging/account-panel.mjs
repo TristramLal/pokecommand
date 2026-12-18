@@ -42,5 +42,6 @@ export function tidyOwnerAccountPanel(html){
   '<details><summary>More account options</summary><div class="pc-account-more">'+
   backup.replace('type="button"','type="button" class="secondary"')+download+signOut+local+
   '</div></details><div hidden aria-hidden="true">'+maintenance.join('')+'</div></aside>';
- return html.replace(shell,()=>panel).replace('</style>',style+'</style>');
+ return html.replace(shell,()=>panel).replace('</style>',style+'</style>')
+  .replace('<button type="button" class="secondary" onclick="stageOpenCollectionSync()">Account sync</button>','');
 }
