@@ -1,3 +1,4 @@
+import {tidyOwnerAccountPanel} from './account-panel.mjs';
 import {pinnedPackageReader} from './ocr-package-source.mjs';
 import {privateOcrReader} from './private-ocr-assets.mjs';
 import {servePinnedOcr} from './pinned-ocr.mjs';
@@ -110,7 +111,7 @@ export function createAccountBeta(app,{installIcon=null,readOcrBytes=null}={}){
     .replace('Use a generated sample to test backup recovery, or open the separate 24 MiB rehearsal.','Existing device collections are not copied automatically.')
     .replace(/<p><button[^>]*>Go to sample backups<\/button> <a href="\/rehearsal\/">Open large backup rehearsal<\/a><\/p>/,'')
     .replace('</style>','#friendsInline{max-width:64rem;margin:0 auto;padding:12px 14px 6rem}#friendsInline[hidden],main#view[hidden]{display:none!important}#friendsInline .actions{display:flex;flex-wrap:wrap;align-items:center;gap:.5rem} #friendsInline button,#friendsInline input{min-height:44px;max-width:100%} #friendsInline code{overflow-wrap:anywhere;user-select:all} #friendsInline .name{overflow-wrap:anywhere;font-weight:700} #stage-panel[hidden]{display:none} #stage-sample-preview,#stage-batch-preview,#stage-mixed-preview,#stage-destination-preview,a[href="/rehearsal/"],a[href="/import-lab/"]{display:none!important}</style>');
-   const painted=new Response(body,{status:response.status,headers:response.headers});
+   const painted=new Response(approvedIcon?tidyOwnerAccountPanel(body):body,{status:response.status,headers:response.headers});
    return approvedIcon?attachInstallMetadata(request,painted):painted;
   }
   if(request.method==='GET'&&url.pathname==='/stage-client.js'&&response.ok){
