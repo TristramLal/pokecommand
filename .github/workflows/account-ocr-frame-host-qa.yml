@@ -1,0 +1,35 @@
+name: Isolated account OCR frame check
+on:
+  push:
+    branches: [account-ocr-frame-host-release-qa]
+permissions:
+  contents: read
+jobs:
+  frame-check:
+    runs-on: ubuntu-latest
+    timeout-minutes: 18
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: node account-staging/build-account-canary.mjs
+      - run: for f in tests/*.cjs beta/tests.cjs; do node "$f" || exit; done
+      - run: python -m pip install playwright==1.62.0 Pillow
+      - run: python -m playwright install --with-deps webkit
+      - run: sudo apt-get install -y ffmpeg gstreamer1.0-libav fonts-dejavu-core
+      - name: Check two-minute H.264 scan in Linux WebKit
+        shell: bash
+        run: |
+          export PC_OCR_FIXTURE_DIRECTORY="$(mktemp -d)"
+          download() {
+            curl -fsSL --max-time 30 "https://cdn.jsdelivr.net/npm/$2" -o "$PC_OCR_FIXTURE_DIRECTORY/$1" ||
+              curl -fsSL --max-time 30 "https://unpkg.com/$2" -o "$PC_OCR_FIXTURE_DIRECTORY/$1"
+          }
+          download tesseract-core-lstm.wasm.js tesseract.js-core@5.1.1/tesseract-core-lstm.wasm.js
+          download tesseract-core-simd-lstm.wasm.js tesseract.js-core@5.1.1/tesseract-core-simd-lstm.wasm.js
+          download eng.traineddata.gz @tesseract.js-data/eng@1.0.0/4.0.0_best_int/eng.traineddata.gz
+          PC_LONG_OCR_WEBKIT=1 python account-staging/long-ocr-browser-test.py
