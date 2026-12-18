@@ -165,6 +165,39 @@ assets['/bulk-import.js']=replaceOnce(assets['/bulk-import.js'],
  "+' Review their details in your collection.');",
  "+("+accountBulkDraft+"?' Tap Save to account and wait for confirmation. Closing this tab first will lose these imports.':' Review their details in your collection.'));");
 // Use version-pinned, same-origin OCR assets for both entry points.
+// Keep the same video rail coordinates and colour rules, but read only the
+// pixels the detector actually uses. Avoid allocating a full RGBA frame
+// hundreds of times on a long iPhone recording.
+const railRead="const w=canvas.width,h=canvas.height,p=canvas.getContext('2d').getImageData(0,0,w,h).data;";
+assets['/appraisal-scanner.js']=replaceOnce(assets['/appraisal-scanner.js'],railRead,
+ "const w=canvas.width,h=canvas.height;");
+const railAnchor="if(w/h<.40||w/h>.52||span<60)return fail('Unsupported aspect ratio');";
+assets['/appraisal-scanner.js']=replaceOnce(assets['/appraisal-scanner.js'],railAnchor,
+ railAnchor+"\n const offset=Math.round(h*.009),top=Math.round(h*(.776-.006))-offset,bottom=Math.round(h*(.86+.006))+offset;\n const p=canvas.getContext('2d').getImageData(x0,top,span,bottom-top+1).data;");
+assets['/appraisal-scanner.js']=replaceOnce(assets['/appraisal-scanner.js'],
+ "let valid=0,warm=0,last=-1;const offset=Math.round(h*.009);",
+ "let valid=0,warm=0,last=-1;");
+assets['/appraisal-scanner.js']=replaceOnce(assets['/appraisal-scanner.js'],
+ "const i=(y*w+x)*4,r=p[i],g=p[i+1],b=p[i+2],a=((y-offset)*w+x)*4,z=((y+offset)*w+x)*4;",
+ "const i=((y-top)*span+x-x0)*4,r=p[i],g=p[i+1],b=p[i+2],a=i-offset*span*4,z=i+offset*span*4;");
+assets['/bulk-import.js']=replaceOnce(assets['/bulk-import.js'],
+ "const c=document.createElement('canvas');\n   c.width=Math.max(1,Math.min(1200,Math.round(cw*1.5)));",
+ "const c=document.createElement('canvas');\n   try{c.width=Math.max(1,Math.min(1200,Math.round(cw*1.5)));");
+assets['/bulk-import.js']=replaceOnce(assets['/bulk-import.js'],
+ "out.push({region:label,text:result?.data?.text||'',confidence:result?.data?.confidence});",
+ "out.push({region:label,text:result?.data?.text||'',confidence:result?.data?.confidence});}finally{c.width=0;c.height=0;}");
+assets['/bulk-import.js']=replaceOnce(assets['/bulk-import.js'],
+ "let url=null;\n try{\n  url=URL.createObjectURL(state.file);",
+ "let url=null,canvas=null,probe=null;\n try{\n  url=URL.createObjectURL(state.file);");
+assets['/bulk-import.js']=replaceOnce(assets['/bulk-import.js'],
+ "let canvas=document.createElement('canvas'),ctx=canvas.getContext('2d',{willReadFrequently:true});",
+ "canvas=document.createElement('canvas');const ctx=canvas.getContext('2d',{willReadFrequently:true});");
+assets['/bulk-import.js']=replaceOnce(assets['/bulk-import.js'],
+ "let probe=document.createElement('canvas');probe.width=32;",
+ "probe=document.createElement('canvas');probe.width=32;");
+assets['/bulk-import.js']=replaceOnce(assets['/bulk-import.js'],
+ "bulkCleanupVideo(video,url,state);",
+ "if(canvas){canvas.width=0;canvas.height=0;}if(probe){probe.width=0;probe.height=0;}bulkCleanupVideo(video,url,state);");
 const pinnedOCR='https://cdn.jsdelivr.net/npm/tesseract.js@5/dist/tesseract.min.js';
 const accountOcrStartup=await read('account-staging/ocr-startup.js');
 const ocrOptions="{workerPath:'/account-ocr/worker.min.js',corePath:'/account-ocr',langPath:'/account-ocr',workerBlobURL:false,cacheMethod:'none'}";
