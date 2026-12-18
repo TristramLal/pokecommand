@@ -66,12 +66,20 @@ try:
    # Force the callback-style failure seen when a dependency cannot initialise.
    # Do not remove or reselect the file before retrying.
    video.evaluate('''async ()=>{await bulkLoadOCR(); window.fixtureCreate=Tesseract.createWorker;
-    Tesseract.createWorker=(_language,_mode,opts)=>{opts.errorHandler(new Error('fixture engine unavailable'));return new Promise(()=>{});};
+    Tesseract.createWorker=(_language,_mode,opts)=>{opts.logger({status:'loading language traineddata'});opts.errorHandler(new Error('fixture engine unavailable'));return new Promise(()=>{});};
    }''')
    video.locator('#bulkAnalyse').click()
    video.wait_for_function("() => !bulkState.busy && document.querySelector('#bulkVideoStatus').textContent.includes('Keep this recording selected')",timeout=30000)
    assert video.locator('#bulkVideoFile').evaluate('input=>input.files.length')==1
    assert video.evaluate('!bulkState.busy && bulkWorkerPromise===null && stageRevision===0')
+   assert 'loading English text recognition' in video.locator('#bulkVideoStatus').inner_text()
+   # Reject only the startup failure's status check. Do not disturb the
+   # regular signed-in fixture or expose a real Access redirect.
+   video.route(origin+'/session',lambda route:route.fulfill(status=403) if route.request.headers.get('x-pc-scan-check')=='1' else route.fallback())
+   video.locator('#bulkAnalyse').click()
+   video.wait_for_function("() => !bulkState.busy && document.querySelector('#bulkVideoStatus').textContent.includes('verify your account sign-in')",timeout=10000)
+   assert video.locator('#bulkVideoFile').evaluate('input=>input.files.length')==1
+
    video.evaluate('() => { Tesseract.createWorker=window.fixtureCreate; delete window.fixtureCreate; }')
 
    video.locator('#bulkAnalyse').click()
