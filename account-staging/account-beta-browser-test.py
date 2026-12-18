@@ -45,7 +45,7 @@ try:
     first.goto(url+'/')
     expect(first.get_by_text('Nothing is copied or uploaded by signing in.',exact=False)).to_be_visible()
     first.get_by_role('link',name='Open my account collection').click()
-    expect(first.locator('#appVersionBadge')).to_have_text('Version 0.13.58')
+    expect(first.locator('#appVersionBadge')).to_have_text('Version 0.13.118')
     expect(first.locator('#headerRegion')).to_be_visible()
     first.wait_for_function('''()=>{
       const region=document.querySelector('#headerRegion');
@@ -83,7 +83,7 @@ try:
     first.get_by_role('button',name='News',exact=True).click()
     expect(first.get_by_role('heading',name='News & events',exact=True)).to_be_visible()
     expect(first.get_by_role('link',name='Details: Fixture Timed Research')).to_be_visible()
-    expect(first.locator('[data-event-art="research"] .event-art svg')).to_have_count(1)
+    expect(first.locator('[data-event-art="research"]').filter(has=first.get_by_role('heading',name='Fixture Timed Research',exact=True)).locator('.event-art svg')).to_have_count(1)
     expect(first.get_by_role('heading',name='Fixture Ho-Oh Raid Hour',exact=True)).to_be_visible()
     timing=first.get_by_role('combobox',name='Event timing')
     expect(timing).to_have_value('all')

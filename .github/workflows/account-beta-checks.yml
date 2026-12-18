@@ -1,7 +1,7 @@
 name: Private account beta checks
 on:
   push:
-    branches: [invite-account-beta, account-beta-ux-rc]
+    branches: [invite-account-beta, account-beta-ux-rc, account-install-canary-qa]
 permissions:
   contents: read
 jobs:
@@ -16,8 +16,8 @@ jobs:
       - uses: actions/setup-python@v5
         with:
           python-version: '3.12'
-      - run: node account-staging/build.mjs
-      - run: node --test account-staging/account-beta-entry.test.mjs account-staging/worker.test.mjs account-staging/compare.test.cjs account-staging/sample-import.test.cjs account-staging/importer/recovery.test.mjs
+      - run: node account-staging/build-account-canary.mjs
+      - run: node --test account-staging/account-beta-entry.test.mjs account-staging/worker.test.mjs account-staging/compare.test.cjs account-staging/sample-import.test.cjs account-staging/importer/recovery.test.mjs account-staging/select-account-release.test.mjs
       - run: for f in tests/*.cjs beta/tests.cjs; do node "$f" || exit; done
       - run: python -m pip install playwright==1.62.0
       - run: python -m playwright install --with-deps chromium --only-shell
