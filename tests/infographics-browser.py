@@ -26,6 +26,10 @@ w = {'Raid Battles': [{
     'start_time':'2026-12-16T06:00:00+10:00','end_time':'2026-12-22T22:00:00+10:00',
     'is_local_time':True,'article_url':'https://leekduck.com/events/ho-oh-in-5-star-raid-battles-december-2026/',
     'details':{'raids':[{'name':'Ho-Oh','shiny_available':True}],'shiny':[{'name':'Ho-Oh'}]},
+}], 'Raid Hour':[{
+    'category':'Raid Hour','title':'Lugia Raid Hour',
+    'start_time':'2026-12-23T18:00:00+10:00','end_time':'2026-12-23T19:00:00+10:00',
+    'is_local_time':True,'article_url':'https://leekduck.com/events/raidhour20261223/'
 }], 'Event':[{
     'category':'Event','title':'Sample Research Weekend',
     'start_time':'2026-12-21T10:00:00+10:00','end_time':'2026-12-22T20:00:00+10:00',
@@ -131,6 +135,14 @@ with ThreadingHTTPServer(('127.0.0.1', 0), partial(Quiet, directory=root)) as se
                         {'bonuses':['Double catch Candy']},'pokecommand-event-sample-research-weekend.png')
         verify_download(page.get_by_role('button',name='Download infographic: Max Battle Day',exact=True),
                         {'dateOnly':True},'pokecommand-event-max-battle-day.png')
+        hour=verify_download(page.get_by_role('button',name='Download infographic: Lugia Raid Hour',exact=True),
+                            {'kind':'event','title':'Lugia Raid Hour'},'pokecommand-event-lugia-raid-hour.png')
+        if art_dir:
+            with Image.open(hour.path()) as png:
+                assert png.height>860, png.height
+            assert 'official-artwork-249.png' in art_loaded, art_loaded
+            assert 'Lugia' in page.evaluate('posterText')
+
         page.get_by_role('button',name='Raids',exact=True).click()
         if os.getenv('PC_TEST_SHARE')=='1':
             verify_share('Lugia','pokecommand-raid-lugia.png')

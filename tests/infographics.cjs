@@ -49,3 +49,17 @@ test('event claims and dates are distinct, and graphic sources are bounded and p
  assert.equal(safeSource('https://user:password@pokemongo.com/news/example'),'');
  assert.equal(slug('Pokémon GO: Alola'),'pokemon-go-alola');
 });
+test('artwork for named events does not depend on separate feed details',()=>{
+ const {headlinePokemon}=require('../beta/infographics.js');
+ const {artwork}=require('../pokemon-artwork.js');
+ const named=title=>headlinePokemon({title},artwork);
+ assert.deepEqual(named('Lugia Raid Hour'),['Lugia']);
+ assert.deepEqual(named('Delibird Spotlight Hour'),['Delibird']);
+ assert.deepEqual(named('Dynamax Alolan Sandshrew during Max Monday'),['Dynamax Alolan Sandshrew']);
+ assert.deepEqual(named('Community Day Classic: Treecko'),['Treecko']);
+ assert.deepEqual(named('Tornadus, Thundurus, and Landorus (Therian Formes) Raid Hour'),['Tornadus (Therian)','Thundurus (Therian)','Landorus (Therian)']);
+ assert.deepEqual(named('Mega Skarmory in Mega Raids'),['Mega Skarmory']);
+ assert.deepEqual(named('Lugia and unannounced Pokémon Raid Hour'),[]);
+ assert.deepEqual(named('Battle League Lugia Cup'),[]);
+ assert.deepEqual(headlinePokemon({title:'Lugia Raid Hour',claimOnly:true},artwork),[]);
+});
