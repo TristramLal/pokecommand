@@ -72,6 +72,12 @@ with ThreadingHTTPServer(('127.0.0.1', 0), partial(Quiet, directory=root)) as se
                 const signature=Array.from(new Uint8Array(await file.slice(0,8).arrayBuffer()));
                 window.sharedGraphics.push({name:file.name,signature});
             }});""")
+        ctx.add_init_script("""window.posterText=[];
+        const paint=CanvasRenderingContext2D.prototype.fillText;
+        CanvasRenderingContext2D.prototype.fillText=function(text,...rest){
+          if(this.canvas.width===1080)posterText.push(String(text));
+          return paint.call(this,text,...rest);
+        };""")
         page=ctx.new_page()
         downloads=[]
         page.on('download',lambda item: downloads.append(item.suggested_filename))
@@ -153,6 +159,9 @@ with ThreadingHTTPServer(('127.0.0.1', 0), partial(Quiet, directory=root)) as se
                 with Image.open(compact.value.path()) as without:
                     assert illustrated.height-without.height>=160
                 fallback.close()
+        content=page.evaluate('posterText')
+        assert '2,207' in content and '2,759' in content and 'Historical community estimate · ~5%' in content
+        assert not any('SOURCE REFERENCES' in line or 'pokebattler.com' in line or 'reddit.com' in line for line in content)
         expect(page.get_by_role('button',name='Plan battle',exact=True).first).to_be_visible()
         expect(page.get_by_role('button',name='Download infographic: Lugia',exact=True)).to_be_focused()
         ctx.close()

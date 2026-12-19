@@ -135,13 +135,10 @@
   const rows=model.parts.slice(1).filter(r=>r[1]&&!omit.has(r[0])).slice(0,10).map(([key,val])=>({
    key:clip(key,64),lines:lines(ctx,String(val).slice(0,1450),box-82)
   }));
-  const sources=[...new Set(model.sources.map(safeSource).filter(Boolean))].slice(0,4);
-  ctx.font='500 19px system-ui, Arial, sans-serif';
-  const sourceLines=sources.flatMap(s=>lines(ctx,s,box-10));
   const chips=list(model.weaknesses,12);
   const meta=raid?(model.stats?.cp?.encounter?54:0)+(chips.length?((Math.ceil(chips.length/5))*51+61):0)+120:0;
-  const height=header+(raid?314:0)+meta+rows.reduce((sum,r)=>sum+75+r.lines.length*39,0)+116+sourceLines.length*27;
-  return {raid,title,dates,artwork,header,rows,sourceLines,chips,height,order};
+  const height=header+(raid?314:0)+meta+rows.reduce((sum,r)=>sum+75+r.lines.length*39,0)+(order.length?104:86);
+  return {raid,title,dates,artwork,header,rows,chips,height,order};
  }
  function draw(canvas,model,pictures=[]){
   const width=1080,left=48,box=width-2*left,ctx=canvas.getContext('2d');if(!ctx)throw Error('Image drawing unavailable');
@@ -256,11 +253,12 @@
    r.lines.forEach((line,i)=>text(line,left+27,y+49+i*39,29,510,ink));
    y+=h+12;
   }
-  y+=8;
-  text(p.sourceLines.length?'SOURCE REFERENCES':'POKÉMON GO COMMUNITY GUIDE',left+4,y,19,850,cool);
-  p.sourceLines.forEach((line,i)=>text(line,left+4,y+28+i*27,19,500,quiet));
-  if(p.order.length)text('Pokémon artwork via PokéAPI. Unofficial community guide.',left+4,y+31+p.sourceLines.length*27,18,600,quiet);
-  text('Encounter details and odds can change. Check Pokémon GO.',left+4,p.height-32,19,600,quiet);
+  const footer=ctx.createLinearGradient(left,0,width-left,0);
+  footer.addColorStop(0,hot+'88');footer.addColorStop(1,cool+'50');
+  ctx.fillStyle=footer;ctx.fillRect(left,p.height-61,box,1);
+  text('POKÉCOMMAND  ·  UNOFFICIAL COMMUNITY GUIDE',left+4,p.height-49,17,750,cool);
+  if(p.order.length)text('Pokémon artwork via PokéAPI',width-left,p.height-49,17,600,quiet,'right');
+  text('Encounter details and odds can change. Check Pokémon GO.',left+4,p.height-30,17,600,quiet);
   return {width,height:p.height};
  }
  const artCache=new Map();
