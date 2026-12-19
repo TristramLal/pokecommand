@@ -1154,7 +1154,9 @@ function collectionWorkspace(){
   '<details id="collectionImport"><summary>Import</summary><div class="collection-import-actions">'+
   btn('Appraisal screenshot','this.closest(\'details\').open=false;importAppraisal()','secondary')+
   btn('Bulk video import','this.closest(\'details\').open=false;bulkGuide()','secondary')+'</div></details>'+
-  btn('Backup & recovery','openCollectionRecovery()','secondary')+'</div>'+
+  btn('Backup & recovery','openCollectionRecovery()','secondary')+
+  '<button type="button" class="secondary" onclick="refreshCollectionImages(this)">Refresh images</button></div>'+
+  '<p id="collectionImageStatus" class="muted" role="status" hidden></p>'+
   '<p id="collectionCloudStatus" class="muted" role="status" hidden></p>'+
   '<input id="search" type="search" maxlength="120" autocomplete="off" aria-label="Search collection" placeholder="Search name, nickname or Pokédex #…" oninput="setCollectionQuery(this.value)">'+filterOptions()+
   '<div class="collection-layout" role="group" aria-label="Collection layout">'+options+'</div>'+
@@ -1229,6 +1231,44 @@ function collectionFormLabel(p){
 function collectionFormBadge(label){return label?'<span class="tile-form">'+esc(label)+'</span>':''}
 function pokeTileIVLabel(p){let values=[p.atk,p.def,p.hp];if(!values.every(v=>(typeof v==='number'||(typeof v==='string'&&v.trim()!==''))&&Number.isInteger(Number(v))&&Number(v)>=0&&Number(v)<=15))return '';return ' <span class="tile-iv">'+Math.round(pokeIVTotal(p)*100/45)+'% IV</span>'}
 function pokeIVTotal(p){let v=[p.atk,p.def,p.hp];return v.every(x=>x!==undefined&&x!==null&&x!==''&&Number.isFinite(Number(x)))?v.reduce((a,x)=>a+Number(x),0):null}
+async function refreshCollectionImages(button,importedIds){
+ const root=document.getElementById('pokeList');
+ if(!root||button?.disabled)return;
+ const replacements=importedIds?new Set(importedIds):null;
+ if(replacements){
+  // The collection was rendered before bulk import finished saving its frames.
+  // Replace only interim artwork for this import, never an existing saved photo.
+  for(const image of root.querySelectorAll('img[data-poke-art-id],[data-poke-photo]')){
+   const id=image.dataset.pokeArtId??image.dataset.pokePhoto;
+   if(!replacements.has(id))continue;
+   const row=data.pokemon.find(p=>String(p.id)===id);
+   if(!row)continue;
+   const wrap=document.createElement('div');
+   wrap.innerHTML=pokemonPhotoTile(row);
+   image.replaceWith(wrap.firstElementChild);
+  }
+ }
+ const placeholders=[...root.querySelectorAll('[data-poke-photo]')];
+ const status=button?document.getElementById('collectionImageStatus'):null;
+ const say=message=>{if(status?.isConnected){status.hidden=false;status.textContent=message}};
+ if(button)button.disabled=true;
+ try{
+  if(button){
+   if(!placeholders.length){say('No missing images to retry in this view.');return;}
+   const nonce=Date.now().toString();
+   for(const node of placeholders)node.dataset.pokeArtRetry=nonce;
+   say('Retrying images…');
+  }
+  await showPokemonPhotos();
+  say('Retried missing images in this view. Your collection was not changed.');
+ }finally{if(button?.isConnected)button.disabled=false}
+}
+function retryArtworkUrl(art,retry){
+ if(!retry)return art;
+ const url=new URL(art);
+ url.searchParams.set('pc-image-retry',retry);
+ return url.href;
+}
 const PHOTO_DB='pokecommand-photos-v1';let photoUrls=new Map();function photoDatabase(){return new Promise((resolve,reject)=>{if(!window.indexedDB)return reject(Error('IndexedDB unavailable'));let req=indexedDB.open(PHOTO_DB,1);req.onupgradeneeded=()=>req.result.createObjectStore('photos');req.onsuccess=()=>resolve(req.result);req.onerror=()=>reject(req.error)})}async function savePokemonPhoto(id,file,beforeWrite){let db=await photoDatabase();try{beforeWrite?.();await new Promise((resolve,reject)=>{let tx=db.transaction('photos','readwrite');tx.objectStore('photos').put(file,id);tx.oncomplete=resolve;tx.onerror=event=>reject(event.target?.error||tx.error||Error('Screenshot storage failed.'));tx.onabort=()=>reject(tx.error||Error('Screenshot storage was interrupted.'))})}finally{db.close()}}async function showPokemonPhotos(){
  const nodes=[...document.querySelectorAll('[data-poke-photo]')];if(!nodes.length)return;
  const visible=new Set([...document.querySelectorAll('img[data-saved-poke-photo]')].map(image=>image.src));
@@ -1255,8 +1295,8 @@ const PHOTO_DB='pokecommand-photos-v1';let photoUrls=new Map();function photoDat
     if(!url){url=URL.createObjectURL(photo);photoUrls.set(id,url)}
     image.alt='Saved appraisal screenshot';image.dataset.savedPokePhoto=id;image.src=url;
    }else{
-    image.classList.add('poke-artwork');image.alt='';image.loading='lazy';
-    image.referrerPolicy='no-referrer';image.src=art;
+    image.classList.add('poke-artwork');image.alt='';image.loading='lazy';image.dataset.pokeArtId=id;
+    image.referrerPolicy='no-referrer';image.src=retryArtworkUrl(art,node.dataset.pokeArtRetry);
    }
    node.replaceWith(image);
   }

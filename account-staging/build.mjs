@@ -153,6 +153,12 @@ replace(/Saved on this device only\. No Pokémon GO sign-in needed\./,'Use Save 
 assets['/bulk-import.js']=replaceOnce(assets['/bulk-import.js'],/const BULK_DIAG_ENDPOINT[\s\S]*?(?=\nfunction bulkStatus)/,'async function bulkAutoReport(){}');
 assets['/bulk-import.js']=replaceOnce(assets['/bulk-import.js'],/Anonymised recognition diagnostics are automatically submitted to private storage after scanning \(verification may be required\)\./,'Automatic reports are disabled in staging.');
 assets['/bulk-import.js']=replaceOnce(assets['/bulk-import.js'],'Diagnostic reporting will start after analysis.','Automatic reports are disabled in staging.');
+// Retry the rendered tiles only after all draft appraisal images have been saved.
+if(shell.includes('function refreshCollectionImages(')){
+ assets['/bulk-import.js']=replaceOnce(assets['/bulk-import.js'],
+  "  document.getElementById('modal').close();\n  alert('Imported '+added.length",
+  "  document.getElementById('modal').close();\n  void refreshCollectionImages(null,added.map(row=>row.id)).catch(()=>{});\n  alert('Imported '+added.length");
+}
 // Account bulk imports modify the in-tab draft; saving an account is still explicit.
 const accountBulkDraft="typeof stageAccountToggle!=='undefined'&&Boolean(stageAccountToggle)";
 assets['/bulk-import.js']=replaceOnce(assets['/bulk-import.js'],
