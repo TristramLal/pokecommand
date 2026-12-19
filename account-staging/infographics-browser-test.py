@@ -15,6 +15,10 @@ w = {'Raid Battles': [{
     'start_time':'2026-12-21T06:00:00+10:00','end_time':'2026-12-28T20:00:00+10:00',
     'is_local_time':True,'article_url':'https://leekduck.com/events/lugia-in-5-star-raids/',
     'details':{'raids':[{'name':'Lugia','shiny_available':True}],'shiny':[{'name':'Lugia'}]},
+}], 'Raid Hour':[{
+    'category':'Raid Hour','title':'Lugia Raid Hour',
+    'start_time':'2026-12-23T18:00:00+10:00','end_time':'2026-12-23T19:00:00+10:00',
+    'is_local_time':True,'article_url':'https://leekduck.com/events/raidhour20261223/'
 }], 'Event':[{
     'category':'Event','title':'Sample Research Weekend',
     'start_time':'2026-12-21T10:00:00+10:00','end_time':'2026-12-22T20:00:00+10:00',
@@ -76,7 +80,7 @@ try:
         assert page.evaluate('stageRevision')==0
         requests=[]
         page.on('request',lambda r:requests.append((r.method,r.url)))
-        for section,title,kind in [('News','Sample Research Weekend','event'),('Raids','Lugia','raid')]:
+        for section,title,kind in [('News','Lugia Raid Hour','event'),('News','Sample Research Weekend','event'),('Raids','Lugia','raid')]:
             page.get_by_role('button',name=section,exact=True).click()
             before=page.evaluate('sharedGraphics.length')
             page.get_by_role('button',name='Share infographic: '+title,exact=True).click()
@@ -92,7 +96,8 @@ try:
             assert file.suggested_filename.startswith('pokecommand-'+kind)
             with Image.open(file.path()) as png:
                 assert png.format=='PNG' and png.width==1080 and png.height>650
-                if art_dir: assert png.height>(840 if kind=='event' else 1250)
+                if art_dir: assert png.height>(840 if kind=='event' else 1250), (title,png.height)
+            if art_dir and title=='Lugia Raid Hour': assert 'official-artwork-249.png' in art_loaded
         share=page.get_by_role('button',name='Share infographic: Lugia',exact=True)
         cover=page.locator('#stage-gate')
         # System Save Image can settle the share without a window focus event.
