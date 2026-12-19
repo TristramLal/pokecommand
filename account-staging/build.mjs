@@ -159,6 +159,14 @@ if(shell.includes('function refreshCollectionImages(')){
   "  document.getElementById('modal').close();\n  alert('Imported '+added.length",
   "  document.getElementById('modal').close();\n  void refreshCollectionImages(null,added.map(row=>row.id)).catch(()=>{});\n  alert('Imported '+added.length");
 }
+// Photo recovery has its own review action; it never enters the Pokémon import path.
+const photoRecovery=await read('account-staging/bulk-photo-recovery.js');
+assets['/bulk-import.js']=replaceOnce(assets['/bulk-import.js'],
+ 'function bulkFramePreview(i){',
+ ()=>photoRecovery+'\nfunction bulkFramePreview(i){');
+assets['/bulk-import.js']=replaceOnce(assets['/bulk-import.js'],
+ "  mountScanFormPicker(locate('name'),locate('form'),'bulkScanFormPicker-'+i);\n }\n}",
+ "  mountScanFormPicker(locate('name'),locate('form'),'bulkScanFormPicker-'+i);\n }\n offerBulkPhotoRecovery(root);\n}");
 // Account bulk imports modify the in-tab draft; saving an account is still explicit.
 const accountBulkDraft="typeof stageAccountToggle!=='undefined'&&Boolean(stageAccountToggle)";
 assets['/bulk-import.js']=replaceOnce(assets['/bulk-import.js'],

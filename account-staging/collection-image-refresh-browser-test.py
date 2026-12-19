@@ -49,6 +49,8 @@ try:
         page.get_by_role('button',name='Pokémon',exact=True).click()
         page.get_by_role('button',name='+ Add Pokémon').click()
         page.locator('#editform [name=name]').fill('Eevee')
+        for field, value in {'cp':'452','atk':'15','def':'8','hp':'4'}.items():
+            page.locator(f'#editform [name={field}]').fill(value)
         page.locator('#editform').get_by_role('button',name='Save',exact=True).click()
         eevee = page.get_by_role('button',name='View Eevee details',exact=True)
         expect(eevee.locator('[data-poke-photo]')).to_be_visible()
@@ -90,6 +92,24 @@ try:
         page.get_by_role('button',name='Refresh images',exact=True).click()
         expect(tile.locator('img[data-saved-poke-photo]')).to_be_visible()
         assert page.evaluate('stageRevision')==revision
+        before_recovery=page.evaluate("JSON.stringify(data)")
+        page.evaluate('''encoded=>{
+          const bytes=Uint8Array.from(atob(encoded),c=>c.charCodeAt(0));
+          bulkGuide();
+          bulkState.rows=[
+            {name:'Eevee',cp:'452',atk:'15',def:'8',hp:'4',time:0,blob:new Blob([bytes],{type:'image/png'}),include:true},
+            {name:'Wooloo',cp:'386',atk:'9',def:'11',hp:'12',time:1,blob:new Blob([bytes],{type:'image/png'}),include:true}
+          ];bulkReview();
+        }''',base64.b64encode(png).decode())
+        page.get_by_role('button',name='Find existing Pokémon for photos').click()
+        expect(page.locator('[data-photo-recovery] [role=status]')).to_contain_text('1 unique')
+        expect(page.locator('[data-photo-recovery] li')).to_contain_text('Eevee')
+        page.get_by_role('button',name='Attach matched photos only').click()
+        expect(page.locator('[data-photo-recovery] [role=status]')).to_contain_text('Attached 1 appraisal')
+        assert page.evaluate('stageRevision')==revision
+        assert page.evaluate('JSON.stringify(data)')==before_recovery
+        assert page.evaluate("stagePhotos.size===1 && stagePhotos.has(data.pokemon.find(p=>p.name==='Eevee').id)")
+        expect(eevee.locator('img[data-saved-poke-photo]')).to_be_attached()
         browser.close()
 finally:
     server.terminate()

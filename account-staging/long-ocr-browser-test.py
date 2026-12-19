@@ -16,6 +16,7 @@ w,h=886,1920
 segment=int(os.environ.get('PC_TEST_SEGMENT_SECONDS','60'))
 root=Path(__file__).resolve().parent.parent
 webkit=os.environ.get('PC_LONG_OCR_WEBKIT')=='1'
+verify_photos=os.environ.get('PC_VERIFY_FRAME_IMPORT')=='1'
 font=os.environ.get('PC_TEST_FONT','/usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf')
 assert Path(os.environ['PC_OCR_FIXTURE_DIRECTORY']).is_dir()
 def generate(directory):
@@ -65,6 +66,8 @@ with TemporaryDirectory(prefix='pc-long-video-fixture-') as td:
             page.on('request',lambda r:requests.append((r.method,r.url)))
             page.goto(base+'/?collection=1')
             page.locator("html[data-stage-open]").wait_for(state="attached")
+            if verify_photos:
+                page.get_by_role('button',name='Pokémon',exact=True).click()
             page.evaluate('bulkGuide()')
             page.locator('#bulkVideoFile').set_input_files(clip)
             page.locator('#bulkAnalyse').click()
@@ -91,6 +94,45 @@ with TemporaryDirectory(prefix='pc-long-video-fixture-') as td:
             assert all(r['ivs']==[15,8,4] for r in output['rows']),output
             assert any(x['stage']=='scan-summary' and x['samples']==segment*20 for x in output['events']),output
             assert all(method in ('GET','HEAD') for method,_ in requests),requests
+            if verify_photos:
+                report=page.evaluate("""async () => Promise.all(bulkState.rows.map(async row => ({
+                  name:row.name,type:row.blob.type,size:row.blob.size,
+                  header:Array.from(new Uint8Array(await row.blob.slice(0,3).arrayBuffer()))
+                })))""")
+                assert all(photo['type']=='image/jpeg' and photo['size']>0 and
+                           photo['header']==[255,216,255] for photo in report),report
+                page.get_by_role('button',name='Select all ready').click()
+                # The generated image deliberately has stats-inconsistent CP; review synthetic
+                # missing fields as an actual trainer would before importing.
+                for i in range(2):
+                    page.locator(f'[data-bulk-row="{i}"][data-bulk-field="cp"]').fill('452')
+                    page.locator(f'[data-bulk-row="{i}"][data-bulk-field="atk"]').fill('15')
+                    page.locator(f'[data-bulk-row="{i}"][data-bulk-field="def"]').fill('8')
+                    page.locator(f'[data-bulk-row="{i}"][data-bulk-field="hp"]').fill('4')
+                    page.locator(f'[data-bulk-include="{i}"]').check()
+                dialogs=[]
+                def accept_fixture(dialog):
+                    dialogs.append(dialog.message)
+                    dialog.accept()
+                page.on('dialog',accept_fixture)
+                page.get_by_role('button',name='Import selected Pokémon').click()
+                expect(page.locator('#modal')).to_be_hidden()
+                assert len(dialogs)==2 and 'could not be saved' not in dialogs[-1],dialogs
+                expect(page.locator('#pokeList img[data-saved-poke-photo]')).to_have_count(2)
+                page.wait_for_function("""() => Array.from(document.querySelectorAll(
+                 '#pokeList img[data-saved-poke-photo]')).filter(i=>i.naturalWidth>0).length===2""")
+                ids=page.evaluate("()=>data.pokemon.map(p=>p.id)")
+                assert page.evaluate("stagePhotos.size===2 && stageRevision===0")
+                toggle=page.get_by_role('button',name='Account',exact=True)
+                if toggle.get_attribute('aria-expanded')!='true':
+                    toggle.click()
+                page.get_by_role('button',name='Save to account').click()
+                expect(page.locator('#stage-status')).to_have_text('Account collection saved.')
+                page.reload()
+                page.get_by_role('button',name='Pokémon',exact=True).click()
+                expect(page.locator('#pokeList img[data-saved-poke-photo]')).to_have_count(2)
+                assert page.evaluate("(ids)=>stageRevision===1 && ids.every(id=>stageRemoteIds.has(id))",ids)
+                print('PASS: both real video-generated JPEGs decoded and survived explicit account save and reopen.',flush=True)
             browser.close()
     finally: server.terminate();server.wait(timeout=5)
-print(f'PASS: {segment*2}-second signed-in '+('WebKit MP4' if webkit else 'Chromium VP8')+' scan; both appraisal segments decoded and recognised, nothing imported.')
+print(f'PASS: {segment*2}-second signed-in '+('WebKit MP4' if webkit else 'Chromium VP8')+' scan; both appraisal segments decoded and recognised'+(', synthetic photos imported and saved.' if verify_photos else ', nothing imported.'))
