@@ -57,6 +57,14 @@ try:
         Object.defineProperty(navigator,'canShare',{value:({files})=>files.length===1&&files[0].type==='image/png'});
         Object.defineProperty(navigator,'share',{value:async ({files})=>{
             if (!navigator.userActivation.isActive) throw Error('No active tap');
+            if(window.shareCase==='blur'||window.shareCase==='cancel'||window.shareCase==='hidden'){
+                if(window.shareCase==='hidden'){
+                    Object.defineProperty(document,'hidden',{configurable:true,value:true});
+                    document.dispatchEvent(new Event('visibilitychange'));
+                }else dispatchEvent(new Event('blur'));
+                await new Promise(resolve=>window.closeShareSheet=resolve);
+                if(window.shareCase==='cancel')throw new DOMException('Cancelled','AbortError');
+            }
             const file=files[0];
             const signature=Array.from(new Uint8Array(await file.slice(0,8).arrayBuffer()));
             window.sharedGraphics.push({name:file.name,signature});
@@ -85,6 +93,34 @@ try:
             with Image.open(file.path()) as png:
                 assert png.format=='PNG' and png.width==1080 and png.height>650
                 if art_dir: assert png.height>(840 if kind=='event' else 1250)
+        share=page.get_by_role('button',name='Share infographic: Lugia',exact=True)
+        cover=page.locator('#stage-gate')
+        # System Save Image can settle the share without a window focus event.
+        for mode in ['blur','cancel','hidden']:
+            page.evaluate('mode=>{window.shareCase=mode;window.closeShareSheet=null}',mode)
+            share.click()
+            page.wait_for_function('typeof window.closeShareSheet==="function"')
+            expect(cover).to_be_visible()
+            expect(share).to_be_hidden()
+            with page.expect_response(lambda response:response.url==origin+'/session' and response.ok) if mode!='hidden' else page.expect_event('console',predicate=lambda m:m.text=='fixture is still hidden') as event:
+                page.evaluate('()=>{window.closeShareSheet();if(document.hidden)console.log("fixture is still hidden");}')
+            if mode=='hidden':
+                expect(cover).to_be_visible()
+                page.evaluate('delete document.hidden;document.dispatchEvent(new Event("visibilitychange"))')
+            expect(cover).to_be_hidden(timeout=4000)
+            expect(share).to_be_visible(timeout=4000)
+            assert page.evaluate('stageRevision===0 && stageDraft===stageSaved')
+        page.evaluate('window.shareCase="normal"')
+        share.click()
+        page.wait_for_function('performance.now()-stageInfographicReturnedAt<600')
+        with page.expect_response(lambda response:response.url==origin+'/session' and response.ok):
+            page.evaluate('dispatchEvent(new Event("blur"))')
+        expect(share).to_be_visible(timeout=4000)
+        # Ordinary focus loss still locks until visible account revalidation.
+        page.evaluate('window.dispatchEvent(new Event("blur"))')
+        expect(cover).to_be_visible(timeout=3000)
+        page.evaluate('window.dispatchEvent(new Event("focus"))')
+        expect(share).to_be_visible(timeout=4000)
         if art_dir:
             assert {'official-artwork-252.png','official-artwork-249.png','shiny-249.png'}<=set(art_loaded), art_loaded
         assert page.evaluate('stageRevision===0 && stageDraft===stageSaved')

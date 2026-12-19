@@ -189,8 +189,28 @@ async function stageRecheck(){
   }
 }
 function stageHide(){stageCheck++;stageCover()}
+let stageInfographicSharing=false,stageInfographicReturnedAt=-Infinity;
+document.addEventListener('pokecommand:infographic-share-open',()=>{
+  stageInfographicSharing=stageValid&&!stageClosed&&!document.hidden;
+  stageInfographicReturnedAt=-Infinity;
+});
+document.addEventListener('pokecommand:infographic-share-close',()=>{
+  if(!stageInfographicSharing)return;
+  stageInfographicSharing=false;
+  stageInfographicReturnedAt=performance.now();
+  // iOS may dismiss the native share sheet without a page focus event.
+  // A fresh account check, not the share result, is what can reopen the app.
+  if(!stageClosed&&!document.hidden&&!stageValid)void stageRecheck();
+});
 document.addEventListener('visibilitychange',()=>document.hidden?stageHide():stageRecheck());
-addEventListener('blur',stageHide);
+addEventListener('blur',()=>{
+  stageHide();
+  // Some devices deliver the sheet's final blur after its promise settles.
+  if(!stageClosed&&!document.hidden&&performance.now()-stageInfographicReturnedAt<600){
+    stageInfographicReturnedAt=-Infinity;
+    void stageRecheck();
+  }
+});
 addEventListener('focus',stageRecheck);
 addEventListener('pagehide',stageHide);
 addEventListener('offline',stageHide);

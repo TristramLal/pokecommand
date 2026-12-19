@@ -322,7 +322,9 @@
      return;
     }
     if(status)status.textContent='';
-    await navigator.share({files});
+    document.dispatchEvent(new Event('pokecommand:infographic-share-open'));
+    try{await navigator.share({files});}
+    finally{document.dispatchEvent(new Event('pokecommand:infographic-share-close'));}
    }catch(error){
     if(status&&error?.name!=='AbortError')status.textContent='Could not open sharing. Use Download infographic.';
    }
