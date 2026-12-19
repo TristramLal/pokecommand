@@ -76,7 +76,13 @@ with ThreadingHTTPServer(('127.0.0.1', 0), partial(Quiet, directory=root)) as se
                 const signature=Array.from(new Uint8Array(await file.slice(0,8).arrayBuffer()));
                 window.sharedGraphics.push({name:file.name,signature});
             }});""")
-        ctx.add_init_script("""window.posterText=[];
+        ctx.add_init_script("""window.posterText=[];window.posterArtwork=[];
+        const draw=CanvasRenderingContext2D.prototype.drawImage;
+        CanvasRenderingContext2D.prototype.drawImage=function(source,...rest){
+          if(this.canvas.width===1080 && source instanceof HTMLImageElement)
+            posterArtwork.push(new URL(source.currentSrc||source.src).pathname.split('/').pop());
+          return draw.call(this,source,...rest);
+        };
         const paint=CanvasRenderingContext2D.prototype.fillText;
         CanvasRenderingContext2D.prototype.fillText=function(text,...rest){
           if(this.canvas.width===1080)posterText.push(String(text));
@@ -129,8 +135,12 @@ with ThreadingHTTPServer(('127.0.0.1', 0), partial(Quiet, directory=root)) as se
         page.get_by_role('button',name='News',exact=True).click()
         if os.getenv('PC_TEST_SHARE')=='1':
             verify_share('Summer Splash Timed Research','pokecommand-event-summer-splash-timed-research.png')
+        page.evaluate('window.posterArtwork=[];window.posterText=[]')
         verify_download(page.get_by_role('button',name='Download infographic: Summer Splash Timed Research',exact=True),
                         {'kind':'event'},'pokecommand-event-summer-splash-timed-research.png')
+        if art_dir:
+            assert page.evaluate('posterArtwork')==['54.png','183.png','7.png'], page.evaluate('posterArtwork')
+            assert {'Psyduck','Marill','Squirtle'}.issubset(page.evaluate('posterText'))
         verify_download(page.get_by_role('button',name='Download infographic: Sample Research Weekend',exact=True),
                         {'bonuses':['Double catch Candy']},'pokecommand-event-sample-research-weekend.png')
         verify_download(page.get_by_role('button',name='Download infographic: Max Battle Day',exact=True),
@@ -142,6 +152,16 @@ with ThreadingHTTPServer(('127.0.0.1', 0), partial(Quiet, directory=root)) as se
                 assert png.height>860, png.height
             assert 'official-artwork-249.png' in art_loaded, art_loaded
             assert 'Lugia' in page.evaluate('posterText')
+
+        page.evaluate('window.posterArtwork=[];window.posterText=[]')
+        winter=page.get_by_role('button',name='Download infographic: Winter Holiday',exact=True)
+        verify_download(winter,{'kind':'event','title':'Winter Holiday'},'pokecommand-event-winter-holiday.png')
+        if os.getenv('PC_EXPECT_WINTER_ART')=='1':
+            assert art_dir and all((Path(art_dir)/asset).exists() for asset in
+                                   ('shiny-837.png','official-artwork-10074.png','official-artwork-582.png','official-artwork-615.png'))
+            assert page.evaluate('posterArtwork')==['837.png','10074.png','582.png','615.png'], page.evaluate('posterArtwork')
+            assert 'shiny-837.png' in art_loaded, art_loaded
+            assert {'Shiny Rolycoly','Mega Glalie','Vanillite','Cryogonal'}.issubset(page.evaluate('posterText'))
 
         page.get_by_role('button',name='Raids',exact=True).click()
         if os.getenv('PC_TEST_SHARE')=='1':
