@@ -148,6 +148,13 @@ with ThreadingHTTPServer(('127.0.0.1', 0), partial(Quiet, directory=root)) as se
                 # The same card without asset access still exports and uses its shorter fallback header.
                 fallback=browser.new_context(viewport={'width':320,'height':800},has_touch=True,
                     accept_downloads=True,timezone_id='Australia/Brisbane')
+                # WebKit sometimes reuses a decoded image between contexts, so force a
+                # local decode failure instead of relying on the fresh network request.
+                fallback.add_init_script("""const descriptor=Object.getOwnPropertyDescriptor(HTMLImageElement.prototype,'src');
+                Object.defineProperty(HTMLImageElement.prototype,'src',{...descriptor,set(value){
+                  descriptor.set.call(this,String(value).startsWith('https://raw.githubusercontent.com/PokeAPI/sprites/')
+                    ? 'data:image/png;base64,invalid' : value);
+                }});""")
                 fallback.route('https://raw.githubusercontent.com/**',lambda route:route.abort())
                 fallback.route('https://pokelitee.github.io/leak-duck/events.json**',lambda route:route.fulfill(json=w))
                 fb=fallback.new_page()
@@ -157,7 +164,7 @@ with ThreadingHTTPServer(('127.0.0.1', 0), partial(Quiet, directory=root)) as se
                 with fb.expect_download() as compact:
                     fb.get_by_role('button',name='Download infographic: Lugia',exact=True).click()
                 with Image.open(compact.value.path()) as without:
-                    assert illustrated.height-without.height>=160
+                    assert illustrated.height-without.height>=160, (illustrated.height,without.height)
                 fallback.close()
         content=page.evaluate('posterText')
         assert '2,207' in content and '2,759' in content and 'Historical community estimate · ~5%' in content
