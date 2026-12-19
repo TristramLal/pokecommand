@@ -37,7 +37,7 @@ with ThreadingHTTPServer(('127.0.0.1', 0), partial(Quiet, directory=Path(__file_
                     page.clock.set_fixed_time(datetime.fromisoformat(time))
                     page.evaluate("renderLiveEvents()")
                 page.clock.set_fixed_time(datetime.fromisoformat('2026-12-28T19:59:00+10:00'))
-                page.goto(url + '/beta/')
+                page.goto(url + os.environ.get('APP_TEST_PATH', '/beta/'))
                 page.get_by_role('button', name='News', exact=True).click()
                 holiday = page.locator('article.event-tile').filter(
                     has=page.get_by_role('heading', name='Winter Holiday', exact=True))
