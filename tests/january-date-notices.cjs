@@ -6,6 +6,8 @@ for(const file of ['index.html','beta/index.html']){
  test(file+' keeps date-only January announcements out of live play and calendar paths',()=>{
   const src=readFileSync(file,'utf8');
   const scope=vm.createContext({esc:x=>x,Date});
+  const anchor=src.indexOf(' function infographicButton(');
+  if(anchor>=0)vm.runInContext(src.slice(anchor,src.indexOf(' function infographicDate(',anchor)),scope);
   vm.runInContext(src.slice(src.indexOf('const newsEventGroups='),src.indexOf(' function setNewsEventSearch(')),scope);
   const timedFishing=src.includes("feedKind:'gone-fishing'");
   const now=Date.parse('2026-12-17T11:22:00+10:00');
