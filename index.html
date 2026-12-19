@@ -407,6 +407,7 @@ function eventSafeDetail(value){
  const duolingoEventId='duolingo-2026';
  const marathonEventId='winter-marathon-warming-up-2027';
  const froslassEventId='froslass-super-mega-raid-day-2027';
+ const summerSplashEventId='summer-splash-timed-research-2026';
  const winterHolidayEventId='winter-holiday-2026';
  const newYearEventId='new-years-2027';
  const alolaGlobalTitle='Pokémon GO Tour: Alola – Global';
@@ -431,10 +432,15 @@ function eventSafeDetail(value){
    url:'https://www.pokemongo.com/news/communityday-january-2027-charcadet',
    note:'3× catch Stardust and 2× catch Candy during the event. By 9:00 pm AEST, evolve for Armor Cannon (Armarouge) or Bitter Blade (Ceruledge). With Charcadet as buddy, defeat 3 Psychic types for Armarouge or 3 Ghost types for Ceruledge.'},
   {id:winterHolidayEventId,title:'Winter Holiday',feedKind:'winter-holiday',previewDays:21,
-   category:'Event',weekendFeature:false,pokemon:['Tangela','Tangrowth','Paldean Wooper','Clodsire','Rolycoly','Mega Glalie'],
+   category:'Event',weekendFeature:false,pokemon:['Shiny Rolycoly','Mega Glalie','Vanillite','Cryogonal','Tangela wearing holiday attire','Tangrowth wearing holiday attire','Paldean Wooper wearing holiday attire','Clodsire wearing holiday attire'],
    start:Date.parse('2026-12-22T10:00:00+10:00'),end:Date.parse('2026-12-28T20:00:00+10:00'),
    url:'https://www.pokemongo.com/news/winter-holiday-2026',
-   note:'Shiny Rolycoly debuts. The free event GO Pass gives half hatch distance from Rank 1 for Eggs incubated during the event, and 1.5× Raid XP from Rank 20. Claim earned event GO Pass rewards by 8:00 pm AEST on 30 Dec.'},
+   note:'Shiny Rolycoly debuts. Holiday attire debuts for Tangela, Tangrowth, Paldean Wooper and Clodsire. Mega Glalie can reach Super Max after Max Level using Glalie Mega Energy. The free event GO Pass gives half hatch distance from Rank 1 for Eggs incubated during the event, and 1.5× Raid XP from Rank 20. Claim earned event GO Pass rewards by 8:00 pm AEST on 30 Dec.'},
+  {id:summerSplashEventId,title:'Summer Splash Timed Research',feedKind:'summer-splash',previewDays:7,
+   category:'Timed Research',weekendFeature:false,newsOnly:true,pokemon:['Psyduck','Marill','Squirtle'],
+   start:Date.parse('2026-12-07T10:00:00+10:00'),end:Date.parse('2027-01-31T20:00:00+10:00'),
+   url:'https://pokemongo.com/en/news/pokemon-go-summer-splash-2026',
+   note:'Free Timed Research across Australia, including Queensland. First Splash: Mon 21 Dec; Second Splash: Mon 4 Jan; Third Splash: Mon 18 Jan. Each stage opens at 10:00 am AEST after you finish the previous research. Finish the tasks and claim rewards by 8:00 pm AEST on Sun 31 Jan. Melbourne hosts the separate Australian in-person scavenger hunt.'},
   {id:newYearEventId,title:'New Year’s 2027',feedKind:'new-year',previewDays:21,
    category:'Event',weekendFeature:false,pokemon:['Abra','Aipom','Popplio','Pikachu','Jigglypuff','Hoothoot'],
    start:Date.parse('2026-12-29T10:00:00+10:00'),end:Date.parse('2027-01-04T20:00:00+10:00'),
@@ -471,6 +477,9 @@ function eventSafeDetail(value){
   if((/^\/(?:events|news)\/froslass-super-mega-raid-day(?:-2027)?$/.test(path)||/^(?:mega )?froslass super mega raid day(?: 2027)?$/.test(title))&&near(froslassEventId)||
      title==='super mega raid day'&&jan9)return 'froslass';
   if((/^\/events\/winter-holiday(?:-2026)?$/.test(path)||/^(?:pokemon go )?winter holiday(?: 2026)?$/.test(title))&&near(winterHolidayEventId))return 'winter-holiday';
+  if(!/scaveng/.test(title)&&
+     (/^\/(?:en\/)?(?:events|news)\/(?:pokemon-go-)?summer-splash(?:-timed-research)?(?:-2026)?$/.test(path)||
+      /^(?:pokemon go )?summer splash(?: timed research)?(?: 2026)?$/.test(title))&&near(summerSplashEventId))return 'summer-splash';
   if((/^\/events\/new-years?-2027$/.test(path)||/^new year ?s? 2027$/.test(title))&&near(newYearEventId))return 'new-year';
   if((path==='/events/winter-marathon-warming-up-2027'||title==='winter marathon warming up')&&near(marathonEventId))return 'marathon';
   // This crossover spans several deadlines; match a known title only within its official window.

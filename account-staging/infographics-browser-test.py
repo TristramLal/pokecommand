@@ -19,6 +19,10 @@ w = {'Raid Battles': [{
     'category':'Raid Hour','title':'Lugia Raid Hour',
     'start_time':'2026-12-23T18:00:00+10:00','end_time':'2026-12-23T19:00:00+10:00',
     'is_local_time':True,'article_url':'https://leekduck.com/events/raidhour20261223/'
+}], 'Timed Research':[{
+    'category':'Timed Research','title':'Summer Splash',
+    'start_time':'2026-12-07T10:00:00+10:00','end_time':'2027-01-31T20:00:00+10:00',
+    'is_local_time':True,'article_url':'https://leekduck.com/events/summer-splash-2026/',
 }], 'Event':[{
     'category':'Event','title':'Sample Research Weekend',
     'start_time':'2026-12-21T10:00:00+10:00','end_time':'2026-12-22T20:00:00+10:00',
@@ -57,7 +61,13 @@ try:
                     return route.fulfill(path=f,content_type='image/png',headers={'Access-Control-Allow-Origin':'*'})
             return route.abort()
         app.route('**/*',route_fixture)
-        app.add_init_script("""window.sharedGraphics=[];
+        app.add_init_script("""window.sharedGraphics=[];window.posterArtwork=[];
+        const draw=CanvasRenderingContext2D.prototype.drawImage;
+        CanvasRenderingContext2D.prototype.drawImage=function(source,...rest){
+            if(this.canvas.width===1080 && source instanceof HTMLImageElement)
+                posterArtwork.push(new URL(source.currentSrc||source.src).pathname.split('/').pop());
+            return draw.call(this,source,...rest);
+        };
         Object.defineProperty(navigator,'canShare',{value:({files})=>files.length===1&&files[0].type==='image/png'});
         Object.defineProperty(navigator,'share',{value:async ({files})=>{
             if (!navigator.userActivation.isActive) throw Error('No active tap');
@@ -80,7 +90,7 @@ try:
         assert page.evaluate('stageRevision')==0
         requests=[]
         page.on('request',lambda r:requests.append((r.method,r.url)))
-        for section,title,kind in [('News','Lugia Raid Hour','event'),('News','Sample Research Weekend','event'),('Raids','Lugia','raid')]:
+        for section,title,kind in [('News','Lugia Raid Hour','event'),('News','Sample Research Weekend','event'),('News','Summer Splash Timed Research','event'),('News','Winter Holiday','event'),('Raids','Lugia','raid')]:
             page.get_by_role('button',name=section,exact=True).click()
             before=page.evaluate('sharedGraphics.length')
             page.get_by_role('button',name='Share infographic: '+title,exact=True).click()
@@ -90,6 +100,7 @@ try:
             assert shared['signature']==[137,80,78,71,13,10,26,10]
             button=page.get_by_role('button',name='Download infographic: '+title,exact=True)
             assert json.loads(button.get_attribute('data-pc-infographic'))['kind']==kind
+            page.evaluate('window.posterArtwork=[]')
             with page.expect_download() as downloaded:
                 button.click()
             file=downloaded.value
@@ -98,6 +109,13 @@ try:
                 assert png.format=='PNG' and png.width==1080 and png.height>650
                 if art_dir: assert png.height>(840 if kind=='event' else 1250), (title,png.height)
             if art_dir and title=='Lugia Raid Hour': assert 'official-artwork-249.png' in art_loaded
+            if art_dir and title=='Summer Splash Timed Research':
+                assert page.evaluate('posterArtwork')==['54.png','183.png','7.png'], art_loaded
+                expect(page.get_by_role('heading',name='Summer Splash Timed Research',exact=True)).to_have_count(1)
+                expect(page.get_by_role('heading',name='Summer Splash',exact=True)).to_have_count(0)
+            if art_dir and title=='Winter Holiday':
+                assert page.evaluate('posterArtwork')==['837.png','10074.png','582.png','615.png'], art_loaded
+                assert 'shiny-837.png' in art_loaded
         share=page.get_by_role('button',name='Share infographic: Lugia',exact=True)
         cover=page.locator('#stage-gate')
         # System Save Image can settle the share without a window focus event.
