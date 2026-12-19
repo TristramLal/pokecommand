@@ -203,7 +203,7 @@ body[data-weekend-variant=clone],#weekendHighlight[data-weekend-variant=clone],#
 
 .backup-password-dialog{max-width:440px}.backup-password-dialog fieldset{margin:9px 0 0;border:1px solid #5d6586;border-radius:10px;padding:8px 10px}.backup-password-dialog .backup-plain-choice{display:flex;align-items:center;gap:8px;line-height:1.3;min-height:44px}.backup-password-dialog input[type=checkbox]{width:20px;height:20px;margin:0;flex:none;accent-color:#a58aef}.backup-password-dialog .row{position:static;padding-bottom:8px}.backup-password-status{min-height:1.15em;color:#ffdda9}.backup-password-dialog button:disabled{opacity:.45}
 .pc-infographic{display:inline-flex;align-items:center;gap:.45rem;flex-wrap:wrap;margin:.38rem 0}.pc-infographic button{min-height:44px;font-size:.86rem}.pc-infographic [role=status]:empty{display:none}.pc-infographic [role=status]{font-size:.78rem;color:#cad8fb}
-</style><link rel="stylesheet" href="./pokedex.css?v=2"><script defer src="./pokedex.js?v=3"></script><script defer src="./infographics.js?v=1"></script></head><body><header><div><small><span id="headerRegion">KANTO</span><span class="header-tagline"> · YOUR TRAINER HQ</span></small><h1><span class="brand-mark" aria-hidden="true">◈ </span>PokéCommand</h1><span id="appVersionBadge">Version 0.13.118</span></div><div class="header-actions"><button class="secondary" onclick="safeAppUpdate(this)">↻ Update</button><button class="secondary" onclick="settings()">⚙ Settings</button></div></header><aside id="weekendHighlight" aria-label="Weekend event highlight" hidden></aside><dialog id="weekendEventPopup" aria-labelledby="weekendPopupHeading"></dialog><p id="weekendPreferenceStatus" class="weekend-pref-status" role="status"></p><div id="startupRecovery" style="display:none;max-width:650px;margin:12px auto;padding:16px;background:#342d35;border-left:3px solid #e3ba61;border-radius:10px"><strong>PokéCommand could not start.</strong><p>Your saved Pokémon and hunts have not been erased. Use the independent Update button above to load the latest version.</p><button onclick="safeAppUpdate(this)">Retry update safely</button></div><script>
+</style><link rel="stylesheet" href="./pokedex.css?v=2"><script defer src="./pokedex.js?v=3"></script><script defer src="./infographics.js?v=2"></script></head><body><header><div><small><span id="headerRegion">KANTO</span><span class="header-tagline"> · YOUR TRAINER HQ</span></small><h1><span class="brand-mark" aria-hidden="true">◈ </span>PokéCommand</h1><span id="appVersionBadge">Version 0.13.118</span></div><div class="header-actions"><button class="secondary" onclick="safeAppUpdate(this)">↻ Update</button><button class="secondary" onclick="settings()">⚙ Settings</button></div></header><aside id="weekendHighlight" aria-label="Weekend event highlight" hidden></aside><dialog id="weekendEventPopup" aria-labelledby="weekendPopupHeading"></dialog><p id="weekendPreferenceStatus" class="weekend-pref-status" role="status"></p><div id="startupRecovery" style="display:none;max-width:650px;margin:12px auto;padding:16px;background:#342d35;border-left:3px solid #e3ba61;border-radius:10px"><strong>PokéCommand could not start.</strong><p>Your saved Pokémon and hunts have not been erased. Use the independent Update button above to load the latest version.</p><button onclick="safeAppUpdate(this)">Retry update safely</button></div><script>
 window.safeAppUpdate=async function(btn){
  const badge=document.getElementById('appVersionBadge');
  const current=document.querySelector('meta[name="pokecommand-build"]')?.content||'unknown';
@@ -637,7 +637,11 @@ function eventSafeDetail(value){
   return heading;
  }
  function infographicButton(payload,wording='Download infographic'){
-  return '<span class="pc-infographic"><button type="button" class="secondary" data-pc-infographic="'+esc(JSON.stringify(payload))+'" aria-label="'+esc(wording+': '+payload.title)+'">'+esc(wording)+'</button><small data-pc-infographic-status role="status"></small></span>';
+  const title=payload.title;
+  const encoded=esc(JSON.stringify(payload));
+  const share=typeof globalThis.navigator?.share==='function'&&typeof globalThis.navigator?.canShare==='function'&&typeof File==='function'
+   ? '<button type="button" class="secondary" data-pc-infographic="'+encoded+'" data-pc-infographic-action="share" aria-label="'+esc('Share infographic: '+title)+'">Share infographic</button>' : '';
+  return '<span class="pc-infographic">'+share+'<button type="button" class="secondary" data-pc-infographic="'+esc(JSON.stringify(payload))+'" aria-label="'+esc(wording+': '+payload.title)+'">'+esc(wording)+'</button><small data-pc-infographic-status role="status"></small></span>';
  }
  function infographicDate(timestamp,timeZone){
   if(!Number.isFinite(timestamp))return '';
@@ -670,6 +674,7 @@ function paintEventRegion(node,html){
  const expanded=new Set(Array.from(node.querySelectorAll?.('details[data-event-disclosure][open]')||[],d=>d.dataset.eventDisclosure));
  const planner=node.contains?.(active)?active?.dataset?.eventPlanKey:'';
  const focusedGraphic=node.contains?.(active)?active?.dataset?.pcInfographic:'';
+ const focusedGraphicAction=active?.dataset?.pcInfographicAction;
  const focusedHeading=active?.classList?.contains('event-title')&&node.contains?.(active)?active.closest('[data-event-card-key]')?.dataset.eventCardKey:'';
  node.eventMarkup=html;
  node.innerHTML=html;
@@ -682,7 +687,7 @@ function paintEventRegion(node,html){
   const plan=Array.from(node.querySelectorAll?.('[data-event-plan-key]')||[]).find(button=>button.dataset.eventPlanKey===planner);
   (plan||node.querySelector?.('#refreshEventCards'))?.focus({preventScroll:true});
  }
- if(focusedGraphic)Array.from(node.querySelectorAll?.('[data-pc-infographic]')||[]).find(button=>button.dataset.pcInfographic===focusedGraphic)?.focus({preventScroll:true});
+ if(focusedGraphic)Array.from(node.querySelectorAll?.('[data-pc-infographic]')||[]).find(button=>button.dataset.pcInfographic===focusedGraphic&&button.dataset.pcInfographicAction===focusedGraphicAction)?.focus({preventScroll:true});
  if(focusedHeading)(revealEventHeading(eventCardHeading(node,focusedHeading))||document.getElementById('newsEventsHeading'))?.focus({preventScroll:true});
  if(restoreRefresh)node.querySelector?.('#refreshEventCards')?.focus({preventScroll:true});
  if(restoreLink)Array.from(node.querySelectorAll?.('.event-link')||[]).find(a=>a.getAttribute('href')===href&&a.getAttribute('aria-label')===label)?.focus({preventScroll:true});

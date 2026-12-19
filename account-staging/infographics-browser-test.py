@@ -45,6 +45,14 @@ try:
             if u.startswith('https://pokelitee.github.io/leak-duck/events.json'):return route.fulfill(json=w)
             return route.abort()
         app.route('**/*',route_fixture)
+        app.add_init_script("""window.sharedGraphics=[];
+        Object.defineProperty(navigator,'canShare',{value:({files})=>files.length===1&&files[0].type==='image/png'});
+        Object.defineProperty(navigator,'share',{value:async ({files})=>{
+            if (!navigator.userActivation.isActive) throw Error('No active tap');
+            const file=files[0];
+            const signature=Array.from(new Uint8Array(await file.slice(0,8).arrayBuffer()));
+            window.sharedGraphics.push({name:file.name,signature});
+        }});""")
         page=app.new_page()
         page.clock.set_fixed_time(datetime.fromisoformat('2026-12-21T11:00:00+10:00'))
         page.goto(origin+'/?collection=1')
@@ -54,6 +62,12 @@ try:
         page.on('request',lambda r:requests.append((r.method,r.url)))
         for section,title,kind in [('News','Sample Research Weekend','event'),('Raids','Lugia','raid')]:
             page.get_by_role('button',name=section,exact=True).click()
+            before=page.evaluate('sharedGraphics.length')
+            page.get_by_role('button',name='Share infographic: '+title,exact=True).click()
+            page.wait_for_function('count=>sharedGraphics.length===count',arg=before+1)
+            shared=page.evaluate('sharedGraphics.at(-1)')
+            assert shared['name'].startswith('pokecommand-'+kind)
+            assert shared['signature']==[137,80,78,71,13,10,26,10]
             button=page.get_by_role('button',name='Download infographic: '+title,exact=True)
             assert json.loads(button.get_attribute('data-pc-infographic'))['kind']==kind
             with page.expect_download() as downloaded:
