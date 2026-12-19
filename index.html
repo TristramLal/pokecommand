@@ -202,7 +202,8 @@ body[data-weekend-variant=clone],#weekendHighlight[data-weekend-variant=clone],#
 .weekend-setting{display:flex;min-height:44px;align-items:center;gap:10px;color:#f1e7f9}.weekend-setting input[type=checkbox]{width:20px;height:20px;flex:none;margin:0;accent-color:#b085ff}
 
 .backup-password-dialog{max-width:440px}.backup-password-dialog fieldset{margin:9px 0 0;border:1px solid #5d6586;border-radius:10px;padding:8px 10px}.backup-password-dialog .backup-plain-choice{display:flex;align-items:center;gap:8px;line-height:1.3;min-height:44px}.backup-password-dialog input[type=checkbox]{width:20px;height:20px;margin:0;flex:none;accent-color:#a58aef}.backup-password-dialog .row{position:static;padding-bottom:8px}.backup-password-status{min-height:1.15em;color:#ffdda9}.backup-password-dialog button:disabled{opacity:.45}
-</style><link rel="stylesheet" href="./pokedex.css?v=2"><script defer src="./pokedex.js?v=3"></script></head><body><header><div><small><span id="headerRegion">KANTO</span><span class="header-tagline"> · YOUR TRAINER HQ</span></small><h1><span class="brand-mark" aria-hidden="true">◈ </span>PokéCommand</h1><span id="appVersionBadge">Version 0.13.118</span></div><div class="header-actions"><button class="secondary" onclick="safeAppUpdate(this)">↻ Update</button><button class="secondary" onclick="settings()">⚙ Settings</button></div></header><aside id="weekendHighlight" aria-label="Weekend event highlight" hidden></aside><dialog id="weekendEventPopup" aria-labelledby="weekendPopupHeading"></dialog><p id="weekendPreferenceStatus" class="weekend-pref-status" role="status"></p><div id="startupRecovery" style="display:none;max-width:650px;margin:12px auto;padding:16px;background:#342d35;border-left:3px solid #e3ba61;border-radius:10px"><strong>PokéCommand could not start.</strong><p>Your saved Pokémon and hunts have not been erased. Use the independent Update button above to load the latest version.</p><button onclick="safeAppUpdate(this)">Retry update safely</button></div><script>
+.pc-infographic{display:inline-flex;align-items:center;gap:.45rem;flex-wrap:wrap;margin:.38rem 0}.pc-infographic button{min-height:44px;font-size:.86rem}.pc-infographic [role=status]:empty{display:none}.pc-infographic [role=status]{font-size:.78rem;color:#cad8fb}
+</style><link rel="stylesheet" href="./pokedex.css?v=2"><script defer src="./pokedex.js?v=3"></script><script defer src="./infographics.js?v=1"></script></head><body><header><div><small><span id="headerRegion">KANTO</span><span class="header-tagline"> · YOUR TRAINER HQ</span></small><h1><span class="brand-mark" aria-hidden="true">◈ </span>PokéCommand</h1><span id="appVersionBadge">Version 0.13.118</span></div><div class="header-actions"><button class="secondary" onclick="safeAppUpdate(this)">↻ Update</button><button class="secondary" onclick="settings()">⚙ Settings</button></div></header><aside id="weekendHighlight" aria-label="Weekend event highlight" hidden></aside><dialog id="weekendEventPopup" aria-labelledby="weekendPopupHeading"></dialog><p id="weekendPreferenceStatus" class="weekend-pref-status" role="status"></p><div id="startupRecovery" style="display:none;max-width:650px;margin:12px auto;padding:16px;background:#342d35;border-left:3px solid #e3ba61;border-radius:10px"><strong>PokéCommand could not start.</strong><p>Your saved Pokémon and hunts have not been erased. Use the independent Update button above to load the latest version.</p><button onclick="safeAppUpdate(this)">Retry update safely</button></div><script>
 window.safeAppUpdate=async function(btn){
  const badge=document.getElementById('appVersionBadge');
  const current=document.querySelector('meta[name="pokecommand-build"]')?.content||'unknown';
@@ -635,6 +636,19 @@ function eventSafeDetail(value){
   heading.tabIndex=-1;
   return heading;
  }
+ function infographicButton(payload,wording='Download infographic'){
+  return '<span class="pc-infographic"><button type="button" class="secondary" data-pc-infographic="'+esc(JSON.stringify(payload))+'" aria-label="'+esc(wording+': '+payload.title)+'">'+esc(wording)+'</button><small data-pc-infographic-status role="status"></small></span>';
+ }
+ function infographicDate(timestamp,timeZone){
+  if(!Number.isFinite(timestamp))return '';
+  return new Intl.DateTimeFormat('en-AU',{timeZone,weekday:'short',day:'numeric',month:'short',year:'numeric',hour:'numeric',minute:'2-digit',hour12:true,timeZoneName:'short'}).format(timestamp);
+ }
+ function eventInfographic(e,url){
+  const date=value=>infographicDate(value,e.timeZone);
+  const when=e.claimOnly?'Ends '+date(e.end):(e.approximate?'Approx. ':'')+date(e.start)+' to '+date(e.end);
+  return infographicButton({kind:'event',title:e.title,category:e.category,when,claimOnly:e.claimOnly,note:e.note,pokemon:e.pokemon,
+   bonuses:e.infographicBonuses,related:e.companion?[e.companion.windows,e.companion.tiers,e.companion.shiny]:[],url});
+ }
  function renderEventTile(e,highlight=false){
  const art=eventArtwork(e.category,e.title),official=Boolean(e.timeZone&&(featuredRaidDayIds.has(e.id)||e.id===cloneMorningFeatureId||e.id===cloneEveningFeatureId||verifiedPlayIds.has(e.id)));
  const url=official?e.url:eventSafeDetail(e.url);
@@ -642,7 +656,7 @@ function eventSafeDetail(value){
  const actions=official?'<div class="event-feature-actions">'+(e.infoOnly?'':'<button type="button" class="secondary event-feature-plan" data-event-plan-key="'+esc(e.id)+'" onclick="openEventPlan('+esc(JSON.stringify(e.id))+')">Plan this event</button>')+link+'</div>':'';
  return '<article class="event-tile'+(highlight?' event-highlight':'')+(official?' event-official':'')+'" data-event-art="'+art.kind+'" data-event-card-key="'+esc(eventCardKey(e))+'"><div class="event-art" aria-hidden="true">'+art.svg+'</div>'+
   '<div><p class="event-meta">'+esc(e.category||'Pokémon GO event')+'</p><h3 class="event-title">'+esc(e.title)+'</h3><p class="event-when">'+(e.approximate?'About ':'')+eventRange(e.start,e.end,e.timeZone)+(e.timeLabel?' '+esc(e.timeLabel):'')+'</p>'+
-  (e.note?'<p class="event-feature-note">'+esc(e.note)+'</p>':'')+actions+
+  (e.note?'<p class="event-feature-note">'+esc(e.note)+'</p>':'')+actions+eventInfographic(e,url)+
   (e.companion?'<details class="event-companion" data-event-disclosure="'+esc(e.id)+'"'+(e.companionOpen?' open':'')+'><summary>Other Clone raids</summary><p>'+esc(e.companion.windows)+'</p><p>'+esc(e.companion.tiers)+'</p><p>'+esc(e.companion.shiny)+'</p></details>':'')+'</div>'+
   (official?'':link)+'</article>';
 }
@@ -655,6 +669,7 @@ function paintEventRegion(node,html){
  const focusedDisclosure=active?.tagName==='SUMMARY'&&node.contains?.(active)?active.parentElement?.dataset.eventDisclosure:'';
  const expanded=new Set(Array.from(node.querySelectorAll?.('details[data-event-disclosure][open]')||[],d=>d.dataset.eventDisclosure));
  const planner=node.contains?.(active)?active?.dataset?.eventPlanKey:'';
+ const focusedGraphic=node.contains?.(active)?active?.dataset?.pcInfographic:'';
  const focusedHeading=active?.classList?.contains('event-title')&&node.contains?.(active)?active.closest('[data-event-card-key]')?.dataset.eventCardKey:'';
  node.eventMarkup=html;
  node.innerHTML=html;
@@ -667,6 +682,7 @@ function paintEventRegion(node,html){
   const plan=Array.from(node.querySelectorAll?.('[data-event-plan-key]')||[]).find(button=>button.dataset.eventPlanKey===planner);
   (plan||node.querySelector?.('#refreshEventCards'))?.focus({preventScroll:true});
  }
+ if(focusedGraphic)Array.from(node.querySelectorAll?.('[data-pc-infographic]')||[]).find(button=>button.dataset.pcInfographic===focusedGraphic)?.focus({preventScroll:true});
  if(focusedHeading)(revealEventHeading(eventCardHeading(node,focusedHeading))||document.getElementById('newsEventsHeading'))?.focus({preventScroll:true});
  if(restoreRefresh)node.querySelector?.('#refreshEventCards')?.focus({preventScroll:true});
  if(restoreLink)Array.from(node.querySelectorAll?.('.event-link')||[]).find(a=>a.getAttribute('href')===href&&a.getAttribute('aria-label')===label)?.focus({preventScroll:true});
@@ -721,7 +737,9 @@ const newsEventGroups=Object.freeze({all:'All event types',raids:'Raids & Max Ba
  }
  function renderJanuaryDateNotices(rows){
   if(!rows.length)return '';
-  const list=rows.map(e=>'<li><b>'+esc(e.title)+'</b> · '+e.startDay+(e.startDay===e.endDay?'':'–'+e.endDay)+' January</li>').join('');
+  const list=rows.map(e=>'<li><b>'+esc(e.title)+'</b> · '+e.startDay+(e.startDay===e.endDay?'':'–'+e.endDay)+' January '+
+   infographicButton({kind:'event',title:e.title,category:e.category,dateOnly:true,when:e.startDay+' January 2027 · Exact play hours unannounced',
+    note:'The official monthly graphic confirms the date. Check the event announcement for hours and bonuses.',url:'https://www.pokemongo.com/news/monthly-content-update-jan2027'})+'</li>').join('');
   return '<section class="event-section"><h2 class="event-heading">January dates announced</h2><div class="card"><p class="muted">Dates only. Check the official update for details; exact play hours aren’t shown here.</p><ul>'+list+'</ul><a class="event-link" href="https://www.pokemongo.com/news/monthly-content-update-jan2027" target="_blank" rel="noopener noreferrer">Official January update</a></div></section>';
  }
  function setNewsEventSearch(value){newsEventQuery=String(value??'').slice(0,100);renderLiveEvents()}
@@ -740,7 +758,7 @@ const newsEventGroups=Object.freeze({all:'All event types',raids:'Raids & Max Ba
   const wild=(Array.isArray(detail.spawns)?detail.spawns:[]).slice(0,80).filter(x=>typeof x?.name==='string'&&x.name.trim()).map(x=>({name:x.name.trim().slice(0,80),shiny:x.shiny_available===true}));
   const terms=[...(Array.isArray(detail.bonuses)?detail.bonuses:[]),...(Array.isArray(detail.features)?detail.features:[])].slice(0,70).map(x=>typeof x==='object'?String(x?.text||x?.title||''):String(x));
   const shinyBoostHint=terms.some(x=>/shiny/i.test(x)&&/boost|increas|more likely|higher/i.test(x));
-  return {wild,shinyBoostHint};
+  return {wild,shinyBoostHint,infographicBonuses:terms.map(x=>x.replace(/<[^>]*>/g,' ').trim()).filter(Boolean).slice(0,6)};
  }
  function weekendBounds(now,brisbane=false){
   const d=new Date(now+(brisbane?36000000:0)),day=brisbane?d.getUTCDay():d.getDay();
@@ -2011,6 +2029,14 @@ function raidCatchHTML(name,kind){
   '</p><p class="muted">Boosted in-game weather: '+esc(cp.weather.join(' or '))+'</p>'+
   (cp.floor?'<p class="muted">Shadow Raid IV floor: '+[cp.floor,cp.floor,cp.floor].join('/')+' · 100% IV odds: 1 in '+cp.odds.toLocaleString('en-AU')+' per catch, assuming equally likely IVs. <a href="'+esc(cp.source)+'" target="_blank" rel="noopener">Catch reference</a></p>':'');
 }
+function raidInfographic(raid,name=raid.name,rotation=false){
+ const kind=raid.kind||'Standard',hasRotation=rotation||raid.rotation===true,inSchedule=Number.isFinite(raid.start)&&Number.isFinite(raid.end);
+ const dates=inSchedule?(hasRotation||kind==='Shadow'?raidRotationDate.format(raid.start)+' to '+raidRotationDate.format(raid.end-1):raidCompactWindow(raid.start,raid.end))+' AEST':'';
+ return infographicButton({kind:'raid',title:name,eventTitle:raid.title,kindName:kind,tier:raid.tier,when:dates,
+  rotation:hasRotation||kind==='Shadow',shiny:rotation?RaidSchedule.rotationMemberShiny(raid,name):RaidSchedule.hasShiny(raid),
+  shinyUnavailable:raid.shinyUnavailable,cp:RaidSchedule.catchCP(name,kind),featuredAttack:raid.featuredAttack,
+  weaknesses:RaidSchedule.weak(name),doubleWeak:RaidSchedule.doubleWeak(name),url:raid.url});
+}
 function raidShinyBadge(row,verified=RaidSchedule.hasShiny(row)){
  if(verified)return ' <span class="pill">Shiny possible</span>';
  return row.shinyUnavailable===true?' <span class="pill">Shiny unavailable for this event</span>':'';
@@ -2064,7 +2090,7 @@ function renderRaidSchedule(){
    const name=r.names[0];
    return '<article class="raid-slot"><div class="raid-slot-top"><div><p class="raid-slot-kind">'+esc(r.title+' · '+r.tier+'★')+'</p><h5>'+esc(name)+'</h5><p class="raid-small">'+esc(raidCompactWindow(r.start,r.end))+' AEST</p>'+raidShinyBadge(r)+'</div>'+
     '<button type="button" class="secondary raid-slot-action" data-lineup-id="'+esc(r.id)+'" data-lineup-boss="'+esc(name)+'">Plan battle</button></div>'+
-    raidDisclosure('boss:'+r.id+':'+name,'Catch CP &amp; source',raidFeaturedAttack(r)+raidCatchHTML(name,r.kind)+'<p><a href="'+esc(r.url)+'" target="_blank" rel="noopener">Official announcement</a></p>',expanded)+'</article>';
+    raidDisclosure('boss:'+r.id+':'+name,'Catch CP &amp; source',raidFeaturedAttack(r)+raidCatchHTML(name,r.kind)+'<p><a href="'+esc(r.url)+'" target="_blank" rel="noopener">Official announcement</a></p>',expanded)+raidInfographic(r,name)+'</article>';
   }).join('')+'</div>';
   root.append(section);
  }
@@ -2074,7 +2100,7 @@ function renderRaidSchedule(){
  const slot=r=>'<article class="raid-slot"><div class="raid-slot-top"><div><p class="raid-slot-kind">'+esc(r.kind+(r.tier?' · '+r.tier+'★':''))+'</p><h5>'+esc(r.name)+'</h5>'+
   '<p class="raid-small">'+esc(r.kind==='Shadow'?raidRotationDate.format(r.start)+' to '+raidRotationDate.format(r.end-1):raidCompactWindow(r.start,r.end))+'</p>'+
   raidShinyBadge(r)+'</div><button type="button" class="secondary raid-slot-action" data-plan-raid="'+esc(r.id)+'">Plan battle</button></div>'+
-  raidDisclosure('slot:'+r.id,RaidSchedule.catchCP(r.name,r.kind)?'Catch CP &amp; source':'Source',raidCatchHTML(r.name,r.kind)+'<p><a href="'+esc(r.url)+'" target="_blank" rel="noopener">Event source</a></p>',expanded)+'</article>';
+  raidDisclosure('slot:'+r.id,RaidSchedule.catchCP(r.name,r.kind)?'Catch CP &amp; source':'Source',raidCatchHTML(r.name,r.kind)+'<p><a href="'+esc(r.url)+'" target="_blank" rel="noopener">Event source</a></p>',expanded)+raidInfographic(r)+'</article>';
  for(const [label,key,list] of groups){
   if(!list.length)continue;
   const section=document.createElement('section');
@@ -2093,7 +2119,7 @@ function renderRaidSchedule(){
    const info='<span class="raid-lineup-summary"><strong>'+esc(r.title)+' · '+esc(r.tier)+'★</strong><span class="raid-small">'+esc(raidCompactWindow(r.start,r.end))+' · '+(r.start<=now?'Current window':'Upcoming')+'</span><span class="raid-small">'+esc(r.names.slice(0,2).join(', '))+(r.names.length>2?' + '+(r.names.length-2)+' more':'')+'</span></span>';
    const bosses=r.names.map(name=>'<article class="raid-slot"><div class="raid-slot-top"><div><h5>'+esc(name)+'</h5>'+raidShinyBadge(r)+'</div>'+
     '<button type="button" class="secondary raid-slot-action" data-lineup-id="'+esc(r.id)+'" data-lineup-boss="'+esc(name)+'">Plan vs '+esc(name)+'</button></div>'+
-    (r.featuredAttack||RaidSchedule.catchCP(name,r.kind)?raidDisclosure('boss:'+r.id+':'+name,'Catch details',raidFeaturedAttack(r)+raidCatchHTML(name,r.kind),expanded):'')+'</article>').join('');
+    (r.featuredAttack||RaidSchedule.catchCP(name,r.kind)?raidDisclosure('boss:'+r.id+':'+name,'Catch details',raidFeaturedAttack(r)+raidCatchHTML(name,r.kind),expanded):'')+raidInfographic(r,name)+'</article>').join('');
    return raidDisclosure('lineup:'+r.id,info,'<p class="raid-small"><a href="'+esc(r.url)+'" target="_blank" rel="noopener">Official announcement</a></p><div class="raid-slots">'+bosses+'</div>',expanded);
   }).join('');
   root.append(section);
@@ -2103,7 +2129,7 @@ function renderRaidSchedule(){
   section.className='raid-compact-section';
   section.innerHTML='<h4>Announced rotations</h4>'+rotations.map(r=>{
    const summary='<span class="raid-lineup-summary"><strong>'+esc(r.title)+' · '+esc(r.tier)+'★</strong><span class="raid-small">'+esc(raidRotationDate.format(r.start)+' to '+raidRotationDate.format(r.end-1))+'</span>'+raidShinyBadge(r)+'</span>';
-   const buttons=r.names.filter(n=>!raidShinyOnly||RaidSchedule.rotationMemberShiny(r,n)).map(n=>'<button type="button" class="secondary" data-rotation-boss="'+esc(n)+'" data-rotation-id="'+esc(r.id)+'">'+esc(n)+'</button>').join('');
+   const buttons=r.names.filter(n=>!raidShinyOnly||RaidSchedule.rotationMemberShiny(r,n)).map(n=>'<button type="button" class="secondary" data-rotation-boss="'+esc(n)+'" data-rotation-id="'+esc(r.id)+'">'+esc(n)+'</button>'+raidInfographic(r,n,true)).join('');
    return raidDisclosure('rotation:'+r.id,summary,'<p class="raid-small">Daily boss times are not listed. This does not mean all bosses are available together.</p><p class="raid-small"><a href="'+esc(r.url)+'" target="_blank" rel="noopener">'+(r.group?'Rotation source':'Official announcement')+'</a></p><div class="raid-schedule-filters" aria-label="Plan against a raid boss">'+buttons+'</div>',expanded,' data-raid-rotation="'+esc(r.id)+'"');
   }).join('');
   root.append(section);
@@ -2129,12 +2155,12 @@ function renderRaidSchedule(){
  });
  root.querySelectorAll('[data-lineup-boss]').forEach(b=>b.onclick=()=>{
   const lineup=RaidSchedule.eventLineups(Date.now(),raidScheduleFilter).find(r=>r.id===b.dataset.lineupId&&filterShiny(r));
-  if(lineup?.names.includes(b.dataset.lineupBoss))openScheduledRaid({name:b.dataset.lineupBoss,kind:lineup.kind,shiny:lineup.shiny,shinyUnavailable:lineup.shinyUnavailable,featuredAttack:lineup.featuredAttack},true,b);
+  if(lineup?.names.includes(b.dataset.lineupBoss))openScheduledRaid({...lineup,name:b.dataset.lineupBoss,shiny:lineup.shiny,shinyUnavailable:lineup.shinyUnavailable,featuredAttack:lineup.featuredAttack},true,b);
   else renderRaidSchedule();
  });
  root.querySelectorAll('[data-rotation-boss]').forEach(b=>b.onclick=()=>{
   const rotation=RaidSchedule.rotations(Date.now(),raidScheduleFilter,raidScheduleCache).find(r=>r.id===b.dataset.rotationId);
-  if(rotation?.names.includes(b.dataset.rotationBoss))openScheduledRaid({name:b.dataset.rotationBoss,kind:rotation.kind,shiny:RaidSchedule.rotationMemberShiny(rotation,b.dataset.rotationBoss)},true,b);
+  if(rotation?.names.includes(b.dataset.rotationBoss))openScheduledRaid({...rotation,name:b.dataset.rotationBoss,rotation:true,shiny:RaidSchedule.rotationMemberShiny(rotation,b.dataset.rotationBoss)},true,b);
   else renderRaidSchedule();
  });
  if(focused){
@@ -2227,7 +2253,7 @@ function restoreMaxPlan(){
 }
 function storeMaxPlan(){maxPlan={name:document.getElementById('maxBossName').value,weaknesses:document.getElementById('maxWeaknesses').value}}
 function makeRaidPlan(raid){
- return {name:raid.name,kind:raid.kind,shiny:RaidSchedule.hasShiny(raid),shinyUnavailable:raid.shinyUnavailable,
+ return {name:raid.name,kind:raid.kind,tier:raid.tier,start:raid.start,end:raid.end,url:raid.url,title:raid.title,rotation:raid.rotation,shiny:RaidSchedule.hasShiny(raid),shinyUnavailable:raid.shinyUnavailable,
   featuredAttack:raid.featuredAttack,weaknesses:RaidSchedule.weak(raid.name)};
 }
 function syncRaidBossPicker(now=Date.now()){
@@ -2261,11 +2287,11 @@ function selectManualRaid(){raidPickerTouched=true;plannedRaid=null;syncRaidBoss
 function paintScheduledPlanner(){
  const root=document.getElementById('scheduledRaidPlanner');
  if(!root)return;
- if(!plannedRaid){root.innerHTML='';return}
+ if(!plannedRaid){root.innerHTML=raidInfographic({name:selectedRaidBoss,kind:/^Mega /i.test(selectedRaidBoss)?'Mega':/^Shadow /i.test(selectedRaidBoss)?'Shadow':'Standard'});return}
  const wasOpen=root.querySelector('.raid-plan-options')?.open;
  root.innerHTML='<div class="raid-plan-card"><h4 tabindex="-1" id="raidPlanHeading">Planning: '+esc(plannedRaid.name)+'</h4>'+raidShinyBadge(plannedRaid,plannedRaid.shiny)+
   '<details class="raid-plan-options"'+((wasOpen||!plannedRaid.weaknesses.length)?' open':'')+'><summary>Boss details &amp; weaknesses</summary>'+
-  raidFeaturedAttack(plannedRaid)+raidCatchHTML(plannedRaid.name,plannedRaid.kind)+'<label>Boss weaknesses (comma-separated)<input id="raidPlanWeaknesses" value="'+esc(plannedRaid.weaknesses.join(', '))+'"></label><button type="button" class="secondary" id="raidReturnPreset">Use an offline preset</button></details></div>';
+  raidFeaturedAttack(plannedRaid)+raidCatchHTML(plannedRaid.name,plannedRaid.kind)+raidInfographic(plannedRaid)+'<label>Boss weaknesses (comma-separated)<input id="raidPlanWeaknesses" value="'+esc(plannedRaid.weaknesses.join(', '))+'"></label><button type="button" class="secondary" id="raidReturnPreset">Use an offline preset</button></details></div>';
  root.querySelector('#raidReturnPreset').onclick=selectManualRaid;
  root.querySelector('#raidPlanWeaknesses').oninput=e=>{
   const typed=e.target.value.split(',').map(t=>t.trim().toLowerCase());

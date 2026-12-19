@@ -1,0 +1,71 @@
+"""Download News and raid PNGs inside the protected signed-in shell (synthetic only)."""
+from datetime import datetime
+import json
+import os
+import subprocess
+import time
+from urllib.error import HTTPError
+from urllib.request import urlopen
+from PIL import Image
+from playwright.sync_api import expect, sync_playwright
+
+w = {'Raid Battles': [{
+    'category':'Raid Battles','title':'Lugia in 5-star Raid Battles',
+    'start_time':'2026-12-21T06:00:00+10:00','end_time':'2026-12-28T20:00:00+10:00',
+    'is_local_time':True,'article_url':'https://leekduck.com/events/lugia-in-5-star-raids/',
+    'details':{'raids':[{'name':'Lugia','shiny_available':True}],'shiny':[{'name':'Lugia'}]},
+}], 'Event':[{
+    'category':'Event','title':'Sample Research Weekend',
+    'start_time':'2026-12-21T10:00:00+10:00','end_time':'2026-12-22T20:00:00+10:00',
+    'is_local_time':True,'article_url':'https://leekduck.com/events/sample-research-weekend/',
+    'details':{'bonuses':[{'text':'Double catch Candy'}]},
+}]}
+
+origin='http://127.0.0.1:8813'
+server=subprocess.Popen(['node','account-staging/browser-server.mjs'],
+ env={**os.environ,'PC_ACCOUNT_BETA_FIXTURE':'1','PC_OWNER_PANEL_FIXTURE':'1','PC_BROWSER_FIXTURE_PORT':'8813'})
+try:
+    for _ in range(80):
+        try: urlopen(origin+'/',timeout=.4)
+        except HTTPError as error:
+            assert error.code==403
+            break
+        except OSError: time.sleep(.1)
+    else: raise AssertionError('Signed-in fixture did not start')
+    with sync_playwright() as pw:
+        webkit=os.environ.get('PC_CARD_WEBKIT')=='1'
+        browser=(pw.webkit.launch(executable_path=os.getenv('PC_WEBKIT')) if webkit else
+                 pw.chromium.launch(executable_path=os.getenv('PC_CHROMIUM')))
+        app=browser.new_context(viewport={'width':320,'height':800},is_mobile=True,has_touch=True,
+                                accept_downloads=True,timezone_id='Australia/Brisbane')
+        app.add_cookies([{'name':'fixture','value':'A','url':origin}])
+        def route_fixture(route):
+            u=route.request.url
+            if u.startswith(origin+'/'):return route.continue_()
+            if u.startswith('https://pokelitee.github.io/leak-duck/events.json'):return route.fulfill(json=w)
+            return route.abort()
+        app.route('**/*',route_fixture)
+        page=app.new_page()
+        page.clock.set_fixed_time(datetime.fromisoformat('2026-12-21T11:00:00+10:00'))
+        page.goto(origin+'/?collection=1')
+        page.locator('html[data-stage-open]').wait_for(state='attached')
+        assert page.evaluate('stageRevision')==0
+        requests=[]
+        page.on('request',lambda r:requests.append((r.method,r.url)))
+        for section,title,kind in [('News','Sample Research Weekend','event'),('Raids','Lugia','raid')]:
+            page.get_by_role('button',name=section,exact=True).click()
+            button=page.get_by_role('button',name='Download infographic: '+title,exact=True)
+            assert json.loads(button.get_attribute('data-pc-infographic'))['kind']==kind
+            with page.expect_download() as downloaded:
+                button.click()
+            file=downloaded.value
+            assert file.suggested_filename.startswith('pokecommand-'+kind)
+            with Image.open(file.path()) as png:
+                assert png.format=='PNG' and png.width==1080 and png.height>700
+        assert page.evaluate('stageRevision===0 && stageDraft===stageSaved')
+        assert not any(method in ('POST','PUT','DELETE','PATCH') for method,_ in requests),requests
+        browser.close()
+finally:
+    server.terminate()
+    server.wait(timeout=5)
+print('PASS: event and raid PNGs download in the signed-in owner layout without account or collection writes.')

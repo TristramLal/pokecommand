@@ -4,7 +4,7 @@ import {OCR_PINS} from './pinned-ocr.mjs';
 import {fixedSpec,importLabSpec} from './rehearsal/fixture.mjs';
 const root = new URL('../',import.meta.url);
 const read=name=>readFile(new URL(name,root),'utf8');
-const files = ['raid-schedule.js','collection-backup.js','raid-parties.js','raid-movesets.js','pokemon-art-index.js','pokemon-artwork.js','appraisal-scanner.js','bulk-import.js','icon.svg','pokedex.js','pokedex.css','pokedex-data.json','weekend-clone.svg'];
+const files = ['raid-schedule.js','collection-backup.js','raid-parties.js','raid-movesets.js','pokemon-art-index.js','pokemon-artwork.js','appraisal-scanner.js','bulk-import.js','icon.svg','pokedex.js','pokedex.css','pokedex-data.json','weekend-clone.svg','infographics.js'];
 const assets=Object.fromEntries(await Promise.all(files.map(async name=>['/'+name,await read(name)])));
 for(const name of ['sample-import.js','sample-ui.js','client.js','photo-format.js','photo-fixtures.js','destination-preview.js'])
   assets['/stage-'+name]=await read('account-staging/'+name);
