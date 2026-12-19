@@ -115,25 +115,44 @@
   text('Encounter details and odds can change. Check Pokémon GO.',side,height-34,500,19,'#9daccc');
   return {width,height};
  }
- function download(button){
+ async function exportGraphic(button,status){
   const payload=JSON.parse(button.dataset.pcInfographic);
   const card=payload.kind==='raid'?raidCard(payload):eventCard(payload);
   const canvas=document.createElement('canvas');
   draw(canvas,card);
+  const url=canvas.toDataURL('image/png');
+  if(!url.startsWith('data:image/png;base64,'))throw Error('PNG unavailable');
+  const filename='pokecommand-'+card.kind+'-'+slug(card.title)+'.png';
+  if(button.dataset.pcInfographicAction==='share'){
+   // Build the File synchronously so the initial tap can open the iOS share sheet.
+   const bytes=Uint8Array.from(atob(url.split(',')[1]),c=>c.charCodeAt(0));
+   const files=[new File([bytes],filename,{type:'image/png'})];
+   try{
+    // Pass only the file: an added title or URL can change the available targets.
+    if(!navigator.canShare({files})){
+     if(status)status.textContent='Image sharing is unavailable here. Use Download infographic.';
+     return;
+    }
+    if(status)status.textContent='';
+    await navigator.share({files});
+   }catch(error){
+    if(status&&error?.name!=='AbortError')status.textContent='Could not open sharing. Use Download infographic.';
+   }
+   return;
+  }
   const link=document.createElement('a');
-  link.href=canvas.toDataURL('image/png');
-  link.download='pokecommand-'+card.kind+'-'+slug(card.title)+'.png';
+  link.href=url;
+  link.download=filename;
   document.body.append(link);link.click();link.remove();
-  const status=button.parentElement?.querySelector('[data-pc-infographic-status]');
   if(status)status.textContent='PNG download started.';
  }
  const api={eventCard,raidCard,draw,safeSource,slug};
  if(typeof module==='object'&&module.exports)module.exports=api;
- else root.document.addEventListener('click',event=>{
+ else root.document.addEventListener('click',async event=>{
   const button=event.target.closest?.('button[data-pc-infographic]');
   if(!button)return;
-  try{download(button)}catch{
-   const status=button.parentElement?.querySelector('[data-pc-infographic-status]');
+  const status=button.parentElement?.querySelector('[data-pc-infographic-status]');
+  try{await exportGraphic(button,status)}catch{
    if(status)status.textContent='Could not make the image. Try again.';
   }
  });
