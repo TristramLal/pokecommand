@@ -21,6 +21,11 @@ w = {'Raid Battles': [{
     'start_time':'2026-12-21T06:00:00+10:00','end_time':'2026-12-28T20:00:00+10:00',
     'is_local_time':True,'article_url':'https://leekduck.com/events/lugia-in-5-star-raids/',
     'details':{'raids':[{'name':'Lugia','shiny_available':True}],'shiny':[{'name':'Lugia'}]},
+},{
+    'category':'Raid Battles','title':'Ho-Oh in 5-star Raid Battles',
+    'start_time':'2026-12-16T06:00:00+10:00','end_time':'2026-12-22T22:00:00+10:00',
+    'is_local_time':True,'article_url':'https://leekduck.com/events/ho-oh-in-5-star-raid-battles-december-2026/',
+    'details':{'raids':[{'name':'Ho-Oh','shiny_available':True}],'shiny':[{'name':'Ho-Oh'}]},
 }], 'Event':[{
     'category':'Event','title':'Sample Research Weekend',
     'start_time':'2026-12-21T10:00:00+10:00','end_time':'2026-12-22T20:00:00+10:00',
@@ -37,12 +42,19 @@ with ThreadingHTTPServer(('127.0.0.1', 0), partial(Quiet, directory=root)) as se
                    pw.chromium.launch(executable_path=os.getenv('FIXTURE_CHROME')))
         ctx = browser.new_context(viewport={'width':320,'height':800},is_mobile=True,has_touch=True,
                                   accept_downloads=True,timezone_id='Australia/Brisbane',service_workers='block')
+        art_dir=os.getenv('PC_CARD_ART_DIR')
+        art_loaded=[]
         def handle(route):
             url=route.request.url
             if url.startswith(origin+'/'):
                 return route.continue_()
             if url.startswith('https://pokelitee.github.io/leak-duck/events.json'):
                 return route.fulfill(json=w)
+            if art_dir and url.startswith('https://raw.githubusercontent.com/PokeAPI/sprites/'):
+                path=Path(art_dir)/'-'.join(url.split('/')[-2:])
+                if path.is_file():
+                    art_loaded.append(path.name)
+                    return route.fulfill(path=path,content_type='image/png',headers={'Access-Control-Allow-Origin':'*'})
             return route.abort()
         ctx.route('**/*',handle)
         if os.getenv('PC_TEST_SHARE')=='1':
@@ -81,6 +93,7 @@ with ThreadingHTTPServer(('127.0.0.1', 0), partial(Quiet, directory=root)) as se
             sample=os.getenv('PC_CARD_SAMPLE_DIR')
             if sample:
                 item.save_as(str(Path(sample)/prefix))
+            return item
 
         def verify_share(title,filename):
             button=page.get_by_role('button',name='Share infographic: '+title,exact=True)
@@ -115,9 +128,31 @@ with ThreadingHTTPServer(('127.0.0.1', 0), partial(Quiet, directory=root)) as se
         page.get_by_role('button',name='Raids',exact=True).click()
         if os.getenv('PC_TEST_SHARE')=='1':
             verify_share('Lugia','pokecommand-raid-lugia.png')
-        verify_download(page.get_by_role('button',name='Download infographic: Lugia',exact=True),
+        verify_download(page.get_by_role('button',name='Download infographic: Ho-Oh',exact=True),
+                        {'kind':'raid','kindName':'Standard','tier':'5','shiny':True},
+                        'pokecommand-raid-ho-oh.png')
+        lugia_button=page.get_by_role('button',name='Download infographic: Lugia',exact=True)
+        lugia=verify_download(lugia_button,
                         {'kind':'raid','kindName':'Standard','tier':'5','shiny':True},
                         'pokecommand-raid-lugia.png')
+        if art_dir:
+            assert {'official-artwork-54.png','official-artwork-249.png','shiny-249.png'}<=set(art_loaded), art_loaded
+            with Image.open(lugia.path()) as illustrated:
+                assert illustrated.height>=1300
+                # The same card without asset access still exports and uses its shorter fallback header.
+                fallback=browser.new_context(viewport={'width':320,'height':800},has_touch=True,
+                    accept_downloads=True,timezone_id='Australia/Brisbane')
+                fallback.route('https://raw.githubusercontent.com/**',lambda route:route.abort())
+                fallback.route('https://pokelitee.github.io/leak-duck/events.json**',lambda route:route.fulfill(json=w))
+                fb=fallback.new_page()
+                fb.clock.set_fixed_time(datetime.fromisoformat('2026-12-21T11:00:00+10:00'))
+                fb.goto(origin+os.getenv('APP_TEST_PATH','/beta/'))
+                fb.get_by_role('button',name='Raids',exact=True).click()
+                with fb.expect_download() as compact:
+                    fb.get_by_role('button',name='Download infographic: Lugia',exact=True).click()
+                with Image.open(compact.value.path()) as without:
+                    assert illustrated.height-without.height>=160
+                fallback.close()
         expect(page.get_by_role('button',name='Plan battle',exact=True).first).to_be_visible()
         expect(page.get_by_role('button',name='Download infographic: Lugia',exact=True)).to_be_focused()
         ctx.close()

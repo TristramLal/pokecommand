@@ -1,6 +1,6 @@
 const assert=require('node:assert/strict');
 const {test}=require('node:test');
-const {eventCard,raidCard,safeSource,slug}=require('../beta/infographics.js');
+const {eventCard,raidCard,safeSource,slug,statsFor,paletteFor}=require('../beta/infographics.js');
 const schedule=require('../raid-schedule.js');
 const part=(card,key)=>card.parts.find(p=>p[0]===key)?.[1];
 
@@ -9,7 +9,13 @@ test('raid PNG facts separate availability, benchmark, hundo odds and catch CP',
  assert.match(part(lugia,'Shiny availability'),/Possible/);
  assert.match(part(lugia,'Estimated shiny odds'),/1 in 20.*not a current measurement/);
  assert.match(part(lugia,'Hundo odds'),/1 in 216/);
- assert.match(part(lugia,'100% IV catch CP'),/Not verified/);
+ assert.match(part(lugia,'100% IV catch CP'),/2,115 normal.*2,645 weather-boosted/);
+ const hooh=raidCard({title:'Ho-Oh',kindName:'Standard',tier:5,shiny:true});
+ assert.deepEqual(statsFor(hooh).map(tile=>tile[2]),['~1 in 20','1 in 216','2,207','2,759']);
+ assert.notDeepEqual(paletteFor(hooh),paletteFor(lugia));
+ assert.deepEqual(hooh.artwork,[{name:'Ho-Oh'},{name:'Ho-Oh',shiny:true}]);
+ const shadowLugia=raidCard({title:'Lugia',kindName:'Shadow',tier:5,shiny:true});
+ assert.match(part(shadowLugia,'100% IV catch CP'),/Not verified/);
  const shadow=raidCard({title:'Shadow Dialga',kindName:'Shadow',tier:5,shiny:true,cp:schedule.catchCP('Shadow Dialga','Shadow')});
  assert.match(part(shadow,'Estimated shiny odds'),/No verified/);
  assert.match(part(shadow,'Hundo odds'),/1 in 1,000.*6\/6\/6/);
@@ -29,6 +35,8 @@ test('an event, unknown species, or shiny prohibition cannot inherit regular rai
  const armored=raidCard({title:'Armored Mewtwo',kindName:'Standard',tier:'5',shiny:true,shinyUnavailable:true});
  assert.match(part(armored,'Shiny availability'),/Not available/);
  assert.match(part(armored,'Estimated shiny odds'),/Not applicable/);
+ assert.equal(armored.artwork.length,1);
+ assert.equal(statsFor(armored)[0][2],'Unavailable');
 });
 test('event claims and dates are distinct, and graphic sources are bounded and public',()=>{
  const event=eventCard({title:'Winter Holiday',claimOnly:true,when:'Ends on 30 December',note:'Claim earned rewards',
