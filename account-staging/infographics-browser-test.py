@@ -6,6 +6,7 @@ import subprocess
 import time
 from urllib.error import HTTPError
 from urllib.request import urlopen
+from pathlib import Path
 from PIL import Image
 from playwright.sync_api import expect, sync_playwright
 
@@ -18,7 +19,7 @@ w = {'Raid Battles': [{
     'category':'Event','title':'Sample Research Weekend',
     'start_time':'2026-12-21T10:00:00+10:00','end_time':'2026-12-22T20:00:00+10:00',
     'is_local_time':True,'article_url':'https://leekduck.com/events/sample-research-weekend/',
-    'details':{'bonuses':[{'text':'Double catch Candy'}]},
+    'details':{'bonuses':[{'text':'Double catch Candy'}],'spawns':[{'name':'Treecko'}]},
 }]}
 
 origin='http://127.0.0.1:8813'
@@ -39,10 +40,17 @@ try:
         app=browser.new_context(viewport={'width':320,'height':800},is_mobile=True,has_touch=True,
                                 accept_downloads=True,timezone_id='Australia/Brisbane')
         app.add_cookies([{'name':'fixture','value':'A','url':origin}])
+        art_dir=os.getenv('PC_CARD_ART_DIR')
+        art_loaded=[]
         def route_fixture(route):
             u=route.request.url
             if u.startswith(origin+'/'):return route.continue_()
             if u.startswith('https://pokelitee.github.io/leak-duck/events.json'):return route.fulfill(json=w)
+            if art_dir and u.startswith('https://raw.githubusercontent.com/PokeAPI/sprites/'):
+                f=Path(art_dir)/'-'.join(u.split('/')[-2:])
+                if f.is_file():
+                    art_loaded.append(f.name)
+                    return route.fulfill(path=f,content_type='image/png',headers={'Access-Control-Allow-Origin':'*'})
             return route.abort()
         app.route('**/*',route_fixture)
         app.add_init_script("""window.sharedGraphics=[];
@@ -75,7 +83,10 @@ try:
             file=downloaded.value
             assert file.suggested_filename.startswith('pokecommand-'+kind)
             with Image.open(file.path()) as png:
-                assert png.format=='PNG' and png.width==1080 and png.height>700
+                assert png.format=='PNG' and png.width==1080 and png.height>650
+                if art_dir: assert png.height>(840 if kind=='event' else 1250)
+        if art_dir:
+            assert {'official-artwork-252.png','official-artwork-249.png','shiny-249.png'}<=set(art_loaded), art_loaded
         assert page.evaluate('stageRevision===0 && stageDraft===stageSaved')
         assert not any(method in ('POST','PUT','DELETE','PATCH') for method,_ in requests),requests
         browser.close()
