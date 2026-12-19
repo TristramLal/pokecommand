@@ -11,18 +11,38 @@
  }
  const label=(k,v)=>[k,v];
  const list=(items,max=10)=>Array.isArray(items)?[...new Set(items.map(x=>clip(x,150)).filter(Boolean))].slice(0,max):[];
+ // The feed sometimes puts the entire lineup in the headline (not details).
+ // Only recognize named event formats, and validate every headline name as artwork.
+ function headlinePokemon(data,resolve=root.PokemonArtwork?.artwork){
+  if(!resolve||data.claimOnly||data.dateOnly)return [];
+  const title=clip(data.title,180).replace(/\s+[–—]\s+Pokémon GO$/i,'');
+  const format='(?:Raid Hour|(?:Pokémon )?Spotlight Hour|Max Monday|Max Battle Day|Community Day(?: Classic)?)';
+  const prefix=title.match(new RegExp('^'+format+'\\s*[:–—]\\s*(.+)$','i'));
+  const suffix=title.match(new RegExp('^(.+?)\\s+(?:(?:during|in)\\s+)?'+format+'$','i'))||
+   title.match(/^(.+?)\s+in\s+(?:[1-6]-star Raid Battles|(?:Mega|Shadow|Super Mega) Raids|Max Battles)$/i);
+  let exact=prefix?.[1]||suffix?.[1];if(!exact)return [];
+  const shared=exact.match(/\s*\((Therian|Incarnate) Forms?e?s?\)$/i);
+  if(shared)exact=exact.slice(0,shared.index);
+  const parts=exact.replace(/,?\s+and\s+/gi,',').split(/\s*[,/&+]\s*/).map(name=>name.trim()).filter(Boolean);
+  if(!parts.length||parts.length>8)return [];
+  const names=parts.map(name=>{
+   if(shared)return name+' ('+shared[1]+')';
+   return name.replace(/\((Therian|Incarnate) Forme?\)$/i,'($1)');
+  });
+  return names.every(name=>resolve({name}))?[...new Set(names)]:[];
+ }
  function eventCard(data){
   const parts=[label(data.claimOnly?'Claim window':data.dateOnly?'Announced date':'When',data.when)];
   const bullets=list(data.bonuses,6);
   if(data.note)parts.push(label('What to know',data.note));
   if(bullets.length)parts.push(label('Highlights',bullets.map(t=>'• '+t).join('\n')));
-  const pokemon=list(data.pokemon,10);
+  const pokemon=list([...(Array.isArray(data.pokemon)?data.pokemon:[]),...headlinePokemon(data)],10);
   if(pokemon.length)parts.push(label('Featured Pokémon',pokemon.join(' · ')));
   const related=list(data.related,3);
   if(related.length)parts.push(label('Related raids',related.join('\n')));
   if(!data.note&&!bullets.length&&!pokemon.length&&!related.length)
    parts.push(label('Details','Bonuses and encounters aren’t listed here. Check the event source for details.'));
-  return {kind:'event',title:data.title,eyebrow:data.category||'Pokémon GO event',parts,sources:[data.url],artwork:pokemon.slice(0,5).map(name=>({name}))};
+  return {kind:'event',title:data.title,eyebrow:data.category||'Pokémon GO event',parts,sources:[data.url],artwork:pokemon.map(name=>({name}))};
  }
  const regularLegendary=new Set(['Cresselia','Darkrai','Ho-Oh','Lugia','Regidrago','Regieleki','Heatran','Latias','Latios',
   'Cobalion','Terrakion','Virizion','Raikou','Entei','Suicune','Reshiram','Zekrom','Kyurem','Mewtwo',
@@ -293,7 +313,13 @@
   return payload.kind==='raid'?raidCard(payload):eventCard(payload);
  }
  function picturesFor(card){
-  return card.artwork?.slice(0,4).map(subject=>({subject,entry:illustration(subject)})).filter(x=>x.entry)||[];
+  const selected=[];
+  for(const subject of card.artwork||[]){
+   const entry=illustration(subject);
+   if(entry)selected.push({subject,entry});
+   if(selected.length===4)break;
+  }
+  return selected;
  }
  async function exportGraphic(button,status){
   const card=cardFor(button),art=picturesFor(card),sharing=button.dataset.pcInfographicAction==='share';
@@ -334,7 +360,7 @@
   document.body.append(link);link.click();link.remove();
   if(status)status.textContent='PNG download started.';
  }
- const api={eventCard,raidCard,draw,safeSource,slug,statsFor,paletteFor};
+ const api={eventCard,raidCard,draw,safeSource,slug,statsFor,paletteFor,headlinePokemon};
  if(typeof module==='object'&&module.exports)module.exports=api;
  else{
   const target='button[data-pc-infographic]:not([data-pc-infographic-action])';
