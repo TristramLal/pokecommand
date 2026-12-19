@@ -45,7 +45,24 @@ with ThreadingHTTPServer(('127.0.0.1', 0), partial(Quiet, directory=root)) as se
                 return route.fulfill(json=w)
             return route.abort()
         ctx.route('**/*',handle)
+        if os.getenv('PC_TEST_SHARE')=='1':
+            ctx.add_init_script("""window.sharedGraphics=[];
+            window.shareMode='success';
+            Object.defineProperty(navigator,'canShare',{value:data=>
+                window.shareMode!=='unsupported' && Object.keys(data).join()==='files'
+                && data.files.length===1 && data.files[0] instanceof File
+                && data.files[0].type==='image/png'});
+            Object.defineProperty(navigator,'share',{value:async data=>{
+                if (!navigator.userActivation.isActive) throw new Error('No active tap');
+                if (window.shareMode==='cancel') throw new DOMException('Cancelled','AbortError');
+                if (window.shareMode==='reject') throw new DOMException('Rejected','NotAllowedError');
+                const file=data.files[0];
+                const signature=Array.from(new Uint8Array(await file.slice(0,8).arrayBuffer()));
+                window.sharedGraphics.push({name:file.name,signature});
+            }});""")
         page=ctx.new_page()
+        downloads=[]
+        page.on('download',lambda item: downloads.append(item.suggested_filename))
         page.clock.set_fixed_time(datetime.fromisoformat('2026-12-21T11:00:00+10:00'))
         page.goto(origin+os.getenv('APP_TEST_PATH','/beta/'))
 
@@ -65,7 +82,30 @@ with ThreadingHTTPServer(('127.0.0.1', 0), partial(Quiet, directory=root)) as se
             if sample:
                 item.save_as(str(Path(sample)/prefix))
 
+        def verify_share(title,filename):
+            button=page.get_by_role('button',name='Share infographic: '+title,exact=True)
+            assert page.evaluate('document.documentElement.scrollWidth <= innerWidth')
+            before=page.evaluate('sharedGraphics.length')
+            count=len(downloads)
+            button.click()
+            page.wait_for_function('len=>sharedGraphics.length===len',arg=before+1)
+            assert page.evaluate('sharedGraphics.at(-1)')=={
+                'name':filename,'signature':[137,80,78,71,13,10,26,10]}
+            status=button.locator('..').get_by_role('status',include_hidden=True)
+            for mode,expected in [
+                ('unsupported','Image sharing is unavailable here. Use Download infographic.'),
+                ('reject','Could not open sharing. Use Download infographic.'),
+                ('cancel','')]:
+                page.evaluate('mode=>window.shareMode=mode',mode)
+                button.click()
+                expect(status).to_have_text(expected)
+                assert page.evaluate('sharedGraphics.length')==before+1
+                assert len(downloads)==count
+            page.evaluate("window.shareMode='success'")
+
         page.get_by_role('button',name='News',exact=True).click()
+        if os.getenv('PC_TEST_SHARE')=='1':
+            verify_share('Summer Splash Timed Research','pokecommand-event-summer-splash-timed-research.png')
         verify_download(page.get_by_role('button',name='Download infographic: Summer Splash Timed Research',exact=True),
                         {'kind':'event'},'pokecommand-event-summer-splash-timed-research.png')
         verify_download(page.get_by_role('button',name='Download infographic: Sample Research Weekend',exact=True),
@@ -73,6 +113,8 @@ with ThreadingHTTPServer(('127.0.0.1', 0), partial(Quiet, directory=root)) as se
         verify_download(page.get_by_role('button',name='Download infographic: Max Battle Day',exact=True),
                         {'dateOnly':True},'pokecommand-event-max-battle-day.png')
         page.get_by_role('button',name='Raids',exact=True).click()
+        if os.getenv('PC_TEST_SHARE')=='1':
+            verify_share('Lugia','pokecommand-raid-lugia.png')
         verify_download(page.get_by_role('button',name='Download infographic: Lugia',exact=True),
                         {'kind':'raid','kindName':'Standard','tier':'5','shiny':True},
                         'pokecommand-raid-lugia.png')
