@@ -6,7 +6,8 @@ import {DatabaseSync} from 'node:sqlite';
 import worker,{StagingCollection,StagingRehearsal} from './entry.mjs';
 import accounts,{AccountBetaCollection,createAccountBeta} from './account-beta-entry.mjs';
 
-const origin='http://127.0.0.1:8794', audience='local-staging-fixture';
+const fixturePort=Number(process.env.PC_BROWSER_FIXTURE_PORT||8794);
+const origin='http://127.0.0.1:'+fixturePort, audience='local-staging-fixture';
 function sqliteFixture(){
   const db=new DatabaseSync(':memory:');
   db.exec('PRAGMA foreign_keys=ON');
@@ -45,6 +46,9 @@ let firstFixtureLanguage=true;
 const fixtureReader=ocrFixtureDirectory&&pinnedPackageReader(async url=>{
  const name=new URL(url).pathname.split('/').at(-1);
  if(!/^(?:tesseract-core-(?:simd-)?lstm\.wasm\.js|eng\.traineddata\.gz)$/.test(name))return new Response(null,{status:404});
+ const requireFailure=process.env.PC_OCR_FIXTURE_FAIL_PHASE;
+ if(requireFailure==='all'||requireFailure==='engine'&&name.endsWith('.wasm.js')||requireFailure==='language'&&name==='eng.traineddata.gz')
+  return new Response(null,{status:503});
  if(process.env.PC_OCR_FIXTURE_FIRST_503==='1'&&name==='eng.traineddata.gz'&&firstFixtureLanguage){
   firstFixtureLanguage=false;console.log('Fixture language download: simulated HTTP 503');
   return new Response(null,{status:503});
@@ -80,4 +84,4 @@ createServer(async (incoming,outgoing)=>{
   const response=useAccounts?await accountApp.fetch(request,options,ctx):await worker.fetch(request,name==='C'&&process.env.PC_ENABLE_RECOVERY_FIXTURE==='1'?{...env,STAGING_IMPORT_EMAIL:'C@example.test'}:env,ctx);
   outgoing.writeHead(response.status,Object.fromEntries(response.headers));
   outgoing.end(Buffer.from(await response.arrayBuffer()));
-}).listen(8794,'127.0.0.1');
+}).listen(fixturePort,'127.0.0.1');

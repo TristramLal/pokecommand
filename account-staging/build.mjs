@@ -218,6 +218,14 @@ assets['/bulk-import.js']=replaceOnce(assets['/bulk-import.js'],'let bulkWorkerP
   ()=> 'let bulkWorkerPromise=null;\n'+accountOcrStartup);
 assets['/bulk-import.js']=replaceOnce(assets['/bulk-import.js'],"bulkStatus('Loading OCR engine…');await bulkLoadOCR();",
   "bulkStatus('Loading OCR engine…');await bulkLoadOCR();\n  if(!state.cancel){bulkStatus('Preparing the text reader…');await bulkAccountOcrReady();}");
+assets['/bulk-import.js']=replaceOnce(assets['/bulk-import.js'],
+ " bulkBindGuideDialog(d,d.querySelector('#bulkResults'));",
+ " addAccountReaderCheck(d);bulkBindGuideDialog(d,d.querySelector('#bulkResults'));");
+for(const entry of ['bulkAnalyse','bulkAnalyseImages']){
+ const marker='async function '+entry+'(){';
+ assets['/bulk-import.js']=replaceOnce(assets['/bulk-import.js'],marker,
+  marker+"\n if(accountReaderCheckPending){bulkStatus('Wait for the text-reader check to finish.');return;}");
+}
 if(/cdn\.jsdelivr\.net|tessdata\.projectnaptha\.com/.test(shell+assets['/bulk-import.js']))
  throw Error('Unpinned account OCR asset origin remains');
 if(/pokecommand-diagnostics\.|BULK_DIAG_ENDPOINT|bulkTurnstileToken|challenges\.cloudflare\.com\/turnstile/i.test(assets['/bulk-import.js']))
@@ -243,8 +251,10 @@ const buildInputs=await Promise.all(['account-staging/account-beta-entry.mjs','a
  'account-staging/account-app-update.mjs','account-staging/confirmed-delete.mjs','account-staging/install-routes.mjs','account-staging/pinned-ocr.mjs',
  'account-staging/ocr-package-source.mjs'].map(read));
 const embeddedOcr={};
-for(const name of ['tesseract.min.js','worker.min.js']){
- const bytes=await readFile(new URL('account-staging/vendor/ocr/'+name,root));
+const embeddedNames=['tesseract.min.js','worker.min.js'];
+const portableNames=process.env.PC_ACCOUNT_EMBED_OCR_DIR?['tesseract-core-lstm.wasm.js','tesseract-core-simd-lstm.wasm.js','eng.traineddata.gz']:[];
+for(const name of [...embeddedNames,...portableNames]){
+ const bytes=await readFile(portableNames.includes(name)?process.env.PC_ACCOUNT_EMBED_OCR_DIR+'/'+name:new URL('account-staging/vendor/ocr/'+name,root));
  const [length,digest]=OCR_PINS[name];
  if(bytes.length!==length||createHash('sha256').update(bytes).digest('hex')!==digest)
   throw Error('Bundled OCR asset does not match its reviewed pin: '+name);

@@ -34,7 +34,8 @@ export async function matchesPinnedOcr(name,data){
 }
 export function bundledOcrReader(assets,remote){
  return async(name,expected)=>{
-  if(Object.hasOwn(assets,name))return Uint8Array.from(atob(assets[name]),x=>x.charCodeAt(0));
+  if(Object.hasOwn(assets,name))return typeof Uint8Array.fromBase64==='function'?
+   Uint8Array.fromBase64(assets[name]):Uint8Array.from(atob(assets[name]),x=>x.charCodeAt(0));
   return typeof remote==='function'?remote(name,expected):null;
  };
 }

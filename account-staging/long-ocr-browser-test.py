@@ -11,8 +11,9 @@ import os, subprocess, time
 from PIL import Image, ImageDraw, ImageFont
 from playwright.sync_api import sync_playwright, expect
 
-base='http://127.0.0.1:8794'
+base='http://127.0.0.1:'+os.environ.get('PC_BROWSER_FIXTURE_PORT','8794')
 w,h=886,1920
+segment=int(os.environ.get('PC_TEST_SEGMENT_SECONDS','60'))
 root=Path(__file__).resolve().parent.parent
 webkit=os.environ.get('PC_LONG_OCR_WEBKIT')=='1'
 font=os.environ.get('PC_TEST_FONT','/usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf')
@@ -35,7 +36,7 @@ def generate(directory):
     subprocess.run(['ffmpeg','-hide_banner','-loglevel','error',
         '-loop','1','-framerate','8','-i',str(directory/'Eevee.png'),
         '-loop','1','-framerate','8','-i',str(directory/'Pikachu.png'),
-        '-filter_complex','[0:v]trim=duration=60[v0];[1:v]trim=duration=60[v1];[v0][v1]concat=n=2:v=1:a=0[v]',
+        '-filter_complex',f'[0:v]trim=duration={segment}[v0];[1:v]trim=duration={segment}[v1];[v0][v1]concat=n=2:v=1:a=0[v]',
         '-map','[v]','-pix_fmt','yuv420p',*codec,
         '-b:v','500k','-g','32','-y',str(clip)],check=True,timeout=90)
     return clip
@@ -63,11 +64,21 @@ with TemporaryDirectory(prefix='pc-long-video-fixture-') as td:
             page.clock.set_fixed_time(1797213600000)  # Weekday fixture; avoid real weekend alerts.
             page.on('request',lambda r:requests.append((r.method,r.url)))
             page.goto(base+'/?collection=1')
-            page.wait_for_function("document.documentElement.hasAttribute('data-stage-open')")
+            page.locator("html[data-stage-open]").wait_for(state="attached")
             page.evaluate('bulkGuide()')
             page.locator('#bulkVideoFile').set_input_files(clip)
             page.locator('#bulkAnalyse').click()
-            page.wait_for_function('()=>!bulkState.busy',timeout=420000)
+            deadline=time.monotonic()+float(os.environ.get('PC_TEST_DEADLINE_SECONDS','180'))
+            observed=''
+            while time.monotonic()<deadline:
+                sample=page.evaluate("() => ({busy:bulkState.busy,status:document.getElementById('bulkVideoStatus')?.textContent,stage:bulkState.logs.at(-1)?.stage,count:bulkState.rows.length})")
+                if str(sample)!=observed:
+                    observed=str(sample)
+                    print('Fixture progress',observed,flush=True)
+                if not sample['busy']: break
+                time.sleep(1.5)
+            else:
+                raise AssertionError(f'Fixture scan did not finish. Last state {observed}')
             expect(page.locator('#modal')).to_be_visible()
             output=page.evaluate("""() => ({
               rows:bulkState.rows.map(({name,time,atk,def,hp})=>({name,time,ivs:[atk,def,hp]})),
@@ -76,10 +87,10 @@ with TemporaryDirectory(prefix='pc-long-video-fixture-') as td:
             })""")
             assert output['revision']==0,output
             assert [r['name'] for r in output['rows']]==['Eevee','Pikachu'],output
-            assert output['rows'][0]['time']<60<=output['rows'][1]['time'],output
+            assert output['rows'][0]['time']<segment<=output['rows'][1]['time'],output
             assert all(r['ivs']==[15,8,4] for r in output['rows']),output
-            assert any(x['stage']=='scan-summary' and x['samples']==1200 for x in output['events']),output
+            assert any(x['stage']=='scan-summary' and x['samples']==segment*20 for x in output['events']),output
             assert all(method in ('GET','HEAD') for method,_ in requests),requests
             browser.close()
     finally: server.terminate();server.wait(timeout=5)
-print('PASS: two-minute signed-in '+('WebKit MP4' if webkit else 'Chromium VP8')+' scan; both appraisal segments decoded and recognised, nothing imported.')
+print(f'PASS: {segment*2}-second signed-in '+('WebKit MP4' if webkit else 'Chromium VP8')+' scan; both appraisal segments decoded and recognised, nothing imported.')
