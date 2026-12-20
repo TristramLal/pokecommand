@@ -36,3 +36,16 @@ test('reading progress does not alter a successful worker',async()=>{
  const start=load((_lang,_mode,opts)=>{made++;opts.logger({status:'initializing api'});return worker;});
  assert.equal(await start(),worker);assert.equal(await start(),worker);assert.equal(made,1);
 });
+test('startup failure tells the player how to retry the selected recording',async()=>{
+ let starts=0;
+ const worker={};
+ const start=load((_lang,_mode,opts)=>{
+  if(++starts===1){opts.errorHandler(new Error('private failure detail'));return new Promise(()=>{});}
+  return worker;
+ });
+ await assert.rejects(start(),{
+  message:'The scanner could not start its text reader (starting the scanner worker). Nothing was imported. Keep this recording selected and tap Analyse video to try again.'
+ });
+ assert.equal(await start(),worker);
+ assert.equal(starts,2);
+});

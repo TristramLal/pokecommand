@@ -14,7 +14,7 @@ function bulkAccountOcrReady(){
   const logger=progress=>{
    if(!settled&&Object.hasOwn(stages,progress?.status))phase=stages[progress.status];
   };
-  const failure=timedOut=>finish(null,new Error('The scanner could not start its text reader ('+phase+(timedOut?'; timed out':'')+'). The recording has not been imported.'));
+  const failure=timedOut=>finish(null,new Error('The scanner could not start its text reader ('+phase+(timedOut?'; timed out':'')+'). Nothing was imported. Keep this recording selected and tap Analyse video to try again.'));
   const timer=setTimeout(()=>failure(true),25000);
   function finish(worker,error){
    if(settled){

@@ -20,7 +20,7 @@ try:
   browser=pw.chromium.launch(executable_path=os.environ.get('FIXTURE_CHROME'))
   with browser.new_context(viewport={'width':390,'height':830},is_mobile=True,has_touch=True) as ctx:
    ctx.add_cookies([{'name':'fixture','value':'A','url':origin}])
-   ctx.route('**/*',lambda r:r.continue_() if r.request.url.startswith(origin+'/') else r.abort())
+   ctx.route('**/*',lambda r:r.continue_() if r.request.url.startswith((origin+'/','blob:'+origin+'/')) else r.abort())
    page=ctx.new_page()
    page.clock.set_fixed_time(1797213600000)  # Weekday fixture; avoid real weekend alerts.
    ocr_responses={}
@@ -62,7 +62,7 @@ try:
    video=ctx.new_page()
    video.clock.set_fixed_time(1797213600000)  # Weekday fixture; avoid real weekend alerts.
    video.goto(origin+'/?collection=1')
-   video.wait_for_function("document.documentElement.hasAttribute('data-stage-open')")
+   video.locator('html[data-stage-open]').wait_for(state='attached')
    video.evaluate('bulkGuide()')
    video.locator('#bulkVideoFile').set_input_files({'name':'generated.webm','mimeType':'video/webm','buffer':sample})
    # Force the callback-style failure seen when a dependency cannot initialise.
@@ -72,6 +72,7 @@ try:
    }''')
    video.locator('#bulkAnalyse').click()
    video.wait_for_function("() => !bulkState.busy && document.querySelector('#bulkVideoStatus').textContent.includes('Keep this recording selected')",timeout=30000)
+   assert 'tap Analyse video to try again' in video.locator('#bulkVideoStatus').inner_text()
    assert video.locator('#bulkVideoFile').evaluate('input=>input.files.length')==1
    assert video.evaluate('!bulkState.busy && bulkWorkerPromise===null && stageRevision===0')
    video.evaluate('() => { Tesseract.createWorker=window.fixtureCreate; delete window.fixtureCreate; }')
@@ -83,4 +84,4 @@ try:
    assert video.evaluate('stageRevision')==0
   browser.close()
 finally:server.terminate();server.wait(timeout=5)
-print('PASS: both OCR entry points read synthetic CP 2451; a fresh signed-in video scan loads and completes without importing.')
+print('PASS: both OCR readers read synthetic CP 2451; the same recording retries successfully without importing.')
