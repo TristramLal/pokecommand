@@ -32,7 +32,9 @@ with TemporaryDirectory() as temporary:
         else:
             raise AssertionError('Paired Worker fixture did not start')
         with sync_playwright() as pw:
-            browser = pw.chromium.launch(executable_path=os.environ.get('PC_CHROMIUM'))
+            browser = (pw.webkit.launch(executable_path=os.environ.get('PC_WEBKIT'))
+                       if os.environ.get('PC_CARD_WEBKIT')=='1' else
+                       pw.chromium.launch(executable_path=os.environ.get('PC_CHROMIUM')))
             def device(identity):
                 ctx = browser.new_context(viewport={'width': 320, 'height': 800},
                                           timezone_id='Australia/Brisbane', is_mobile=True, has_touch=True)
@@ -74,35 +76,44 @@ with TemporaryDirectory() as temporary:
                 save_fixture(page, name)
                 assert saved_state(ctx)[2] == 1
             old_owner_build = owner.request.get(origin + '/account-app-build').json()['build']
-            assert invitee.request.get(origin + '/infographics.js').status == 404
+            assert invitee.request.get(origin + '/account.webmanifest').status == 404
 
             flag.unlink()
-            assets = []
-            for ctx, page, name, is_owner in [(owner, first, 'Fixture Aster', True), (invitee, second, 'Fixture Birch', False)]:
+            assets, builds = [], []
+            icon = Path('icon-192.png').read_bytes()
+            artwork = 'https://raw.githubusercontent.com/TristramLal/pokecommand/b143429a2b4419ce26977ec422f525e1b31a0619/'
+            for ctx, page, name in [(owner, first, 'Fixture Aster'), (invitee, second, 'Fixture Birch')]:
                 open_app(page)
                 assert trainer(page) == name and saved_state(ctx)[2] == 1
                 asset = ctx.request.get(origin + '/infographics.js')
                 assert asset.ok and sha256(asset.body()).hexdigest() == poster_hash
                 assets.append(asset.body())
+                manifest = ctx.request.get(origin + '/account.webmanifest')
+                assert manifest.ok and manifest.headers['cache-control']=='private, no-store'
+                manifest_data = manifest.json()
+                assert manifest_data['display']=='standalone'
+                assert manifest_data['id']=='/signed-in-pokecommand' and manifest_data['start_url']=='/?collection=1'
+                assert [i['src'] for i in manifest_data['icons']]==[artwork+'icon-192.png',artwork+'icon-512.png']
+                assert ctx.request.get(origin + '/account-icon.png').body()==icon
+                expect(page.locator('link[rel=apple-touch-icon]')).to_have_attribute('href',artwork+'icon-180.png')
+                expect(page.locator('link[rel=manifest]')).to_have_attribute('href','/account.webmanifest')
                 page.get_by_role('button', name='News', exact=True).click()
                 expect(page.get_by_role('heading', name='Winter Holiday', exact=True)).to_be_visible()
                 expect(page.get_by_role('button', name='Download infographic: Winter Holiday', exact=True)).to_be_visible()
                 hint = ctx.request.get(origin + '/account-app-build')
-                if is_owner:
-                    new_build = hint.json()['build']
-                    assert new_build != old_owner_build
-                    expect(page.locator('meta[name="pc-account-build-id"]')).to_have_attribute('content', new_build)
-                else:
-                    assert hint.status == 404
-                    expect(page.locator('meta[name="pc-account-build-id"]')).to_have_count(0)
-            assert assets[0] == assets[1]
+                build = hint.json()['build']
+                assert build != old_owner_build
+                expect(page.locator('meta[name="pc-account-build-id"]')).to_have_attribute('content',build)
+                builds.append(build)
+            assert assets[0] == assets[1] and builds[0] == builds[1]
+            print('Verified shared app build:', builds[0])
             a, a_headers, _ = saved_state(owner)
             b, b_headers, _ = saved_state(invitee)
             assert a != b
             for ctx, opposite_headers in [(owner, b_headers), (invitee, a_headers)]:
                 assert ctx.request.get(origin + '/saved-revision', headers=opposite_headers).status in (403, 409)
             for ctx in (anon, denied):
-                for path in ('/?collection=1', '/infographics.js', '/account-app-build'):
+                for path in ('/?collection=1', '/infographics.js', '/account-app-build', '/account.webmanifest', '/account-icon.png'):
                     assert ctx.request.get(origin + path).status == 403
 
             flag.touch() # Revert both UI variants without recreating shared fixture storage.
@@ -110,7 +121,7 @@ with TemporaryDirectory() as temporary:
                 open_app(page)
                 assert trainer(page) == name and saved_state(ctx)[2] == 1
             assert owner.request.get(origin + '/account-app-build').json()['build'] == old_owner_build
-            assert invitee.request.get(origin + '/infographics.js').status == 404
+            assert invitee.request.get(origin + '/account.webmanifest').status == 404
             browser.close()
     finally:
         server.terminate()

@@ -39,8 +39,9 @@ export function createAccountBeta(app,{installIcon=null,readOcrBytes=null}={}){
   const ocrReader=readOcrBytes??(env.ACCOUNT_OCR_SOURCE==='pinned-packages'?pinnedPackageReader():privateOcrReader(env.ACCOUNT_OCR_ASSETS));
   const ocr=await servePinnedOcr(request,bundledOcrReader(ACCOUNT_OCR_BUNDLE,ocrReader));
   if(ocr)return ocr;
+  // This marker enables the installed experience, not admission. The invite gate above is unchanged.
   const installAllowed=typeof env.ACCOUNT_INSTALL_ALLOWED_EMAIL==='string'&&
-   env.ACCOUNT_INSTALL_ALLOWED_EMAIL.trim().toLowerCase()===id.email.toLowerCase();
+   allow.has(env.ACCOUNT_INSTALL_ALLOWED_EMAIL.trim().toLowerCase());
   const approvedIcon=installIcon??(installAllowed?Uint8Array.from(atob(ACCOUNT_INSTALL_ICON_B64),c=>c.charCodeAt(0)):null);
   if(approvedIcon){
    const update=accountAppUpdateRoute(request,ACCOUNT_APP_BUILD_ID,ACCOUNT_APP_UPDATE_SCRIPT);
