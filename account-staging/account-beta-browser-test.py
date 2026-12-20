@@ -819,7 +819,7 @@ try:
     reopened.bring_to_front()
     reopened.evaluate('''encoded=>{
       const bytes=Uint8Array.from(atob(encoded),c=>c.charCodeAt(0));
-      bulkGuide();
+      bulkGuide();bulkState.cancel=false;
       bulkState.rows=[{name:'Wooloo',cp:'386',atk:'9',def:'11',hp:'12',
                        time:0,blob:new Blob([bytes],{type:'image/png'}),include:false}];
       bulkReview();

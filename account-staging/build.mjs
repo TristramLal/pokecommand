@@ -178,6 +178,44 @@ assets['/bulk-import.js']=replaceOnce(assets['/bulk-import.js'],
 assets['/bulk-import.js']=replaceOnce(assets['/bulk-import.js'],
  "+' Review their details in your collection.');",
  "+("+accountBulkDraft+"?' Tap Save to account and wait for confirmation. Closing this tab first will lose these imports.':' Review their details in your collection.'));");
+
+// Validate the captured frames before adding records to the signed-in draft.
+// Once validated, record and photo staging run together with no async gap.
+assets['/bulk-import.js']=replaceOnce(assets['/bulk-import.js'],
+ "  data.pokemon.push(...added);",
+ `  const signedInBulk=${accountBulkDraft};
+  if(signedInBulk){
+   const originalRows=bulkState.rows;
+   const originalCollection=data.pokemon;
+   const unchanged=()=>{
+    if(!root.isConnected||bulkState.cancel||bulkState.rows!==originalRows||data.pokemon!==originalCollection)return false;
+    const selection=[...root.querySelectorAll('[data-bulk-include]:checked')];
+    return selection.length===rows.length&&selection.every((input,i)=>{
+     const now=bulkReadReviewRow(root,Number(input.dataset.bulkInclude));
+     return !now.error&&now.frame===rows[i].frame&&JSON.stringify(now.p)===JSON.stringify(rows[i].p);
+    });
+   };
+   try{
+    for(const row of rows)await validatePokemonPhoto(row.frame);
+    stageAssertActive();
+    if(!unchanged())throw Error('The review changed. Check the selection before retrying.');
+   }catch(error){
+    bulkLog('import-photo-preflight-error',{error:String(error?.message||error)});
+    bulkStatus('Nothing was added. '+(stageValid&&!document.hidden?String(error?.message||'Could not read the captured images.'):'Return to PokéCommand and reconnect if asked.')+' Your scan is still available to retry in this tab.');
+    return;
+   }
+  }
+  data.pokemon.push(...added);`);
+assets['/bulk-import.js']=replaceOnce(assets['/bulk-import.js'],
+ "  for(let i=0;i<added.length;i++){\n   try{await savePokemonPhoto(added[i].id,rows[i].frame)}\n   catch(e){photoFailures++;bulkLog('import-photo-error',{index:i,error:String(e?.message||e)})}\n  }",
+ `  if(signedInBulk){
+   for(let i=0;i<added.length;i++)stagePhotos.set(added[i].id,rows[i].frame);
+   stageDirty();
+  }else for(let i=0;i<added.length;i++){
+   try{await savePokemonPhoto(added[i].id,rows[i].frame)}
+   catch(e){photoFailures++;bulkLog('import-photo-error',{index:i,error:String(e?.message||e)})}
+  }`);
+
 // Use version-pinned, same-origin OCR assets for both entry points.
 // Keep the same video rail coordinates and colour rules, but read only the
 // pixels the detector actually uses. Avoid allocating a full RGBA frame

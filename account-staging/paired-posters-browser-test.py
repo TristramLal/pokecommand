@@ -76,7 +76,10 @@ with TemporaryDirectory() as temporary:
                 save_fixture(page, name)
                 assert saved_state(ctx)[2] == 1
             old_owner_build = owner.request.get(origin + '/account-app-build').json()['build']
-            assert invitee.request.get(origin + '/account.webmanifest').status == 404
+            prior_invitee=invitee.request.get(origin + '/account.webmanifest')
+            assert prior_invitee.status == (200 if os.environ.get('PC_ROLLBACK_SAME_INSTALL')=='1' else 404)
+            if prior_invitee.ok:
+                assert invitee.request.get(origin + '/account-app-build').json()['build']==old_owner_build
 
             flag.unlink()
             assets, builds = [], []
@@ -121,7 +124,10 @@ with TemporaryDirectory() as temporary:
                 open_app(page)
                 assert trainer(page) == name and saved_state(ctx)[2] == 1
             assert owner.request.get(origin + '/account-app-build').json()['build'] == old_owner_build
-            assert invitee.request.get(origin + '/account.webmanifest').status == 404
+            prior_invitee=invitee.request.get(origin + '/account.webmanifest')
+            assert prior_invitee.status == (200 if os.environ.get('PC_ROLLBACK_SAME_INSTALL')=='1' else 404)
+            if prior_invitee.ok:
+                assert invitee.request.get(origin + '/account-app-build').json()['build']==old_owner_build
             browser.close()
     finally:
         server.terminate()

@@ -64,7 +64,7 @@ try:
         assert before==after, 'Refresh must not write collection, edit the draft, or publish a revision'
         page.evaluate('''encoded=>{
           const bytes=Uint8Array.from(atob(encoded),c=>c.charCodeAt(0));
-          bulkGuide();
+          bulkGuide();bulkState.cancel=false;
           bulkState.rows=[{name:'Wooloo',cp:'386',atk:'9',def:'11',hp:'12',
                            time:0,blob:new Blob([bytes],{type:'image/png'}),include:false}];
           bulkReview();
@@ -95,7 +95,7 @@ try:
         before_recovery=page.evaluate("JSON.stringify(data)")
         page.evaluate('''encoded=>{
           const bytes=Uint8Array.from(atob(encoded),c=>c.charCodeAt(0));
-          bulkGuide();
+          bulkGuide();bulkState.cancel=false;
           bulkState.rows=[
             {name:'Eevee',cp:'452',atk:'15',def:'8',hp:'4',time:0,blob:new Blob([bytes],{type:'image/png'}),include:true},
             {name:'Wooloo',cp:'386',atk:'9',def:'11',hp:'12',time:1,blob:new Blob([bytes],{type:'image/png'}),include:true}
