@@ -30,6 +30,11 @@ w = {'Raid Battles': [{
     'category':'Raid Hour','title':'Lugia Raid Hour',
     'start_time':'2026-12-23T18:00:00+10:00','end_time':'2026-12-23T19:00:00+10:00',
     'is_local_time':True,'article_url':'https://leekduck.com/events/raidhour20261223/'
+}], 'Timed Research':[{
+    'category':'Timed Research','title':'Holiday Gift Timed Research',
+    'start_time':'2026-12-25T00:00:00','end_time':'2026-12-28T20:00:00',
+    'is_local_time':True,'article_url':'https://leekduck.com/events/holiday-gift-timed-research/',
+    'details':{},
 }], 'Event':[{
     'category':'Event','title':'Sample Research Weekend',
     'start_time':'2026-12-21T10:00:00+10:00','end_time':'2026-12-22T20:00:00+10:00',
@@ -163,6 +168,24 @@ with ThreadingHTTPServer(('127.0.0.1', 0), partial(Quiet, directory=root)) as se
             assert 'shiny-837.png' in art_loaded, art_loaded
             assert {'Shiny Rolycoly','Mega Glalie','Vanillite','Cryogonal'}.issubset(page.evaluate('posterText'))
 
+        if os.getenv('PC_EXPECT_HOLIDAY_GIFT')=='1':
+            gift=page.get_by_role('button',name='Download infographic: Holiday Gift Timed Research',exact=True)
+            gift_note='Log in on Friday 25 December to receive this research. Complete it and claim your rewards by 8:00 pm local time on Monday 28 December.'
+            gift_article=page.locator('article').filter(has=gift)
+            expect(gift_article.get_by_text(gift_note,exact=True)).to_be_visible()
+            expect(gift_article.get_by_role('link',name='Details: Holiday Gift Timed Research')).to_have_attribute(
+                'href','https://leekduck.com/events/holiday-gift-timed-research/')
+            page.evaluate('window.posterArtwork=[];window.posterText=[]')
+            verify_download(gift,{'kind':'event','note':gift_note},'pokecommand-event-holiday-gift-timed-research.png')
+            assert 'Log in on Friday 25 December' in ' '.join(page.evaluate('posterText'))
+            if art_dir:
+                assert (Path(art_dir)/'official-artwork-837.png').is_file()
+                assert page.evaluate('posterArtwork')==['837.png'], page.evaluate('posterArtwork')
+            assert not page.evaluate('''()=>{
+              const e=eventFeed.events.find(x=>x.title==='Holiday Gift Timed Research');
+              return holidayGiftResearchCard({...e,end:e.end+3600000}).note||
+                holidayGiftResearchCard({...e,url:'https://leekduck.com/events/other/'}).note;
+            }''')
         page.get_by_role('button',name='Raids',exact=True).click()
         if os.getenv('PC_TEST_SHARE')=='1':
             verify_share('Lugia','pokecommand-raid-lugia.png')
