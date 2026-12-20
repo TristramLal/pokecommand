@@ -1,0 +1,47 @@
+const {test}=require('node:test');
+const {readFileSync}=require('node:fs');
+const vm=require('node:vm');
+const assert=require('node:assert/strict');
+const src=readFileSync('index.html','utf8');
+const scope=vm.createContext({Date,URL,Intl,esc:x=>x,eventSafeDetail:x=>x,featuredRaidDayIds:new Set(),
+ eventCardKey:e=>e.id,cloneMorningFeatureId:'morning',cloneEveningFeatureId:'evening',eventArtwork:()=>({kind:'event',svg:''}),eventRange:()=>''});
+function load(start,end){
+ const i=src.indexOf(start),j=src.indexOf(end,i+start.length);
+ assert.ok(i>=0&&j>i);
+ vm.runInContext(src.slice(i,j),scope);
+}
+load(' const chinglingEventId=',' function openVerifiedHatchPlan(');
+load(' function infographicButton(', 'function paintEventRegion(');
+load(' function newsEventNorm(', ' // A date in the official monthly graphic');
+const at=v=>Date.parse(v+'+10:00');
+const id='new-years-2027';
+test('verified New Year card gives accurate AEST timing, distinct choices and no takeover popup',()=>{
+ const rows=now=>scope.verifiedPlayEvents(null,at(now)).filter(e=>e.id===id);
+ const [e]=rows('2026-12-21T09:12:00');
+ assert.equal(e.start,at('2026-12-29T10:00:00'));
+ assert.equal(e.end,at('2027-01-04T20:00:00'));
+ assert.equal(e.weekendFeature,false);
+ assert.match(e.note,/4:00 am AEST on 30 Dec.*55.*since 2021 or earlier/);
+ assert.match(e.note,/Finish and claim Timed Research by 8:00 pm AEST on 4 Jan/);
+ assert.deepEqual(Array.from(e.pokemon),['Abra','Aipom','Popplio']);
+ assert.equal(e.infographicBonuses.length,5);
+ assert.match(e.infographicBonuses[0],/Curveball.*Abra.*Galarian Mr[.] Mime/);
+ assert.match(e.infographicBonuses[1],/PokéStops.*Aipom.*Gardevoir/);
+ assert.match(e.infographicBonuses[2],/Berries.*Mamoswine.*Popplio/);
+ assert.match(e.infographicBonuses[3],/1★.*top hat Pikachu.*ribbon Jigglypuff.*Hoothoot.*Shiny/);
+ assert.match(e.infographicBonuses[4],/2 km.*Riolu.*Toxel.*2,027 Stardust/);
+ assert.equal(rows('2027-01-04T20:00:00').length,0);
+ assert.equal(scope.verifiedRewardClaimRows(at('2027-01-04T20:00:00')).filter(e=>e.id===id).length,0);
+ const html=scope.renderEventTile(e);
+ assert.match(html,/<summary>Research paths, raids and Eggs<\/summary>/);
+ assert.match(html,/Download infographic: New Year’s 2027/);
+ for(const terms of [['galarian','mime'],['hoothoot'],['lucky','trades']])
+  assert.equal(scope.newsMatches(e,terms,'all'),true);
+});
+test('only the known New Year 2027 feed row is deduplicated',()=>{
+ const start=at('2026-12-29T00:00:00');
+ const f=(title,url)=>scope.verifiedPlayFeedKind({title,url,start});
+ assert.equal(f('New Year’s 2027','https://leekduck.com/events/new-years-2027/'),'new-year');
+ assert.equal(f('Celebrate the start of 2027','https://pokemongo.com/en/news/new-years-2027'),'new-year');
+ assert.equal(f('New Year’s 2026','https://pokemongo.com/news/new-years-2026'),'');
+});

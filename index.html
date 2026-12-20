@@ -457,9 +457,17 @@ function eventSafeDetail(value){
    url:'https://pokemongo.com/en/news/pokemon-go-summer-splash-2026',
    note:'Free Timed Research across Australia, including Queensland. First Splash: Mon 21 Dec; Second Splash: Mon 4 Jan; Third Splash: Mon 18 Jan. Each stage opens at 10:00 am AEST after you finish the previous research. Finish the tasks and claim rewards by 8:00 pm AEST on Sun 31 Jan. Melbourne hosts the separate Australian in-person scavenger hunt.'},
   {id:newYearEventId,title:'New Year’s 2027',feedKind:'new-year',previewDays:21,
-   category:'Event',weekendFeature:false,pokemon:['Abra','Aipom','Popplio','Pikachu','Jigglypuff','Hoothoot'],
+   category:'Event',weekendFeature:false,pokemon:['Abra','Aipom','Popplio'],searchTags:['Pikachu','Jigglypuff','Hoothoot','Galarian Mr. Mime','Gardevoir','Mamoswine','Riolu','Toxel','Lucky trades'],
    start:Date.parse('2026-12-29T10:00:00+10:00'),end:Date.parse('2027-01-04T20:00:00+10:00'),
    url:'https://www.pokemongo.com/news/new-years-2027',
+   guideTitle:'Research paths, raids and Eggs',
+   infographicBonuses:[
+    'Curveball path: Abra and Galarian Mr. Mime encounters.',
+    'Spin PokéStops path: Aipom and Gardevoir encounters.',
+    'Catch with Berries path: Mamoswine and Popplio encounters.',
+    '1★ raids: party top hat Pikachu, ribbon Jigglypuff and New Year’s Hoothoot. All can be Shiny.',
+    'Event 2 km Eggs include Riolu and Toxel. Field Research can award 2,027 Stardust.'
+   ],
    note:'Boosted Shiny Abra, Aipom and Popplio odds from Field and Timed Research. Finish and claim Timed Research by 8:00 pm AEST on 4 Jan. At 4:00 am AEST on 30 Dec, the guaranteed Lucky trade limit rises to 55, and Pokémon kept since 2021 or earlier qualify until the limit is reached.'},
   {id:marathonEventId,title:'Winter Marathon: Warming Up',feedKind:'marathon',
    previewDays:45,category:'Event',weekendFeature:false,pokemon:['Clobbopus','Machop','Scraggy','Pikachu'],
@@ -512,7 +520,7 @@ function eventSafeDetail(value){
   if(!/scaveng/.test(title)&&
      (/^\/(?:en\/)?(?:events|news)\/(?:pokemon-go-)?summer-splash(?:-timed-research)?(?:-2026)?$/.test(path)||
       /^(?:pokemon go )?summer splash(?: timed research)?(?: 2026)?$/.test(title))&&near(summerSplashEventId))return 'summer-splash';
-  if((/^\/events\/new-years?-2027$/.test(path)||/^new year ?s? 2027$/.test(title))&&near(newYearEventId))return 'new-year';
+  if((/^\/(?:en\/)?(?:events|news)\/new-years?-2027$/.test(path)||/^new year ?s? 2027$/.test(title))&&near(newYearEventId))return 'new-year';
   if((/^\/(?:en\/)?(?:events|news)\/gone-fishing(?:-2027)?$/.test(path)||/^gone fishing(?: 2027)?$/.test(title))&&near(goneFishingEventId))return 'gone-fishing';
   if((/^\/(?:en\/)?(?:events|news)\/winter-marathon-warming-up-2027$/.test(path)||title==='winter marathon warming up')&&near(marathonEventId))return 'marathon';
   if((/^\/(?:en\/)?(?:events|news)\/go-pass-january(?:-2027)?$/.test(path)||/^(?:pokemon go )?go pass january(?: 2027)?$/.test(title))&&near(januaryPassEventId))return 'january-go-pass';
@@ -715,6 +723,9 @@ function eventSafeDetail(value){
  return '<article class="event-tile'+(highlight?' event-highlight':'')+(official?' event-official':'')+'" data-event-art="'+art.kind+'" data-event-card-key="'+esc(eventCardKey(e))+'"><div class="event-art" aria-hidden="true">'+art.svg+'</div>'+
   '<div><p class="event-meta">'+esc(e.category||'Pokémon GO event')+'</p><h3 class="event-title">'+esc(e.title)+'</h3><p class="event-when">'+when+'</p>'+
   (e.note?'<p class="event-feature-note">'+esc(e.note)+'</p>':'')+actions+eventInfographic(e,url)+
+  (e.guideTitle&&Array.isArray(e.infographicBonuses)&&e.infographicBonuses.length?
+   '<details class="event-companion" data-event-disclosure="'+esc(e.id+':guide')+'"><summary>'+esc(e.guideTitle)+'</summary><ul>'+
+   e.infographicBonuses.map(line=>'<li>'+esc(line)+'</li>').join('')+'</ul></details>':'')+
   (e.companion?'<details class="event-companion" data-event-disclosure="'+esc(e.id)+'"'+(e.companionOpen?' open':'')+'><summary>Other Clone raids</summary><p>'+esc(e.companion.windows)+'</p><p>'+esc(e.companion.tiers)+'</p><p>'+esc(e.companion.shiny)+'</p></details>':'')+'</div>'+
   (official?'':link)+'</article>';
 }
@@ -775,7 +786,7 @@ const newsEventGroups=Object.freeze({all:'All event types',raids:'Raids & Max Ba
  }
  function newsMatches(e,terms,group){
   if(group!=='all'&&newsEventKind(e)!==group)return false;
-  const match=newsEventNorm([e.title,e.feedTitle,e.category,...(Array.isArray(e.pokemon)?e.pokemon.slice(0,80):[])].join(' '));
+  const match=newsEventNorm([e.title,e.feedTitle,e.category,...(Array.isArray(e.pokemon)?e.pokemon.slice(0,80):[]),...(Array.isArray(e.searchTags)?e.searchTags.slice(0,40):[])].join(' '));
   return terms.every(term=>match.includes(term));
  }
  // A date in the official monthly graphic is not a verified gameplay window.
