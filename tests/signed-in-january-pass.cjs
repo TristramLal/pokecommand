@@ -40,3 +40,24 @@ test('the monthly pass switches to claim-only at 10 am and expires at its separa
  assert.match(row.note,/Reshiram.*Deluxe Lucky Trinket.*11:59 pm AEST on 7 February/);
  assert.equal(claim(claimEnd).length,0);
 });
+
+test('Winter Marathon claim phase is separate from expired Timed Research and the monthly GO Pass',()=>{
+ const key='winter-marathon-warming-up-2027';
+ const close=at('2027-01-11T20:00:00'), lastClaim=at('2027-01-13T20:00:00');
+ const active=now=>scope.verifiedPlayEvents(null,now);
+ const claims=now=>scope.verifiedRewardClaimRows(now).filter(e=>e.id===key);
+ assert.equal(active(close-1).filter(e=>e.id===key).length,1);
+ assert.match(active(close-1).find(e=>e.id===key).note,/No daily event GO Points cap from 10:00 am AEST on 9 January/);
+ assert.equal(claims(close-1).length,0);
+ assert.equal(active(close).filter(e=>e.id===key).length,0);
+ assert.equal(active(close).filter(e=>e.id===id).length,1);
+ const [row]=claims(close);
+ assert.equal(row.end,lastClaim);
+ assert.equal(row.newsOnly,true);
+ assert.equal(row.claimOnly,true);
+ assert.equal(row.pokemon.length,0);
+ assert.match(row.note,/Free Timed Research expired.*11 January.*separate from the monthly GO Pass/);
+ assert.equal(claims(lastClaim-1).length,1);
+ assert.equal(claims(lastClaim).length,0);
+ assert.equal(scope.verifiedPlayFeedKind({start,title:'Warming Up',url:'https://www.pokemongo.com/en/news/winter-marathon-warming-up-2027'}),'marathon');
+});
