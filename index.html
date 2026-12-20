@@ -1020,6 +1020,15 @@ const newsEventGroups=Object.freeze({all:'All event types',raids:'Raids & Max Ba
   if(eventFeedError)eventFeedAttemptedAt=null;
   renderLiveEvents();paintHuntSuggestions();refreshLiveEvents();
  }
+function holidayGiftResearchCard(event){
+ const source='https://leekduck.com/events/holiday-gift-timed-research/';
+ if(event?.url!==source||event.title!=='Holiday Gift Timed Research'||!event.weekendLocal||
+    event.start!==eventTimestamp('2026-12-25T00:00:00',true)||
+    event.end!==eventTimestamp('2026-12-28T20:00:00',true))return event;
+ return {...event,
+  note:'Log in on Friday 25 December to receive this research. Complete it and claim your rewards by 8:00 pm local time on Monday 28 December.',
+  pokemon:['Rolycoly','Delibird wearing a holiday ribbon','Sudowoodo wearing holiday attire']};
+}
 function renderLiveEvents(){
  const now=Date.now(),dashboard=tab==='Today';
  showWeekendHighlight(now);
@@ -1030,7 +1039,7 @@ function renderLiveEvents(){
   ...e,companionOpen:!!(terms.length&&e.companion&&!newsMatches({...e,pokemon:[]},terms,group))
  }));
  const featuredTitles=new Set(verified.map(e=>e.feedTitle.toLowerCase()));
- const items=[...(Array.isArray(eventFeed?.events)?eventFeed.events.filter(e=>!verifiedPlayFeedKind(e)&&!cloneRaidUmbrella(e)):[]),...verifiedPlayEvents(eventFeed,now),newsCloneBonusOnly(now)]
+ const items=[...(Array.isArray(eventFeed?.events)?eventFeed.events.filter(e=>!verifiedPlayFeedKind(e)&&!cloneRaidUmbrella(e)).map(holidayGiftResearchCard):[]),...verifiedPlayEvents(eventFeed,now),newsCloneBonusOnly(now)]
   .filter(e=>e&&typeof e.title==='string'&&Number.isFinite(new Date(e.end).getTime())&&e.end>now&&Number.isFinite(new Date(e.start).getTime())&&e.start<e.end&&(!dashboard||(!e.newsOnly&&isDashboardEvent(e))))
   .filter(e=>!featuredTitles.has(e.title.trim().toLowerCase())&&newsMatches(e,terms,group)&&newsMatchesWindow(e,now,window))
   .sort((a,b)=>(a.start<=now?0:1)-(b.start<=now?0:1)||a.start-b.start);

@@ -20,6 +20,10 @@ w = {'Raid Battles': [{
     'start_time':'2026-12-23T18:00:00+10:00','end_time':'2026-12-23T19:00:00+10:00',
     'is_local_time':True,'article_url':'https://leekduck.com/events/raidhour20261223/'
 }], 'Timed Research':[{
+    'category':'Timed Research','title':'Holiday Gift Timed Research',
+    'start_time':'2026-12-25T00:00:00','end_time':'2026-12-28T20:00:00',
+    'is_local_time':True,'article_url':'https://leekduck.com/events/holiday-gift-timed-research/',
+}], 'Christmas adjacent research':[{
     'category':'Timed Research','title':'Summer Splash',
     'start_time':'2026-12-07T10:00:00+10:00','end_time':'2027-01-31T20:00:00+10:00',
     'is_local_time':True,'article_url':'https://leekduck.com/events/summer-splash-2026/',
@@ -50,15 +54,16 @@ try:
         app.add_cookies([{'name':'fixture','value':'A','url':origin}])
         art_dir=os.getenv('PC_CARD_ART_DIR')
         art_loaded=[]
+        fixture_art={f.name:f.read_bytes() for f in Path(art_dir).glob('*.png')} if art_dir else {}
         def route_fixture(route):
             u=route.request.url
             if u.startswith(origin+'/'):return route.continue_()
             if u.startswith('https://pokelitee.github.io/leak-duck/events.json'):return route.fulfill(json=w)
             if art_dir and u.startswith('https://raw.githubusercontent.com/PokeAPI/sprites/'):
                 f=Path(art_dir)/'-'.join(u.split('/')[-2:])
-                if f.is_file():
+                if f.name in fixture_art:
                     art_loaded.append(f.name)
-                    return route.fulfill(path=f,content_type='image/png',headers={'Access-Control-Allow-Origin':'*'})
+                    return route.fulfill(body=fixture_art[f.name],content_type='image/png',headers={'Access-Control-Allow-Origin':'*'})
             return route.abort()
         app.route('**/*',route_fixture)
         app.add_init_script("""window.sharedGraphics=[];window.posterArtwork=[];
@@ -90,7 +95,7 @@ try:
         assert page.evaluate('stageRevision')==0
         requests=[]
         page.on('request',lambda r:requests.append((r.method,r.url)))
-        for section,title,kind in [('News','Lugia Raid Hour','event'),('News','Sample Research Weekend','event'),('News','Summer Splash Timed Research','event'),('News','Winter Holiday','event'),('Raids','Lugia','raid')]:
+        for section,title,kind in [('News','Lugia Raid Hour','event'),('News','Sample Research Weekend','event'),('News','Summer Splash Timed Research','event'),('News','Winter Holiday','event'),('News','Holiday Gift Timed Research','event'),('Raids','Lugia','raid')]:
             page.get_by_role('button',name=section,exact=True).click()
             before=page.evaluate('sharedGraphics.length')
             page.get_by_role('button',name='Share infographic: '+title,exact=True).click()
@@ -114,8 +119,14 @@ try:
                 expect(page.get_by_role('heading',name='Summer Splash Timed Research',exact=True)).to_have_count(1)
                 expect(page.get_by_role('heading',name='Summer Splash',exact=True)).to_have_count(0)
             if art_dir and title=='Winter Holiday':
-                assert page.evaluate('posterArtwork')==['837.png','10074.png','582.png','615.png'], art_loaded
+                assert page.evaluate('posterArtwork')==['837.png','10074.png','582.png','615.png'], (page.evaluate('posterArtwork'), art_loaded)
                 assert 'shiny-837.png' in art_loaded
+            if title=='Holiday Gift Timed Research':
+                note='Log in on Friday 25 December to receive this research. Complete it and claim your rewards by 8:00 pm local time on Monday 28 December.'
+                assert json.loads(button.get_attribute('data-pc-infographic'))['note']==note
+                expect(page.get_by_text(note,exact=True)).to_be_visible()
+                if art_dir:
+                    assert page.evaluate('posterArtwork')==['837.png'], art_loaded
         share=page.get_by_role('button',name='Share infographic: Lugia',exact=True)
         cover=page.locator('#stage-gate')
         # System Save Image can settle the share without a window focus event.
