@@ -1,5 +1,5 @@
 // Keep the new cache outside the prefix older Update buttons used to clear.
-const CACHE='pc-offline-live-v13128';
+const CACHE='pc-offline-live-v13129';
 const ASSETS=['./','./index.html','./manifest.webmanifest','./icon.svg?v=2','./icon-180.png','./icon-192.png','./icon-512.png','./bulk-import.js?v=136','./appraisal-scanner.js?v=130','./raid-schedule.js?v=1361','./collection-backup.js?v=9','./cloud-backup-core.js?v=1','./cloud-backup-ui.js?v=3','./raid-parties.js?v=8','./raid-movesets.js?v=7','./pokemon-art-index.js?v=1','./pokemon-artwork.js?v=2','./pokedex.js?v=3','./pokedex.css?v=2','./infographics.js?v=6','./pokedex-data.json?v=1','./weekend-clone.svg?v=1'];
 const scope=new URL(self.registration.scope);
 self.addEventListener('install',e=>e.waitUntil(caches.open(CACHE).then(c=>c.addAll(ASSETS)).then(()=>self.skipWaiting())));
