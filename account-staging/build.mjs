@@ -282,6 +282,18 @@ assets['/bulk-import.js']=replaceOnce(assets['/bulk-import.js'],
   }
   alert((${accountBulkDraft}?'Added to your unsaved account changes: ':'Imported ')`);
 
+// Signed-in video appraisals can lose the small HP line in the full-frame OCR.
+const videoHPRetry=await read('account-staging/video-hp-retry.js');
+assets['/bulk-import.js']=replaceOnce(assets['/bulk-import.js'],'function bulkPossibleCP(parsed,bars){',
+ ()=>videoHPRetry+'\nfunction bulkPossibleCP(parsed,bars){');
+assets['/bulk-import.js']=replaceOnce(assets['/bulk-import.js'],
+ `const parsed=bulkParseText(raw);Object.assign(parsed,bulkParseHP(raw));parsed.flags=bulkAttributeSuggestions(raw);`,
+ `const parsed=bulkParseText(raw);Object.assign(parsed,bulkParseHP(raw));
+ if(video&&parsed.name&&!parsed.maxHP&&!bulkHasNumericHPReading(raw)){
+  try{const hp=await bulkReadMissingVideoHP(canvas);if(hp){Object.assign(parsed,hp);bulkLog('video-hp-crop-recovered');}}
+  catch(e){bulkLog('video-hp-crop-unavailable');}
+ }
+ parsed.flags=bulkAttributeSuggestions(raw);`);
 // Use version-pinned, same-origin OCR assets for both entry points.
 // Preserve the public/screenshot detector. Bundle the signed-in video layout reader.
 const videoRailLayouts=await read('account-staging/video-rail-layouts.js');
