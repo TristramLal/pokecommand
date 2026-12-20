@@ -92,3 +92,11 @@ assert.equal(GO.atLeastOne(-1,20),null);
 const interval=GO.shinyInterval(21,400);
 assert.ok(interval[0]<.0525&&interval[1]>.0525&&interval[0]>.03&&interval[1]<.09);
 console.log('Shiny filters, measured samples, exact-form exception and odds math passed');
+
+// Exact-form collection browse expands a species name or Dex number, but
+// excludes boss-only and unverified appearances from the missing list.
+const exactForms=(q,n)=>GO.search(dex,q,'','',false,false,true).filter(row=>row.p.n===n).map(row=>row.form.id);
+assert.deepEqual(exactForms('Necrozma',800),['normal','dawnwings','duskmane']);
+assert.deepEqual(exactForms('800',800),['normal','dawnwings','duskmane']);
+assert.deepEqual(exactForms('Zacian',888),['hero','crownedsword']);
+assert.ok(GO.search(dex,'','','',false,false,true).every(row=>row.form.s!=='boss'));

@@ -92,7 +92,7 @@
   '50:alola':['Greedy Gluttons (2022)','https://pokemongo.com/news/greedy-gluttons']
  };
  const shadowFormEvidence=(p,form)=>regionalShadowReleases[p.n+':'+form.id];
- function search(entry,query='',type='',category='',includeUnverified=false,onlyShiny=false){
+ function search(entry,query='',type='',category='',includeUnverified=false,onlyShiny=false,exactForms=false){
   const allTokens=norm(query).split(' ').filter(Boolean);
   const shiny=onlyShiny||allTokens.includes('shiny');
   const wantsShadow=category==='Shadow'||category==='Shadow & Purified'||(allTokens.includes('shadow')&&!allTokens.includes('rider'));
@@ -105,16 +105,16 @@
    if(p.released!=='listed'&&!includeUnverified&&!p.forms.some(f=>shadowFormEvidence(p,f))&&!(category==='Max battle'&&p.forms.some(f=>f.s==='reported'||f.s==='verified')))continue;
    if((numeric&&Number(numeric[1])!==p.n)||(shiny&&!p.shiny))continue;
    const base=p.forms.find(f=>f.id===p.base)||p.forms[0];
-   const forms=variants?p.forms.filter(f=>(p.shadow&&f===base)||shadowFormEvidence(p,f)):category||type||tokens.length&&!numeric?p.forms:[base];
+   const forms=variants?p.forms.filter(f=>(p.shadow&&f===base)||shadowFormEvidence(p,f)):exactForms||category||type||tokens.length&&!numeric?p.forms:[base];
    for(const form of forms){
-    if(!form)continue;
+    if(!form||exactForms&&!['listed','verified','reported'].includes(form.s)&&!shadowFormEvidence(p,form))continue;
     if(p.released!=='listed'&&!includeUnverified&&!['verified','reported'].includes(form.s)&&!shadowFormEvidence(p,form))continue;
     if(category&&!['Shadow','Purified','Shadow & Purified'].includes(category)&&(category==='Other forms'?!['Form','Appearance'].includes(form.c):form.c!==category))continue;
     const details=dataOf(p,form);
     if(type&&!details.types.includes(type))continue;
     const descriptor=norm([p.name,form.l,form.c,form.id,...details.types,variants?'shadow purified':''].join(' '));
     if(tokens.length&&!numeric&&!tokens.every(t=>descriptor.includes(t)))continue;
-    if(!category&&!type&&!numeric&&tokens.length&&!variants&&tokens.every(t=>norm(p.name).includes(t))&&form!==base)continue;
+    if(!exactForms&&!category&&!type&&!numeric&&tokens.length&&!variants&&tokens.every(t=>norm(p.name).includes(t))&&form!==base)continue;
     out.push({p,form,variants});
    }
   }
@@ -269,14 +269,19 @@
   let type=el('select',{'aria-label':'Type'},option('Any type',''),Object.keys(bundle.typeTable).sort().map(x=>option(x,x)));
   let category=el('select',{'aria-label':'Form category'},option('All forms',''),categories.map(x=>option(x,x)));
   let include=el('input',{type:'checkbox'}), shiny=el('input',{type:'checkbox'});
-  const collection=ownership?el('select',{'aria-label':'Collection status'},option('All Pokémon',''),option('Collected','collected'),option('Missing','missing')):null;
+  const collection=ownership?el('select',{'aria-label':'Collection status'},option('All Pokémon',''),option('Collected','collected'),option('Missing','missing'),option('Missing exact forms','missing-forms')):null;
   if(collection)collection.value=filters.collection;
   const scope=collection?paragraph('Missing checks species by default. To check a specific form, choose a form category or search for its name.','dex-filter-note'):null;
-  if(scope)scope.hidden=filters.collection!=='missing';
+  const showScope=()=>{
+   if(!scope)return;
+   scope.hidden=!['missing','missing-forms'].includes(filters.collection);
+   scope.textContent=filters.collection==='missing-forms'?'Checks each documented form against My Pokémon. Owning one form does not count for another.':'Missing checks species by default. Choose Missing exact forms to check each form separately.';
+  };
+  showScope();
   type.value=filters.type;category.value=filters.category;include.checked=filters.include;shiny.checked=filters.shiny;
   const update=()=>{
    Object.assign(filters,{q:q.value,type:type.value,category:category.value,include:include.checked,shiny:shiny.checked,collection:collection?.value||'',limit:36});
-   if(scope)scope.hidden=filters.collection!=='missing';
+   showScope();
    renderResults();
   };
   resetBrowseFilters=()=>{
@@ -301,9 +306,10 @@
   detail.hidden=true;found.hidden=false;window.scrollTo(0,browseScroll);if(prior?.isConnected)prior.focus({preventScroll:true});else controls.querySelector('input').focus({preventScroll:true});
  }
  function renderResults(){
-  const rows=search(bundle,filters.q,filters.type,filters.category,filters.include,filters.shiny).map(row=>{
+  const exactForms=filters.collection==='missing-forms';
+  const rows=search(bundle,filters.q,filters.type,filters.category,filters.include,filters.shiny,exactForms).map(row=>{
    const {p,form,variants}=row,kind=variantFor(variants);
-   const speciesRow=form.id===p.base&&!filters.category&&!filters.type&&!variants;
+   const speciesRow=!exactForms&&form.id===p.base&&!filters.category&&!filters.type&&!variants;
    return {...row,kind,collected:hasCollection(p,speciesRow?null:form,kind)};
   }).filter(row=>!ownership||!filters.collection||(filters.collection==='collected'?row.collected:!row.collected&&row.form.s!=='boss'));
   count.textContent=rows.length+' '+(rows.length===1?'result':'results');
@@ -312,7 +318,7 @@
   results.replaceChildren();
   const list=el('div',{class:'dex-grid'});
   for(const {p,form,variants,kind,collected} of rows.slice(0,filters.limit)){
-   const stats=dataOf(p,form),formText=variants?(shadowFormEvidence(p,form)?variants+' '+form.l:variants+' reference (species level)'):form.id===p.base?p.forms.length+' '+(p.forms.length===1?'form':'forms'):form.l;
+   const stats=dataOf(p,form),formText=variants?(shadowFormEvidence(p,form)?variants+' '+form.l:variants+' reference (species level)'):!exactForms&&form.id===p.base?p.forms.length+' '+(p.forms.length===1?'form':'forms'):form.l;
    const pick=el('button',{type:'button',class:'dex-result','aria-label':p.name+' · '+formText+(collected?' · '+labelFor(kind):''),onclick:event=>{
      prior=event.currentTarget;browseScroll=window.scrollY;chosen={p,form,variants};
      found.hidden=true;oddsView.hidden=true;detail.hidden=false;drawDetail(true);
