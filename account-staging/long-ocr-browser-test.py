@@ -18,6 +18,8 @@ root=Path(__file__).resolve().parent.parent
 webkit=os.environ.get('PC_LONG_OCR_WEBKIT')=='1'
 verify_photos=os.environ.get('PC_VERIFY_FRAME_IMPORT')=='1'
 interrupt=os.environ.get('PC_TEST_INTERRUPTED_SCAN')=='1'
+stop_and_review=os.environ.get('PC_TEST_STOP_AND_REVIEW')=='1'
+assert not (interrupt and stop_and_review)
 layouts=os.environ.get('PC_TEST_SHIFTED_RAILS')=='1'
 species=['Eevee','Pikachu','Treecko'] if layouts else ['Eevee','Pikachu']
 shifts=[0,-.025,-.05] if layouts else [0,0]
@@ -83,7 +85,46 @@ with TemporaryDirectory(prefix='pc-long-video-fixture-') as td:
                     return sample(...args);
                   };
                 }""")
+            if stop_and_review:
+                page.evaluate('''() => {
+                  const sample=bulkSampleVideoFrame;
+                  window.releaseReviewFrame=null;
+                  bulkSampleVideoFrame=async(...args)=>{
+                    if(bulkState.rows.length && !window.releaseReviewFrame){
+                      await new Promise(resolve=>window.releaseReviewFrame=resolve);
+                    }
+                    return sample(...args);
+                  };
+                }''')
             page.locator('#bulkAnalyse').click()
+            if stop_and_review:
+                page.wait_for_function('()=>Boolean(window.releaseReviewFrame)',timeout=120000)
+                stop=page.get_by_role('button',name='Stop and review',exact=True)
+                expect(stop).to_be_visible()
+                stop.click()
+                expect(stop).to_be_disabled()
+                expect(page.locator('#bulkVideoStatus')).to_contain_text('Stopping after the current frame')
+                page.evaluate('()=>window.releaseReviewFrame()')
+                page.wait_for_function('()=>!bulkState.busy')
+                expect(stop).to_have_count(0)
+                expect(page.locator('#bulkResults h3')).to_have_text('Review 1 candidate')
+                expect(page.locator('#bulkResults h3')).to_be_focused()
+                expect(page.locator('#bulkVideoStatus')).to_contain_text('No Pokémon were imported.')
+                expect(page.locator('[data-bulk-include]')).to_have_count(1)
+                expect(page.locator('[data-bulk-include]')).not_to_be_checked()
+                expect(page.locator('#bulkAnalyse')).to_be_enabled()
+                assert page.evaluate('()=>bulkState.rows[0].name===\"Eevee\" && data.pokemon.length===0 && stagePhotos.size===0 && stageRevision===0')
+                assert all(method in ('GET','HEAD') for method,_ in requests),requests
+                page.locator('[data-bulk-row="0"][data-bulk-field="cp"]').fill('452')
+                page.locator('[data-bulk-include="0"]').check()
+                page.get_by_role('button',name='Import selected Pokémon').click()
+                page.get_by_role('button',name='Add to collection',exact=True).click()
+                expect(page.locator('#modal')).to_be_hidden()
+                assert page.evaluate('()=>data.pokemon.length===1 && stagePhotos.size===1 && stageRevision===0')
+                assert all(method in ('GET','HEAD') for method,_ in requests),requests
+                browser.close()
+                print('PASS: stop kept one row; explicit import added only that draft and no account write.',flush=True)
+                raise SystemExit(0)
             deadline=time.monotonic()+float(os.environ.get('PC_TEST_DEADLINE_SECONDS','180'))
             observed=''
             while time.monotonic()<deadline:

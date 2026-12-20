@@ -402,6 +402,23 @@ async function bulkAnalyse(restart=null){
   root.replaceChildren();
  }
  state.busy=true;state.cancel=false;state.rows=[];bulkLog('scan-start',{filename:state.file.name});`);
+// Keep already recognised rows when the trainer stops a video early.
+const partialVideoReview=await read('account-staging/video-partial-review.js');
+assets['/bulk-import.js']=replaceOnce(assets['/bulk-import.js'],
+ 'async function bulkAnalyse(restart=null){',
+ ()=>partialVideoReview+'\nasync function bulkAnalyse(restart=null){');
+assets['/bulk-import.js']=replaceOnce(assets['/bulk-import.js'],
+ " let button=document.getElementById('bulkAnalyse');if(button)button.disabled=true;",
+ ` let button=document.getElementById('bulkAnalyse');if(button)button.disabled=true;
+ const partial=${accountBulkDraft}?bulkPartialVideoReview(state,button):null;`);
+assets['/bulk-import.js']=replaceOnce(assets['/bulk-import.js'],
+ 'if(state.rows.length>=100)break',
+ 'partial?.ready();if(state.rows.length>=100)break');
+assets['/bulk-import.js']=replaceOnce(assets['/bulk-import.js'],
+ 'bulkCleanupVideo(video,url,state);',
+ 'bulkCleanupVideo(video,url,state);partial?.finish();');
+assets['/bulk-import.js']=replaceOnce(assets['/bulk-import.js'],
+ "rows.length+' candidates</h3>", "rows.length+(rows.length===1?' candidate':' candidates')+'</h3>");
 // Only the signed-in video scanner can reuse a previously retained exact frame.
 const exactVideoFrame=await read('account-staging/video-exact-frame.js');
 assets['/bulk-import.js']=replaceOnce(assets['/bulk-import.js'],
