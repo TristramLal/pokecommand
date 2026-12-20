@@ -6,7 +6,7 @@ from playwright.sync_api import sync_playwright,expect
 import os,time,subprocess
 base='http://127.0.0.1:8794'
 server=subprocess.Popen(['node',str(Path(__file__).with_name('browser-server.mjs'))],
- env={**os.environ,'PC_ACCOUNT_BETA_FIXTURE':'1','PC_OWNER_PANEL_FIXTURE':'1'})
+ env={**os.environ,'PC_ACCOUNT_BETA_FIXTURE':'1','PC_OWNER_PANEL_FIXTURE':'1','PC_APP_UPDATE_REDIRECT_FIXTURE':'1'})
 try:
  for _ in range(60):
   try:
@@ -17,7 +17,8 @@ try:
   except OSError:time.sleep(.1)
  else:raise RuntimeError('fixture server did not start')
  with sync_playwright() as pw:
-  browser=pw.chromium.launch(executable_path=os.environ.get('PC_CHROMIUM'))
+  browser=(pw.webkit.launch(executable_path=os.environ.get('PC_WEBKIT')) if os.getenv('PC_CARD_WEBKIT')=='1'
+           else pw.chromium.launch(executable_path=os.environ.get('PC_CHROMIUM')))
   with browser.new_context(viewport={'width':320,'height':800},is_mobile=True,has_touch=True) as ctx:
    ctx.add_cookies([{'name':'fixture','value':'A','url':base}])
    ctx.route('**/*',lambda r:r.continue_() if r.request.url.startswith(base+'/') else r.abort())
@@ -41,12 +42,14 @@ try:
    endpoint=ctx.request.get(base+'/account-app-build')
    assert endpoint.json()=={'build':marked} and endpoint.headers['cache-control']=='private, no-store'
    seen=[]
-   page.on('request',lambda r:seen.append(r.method))
+   redirects=[]
+   page.on('request',lambda r:(seen.append(r.method),redirects.append(r.url) if 'fixture-signed-out' in r.url else None))
    page.get_by_role('button',name='Settings',exact=False).click()
    section=page.get_by_role('region',name='App updates',exact=True)
    command=section.get_by_role('button',name='Check for app updates',exact=True)
    apply=section.get_by_role('button',name='Update app',exact=True)
    expect(section.locator('code')).to_have_text(marked[:8])
+   expect(section.get_by_text('This checks the app version only.',exact=False)).to_be_visible()
    command.click()
    expect(section.get_by_role('status')).to_have_text(f'PokéCommand is up to date (account build {marked[:8]}).')
    expect(apply).to_be_hidden()
@@ -58,12 +61,12 @@ try:
    # Simulate the response in the fixture only; do not contact the real sign-in page.
    update_url=base+'/account-app-build'
    page.unroute(update_url)
-   page.route(update_url,lambda r:r.fulfill(status=302,headers={'location':base+'/'}))
+   ctx.add_cookies([{'name':'fixtureUpdateRedirect','value':'1','url':base}])
    command.click()
    expect(section.get_by_role('status')).to_contain_text('Try again when signed in and online')
    expect(apply).to_be_hidden()
-   assert page.url==base+'/?collection=1'
-   page.unroute(update_url)
+   assert page.url==base+'/?collection=1' and not redirects
+   ctx.add_cookies([{'name':'fixtureUpdateRedirect','value':'0','url':base}])
    page.route(update_url,lambda r:r.fulfill(json={'build':'not-a-build'}))
    command.click()
    expect(section.get_by_role('status')).to_contain_text('Try again when signed in and online')
@@ -73,15 +76,22 @@ try:
    command.click()
    expect(apply).to_be_visible()
    assert section.get_by_role('button',name='Check for updates from other devices').count()==0
-   page.evaluate('stageDraft=1')
-   apply.click()
-   expect(section.get_by_role('status')).to_contain_text('Save any changes')
-   assert page.evaluate('stageDraft')==1
-   assert page.url==base+'/?collection=1'
-   page.evaluate('stageDraft=stageSaved;stageSaveUnconfirmed=true')
-   apply.click()
-   expect(section.get_by_role('status')).to_contain_text('Save any changes')
-   page.evaluate('stageSaveUnconfirmed=false')
+   # Each transient state explains the real next step and prevents navigation.
+   for setting, message in [
+      ('stageDraft=stageSaved+1','You have unsaved edits.'),
+      ('stageSaving=true','Your account is saving.'),
+      ('stageReadingPhoto=1','An import or photo is still loading.'),
+      ('stageImportPending=true','An import or photo is still loading.'),
+      ('stagePendingPhotoSave={}','Your last save wasn’t confirmed.'),
+      ('stageSaveUnconfirmed=true','Your last save wasn’t confirmed.')
+   ]:
+    page.evaluate(setting)
+    apply.click()
+    expect(section.get_by_role('status')).to_contain_text(message)
+    assert page.url==base+'/?collection=1'
+    if setting.startswith('stageDraft'):
+     assert page.evaluate('stageDraft===stageSaved+1')
+    page.evaluate('stageDraft=stageSaved;stageSaving=false;stageReadingPhoto=0;stageImportPending=false;stagePendingPhotoSave=null;stageSaveUnconfirmed=false')
    with page.expect_navigation(wait_until='domcontentloaded') as refresh:
     apply.click()
    assert refresh.value.ok and page.url==base+'/?collection=1'

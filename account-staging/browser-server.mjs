@@ -73,6 +73,11 @@ createServer(async (incoming,outgoing)=>{
   const raw=new URL(incoming.url,origin);
   // Synthetic local identities only. This server only listens on loopback.
   const name=/(?:^|; )fixture=([ABCD])(?:;|$)/.exec(incoming.headers.cookie??'')?.[1];
+  if(process.env.PC_APP_UPDATE_REDIRECT_FIXTURE==='1'&&name&&raw.pathname==='/account-app-build'&&
+     /(?:^|; )fixtureUpdateRedirect=1(?:;|$)/.test(incoming.headers.cookie??'')){
+    outgoing.writeHead(302,{location:'/?fixture-signed-out=1','cache-control':'no-store'}).end();
+    return;
+  }
   if(raw.pathname==='/cdn-cgi/access/logout'){
     outgoing.writeHead(200,{'set-cookie':'fixture=; Path=/; Max-Age=0','content-type':'text/plain'}).end('Signed out of the fixture.');
     return;

@@ -2,7 +2,7 @@
 function accountAppUpdateControls(){
  const id=document.querySelector('meta[name=pc-account-build-id]')?.content;
  const number=/^[a-f0-9]{32}$/.test(id??'')?' <small>Account build <code>'+id.slice(0,8)+'</code></small>':'';
- return '<section aria-label="App updates"><h3>App updates</h3><p>'+number+'</p><p><button type="button" class="secondary" id="accountCheckAppUpdate">Check for app updates</button> <button type="button" id="accountApplyAppUpdate" hidden>Update app</button></p><p class="muted" id="accountAppUpdateStatus" role="status" aria-live="polite"></p></section>';
+ return '<section aria-label="App updates"><h3>App updates</h3><p class="muted">This checks the app version only. For collection changes from another device, use the Account panel.</p><p>'+number+'</p><p><button type="button" class="secondary" id="accountCheckAppUpdate">Check for app updates</button> <button type="button" id="accountApplyAppUpdate" hidden>Update app</button></p><p class="muted" id="accountAppUpdateStatus" role="status" aria-live="polite"></p></section>';
 }
 (()=>{
  const current=document.querySelector('meta[name=pc-account-build-id]')?.content;
@@ -20,9 +20,12 @@ function accountAppUpdateControls(){
    if(stageClosed||!stageValid||document.hidden||!navigator.onLine){
     status.textContent='Reconnect and open your account before updating.';return;
    }
-   if(stageSaving||stageReadingPhoto||stageImportPending||stagePendingPhotoSave||stageSaveUnconfirmed||stageDraft!==stageSaved){
-    status.textContent='Save any changes to your account and wait for confirmation before updating.';return;
-   }
+   const blocked=stageSaving?'Your account is saving. Wait for confirmation, then tap Update app again.'
+    :stageReadingPhoto||stageImportPending?'An import or photo is still loading. Let it finish before updating.'
+    :stagePendingPhotoSave||stageSaveUnconfirmed?'Your last save wasn’t confirmed. Open Account and check your saved collection before updating.'
+    :stageDraft!==stageSaved?'You have unsaved edits. Open Account and tap Save to account before updating.'
+    :'';
+   if(blocked){status.textContent=blocked;return;}
    window.location.reload();return;
   }
   if(pending)return;
