@@ -221,13 +221,18 @@ assets['/bulk-import.js']=replaceOnce(assets['/bulk-import.js'],
 assets['/bulk-import.js']=replaceOnce(assets['/bulk-import.js'],
  'function bulkFramePreview(i){',
  `let bulkPendingConfirmation=null;
-function bulkImportFeedback(message){
+function bulkImportFeedback(message,{focus=false}={}){
  const feedback=document.getElementById('bulkImportFeedback');
- if(feedback){feedback.textContent=message;feedback.hidden=false;}
+ if(feedback){
+  feedback.textContent=message;feedback.hidden=false;
+  if(focus){feedback.focus({preventScroll:true});feedback.scrollIntoView({block:'nearest'});}
+ }
  bulkStatus(message);
 }
 function bulkConfirmInApp(root,expected,summary){
  root.querySelector('#bulkImportConfirmation')?.remove();
+ const feedback=root.querySelector('#bulkImportFeedback');
+ if(feedback){feedback.hidden=true;feedback.textContent='';}
  const panel=document.createElement('div');panel.id='bulkImportConfirmation';
  panel.className='notice';panel.setAttribute('role','group');panel.setAttribute('aria-label','Confirm Pokémon import');
  const copy=document.createElement('p');copy.textContent=summary;copy.style.whiteSpace='pre-line';
@@ -245,9 +250,20 @@ function bulkConfirmInApp(root,expected,summary){
 function bulkFramePreview(i){`);
 assets['/bulk-import.js']=replaceOnce(assets['/bulk-import.js'],
  "</div>';\n if(typeof mountScanFormPicker",
- `</div><p id="bulkImportFeedback" class="notice" role="status" hidden></p>';\n if(typeof mountScanFormPicker`);
+ `</div><p id="bulkImportFeedback" class="notice" role="status" tabindex="-1" style="white-space:pre-line" hidden></p>';\n if(typeof mountScanFormPicker`);
 assets['/bulk-import.js']=replaceOnce(assets['/bulk-import.js'],
  'async function bulkCommit(){','async function bulkCommit(confirmed=null){');
+assets['/bulk-import.js']=replaceOnce(assets['/bulk-import.js'],
+ " if(errors.length){alert(errors.join('\\n'));return}\n if(!rows.length){alert('Select at least one complete Pokémon.');return}",
+ ` if(errors.length||!rows.length){
+  const message=errors.length?errors.join('\\n'):'Select at least one complete Pokémon.';
+  if(${accountBulkDraft}){
+   bulkPendingConfirmation=null;
+   root.querySelector('#bulkImportConfirmation')?.remove();
+   bulkImportFeedback('Nothing was added. '+message,{focus:true});
+  }else alert(message);
+  return;
+ }`);
 assets['/bulk-import.js']=replaceOnce(assets['/bulk-import.js'],
  " if(!confirm('Add '+rows.length+' Pokémon to your collection? Existing entries will remain unchanged.'+duplicateMessage))return;\n if(typeof collectionCanWrite==='function'&&!collectionCanWrite())return;",
  ` const summary='Add '+rows.length+' Pokémon to your collection? Existing entries will remain unchanged.'+duplicateMessage;
