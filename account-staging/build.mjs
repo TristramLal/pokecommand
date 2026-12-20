@@ -217,21 +217,10 @@ assets['/bulk-import.js']=replaceOnce(assets['/bulk-import.js'],
   }`);
 
 // Use version-pinned, same-origin OCR assets for both entry points.
-// Keep the same video rail coordinates and colour rules, but read only the
-// pixels the detector actually uses. Avoid allocating a full RGBA frame
-// hundreds of times on a long iPhone recording.
-const railRead="const w=canvas.width,h=canvas.height,p=canvas.getContext('2d').getImageData(0,0,w,h).data;";
-assets['/appraisal-scanner.js']=replaceOnce(assets['/appraisal-scanner.js'],railRead,
- "const w=canvas.width,h=canvas.height;");
-const railAnchor="if(w/h<.40||w/h>.52||span<60)return fail('Unsupported aspect ratio');";
-assets['/appraisal-scanner.js']=replaceOnce(assets['/appraisal-scanner.js'],railAnchor,
- railAnchor+"\n const offset=Math.round(h*.009),top=Math.round(h*(.776-.006))-offset,bottom=Math.round(h*(.86+.006))+offset;\n const p=canvas.getContext('2d').getImageData(x0,top,span,bottom-top+1).data;");
+// Preserve the public/screenshot detector. Bundle the signed-in video layout reader.
+const videoRailLayouts=await read('account-staging/video-rail-layouts.js');
 assets['/appraisal-scanner.js']=replaceOnce(assets['/appraisal-scanner.js'],
- "let valid=0,warm=0,last=-1;const offset=Math.round(h*.009);",
- "let valid=0,warm=0,last=-1;");
-assets['/appraisal-scanner.js']=replaceOnce(assets['/appraisal-scanner.js'],
- "const i=(y*w+x)*4,r=p[i],g=p[i+1],b=p[i+2],a=((y-offset)*w+x)*4,z=((y+offset)*w+x)*4;",
- "const i=((y-top)*span+x-x0)*4,r=p[i],g=p[i+1],b=p[i+2],a=i-offset*span*4,z=i+offset*span*4;");
+ /\/\/ Video-specific rail scanner[^]*$/,()=>videoRailLayouts);
 assets['/bulk-import.js']=replaceOnce(assets['/bulk-import.js'],
  "const c=document.createElement('canvas');\n   c.width=Math.max(1,Math.min(1200,Math.round(cw*1.5)));",
  "const c=document.createElement('canvas');\n   try{c.width=Math.max(1,Math.min(1200,Math.round(cw*1.5)));");

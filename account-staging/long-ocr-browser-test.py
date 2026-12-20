@@ -17,28 +17,32 @@ segment=int(os.environ.get('PC_TEST_SEGMENT_SECONDS','60'))
 root=Path(__file__).resolve().parent.parent
 webkit=os.environ.get('PC_LONG_OCR_WEBKIT')=='1'
 verify_photos=os.environ.get('PC_VERIFY_FRAME_IMPORT')=='1'
+layouts=os.environ.get('PC_TEST_SHIFTED_RAILS')=='1'
+species=['Eevee','Pikachu','Treecko'] if layouts else ['Eevee','Pikachu']
+shifts=[0,-.025,-.05] if layouts else [0,0]
+duration=len(species)*segment
 font=os.environ.get('PC_TEST_FONT','/usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf')
 assert Path(os.environ['PC_OCR_FIXTURE_DIRECTORY']).is_dir()
 def generate(directory):
-    for name in ['Eevee','Pikachu']:
+    for name,shift in zip(species,shifts):
         frame=Image.new('RGB',(w,h),(222,222,222))
         draw=ImageDraw.Draw(frame)
         for text,y,size in [('CP 452',120,72),(name,480,72),('82 / 82 HP',555,56),
                             ('This '+name+' was caught.',1720,48)]:
             draw.text((w//2,y),text,fill='black',anchor='mt',font=ImageFont.truetype(font,size))
         for position,value in zip([.776,.818,.86],[15,8,4]):
-            y=round(h*position)
+            y=round(h*(position+shift))
             x0,x1=round(w*.118),round(w*.465)
             draw.rectangle((x0,y-8,x1-1,y+8),fill=(175,175,179))
             draw.rectangle((x0,y-8,x0+round((x1-x0)*value/15)-1,y+8),fill=(231,135,85))
         frame.save(directory/(name+'.png'))
     clip=directory/('synthetic-appraisals.mp4' if webkit else 'synthetic-appraisals.webm')
     codec=['-c:v','libx264','-profile:v','baseline','-preset','ultrafast','-movflags','+faststart'] if webkit else ['-c:v','libvpx','-deadline','realtime','-cpu-used','8']
-    subprocess.run(['ffmpeg','-hide_banner','-loglevel','error',
-        '-loop','1','-framerate','8','-i',str(directory/'Eevee.png'),
-        '-loop','1','-framerate','8','-i',str(directory/'Pikachu.png'),
-        '-filter_complex',f'[0:v]trim=duration={segment}[v0];[1:v]trim=duration={segment}[v1];[v0][v1]concat=n=2:v=1:a=0[v]',
-        '-map','[v]','-pix_fmt','yuv420p',*codec,
+    inputs=[arg for name in species for arg in ('-loop','1','-framerate','8','-i',str(directory/(name+'.png')))]
+    trim=''.join(f'[{i}:v]trim=duration={segment}[v{i}];' for i in range(len(species)))
+    concat=''.join(f'[v{i}]' for i in range(len(species)))+f'concat=n={len(species)}:v=1:a=0[v]'
+    subprocess.run(['ffmpeg','-hide_banner','-loglevel','error',*inputs,
+        '-filter_complex',trim+concat,'-map','[v]','-pix_fmt','yuv420p',*codec,
         '-b:v','500k','-g','32','-y',str(clip)],check=True,timeout=90)
     return clip
 
@@ -89,10 +93,10 @@ with TemporaryDirectory(prefix='pc-long-video-fixture-') as td:
               revision:stageRevision
             })""")
             assert output['revision']==0,output
-            assert [r['name'] for r in output['rows']]==['Eevee','Pikachu'],output
-            assert output['rows'][0]['time']<segment<=output['rows'][1]['time'],output
+            assert [r['name'] for r in output['rows']]==species,output
+            assert all(i*segment<=row['time']<(i+1)*segment for i,row in enumerate(output['rows'])),output
             assert all(r['ivs']==[15,8,4] for r in output['rows']),output
-            assert any(x['stage']=='scan-summary' and x['samples']==segment*20 for x in output['events']),output
+            assert any(x['stage']=='scan-summary' and x['samples']==duration*10 for x in output['events']),output
             assert all(method in ('GET','HEAD') for method,_ in requests),requests
             if verify_photos:
                 report=page.evaluate("""async () => Promise.all(bulkState.rows.map(async row => ({
@@ -104,7 +108,7 @@ with TemporaryDirectory(prefix='pc-long-video-fixture-') as td:
                 page.get_by_role('button',name='Select all ready').click()
                 # The generated image deliberately has stats-inconsistent CP; review synthetic
                 # missing fields as an actual trainer would before importing.
-                for i in range(2):
+                for i in range(len(species)):
                     page.locator(f'[data-bulk-row="{i}"][data-bulk-field="cp"]').fill('452')
                     page.locator(f'[data-bulk-row="{i}"][data-bulk-field="atk"]').fill('15')
                     page.locator(f'[data-bulk-row="{i}"][data-bulk-field="def"]').fill('8')
@@ -118,11 +122,11 @@ with TemporaryDirectory(prefix='pc-long-video-fixture-') as td:
                 page.get_by_role('button',name='Import selected Pokémon').click()
                 expect(page.locator('#modal')).to_be_hidden()
                 assert len(dialogs)==2 and 'could not be saved' not in dialogs[-1],dialogs
-                expect(page.locator('#pokeList img[data-saved-poke-photo]')).to_have_count(2)
-                page.wait_for_function("""() => Array.from(document.querySelectorAll(
-                 '#pokeList img[data-saved-poke-photo]')).filter(i=>i.naturalWidth>0).length===2""")
+                expect(page.locator('#pokeList img[data-saved-poke-photo]')).to_have_count(len(species))
+                page.wait_for_function("""count => Array.from(document.querySelectorAll(
+                 '#pokeList img[data-saved-poke-photo]')).filter(i=>i.naturalWidth>0).length===count""", arg=len(species))
                 ids=page.evaluate("()=>data.pokemon.map(p=>p.id)")
-                assert page.evaluate("stagePhotos.size===2 && stageRevision===0")
+                assert page.evaluate("count=>stagePhotos.size===count && stageRevision===0",len(species))
                 toggle=page.get_by_role('button',name='Account',exact=True)
                 if toggle.get_attribute('aria-expanded')!='true':
                     toggle.click()
@@ -130,9 +134,9 @@ with TemporaryDirectory(prefix='pc-long-video-fixture-') as td:
                 expect(page.locator('#stage-status')).to_have_text('Account collection saved.')
                 page.reload()
                 page.get_by_role('button',name='Pokémon',exact=True).click()
-                expect(page.locator('#pokeList img[data-saved-poke-photo]')).to_have_count(2)
+                expect(page.locator('#pokeList img[data-saved-poke-photo]')).to_have_count(len(species))
                 assert page.evaluate("(ids)=>stageRevision===1 && ids.every(id=>stageRemoteIds.has(id))",ids)
-                print('PASS: both real video-generated JPEGs decoded and survived explicit account save and reopen.',flush=True)
+                print('PASS: the video-generated JPEGs decoded and survived explicit account save and reopen.',flush=True)
             browser.close()
     finally: server.terminate();server.wait(timeout=5)
-print(f'PASS: {segment*2}-second signed-in '+('WebKit MP4' if webkit else 'Chromium VP8')+' scan; both appraisal segments decoded and recognised'+(', synthetic photos imported and saved.' if verify_photos else ', nothing imported.'))
+print(f'PASS: {duration}-second signed-in '+('WebKit MP4' if webkit else 'Chromium VP8')+' scan; all appraisal segments decoded and recognised'+(', synthetic photos imported and saved.' if verify_photos else ', nothing imported.'))
