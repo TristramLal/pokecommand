@@ -10,7 +10,9 @@
  const variants=/^(His(uian|ui)|Alola(n)?|Galar(ian)?|Paldea(n)?|Mega(?: [XY])?|Gigantamax|Therian|Incarnate)\s+(.+)$/i;
  function identify(value){
   const raw=String(value??'').trim();
-  const cleaned=raw.replace(/^(?:(?:shiny|shadow|dynamax)\s+)+/i,'');
+  const tokens=raw.replace(/^(?:(?:shiny|shadow|dynamax)\s+)+/i,'');
+  // The Asia-Pacific event list names this exact form before the species.
+  const cleaned=/^stretchy(?: form)?\s+tatsugiri$/i.test(tokens)?'Tatsugiri (Stretchy)':tokens;
   const subject=formSubject(cleaned);
   if(subject.conflict)return null;
   let species=subject.species,implied=key(subject.implied);

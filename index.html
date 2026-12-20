@@ -422,6 +422,7 @@ function eventSafeDetail(value){
  }
  const winterHolidayEventId='winter-holiday-2026';
  const newYearEventId='new-years-2027';
+ const goneFishingEventId='gone-fishing-2027';
  const alolaGlobalTitle='Pokémon GO Tour: Alola – Global';
  const verifiedPlayWindows=Object.freeze([
   {id:chinglingEventId,title:'Chingling Hatch Day',category:'Hatch Day',planKind:'hatch',pokemon:['Chingling'],
@@ -464,6 +465,12 @@ function eventSafeDetail(value){
    start:Date.parse('2027-01-05T10:00:00+10:00'),end:Date.parse('2027-01-11T20:00:00+10:00'),
    url:'https://pokemongo.com/news/winter-marathon-warming-up-2027',
    note:'Shiny Clobbopus debuts, with boosted Shiny Machop and Scraggy odds. Free GO Pass: 2× PokéStop XP from Rank 10 and half hatch distance from Rank 20 for newly incubated Eggs. Claim free Timed Research by 8:00 pm AEST on 11 January; earned GO Pass rewards expire at 8:00 pm AEST on 13 January.'},
+  {id:goneFishingEventId,title:'Gone Fishing',feedKind:'gone-fishing',previewDays:45,category:'Event',
+   pokemon:['Wishiwashi','Stretchy Tatsugiri','Pyukumuku','Dondozo','Goldeen','Magikarp','Remoraid','Finneon'],
+   start:Date.parse('2027-01-19T10:00:00+10:00'),end:Date.parse('2027-01-25T20:00:00+10:00'),
+   claimUntil:Date.parse('2027-01-27T20:00:00+10:00'),
+   url:'https://pokemongo.com/news/gone-fishing-2027',
+   note:'Wishiwashi debuts in Party Play encounters. Queensland’s 1★ raid is Stretchy Form Tatsugiri, with a chance to be Shiny. Pyukumuku and Dondozo are in 3★ raids. Free GO Pass: double Rainy Lure duration from Rank 1 and 2× XP for Nice Throws or better from Rank 20. Claim earned GO Pass rewards by 8:00 pm AEST on 27 January.'},
   {id:duolingoEventId,title:'Pokémon GO and Duolingo Timed Research',feedKind:'duolingo',
    category:'Timed Research',weekendFeature:false,newsOnly:true,activeOnly:true,pokemon:['Pikachu','Meowth','Chatot','Lucario'],
    start:Date.parse('2026-11-17T10:00:00+09:00'),end:Date.parse('2026-12-31T23:59:00+10:00'),
@@ -496,6 +503,7 @@ function eventSafeDetail(value){
      (/^\/(?:en\/)?(?:events|news)\/(?:pokemon-go-)?summer-splash(?:-timed-research)?(?:-2026)?$/.test(path)||
       /^(?:pokemon go )?summer splash(?: timed research)?(?: 2026)?$/.test(title))&&near(summerSplashEventId))return 'summer-splash';
   if((/^\/events\/new-years?-2027$/.test(path)||/^new year ?s? 2027$/.test(title))&&near(newYearEventId))return 'new-year';
+  if((/^\/(?:en\/)?(?:events|news)\/gone-fishing(?:-2027)?$/.test(path)||/^gone fishing(?: 2027)?$/.test(title))&&near(goneFishingEventId))return 'gone-fishing';
   if((path==='/events/winter-marathon-warming-up-2027'||title==='winter marathon warming up')&&near(marathonEventId))return 'marathon';
   // This crossover spans several deadlines; match a known title only within its official window.
   if(path==='/events/duolingo-timed-research-2026'||/^(?:pokemon go (?:x|and) duolingo(?: timed research)?|duolingo (?:x|and) pokemon go|duo s pokemon party|catch a new language(?: with pokemon go and duolingo)?)$/.test(title)){
@@ -761,7 +769,6 @@ const newsEventGroups=Object.freeze({all:'All event types',raids:'Raids & Max Ba
  }
  // A date in the official monthly graphic is not a verified gameplay window.
  const januaryDateNotices=Object.freeze([
-  {title:'Gone Fishing',category:'Event',startDay:19,endDay:25},
   {title:'Max Battle Day',category:'Max Battle Day',startDay:23,endDay:23},
   {title:'Super Mega Raid Day',category:'Super Mega Raid Day',startDay:30,endDay:30}
  ]);

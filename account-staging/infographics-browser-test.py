@@ -32,6 +32,10 @@ w = {'Raid Battles': [{
     'start_time':'2026-12-21T10:00:00+10:00','end_time':'2026-12-22T20:00:00+10:00',
     'is_local_time':True,'article_url':'https://leekduck.com/events/sample-research-weekend/',
     'details':{'bonuses':[{'text':'Double catch Candy'}],'spawns':[{'name':'Treecko'}]},
+},{
+    'category':'Event','title':'Gone Fishing',
+    'start_time':'2027-01-19T00:00:00+10:00','end_time':'2027-01-26T00:00:00+10:00',
+    'is_local_time':True,'article_url':'https://leekduck.com/events/gone-fishing-2027/'
 }]}
 
 origin='http://127.0.0.1:8813'
@@ -95,7 +99,7 @@ try:
         assert page.evaluate('stageRevision')==0
         requests=[]
         page.on('request',lambda r:requests.append((r.method,r.url)))
-        for section,title,kind in [('News','Lugia Raid Hour','event'),('News','Sample Research Weekend','event'),('News','Summer Splash Timed Research','event'),('News','Winter Holiday','event'),('News','Holiday Gift Timed Research','event'),('Raids','Lugia','raid')]:
+        for section,title,kind in [('News','Lugia Raid Hour','event'),('News','Sample Research Weekend','event'),('News','Summer Splash Timed Research','event'),('News','Winter Holiday','event'),('News','Holiday Gift Timed Research','event'),('News','Gone Fishing','event'),('Raids','Lugia','raid')]:
             page.get_by_role('button',name=section,exact=True).click()
             before=page.evaluate('sharedGraphics.length')
             page.get_by_role('button',name='Share infographic: '+title,exact=True).click()
@@ -121,6 +125,13 @@ try:
             if art_dir and title=='Winter Holiday':
                 assert page.evaluate('posterArtwork')==['837.png','10074.png','582.png','615.png'], (page.evaluate('posterArtwork'), art_loaded)
                 assert 'shiny-837.png' in art_loaded
+            if title=='Gone Fishing':
+                expect(page.get_by_role('heading',name='Gone Fishing',exact=True)).to_have_count(1)
+                poster=json.loads(button.get_attribute('data-pc-infographic'))
+                assert '19 Jan 2027' in poster['when'] and '10:00 am AEST' in poster['when'],poster
+                assert '25 Jan 2027' in poster['when'] and '8:00 pm AEST' in poster['when'],poster
+                assert 'Party Play' in poster['note'] and 'Stretchy Form Tatsugiri' in poster['note'],poster
+                if art_dir: assert '10259.png' in page.evaluate('posterArtwork') and '978.png' not in page.evaluate('posterArtwork')
             if title=='Holiday Gift Timed Research':
                 note='Log in on Friday 25 December to receive this research. Complete it and claim your rewards by 8:00 pm local time on Monday 28 December.'
                 assert json.loads(button.get_attribute('data-pc-infographic'))['note']==note
@@ -186,6 +197,20 @@ try:
         page.clock.set_fixed_time(datetime.fromisoformat('2026-12-30T20:00:00+10:00'))
         page.evaluate('renderLiveEvents()')
         expect(holiday).to_have_count(0)
+        fishing = page.locator('article.event-tile').filter(
+            has=page.get_by_role('heading', name='Gone Fishing', exact=True))
+        for instant, claim in [('2027-01-25T19:59:59+10:00',False),('2027-01-25T20:00:00+10:00',True),
+                               ('2027-01-27T19:59:59+10:00',True),('2027-01-27T20:00:00+10:00',None)]:
+            page.clock.set_fixed_time(datetime.fromisoformat(instant))
+            page.evaluate('renderLiveEvents()')
+            expect(fishing).to_have_count(0 if claim is None else 1)
+            if claim:
+                expect(fishing).to_contain_text('Claim rewards before')
+                expect(fishing).to_contain_text('27 Jan')
+                expect(fishing).not_to_contain_text('Wishiwashi debuts')
+            elif claim is False:
+                expect(fishing).to_contain_text('Wishiwashi debuts')
+                expect(fishing).not_to_contain_text('Claim rewards before')
         assert page.evaluate('stageRevision===0 && stageDraft===stageSaved')
         assert not any(method in ('POST','PUT','DELETE','PATCH') for method,_ in requests),requests
         browser.close()
