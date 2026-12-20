@@ -294,6 +294,20 @@ assets['/bulk-import.js']=replaceOnce(assets['/bulk-import.js'],
   catch(e){bulkLog('video-hp-crop-unavailable');}
  }
  parsed.flags=bulkAttributeSuggestions(raw);`);
+// Signed-in single and bulk screenshots share the packaged reader and rail checks.
+const screenshotRecovery=await read('account-staging/screenshot-recovery.js');
+assets['/bulk-import.js']=replaceOnce(assets['/bulk-import.js'],
+ 'function bulkSafeScreenshotAppraisal(canvas,index){',
+ ()=>screenshotRecovery+'\nfunction bulkSafeScreenshotAppraisal(canvas,index){');
+assets['/bulk-import.js']=replaceOnce(assets['/bulk-import.js'],
+ 'try{return AppraisalScanner.scan(canvas)}','try{return accountScreenshotAppraisal(canvas)}');
+assets['/bulk-import.js']=replaceOnce(assets['/bulk-import.js'],
+ 'const readings=[...new Set([targeted,general].filter(Boolean))];\n let possible=null;try{possible=bulkPossibleCP(parsed,bars)}catch(e){bulkLog(\'validation-unavailable\',{error:e.message})}',
+ `let possible=null;try{possible=bulkPossibleCP(parsed,bars)}catch(e){bulkLog('validation-unavailable',{error:e.message})}
+ if(!video&&!targeted&&!general&&parsed.name&&parsed.maxHP&&bulkValidAppraisalBars(bars)){
+  try{targeted=await accountReadBrightScreenshotCP(canvas,possible)}catch(e){bulkLog('screenshot-cp-crop-unavailable')}
+ }
+ const readings=[...new Set([targeted,general].filter(Boolean))];`);
 // Use version-pinned, same-origin OCR assets for both entry points.
 // Preserve the public/screenshot detector. Bundle the signed-in video layout reader.
 const videoRailLayouts=await read('account-staging/video-rail-layouts.js');
@@ -331,6 +345,8 @@ const ocrOptions="{workerPath:'/account-ocr/worker.min.js',corePath:'/account-oc
 replace(pinnedOCR,'/account-ocr/tesseract.min.js');
 replace("Tesseract.recognize(draft.file,'eng')","Tesseract.recognize(draft.file,'eng',"+ocrOptions+")");
 replace("Tesseract.recognize(c,'eng',{","Tesseract.recognize(c,'eng',{..."+ocrOptions+",");
+replace(/async function recogniseAppraisal\(\)\{[^\n]*\}/,
+ 'async function recogniseAppraisal(){return accountRecogniseAppraisal()}');
 assets['/bulk-import.js']=replaceOnce(assets['/bulk-import.js'],pinnedOCR,'/account-ocr/tesseract.min.js');
 assets['/bulk-import.js']=replaceOnce(assets['/bulk-import.js'],"Tesseract.createWorker('eng',1)","Tesseract.createWorker('eng',1,"+ocrOptions+")");
 assets['/bulk-import.js']=replaceOnce(assets['/bulk-import.js'],'let bulkWorkerPromise=null;',
