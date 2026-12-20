@@ -32,7 +32,9 @@ try:
              {id:'dex-a3',name:'Charmander',flags:'Shiny'},
              {id:'dex-a4',name:'Charmander',flags:'Shadow'},
              {id:'dex-a5',name:'Rattata',form:'Alolan'},
-             {id:'dex-a6',name:'Charmander',flags:'Shiny, Purified'}
+             {id:'dex-a6',name:'Charmander',flags:'Shiny, Purified'},
+             {id:'dex-a7',name:'Necrozma'},
+             {id:'dex-a8',name:'Dusk Mane Necrozma'}
             ]:[{id:'dex-b1',name:'Pikachu'}];}""",owned)
             page.locator('[data-tab="Pokémon"]').click()
             page.locator('#pokemonOpenDex').click()
@@ -41,6 +43,14 @@ try:
             status=page.get_by_role('combobox',name='Collection status')
             def badge():
                 return page.locator('.dex-result .dex-collected')
+            reset=page.get_by_role('button',name='Clear search and filters',exact=True)
+            expect(reset).to_have_count(0)
+            search.fill('Zacian')
+            expect(reset).to_be_visible()
+            reset.click()
+            expect(search).to_have_value('')
+            expect(search).to_be_focused()
+            expect(reset).to_have_count(0)
             search.fill('Zacian')
             expect(badge()).to_have_count(1 if owned else 0)
             status.select_option('collected')
@@ -67,6 +77,25 @@ try:
             expect(badge()).to_have_count(0)  # separate shiny and shadow entries are not a Shiny Shadow
             category.select_option('Purified')
             expect(badge()).to_have_count(1 if owned else 0)
+            scope=page.get_by_text('Missing checks species by default.',exact=False)
+            expect(scope).to_be_hidden()
+            page.get_by_label('Shiny recorded',exact=False).uncheck()
+            category.select_option('')
+            status.select_option('missing')
+            expect(scope).to_be_visible()
+            search.fill('Necrozma')
+            expect(page.locator('.dex-result')).to_have_count(0 if owned else 1)
+            search.fill('800')
+            expect(page.locator('.dex-result')).to_have_count(0 if owned else 1)
+            search.fill('Necrozma')
+            category.select_option('Fusion')
+            expect(page.get_by_role('button',name='Necrozma · Dawn Wings',exact=True)).to_be_visible()
+            expect(page.get_by_role('button',name='Necrozma · Dusk Mane',exact=True)).to_have_count(0 if owned else 1)
+            category.select_option('')
+            search.fill('Dawn Wings')
+            expect(page.get_by_role('button',name='Necrozma · Dawn Wings',exact=True)).to_be_visible()
+            status.select_option('')
+            expect(scope).to_be_hidden()
             type_filter=page.get_by_role('combobox',name='Type',exact=True)
             type_filter.select_option('Fire')
             unverified=page.get_by_label('Include species with unverified release',exact=False)
@@ -84,7 +113,7 @@ try:
             expect(page.locator('.dex-result')).to_have_count(36)
             expect(reset).to_have_count(0)
             assert page.evaluate('stageRevision')==0
-            assert page.evaluate('data.pokemon.length')==(6 if owned else 1)
+            assert page.evaluate('data.pokemon.length')==(8 if owned else 1)
             assert page.locator('body').evaluate('(e)=>e.scrollWidth<=innerWidth')
             ctx.close()
         browser.close()

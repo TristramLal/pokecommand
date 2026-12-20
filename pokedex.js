@@ -183,7 +183,7 @@
  const heading=(text,level='h3')=>el(level,{text});
  const dexNumber=n=>'#'+String(n).padStart(4,'0');
  const formStatus=(p,f)=>shadowFormEvidence(p,f)?'Form confirmed':f.s==='boss'?status.boss:p.released==='conflicting'?'Sources disagree on release':p.released!=='listed'&&f.s!=='verified'?'Species release unverified':status[f.s];
- let bundle=null,pending=null,holder=null,found=null,detail=null,results=null,count=null,controls=null,cta=null,chosen=null,prior=null,browseScroll=0,oddsView=null,dexMode=null,visiblePane='browse',resetBrowseFilters=null;
+ let bundle=null,pending=null,holder=null,found=null,detail=null,results=null,count=null,controls=null,cta=null,chosen=null,prior=null,browseScroll=0,oddsView=null,dexMode=null,visiblePane='browse',resetBrowseFilters=null,clearMatchingFilters=null;
  const filters={q:'',type:'',category:'',include:false,shiny:false,collection:'',limit:36};
  let ownership=null,readCollection=null;
  const labelFor=v=>v==='shiny-shadow'?'Shiny Shadow collected':v==='shiny-purified'?'Shiny Purified collected':v==='shiny'?'Shiny collected':v==='shadow'?'Shadow collected':v==='purified'?'Purified collected':'Collected';
@@ -271,8 +271,14 @@
   let include=el('input',{type:'checkbox'}), shiny=el('input',{type:'checkbox'});
   const collection=ownership?el('select',{'aria-label':'Collection status'},option('All Pokémon',''),option('Collected','collected'),option('Missing','missing')):null;
   if(collection)collection.value=filters.collection;
+  const scope=collection?paragraph('Missing checks species by default. To check a specific form, choose a form category or search for its name.','dex-filter-note'):null;
+  if(scope)scope.hidden=filters.collection!=='missing';
   type.value=filters.type;category.value=filters.category;include.checked=filters.include;shiny.checked=filters.shiny;
-  const update=()=>{Object.assign(filters,{q:q.value,type:type.value,category:category.value,include:include.checked,shiny:shiny.checked,collection:collection?.value||'',limit:36});renderResults()};
+  const update=()=>{
+   Object.assign(filters,{q:q.value,type:type.value,category:category.value,include:include.checked,shiny:shiny.checked,collection:collection?.value||'',limit:36});
+   if(scope)scope.hidden=filters.collection!=='missing';
+   renderResults();
+  };
   resetBrowseFilters=()=>{
    q.value=type.value=category.value='';
    if(collection)collection.value='';
@@ -284,7 +290,7 @@
   for(const v of [type,category,include,shiny,collection])v?.addEventListener('change',update);
   return el('div',{class:'dex-controls'},el('label',{class:'dex-q'},'Search the Pokédex',q),
    el('label',{},'Type',type),el('label',{},'Form category',category),
-   collection?el('label',{class:'dex-q'},'Collection status',collection):null,
+   collection?el('label',{class:'dex-q'},'Collection status',collection):null,scope,
    el('label',{class:'dex-check'},shiny,'Shiny recorded (species level)'),
    el('label',{class:'dex-check'},include,'Include species with unverified release'),
    paragraph('Shiny and Shadow records are species-level. Using both does not verify Shiny Shadow availability.','dex-filter-note'));
@@ -301,6 +307,8 @@
    return {...row,kind,collected:hasCollection(p,speciesRow?null:form,kind)};
   }).filter(row=>!ownership||!filters.collection||(filters.collection==='collected'?row.collected:!row.collected&&row.form.s!=='boss'));
   count.textContent=rows.length+' '+(rows.length===1?'result':'results');
+  const filtered=!!(filters.q||filters.type||filters.category||filters.include||filters.shiny||filters.collection);
+  clearMatchingFilters.hidden=!filtered||!rows.length;
   results.replaceChildren();
   const list=el('div',{class:'dex-grid'});
   for(const {p,form,variants,kind,collected} of rows.slice(0,filters.limit)){
@@ -314,7 +322,7 @@
   }
   results.append(rows.length?list:paragraph('No matches. Try another spelling, number or form, or clear your filters.','dex-empty'));
   cta.replaceChildren();
-  if(!rows.length&&(filters.q||filters.type||filters.category||filters.include||filters.shiny||filters.collection)){
+  if(!rows.length&&filtered){
    cta.append(button('Clear search and filters',()=>resetBrowseFilters?.()));
   }
   if(rows.length>filters.limit)cta.append(button('Show 36 more',()=>{
@@ -422,10 +430,11 @@
    ownership=typeof readCollection==='function'?collectionIndex(bundle,readCollection()):null;
    const catalogue=bundle.species.filter(p=>p.released==='listed').length;
    controls=searchBar();count=el('p',{class:'dex-count',role:'status','aria-live':'polite'});
+   clearMatchingFilters=button('Clear search and filters',()=>resetBrowseFilters?.());
    results=el('div',{});cta=el('div',{class:'dex-more'});
    found=el('div',{},el('div',{class:'dex-header'},el('p',{class:'dex-kicker',text:'FIELD GUIDE · POKÉMON GO'}),
      el('h2',{tabindex:'-1',text:'Pokédex'}),paragraph(ownership?ownership.size+' species in My Pokémon. Badges use this app’s collection, not your Pokémon GO history.':catalogue+' species listed as released. Browse forms, stats and moves without changing your collection.')),
-     controls,count,results,cta,el('details',{class:'dex-sources'},el('summary',{text:'Data and availability'}),
+     controls,el('div',{class:'dex-result-tools'},count,clearMatchingFilters),results,cta,el('details',{class:'dex-sources'},el('summary',{text:'Data and availability'}),
       paragraph('Snapshot: '+bundle.asOf+'. Released means documented in GO, not necessarily obtainable today. Some game-data, costume and Max forms are unverified or incomplete. This is a community reference, not the in-game Pokédex.'),
       link('PoGoAPI source data','https://pogoapi.net/documentation/'),' · ',link('Form and appearance reference','https://github.com/mknepprath/lily-dex-api'),' · ',link('Community Max roster','https://godex.site/maxdex')));
    detail=el('div',{class:'dex-detail',hidden:''});oddsView=oddsPage();

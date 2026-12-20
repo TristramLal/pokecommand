@@ -12,7 +12,7 @@
 .dex-q,.dex-check{grid-column:1/-1}
 .dex-controls .dex-check{display:flex;align-items:center;gap:7px;min-height:34px;font-weight:550}
 .dex-check input[type=checkbox]{width:18px;height:18px;margin:0;accent-color:#8ce4bf}
-.dex-count{font-size:.82rem;color:#c1d0e4;margin:7px 0}
+.dex-result-tools{display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap}.dex-result-tools button{min-height:44px}.dex-count{font-size:.82rem;color:#c1d0e4;margin:7px 0}
 .dex-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(240px,100%),1fr));gap:8px}
 .dex-result{cursor:pointer;text-align:left;display:grid;grid-template-columns:47px minmax(0,1fr);gap:9px;align-items:center;width:100%;min-height:78px;padding:8px 9px;color:#f3f8ff;background:#172641;border:1px solid #4b647f;border-radius:13px;box-shadow:none}
 .dex-result:hover{background:#203750;border-color:#79b7ac}
