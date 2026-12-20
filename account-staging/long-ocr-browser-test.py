@@ -120,8 +120,10 @@ with TemporaryDirectory(prefix='pc-long-video-fixture-') as td:
                     dialog.accept()
                 page.on('dialog',accept_fixture)
                 page.get_by_role('button',name='Import selected Pokémon').click()
+                page.get_by_role('button',name='Add to collection',exact=True).click()
                 expect(page.locator('#modal')).to_be_hidden()
-                assert len(dialogs)==2 and 'could not be saved' not in dialogs[-1],dialogs
+                assert not dialogs,dialogs
+                expect(page.locator('#bulkImportDone')).to_contain_text(f'Added {len(species)} Pokémon')
                 expect(page.locator('#pokeList img[data-saved-poke-photo]')).to_have_count(len(species))
                 page.wait_for_function("""count => Array.from(document.querySelectorAll(
                  '#pokeList img[data-saved-poke-photo]')).filter(i=>i.naturalWidth>0).length===count""", arg=len(species))

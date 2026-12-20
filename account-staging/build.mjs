@@ -179,6 +179,60 @@ assets['/bulk-import.js']=replaceOnce(assets['/bulk-import.js'],
  "+' Review their details in your collection.');",
  "+("+accountBulkDraft+"?' Tap Save to account and wait for confirmation. Closing this tab first will lose these imports.':' Review their details in your collection.'));");
 
+// Native confirmation can blur an installed iPhone app and lock its session.
+assets['/bulk-import.js']=replaceOnce(assets['/bulk-import.js'],
+ 'onclick="bulkCommit()">Import selected Pokémon</button><button',
+ 'id="bulkImportSelected" onclick="bulkCommit()">Import selected Pokémon</button><button');
+assets['/bulk-import.js']=replaceOnce(assets['/bulk-import.js'],
+ 'function bulkFramePreview(i){',
+ `let bulkPendingConfirmation=null;
+function bulkImportFeedback(message){
+ const feedback=document.getElementById('bulkImportFeedback');
+ if(feedback){feedback.textContent=message;feedback.hidden=false;}
+ bulkStatus(message);
+}
+function bulkConfirmInApp(root,expected,summary){
+ root.querySelector('#bulkImportConfirmation')?.remove();
+ const panel=document.createElement('div');panel.id='bulkImportConfirmation';
+ panel.className='notice';panel.setAttribute('role','group');panel.setAttribute('aria-label','Confirm Pokémon import');
+ const copy=document.createElement('p');copy.textContent=summary;copy.style.whiteSpace='pre-line';
+ const action=document.createElement('button');action.type='button';action.textContent='Add to collection';
+ const cancel=document.createElement('button');cancel.type='button';cancel.className='secondary';cancel.textContent='Back to review';
+ const controls=document.createElement('div');controls.className='row';controls.append(action,cancel);panel.append(copy,controls);
+ const trigger=root.querySelector('#bulkImportSelected');
+ bulkPendingConfirmation=expected;
+ action.onclick=()=>{panel.remove();void bulkCommit(expected);};
+ cancel.onclick=()=>{bulkPendingConfirmation=null;panel.remove();trigger?.focus();};
+ root.querySelector('#bulkImportFeedback').before(panel);
+ action.focus();
+ panel.scrollIntoView({block:'nearest'});
+}
+function bulkFramePreview(i){`);
+assets['/bulk-import.js']=replaceOnce(assets['/bulk-import.js'],
+ "</div>';\n if(typeof mountScanFormPicker",
+ `</div><p id="bulkImportFeedback" class="notice" role="status" hidden></p>';\n if(typeof mountScanFormPicker`);
+assets['/bulk-import.js']=replaceOnce(assets['/bulk-import.js'],
+ 'async function bulkCommit(){','async function bulkCommit(confirmed=null){');
+assets['/bulk-import.js']=replaceOnce(assets['/bulk-import.js'],
+ " if(!confirm('Add '+rows.length+' Pokémon to your collection? Existing entries will remain unchanged.'+duplicateMessage))return;\n if(typeof collectionCanWrite==='function'&&!collectionCanWrite())return;",
+ ` const summary='Add '+rows.length+' Pokémon to your collection? Existing entries will remain unchanged.'+duplicateMessage;
+ const signedInReview=${accountBulkDraft};
+ if(signedInReview){
+  const fields=JSON.stringify(rows.map(row=>row.p));
+  if(!confirmed){bulkConfirmInApp(root,{root,source:bulkState.rows,fields,frames:rows.map(row=>row.frame),summary},summary);return;}
+  const current=confirmed===bulkPendingConfirmation&&confirmed.root===root&&confirmed.source===bulkState.rows&&confirmed.fields===fields&&confirmed.summary===summary&&rows.every((row,i)=>row.frame===confirmed.frames[i]);
+  bulkPendingConfirmation=null;
+  if(!current){bulkImportFeedback('The selection changed. Review it and tap Import selected Pokémon again. Nothing was added.');return;}
+  try{stageAssertActive()}catch{
+   bulkImportFeedback('Nothing was added. Reconnect if asked, then tap Import selected Pokémon again. Your scan is still here.');return;
+  }
+ }else if(!confirm(summary))return;
+ if(typeof collectionCanWrite==='function'&&!collectionCanWrite(!signedInReview)){
+  if(signedInReview)bulkImportFeedback('Nothing was added. Return to your account and retry this review.');
+  return;
+ }
+ if(signedInReview)bulkImportFeedback('Checking the selected appraisal images…');`);
+
 // Validate the captured frames before adding records to the signed-in draft.
 // Once validated, record and photo staging run together with no async gap.
 assets['/bulk-import.js']=replaceOnce(assets['/bulk-import.js'],
@@ -201,7 +255,7 @@ assets['/bulk-import.js']=replaceOnce(assets['/bulk-import.js'],
     if(!unchanged())throw Error('The review changed. Check the selection before retrying.');
    }catch(error){
     bulkLog('import-photo-preflight-error',{error:String(error?.message||error)});
-    bulkStatus('Nothing was added. '+(stageValid&&!document.hidden?String(error?.message||'Could not read the captured images.'):'Return to PokéCommand and reconnect if asked.')+' Your scan is still available to retry in this tab.');
+    bulkImportFeedback('Nothing was added. '+(stageValid&&!document.hidden?String(error?.message||'Could not read the captured images.'):'Return to PokéCommand and reconnect if asked.')+' Your scan is still available to retry in this tab.');
     return;
    }
   }
@@ -215,6 +269,18 @@ assets['/bulk-import.js']=replaceOnce(assets['/bulk-import.js'],
    try{await savePokemonPhoto(added[i].id,rows[i].frame)}
    catch(e){photoFailures++;bulkLog('import-photo-error',{index:i,error:String(e?.message||e)})}
   }`);
+
+assets['/bulk-import.js']=replaceOnce(assets['/bulk-import.js'],
+ "  alert(("+accountBulkDraft+"?'Added to your unsaved account changes: ':'Imported ')",
+ `  if(signedInBulk){
+   const sync=document.getElementById('myPokemonSync');
+   const notice=document.createElement('p');notice.id='bulkImportDone';notice.className='notice';notice.setAttribute('role','status');
+   notice.textContent='Added '+added.length+' Pokémon to this tab. Tap Save to account to keep them.';
+   if(sync)sync.after(notice);else document.getElementById('view')?.prepend(notice);
+   notice.scrollIntoView({block:'nearest'});
+   return;
+  }
+  alert((${accountBulkDraft}?'Added to your unsaved account changes: ':'Imported ')`);
 
 // Use version-pinned, same-origin OCR assets for both entry points.
 // Preserve the public/screenshot detector. Bundle the signed-in video layout reader.

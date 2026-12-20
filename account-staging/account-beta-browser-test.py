@@ -832,11 +832,11 @@ try:
        dialog.accept()
     reopened.on('dialog',record_import)
     reopened.get_by_role('button',name='Import selected Pokémon').click()
+    reopened.get_by_role('button',name='Add to collection',exact=True).click()
     expect(reopened.locator('#modal')).to_be_hidden()
     reopened.remove_listener('dialog',record_import)
-    assert len(prompts)==2 and 'Added to your unsaved account changes: 1 Pokémon.' in prompts[1]
-    assert 'Tap Save to account' in prompts[1] and 'Closing this tab first will lose these imports.' in prompts[1]
-    assert 'could not be saved' not in prompts[1]
+    assert not prompts,prompts
+    expect(reopened.locator('#bulkImportDone')).to_have_text('Added 1 Pokémon to this tab. Tap Save to account to keep them.')
     expect(reopened.get_by_role('button',name='View Wooloo details',exact=True)).to_be_visible()
     assert reopened.evaluate('stageRevision')==1
     still_saved.bring_to_front()

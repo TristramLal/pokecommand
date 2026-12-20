@@ -72,6 +72,7 @@ try:
         page.get_by_role('button',name='Select all ready').click()
         page.on('dialog',lambda dialog: dialog.accept())
         page.get_by_role('button',name='Import selected Pokémon').click()
+        page.get_by_role('button',name='Add to collection',exact=True).click()
         tile = page.get_by_role('button',name='View Wooloo details',exact=True)
         expect(tile.locator('img[data-saved-poke-photo]')).to_be_visible()
         page.wait_for_function('() => document.querySelector("#pokeList img[data-saved-poke-photo]")?.naturalWidth>0')

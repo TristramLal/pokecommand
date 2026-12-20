@@ -49,8 +49,8 @@ try:
                 return result;
               }});
               bulkGuide();bulkState.cancel=false;
-              bulkState.rows=Array.from({length:6},(_,i)=>({
-                name:['Eevee','Wooloo','Pikachu','Treecko','Chikorita','Mudkip'][i],
+              bulkState.rows=Array.from({length:11},(_,i)=>({
+                name:['Eevee','Wooloo','Pikachu','Treecko','Chikorita','Mudkip','Necrozma','Zacian','Kyogre','Groudon','Xurkitree'][i],
                 cp:String(400+i),atk:'9',def:'11',hp:'12',time:i,blob:photo,include:true
               }));
               bulkReview();
@@ -58,34 +58,44 @@ try:
             requests=[]
             page.on('request',lambda request:requests.append(request.method))
             page.get_by_role('button',name='Import selected Pokémon').click()
+            if not legacy:
+                expect(page.get_by_role('group',name='Confirm Pokémon import')).to_be_visible()
+                assert page.evaluate('()=>data.pokemon.length===0 && stagePhotos.size===0')
+                page.get_by_role('button',name='Back to review',exact=True).click()
+                expect(page.get_by_role('group',name='Confirm Pokémon import')).to_have_count(0)
+                assert page.evaluate('()=>data.pokemon.length===0 && bulkState.rows.length===11')
+                page.get_by_role('button',name='Import selected Pokémon').click()
+                page.get_by_role('button',name='Add to collection',exact=True).click()
             page.wait_for_function('()=>!bulkState.busy')
             if legacy:
-                assert any('6 appraisal image(s) could not be saved' in m for m in messages),messages
-                assert page.evaluate('()=>data.pokemon.length===6 && stagePhotos.size===0 && stageRevision===0')
+                assert any('11 appraisal image(s) could not be saved' in m for m in messages),messages
+                assert page.evaluate('()=>data.pokemon.length===11 && stagePhotos.size===0 && stageRevision===0')
                 ctx.close()
                 continue
             assert page.evaluate('()=>data.pokemon.length===0 && stagePhotos.size===0 && stageRevision===0')
             assert all(method in ('GET','HEAD') for method in requests)
             page.evaluate('async()=>await stageRecheck()')
-            expect(page.locator('#bulkVideoStatus')).to_contain_text('Nothing was added.')
+            expect(page.locator('#bulkImportFeedback')).to_contain_text('Nothing was added.')
             expect(page.locator('#modal')).to_be_visible()
-            assert page.evaluate('()=>bulkState.rows.length===6')
+            assert page.evaluate('()=>bulkState.rows.length===11')
             page.get_by_role('button',name='Import selected Pokémon').click()
+            if not legacy: page.get_by_role('button',name='Add to collection',exact=True).click()
             expect(page.locator('#modal')).to_be_hidden()
-            assert page.evaluate('()=>data.pokemon.length===6 && stagePhotos.size===6 && stageRevision===0')
+            assert page.evaluate('()=>data.pokemon.length===11 && stagePhotos.size===11 && stageRevision===0')
             assert all(method in ('GET','HEAD') for method in requests)
-            assert not any('could not be saved' in m for m in messages),messages
+            assert not messages,messages
+            expect(page.locator('#bulkImportDone')).to_contain_text('Added 11 Pokémon')
             account=page.get_by_role('button',name='Account',exact=True)
             if account.get_attribute('aria-expanded')!='true': account.click()
             page.locator('#stage-save').click(timeout=8000)
             expect(page.locator('#stage-status')).to_have_text('Account collection saved.')
             page.reload()
             page.get_by_role('button',name='Pokémon',exact=True).click()
-            expect(page.locator('#pokeList img[data-saved-poke-photo]')).to_have_count(6)
-            assert page.evaluate('()=>stageRevision===1 && stageRemoteIds.size===6')
+            expect(page.locator('#pokeList img[data-saved-poke-photo]')).to_have_count(11)
+            assert page.evaluate('()=>stageRevision===1 && stageRemoteIds.size===11')
             ctx.close()
         browser.close()
 finally:
     server.terminate()
     server.wait(timeout=5)
-print('PASS: '+('prior build reproduces six missing images' if legacy else 'interrupted import changes nothing; retry saves six images without duplicates for both invites'))
+print('PASS: '+('prior build reproduces 11 missing images' if legacy else 'interrupted import changes nothing; retry saves 11 images without duplicates for both invites'))
