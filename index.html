@@ -421,6 +421,19 @@ function eventSafeDetail(value){
    url:'https://www.pokemongo.com/news/gmax-inteleon-returns',
    note:'Makeup event for UTC+8 to UTC+14 only. During battles: 8× Max Particles from Power Spots, 1,600 collection cap and up to three Special Trades. From midnight to 5 pm local time, get twice the Max Particles from exploring at a quarter of the distance. Collect all available Max Particles in Nearby first. The Remote Raid limit rises to 20 from 10 am to 7 pm Brisbane time. No new tickets are sold; eligible previous buyers get the original ticket benefits.'};
  }
+ const summerSplashStages=Object.freeze([
+  {name:'First Splash',date:'21 Dec',start:Date.parse('2026-12-21T10:00:00+10:00')},
+  {name:'Second Splash',date:'4 Jan',start:Date.parse('2027-01-04T10:00:00+10:00')},
+  {name:'Third Splash',date:'18 Jan',start:Date.parse('2027-01-18T10:00:00+10:00')}
+ ]);
+ function summerSplashResearchNote(event,now){
+  const next=summerSplashStages.findIndex(stage=>now<stage.start);
+  const latest=summerSplashStages[next===-1?summerSplashStages.length-1:next-1];
+  const upcoming=summerSplashStages[next];
+  const status=latest?'Latest scheduled stage: '+latest.name+'.':'Next stage: '+upcoming.name+' on '+upcoming.date+' at 10:00 am AEST.';
+  const reminder=latest&&upcoming?' Next: '+upcoming.name+' on '+upcoming.date+' at 10:00 am AEST.':'';
+  return status+reminder+' Each stage requires finishing the previous research. '+event.note;
+ }
  const winterHolidayEventId='winter-holiday-2026';
  const newYearEventId='new-years-2027';
  const goneFishingEventId='gone-fishing-2027';
@@ -455,7 +468,9 @@ function eventSafeDetail(value){
    category:'Timed Research',weekendFeature:false,newsOnly:true,pokemon:['Psyduck','Marill','Squirtle'],
    start:Date.parse('2026-12-07T10:00:00+10:00'),end:Date.parse('2027-01-31T20:00:00+10:00'),
    url:'https://pokemongo.com/en/news/pokemon-go-summer-splash-2026',
-   note:'Free Timed Research across Australia, including Queensland. First Splash: Mon 21 Dec; Second Splash: Mon 4 Jan; Third Splash: Mon 18 Jan. Each stage opens at 10:00 am AEST after you finish the previous research. Finish the tasks and claim rewards by 8:00 pm AEST on Sun 31 Jan. Melbourne hosts the separate Australian in-person scavenger hunt.'},
+   searchTags:summerSplashStages.map(stage=>stage.name),guideTitle:'Research stage dates',
+   infographicBonuses:summerSplashStages.map(stage=>stage.name+': '+stage.date+' at 10:00 am AEST.'),
+   note:'Free Timed Research across Australia, including Queensland. Finish and claim rewards by 8:00 pm AEST on Sun 31 Jan. The Australian in-person scavenger hunt is separate and in Melbourne.'},
   {id:newYearEventId,title:'New Year’s 2027',feedKind:'new-year',previewDays:21,
    category:'Event',weekendFeature:false,pokemon:['Abra','Aipom','Popplio'],searchTags:['Pikachu','Jigglypuff','Hoothoot','Galarian Mr. Mime','Gardevoir','Mamoswine','Riolu','Toxel','Lucky trades'],
    start:Date.parse('2026-12-29T10:00:00+10:00'),end:Date.parse('2027-01-04T20:00:00+10:00'),
@@ -535,7 +550,7 @@ function eventSafeDetail(value){
  function verifiedPlayEvents(feed,now=Date.now()){
   const kinds=new Set((Array.isArray(feed?.events)?feed.events:[]).map(verifiedPlayFeedKind));
   const global=verifiedPlayWindows.filter(e=>e.end>now&&(!e.activeOnly||e.start<=now)&&(kinds.has(e.feedKind||(e.planKind==='hatch'?'hatch':'alola'))||e.start-now<=(e.previewDays||7)*86400000))
-   .map(e=>({...e,timeZone:'Australia/Brisbane',timeLabel:'AEST',planKind:e.planKind||'',infoOnly:e.planKind!=='hatch'}));
+   .map(e=>({...e,note:e.id===summerSplashEventId?summerSplashResearchNote(e,now):e.note,timeZone:'Australia/Brisbane',timeLabel:'AEST',planKind:e.planKind||'',infoOnly:e.planKind!=='hatch'}));
   const regional=regionalInteleonEvent(now);
   return regional?[...global,regional]:global;
  }
