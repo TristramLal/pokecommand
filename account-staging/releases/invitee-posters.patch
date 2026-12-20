@@ -1,0 +1,809 @@
+diff --git a/account-staging/build.mjs b/account-staging/build.mjs
+index 94914cb..d6d5519 100644
+--- a/account-staging/build.mjs
++++ b/account-staging/build.mjs
+@@ -3,7 +3,7 @@ import {createHash} from 'node:crypto';
+ import {fixedSpec,importLabSpec} from './rehearsal/fixture.mjs';
+ const root = new URL('../',import.meta.url);
+ const read=name=>readFile(new URL(name,root),'utf8');
+-const files = ['raid-schedule.js','collection-backup.js','raid-parties.js','raid-movesets.js','pokemon-art-index.js','pokemon-artwork.js','appraisal-scanner.js','bulk-import.js','icon.svg','pokedex.js','pokedex.css','pokedex-data.json','weekend-clone.svg'];
++const files = ['raid-schedule.js','collection-backup.js','raid-parties.js','raid-movesets.js','pokemon-art-index.js','pokemon-artwork.js','appraisal-scanner.js','bulk-import.js','icon.svg','pokedex.js','pokedex.css','pokedex-data.json','weekend-clone.svg','infographics.js'];
+ const assets=Object.fromEntries(await Promise.all(files.map(async name=>['/'+name,await read(name)])));
+ for(const name of ['sample-import.js','sample-ui.js','client.js','photo-format.js','photo-fixtures.js','destination-preview.js'])
+   assets['/stage-'+name]=await read('account-staging/'+name);
+diff --git a/account-staging/client.js b/account-staging/client.js
+index 2c64fdc..728f6b0 100644
+--- a/account-staging/client.js
++++ b/account-staging/client.js
+@@ -189,8 +189,28 @@ async function stageRecheck(){
+   }
+ }
+ function stageHide(){stageCheck++;stageCover()}
++let stageInfographicSharing=false,stageInfographicReturnedAt=-Infinity;
++document.addEventListener('pokecommand:infographic-share-open',()=>{
++  stageInfographicSharing=stageValid&&!stageClosed&&!document.hidden;
++  stageInfographicReturnedAt=-Infinity;
++});
++document.addEventListener('pokecommand:infographic-share-close',()=>{
++  if(!stageInfographicSharing)return;
++  stageInfographicSharing=false;
++  stageInfographicReturnedAt=performance.now();
++  // iOS may dismiss the native share sheet without a page focus event.
++  // A fresh account check, not the share result, is what can reopen the app.
++  if(!stageClosed&&!document.hidden&&!stageValid)void stageRecheck();
++});
+ document.addEventListener('visibilitychange',()=>document.hidden?stageHide():stageRecheck());
+-addEventListener('blur',stageHide);
++addEventListener('blur',()=>{
++  stageHide();
++  // Some devices deliver the sheet's final blur after its promise settles.
++  if(!stageClosed&&!document.hidden&&performance.now()-stageInfographicReturnedAt<600){
++    stageInfographicReturnedAt=-Infinity;
++    void stageRecheck();
++  }
++});
+ addEventListener('focus',stageRecheck);
+ addEventListener('pagehide',stageHide);
+ addEventListener('offline',stageHide);
+diff --git a/index.html b/index.html
+index 85f6561..34e12a5 100644
+--- a/index.html
++++ b/index.html
+@@ -202,7 +202,8 @@ body[data-weekend-variant=clone],#weekendHighlight[data-weekend-variant=clone],#
+ .weekend-setting{display:flex;min-height:44px;align-items:center;gap:10px;color:#f1e7f9}.weekend-setting input[type=checkbox]{width:20px;height:20px;flex:none;margin:0;accent-color:#b085ff}
+ 
+ .backup-password-dialog{max-width:440px}.backup-password-dialog fieldset{margin:9px 0 0;border:1px solid #5d6586;border-radius:10px;padding:8px 10px}.backup-password-dialog .backup-plain-choice{display:flex;align-items:center;gap:8px;line-height:1.3;min-height:44px}.backup-password-dialog input[type=checkbox]{width:20px;height:20px;margin:0;flex:none;accent-color:#a58aef}.backup-password-dialog .row{position:static;padding-bottom:8px}.backup-password-status{min-height:1.15em;color:#ffdda9}.backup-password-dialog button:disabled{opacity:.45}
+-</style><link rel="stylesheet" href="./pokedex.css?v=2"><script defer src="./pokedex.js?v=3"></script></head><body><header><div><small><span id="headerRegion">KANTO</span><span class="header-tagline"> · YOUR TRAINER HQ</span></small><h1><span class="brand-mark" aria-hidden="true">◈ </span>PokéCommand</h1><span id="appVersionBadge">Version 0.13.58</span></div><div class="header-actions"><button class="secondary" onclick="safeAppUpdate(this)">↻ Update</button><button class="secondary" onclick="settings()">⚙ Settings</button></div></header><aside id="weekendHighlight" aria-label="Weekend event highlight" hidden></aside><dialog id="weekendEventPopup" aria-labelledby="weekendPopupHeading"></dialog><p id="weekendPreferenceStatus" class="weekend-pref-status" role="status"></p><div id="startupRecovery" style="display:none;max-width:650px;margin:12px auto;padding:16px;background:#342d35;border-left:3px solid #e3ba61;border-radius:10px"><strong>PokéCommand could not start.</strong><p>Your saved Pokémon and hunts have not been erased. Use the independent Update button above to load the latest version.</p><button onclick="safeAppUpdate(this)">Retry update safely</button></div><script>
++.pc-infographic{display:inline-flex;align-items:center;gap:.45rem;flex-wrap:wrap;margin:.38rem 0}.pc-infographic button{min-height:44px;font-size:.86rem}.pc-infographic [role=status]:empty{display:none}.pc-infographic [role=status]{font-size:.78rem;color:#cad8fb}
++</style><link rel="stylesheet" href="./pokedex.css?v=2"><script defer src="./pokedex.js?v=3"></script><script defer src="./infographics.js?v=6"></script></head><body><header><div><small><span id="headerRegion">KANTO</span><span class="header-tagline"> · YOUR TRAINER HQ</span></small><h1><span class="brand-mark" aria-hidden="true">◈ </span>PokéCommand</h1><span id="appVersionBadge">Version 0.13.118</span></div><div class="header-actions"><button class="secondary" onclick="safeAppUpdate(this)">↻ Update</button><button class="secondary" onclick="settings()">⚙ Settings</button></div></header><aside id="weekendHighlight" aria-label="Weekend event highlight" hidden></aside><dialog id="weekendEventPopup" aria-labelledby="weekendPopupHeading"></dialog><p id="weekendPreferenceStatus" class="weekend-pref-status" role="status"></p><div id="startupRecovery" style="display:none;max-width:650px;margin:12px auto;padding:16px;background:#342d35;border-left:3px solid #e3ba61;border-radius:10px"><strong>PokéCommand could not start.</strong><p>Your saved Pokémon and hunts have not been erased. Use the independent Update button above to load the latest version.</p><button onclick="safeAppUpdate(this)">Retry update safely</button></div><script>
+ window.safeAppUpdate=async function(btn){
+  const badge=document.getElementById('appVersionBadge');
+  const current=document.querySelector('meta[name="pokecommand-build"]')?.content||'unknown';
+@@ -352,16 +353,16 @@ function eventSafeDetail(value){
+  };
+  const cloneRaidBrisbaneDay=Date.parse('2026-12-19T00:00:00+10:00');
+  function cloneRaidUmbrella(event){
+-  return newsEventNorm(event?.title)==='clone special raid day'&&event.start<cloneRaidBrisbaneDay+86400000&&event.end>cloneRaidBrisbaneDay;
+- }
+- function newsCloneBonusOnly(event,now){
+-  if(!cloneRaidUmbrella(event))return event;
+-  const end=cloneRaidBrisbaneDay+86400000,start=end-3*3600000;
+-  if(now<start||now>=end)return null;
+-  return {...event,category:'Event bonuses',start,end,title:'Clone Raid Day bonuses',pokemon:[],
+-   timeZone:'Australia/Brisbane',timeLabel:'AEST',infoOnly:true,
++  return ['clone special raid day','clone raid day bonuses'].includes(newsEventNorm(event?.title))&&
++   event.start<cloneRaidBrisbaneDay+86400000&&event.end>cloneRaidBrisbaneDay;
++ }
++ function newsCloneBonusOnly(now){
++  const dayEnd=cloneRaidBrisbaneDay+86400000,start=dayEnd-3*3600000;
++  if(now<start||now>=dayEnd)return null;
++  return {id:'clone-raid-day-pass-bonus-2026',category:'Event bonuses',start,end:dayEnd-1,title:'Clone Raid Day bonuses',pokemon:[],
++   timeZone:'Australia/Brisbane',timeLabel:'AEST',infoOnly:true,newsOnly:true,
+    url:'https://www.pokemongo.com/news/clone-special-raid-day-2026',
+-   note:'Local raids have ended. Up to six free in-person Raid Passes are available from Gym Photo Discs until 11:59 pm AEST.'};
++   note:'Local raids have ended. Any remaining free Raid Passes can still be collected from Gym Photo Discs until 11:59 pm AEST. The limit is six free passes total for the day.'};
+  }
+  function featuredRaidDay(lineup){return featuredRaidDayIds.has(lineup.id)&&lineup.names.length===1}
+  function featuredRaidEvents(now){
+@@ -403,7 +404,12 @@ function eventSafeDetail(value){
+  // Official play windows override only these exact community listings. Do not
+  // treat one continuous feed interval as continuous event gameplay overnight.
+  const chinglingEventId='chingling-hatch-day-2026';
++ const duolingoEventId='duolingo-2026';
+  const marathonEventId='winter-marathon-warming-up-2027';
++ const froslassEventId='froslass-super-mega-raid-day-2027';
++ const summerSplashEventId='summer-splash-timed-research-2026';
++ const winterHolidayEventId='winter-holiday-2026';
++ const newYearEventId='new-years-2027';
+  const alolaGlobalTitle='Pokémon GO Tour: Alola – Global';
+  const verifiedPlayWindows=Object.freeze([
+   {id:chinglingEventId,title:'Chingling Hatch Day',category:'Hatch Day',planKind:'hatch',pokemon:['Chingling'],
+@@ -415,16 +421,42 @@ function eventSafeDetail(value){
+    start:Date.parse('2027-01-02T14:00:00+10:00'),end:Date.parse('2027-01-02T17:00:00+10:00'),
+    url:'https://www.pokemongo.com/news/communitydayclassic-treecko-jan-2027',
+    note:'3× catch XP during the event. Evolve Grovyle into Sceptile for Frenzy Plant by 9:00 pm AEST. Regular-lure Treecko encounters continue until 9:00 pm.'},
++  {id:froslassEventId,title:'Froslass Super Mega Raid Day',feedKind:'froslass',previewDays:45,
++   category:'Super Mega Raid Day',pokemon:['Mega Froslass','Froslass','Houndoom'],
++   start:Date.parse('2027-01-09T14:00:00+10:00'),end:Date.parse('2027-01-09T17:00:00+10:00'),
++   url:'https://pokemongo.com/news/froslass-super-mega-raid-day-2027',
++   note:'Mega Froslass debuts with boosted Shiny odds and up to six free in-person Raid Passes from Gyms. Raid catches have Mega Level 1 unlocked. Complete and claim free Timed Research by 5:00 pm AEST for a Premium Battle Pass and Houndoom. Remote Raid limit: 20, 10:00 am Sat to 2:00 pm Sun AEST; the Global Challenge runs 11:00 am Sat to 2:00 pm Sun. Those are separate from local raid hours.'},
+   {id:'charcadet-community-day-2027',title:'Charcadet Community Day',feedTitle:'January Community Day: Charcadet',
+    feedKind:'charcadet',previewDays:45,category:'Community Day',pokemon:['Charcadet'],
+    start:Date.parse('2027-01-16T14:00:00+10:00'),end:Date.parse('2027-01-16T17:00:00+10:00'),
+    url:'https://www.pokemongo.com/news/communityday-january-2027-charcadet',
+    note:'3× catch Stardust and 2× catch Candy during the event. By 9:00 pm AEST, evolve for Armor Cannon (Armarouge) or Bitter Blade (Ceruledge). With Charcadet as buddy, defeat 3 Psychic types for Armarouge or 3 Ghost types for Ceruledge.'},
++  {id:winterHolidayEventId,title:'Winter Holiday',feedKind:'winter-holiday',previewDays:21,
++   category:'Event',weekendFeature:false,pokemon:['Shiny Rolycoly','Mega Glalie','Vanillite','Cryogonal','Tangela wearing holiday attire','Tangrowth wearing holiday attire','Paldean Wooper wearing holiday attire','Clodsire wearing holiday attire'],
++   start:Date.parse('2026-12-22T10:00:00+10:00'),end:Date.parse('2026-12-28T20:00:00+10:00'),
++   claimUntil:Date.parse('2026-12-30T20:00:00+10:00'),
++   url:'https://www.pokemongo.com/news/winter-holiday-2026',
++   note:'Shiny Rolycoly debuts. Holiday attire debuts for Tangela, Tangrowth, Paldean Wooper and Clodsire. Mega Glalie can reach Super Max after Max Level using Glalie Mega Energy. The free event GO Pass gives half hatch distance from Rank 1 for Eggs incubated during the event, and 1.5× Raid XP from Rank 20. Claim earned event GO Pass rewards by 8:00 pm AEST on 30 Dec.'},
++  {id:summerSplashEventId,title:'Summer Splash Timed Research',feedKind:'summer-splash',previewDays:7,
++   category:'Timed Research',weekendFeature:false,newsOnly:true,pokemon:['Psyduck','Marill','Squirtle'],
++   start:Date.parse('2026-12-07T10:00:00+10:00'),end:Date.parse('2027-01-31T20:00:00+10:00'),
++   url:'https://pokemongo.com/en/news/pokemon-go-summer-splash-2026',
++   note:'Free Timed Research across Australia, including Queensland. First Splash: Mon 21 Dec; Second Splash: Mon 4 Jan; Third Splash: Mon 18 Jan. Each stage opens at 10:00 am AEST after you finish the previous research. Finish the tasks and claim rewards by 8:00 pm AEST on Sun 31 Jan. Melbourne hosts the separate Australian in-person scavenger hunt.'},
++  {id:newYearEventId,title:'New Year’s 2027',feedKind:'new-year',previewDays:21,
++   category:'Event',weekendFeature:false,pokemon:['Abra','Aipom','Popplio','Pikachu','Jigglypuff','Hoothoot'],
++   start:Date.parse('2026-12-29T10:00:00+10:00'),end:Date.parse('2027-01-04T20:00:00+10:00'),
++   url:'https://www.pokemongo.com/news/new-years-2027',
++   note:'Boosted Shiny Abra, Aipom and Popplio odds from Field and Timed Research. Finish and claim Timed Research by 8:00 pm AEST on 4 Jan. At 4:00 am AEST on 30 Dec, the guaranteed Lucky trade limit rises to 55, and Pokémon kept since 2021 or earlier qualify until the limit is reached.'},
+   {id:marathonEventId,title:'Winter Marathon: Warming Up',feedKind:'marathon',
+    previewDays:45,category:'Event',weekendFeature:false,pokemon:['Clobbopus','Machop','Scraggy','Pikachu'],
+    start:Date.parse('2027-01-05T10:00:00+10:00'),end:Date.parse('2027-01-11T20:00:00+10:00'),
+    url:'https://pokemongo.com/news/winter-marathon-warming-up-2027',
+    note:'Shiny Clobbopus debuts, with boosted Shiny Machop and Scraggy odds. Free GO Pass: 2× PokéStop XP from Rank 10 and half hatch distance from Rank 20 for newly incubated Eggs. Claim free Timed Research by 8:00 pm AEST on 11 January; earned GO Pass rewards expire at 8:00 pm AEST on 13 January.'},
++  {id:duolingoEventId,title:'Pokémon GO and Duolingo Timed Research',feedKind:'duolingo',
++   category:'Timed Research',weekendFeature:false,newsOnly:true,activeOnly:true,pokemon:['Pikachu','Meowth','Chatot','Lucario'],
++   start:Date.parse('2026-11-17T10:00:00+09:00'),end:Date.parse('2026-12-31T23:59:00+10:00'),
++   url:'https://www.pokemongo.com/news/duolingo-2026',
++   note:'Queensland deadlines, all at 11:59 pm AEST: join Duo’s Pokémon Party by 21 Dec; do lessons on seven different days and claim the Duolingo rewards by 29 Dec; finish and claim GO Timed Research by 31 Dec. Redeem the Duolingo offer code in the Pokémon GO Web Store. Research encounters have Special Backgrounds and may be Shiny.'},
+   ...[27,28].map((day,i)=>({id:'alola-global-2027-day-'+(i+1),title:alolaGlobalTitle+' · Day '+(i+1),feedTitle:alolaGlobalTitle,
+    category:'Pokémon GO Tour',start:Date.parse('2027-02-'+day+'T10:00:00+10:00'),end:Date.parse('2027-02-'+day+'T18:00:00+10:00'),
+    url:'https://pokemongo.com/en/gotour/global',note:'Daily play window. No ticket required to participate.'}))
+@@ -442,15 +474,34 @@ function eventSafeDetail(value){
+      /^(?:(?:january(?: 2027)? )?community day classic(?: treecko)?|treecko community day classic(?: january 2027)?)$/.test(title)&&near('treecko-community-day-classic-2027'))return 'treecko';
+   if((path==='/events/january-communityday2027'||/^\/events\/(?:january-2027-)?charcadet-community-day(?:-2027)?$/.test(path))&&near('charcadet-community-day-2027')||
+      /^(?:(?:january(?: 2027)? )?community day charcadet|charcadet community day(?: january 2027)?|january(?: 2027)? community day)$/.test(title)&&near('charcadet-community-day-2027'))return 'charcadet';
++  const jan9=Number.isFinite(start)&&start>=Date.parse('2027-01-09T00:00:00+10:00')&&start<Date.parse('2027-01-10T00:00:00+10:00');
++  if((/^\/(?:events|news)\/froslass-super-mega-raid-day(?:-2027)?$/.test(path)||/^(?:mega )?froslass super mega raid day(?: 2027)?$/.test(title))&&near(froslassEventId)||
++     title==='super mega raid day'&&jan9)return 'froslass';
++  if((/^\/events\/winter-holiday(?:-2026)?$/.test(path)||/^(?:pokemon go )?winter holiday(?: 2026)?$/.test(title))&&near(winterHolidayEventId))return 'winter-holiday';
++  if(!/scaveng/.test(title)&&
++     (/^\/(?:en\/)?(?:events|news)\/(?:pokemon-go-)?summer-splash(?:-timed-research)?(?:-2026)?$/.test(path)||
++      /^(?:pokemon go )?summer splash(?: timed research)?(?: 2026)?$/.test(title))&&near(summerSplashEventId))return 'summer-splash';
++  if((/^\/events\/new-years?-2027$/.test(path)||/^new year ?s? 2027$/.test(title))&&near(newYearEventId))return 'new-year';
+   if((path==='/events/winter-marathon-warming-up-2027'||title==='winter marathon warming up')&&near(marathonEventId))return 'marathon';
++  // This crossover spans several deadlines; match a known title only within its official window.
++  if(path==='/events/duolingo-timed-research-2026'||/^(?:pokemon go (?:x|and) duolingo(?: timed research)?|duolingo (?:x|and) pokemon go|duo s pokemon party|catch a new language(?: with pokemon go and duolingo)?)$/.test(title)){
++   const crossover=verifiedPlayWindows.find(e=>e.id===duolingoEventId);
++   if(start>=crossover.start-86400000&&start<crossover.end)return 'duolingo';
++  }
+   if(path==='/events/pokemon-go-tour-alola-global-2027'||/^pokemon go tour alola global(?: 2027)?(?: day [12])?$/.test(title)&&near('alola-global-2027-day-1'))return 'alola';
+   return '';
+  }
+  function verifiedPlayEvents(feed,now=Date.now()){
+   const kinds=new Set((Array.isArray(feed?.events)?feed.events:[]).map(verifiedPlayFeedKind));
+-  return verifiedPlayWindows.filter(e=>e.end>now&&(kinds.has(e.feedKind||(e.planKind==='hatch'?'hatch':'alola'))||e.start-now<=(e.previewDays||7)*86400000))
++  return verifiedPlayWindows.filter(e=>e.end>now&&(!e.activeOnly||e.start<=now)&&(kinds.has(e.feedKind||(e.planKind==='hatch'?'hatch':'alola'))||e.start-now<=(e.previewDays||7)*86400000))
+    .map(e=>({...e,timeZone:'Australia/Brisbane',timeLabel:'AEST',planKind:e.planKind||'',infoOnly:e.planKind!=='hatch'}));
+  }
++ function verifiedRewardClaimRows(now){
++  return verifiedPlayWindows.filter(e=>Number.isFinite(e.claimUntil)&&e.end<=now&&now<e.claimUntil)
++   .map(e=>({id:e.id,title:e.title,category:'GO Pass rewards',url:e.url,timeZone:'Australia/Brisbane',
++    start:e.end,end:e.claimUntil,pokemon:[],claimOnly:true,infoOnly:true,newsOnly:true,
++    note:'The event has ended. If you earned GO Pass rewards, claim them in Pokémon GO before the deadline.'}));
++ }
+  function openVerifiedHatchPlan(event){
+   const dl='before 5:00 pm AEST';
+   const rehearsal=document.body?.dataset?.weekendPreview==='true',calendar=rehearsal?'':eventPlanCalendar(event);
+@@ -601,14 +652,34 @@ function eventSafeDetail(value){
+   heading.tabIndex=-1;
+   return heading;
+  }
++ function infographicButton(payload,wording='Download infographic'){
++  const title=payload.title;
++  const encoded=esc(JSON.stringify(payload));
++  const share=typeof globalThis.navigator?.share==='function'&&typeof globalThis.navigator?.canShare==='function'&&typeof File==='function'
++   ? '<button type="button" class="secondary" data-pc-infographic="'+encoded+'" data-pc-infographic-action="share" aria-label="'+esc('Share infographic: '+title)+'">Share infographic</button>' : '';
++  return '<span class="pc-infographic">'+share+'<button type="button" class="secondary" data-pc-infographic="'+esc(JSON.stringify(payload))+'" aria-label="'+esc(wording+': '+payload.title)+'">'+esc(wording)+'</button><small data-pc-infographic-status role="status"></small></span>';
++ }
++ function infographicDate(timestamp,timeZone){
++  if(!Number.isFinite(timestamp))return '';
++  return new Intl.DateTimeFormat('en-AU',{timeZone,weekday:'short',day:'numeric',month:'short',year:'numeric',hour:'numeric',minute:'2-digit',hour12:true,timeZoneName:'short'}).format(timestamp);
++ }
++ function eventInfographic(e,url){
++  const date=value=>infographicDate(value,e.timeZone);
++  const when=e.claimOnly?'Ends '+date(e.end):(e.approximate?'Approx. ':'')+date(e.start)+' to '+date(e.end);
++  return infographicButton({kind:'event',title:e.title,category:e.category,when,claimOnly:e.claimOnly,note:e.note,pokemon:e.pokemon,
++   bonuses:e.infographicBonuses,related:e.companion?[e.companion.windows,e.companion.tiers,e.companion.shiny]:[],url});
++ }
+  function renderEventTile(e,highlight=false){
+  const art=eventArtwork(e.category,e.title),official=Boolean(e.timeZone&&(featuredRaidDayIds.has(e.id)||e.id===cloneMorningFeatureId||e.id===cloneEveningFeatureId||verifiedPlayIds.has(e.id)));
+  const url=official?e.url:eventSafeDetail(e.url);
+  const link=url?'<a class="event-link" href="'+esc(url)+'" target="_blank" rel="noopener noreferrer" aria-label="Details: '+esc(e.title)+'"><span class="event-link-text">'+(official?'Official details':'Details')+'</span><svg class="event-link-arrow" width="13" height="13" viewBox="0 0 16 16" aria-hidden="true" focusable="false"><path d="M4 12 12 4M6.5 4H12v5.5" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></svg></a>':'';
++ const when=e.claimOnly?'Claim rewards before '+new Intl.DateTimeFormat('en-AU',{
++  timeZone:e.timeZone,weekday:'short',day:'numeric',month:'short',hour:'numeric',minute:'2-digit',hour12:true
++ }).format(e.end)+' AEST':(e.approximate?'About ':'')+eventRange(e.start,e.end,e.timeZone)+(e.timeLabel?' '+esc(e.timeLabel):'');
+  const actions=official?'<div class="event-feature-actions">'+(e.infoOnly?'':'<button type="button" class="secondary event-feature-plan" data-event-plan-key="'+esc(e.id)+'" onclick="openEventPlan('+esc(JSON.stringify(e.id))+')">Plan this event</button>')+link+'</div>':'';
+  return '<article class="event-tile'+(highlight?' event-highlight':'')+(official?' event-official':'')+'" data-event-art="'+art.kind+'" data-event-card-key="'+esc(eventCardKey(e))+'"><div class="event-art" aria-hidden="true">'+art.svg+'</div>'+
+-  '<div><p class="event-meta">'+esc(e.category||'Pokémon GO event')+'</p><h3 class="event-title">'+esc(e.title)+'</h3><p class="event-when">'+(e.approximate?'About ':'')+eventRange(e.start,e.end,e.timeZone)+(e.timeLabel?' '+esc(e.timeLabel):'')+'</p>'+
+-  (e.note?'<p class="event-feature-note">'+esc(e.note)+'</p>':'')+actions+
++  '<div><p class="event-meta">'+esc(e.category||'Pokémon GO event')+'</p><h3 class="event-title">'+esc(e.title)+'</h3><p class="event-when">'+when+'</p>'+
++  (e.note?'<p class="event-feature-note">'+esc(e.note)+'</p>':'')+actions+eventInfographic(e,url)+
+   (e.companion?'<details class="event-companion" data-event-disclosure="'+esc(e.id)+'"'+(e.companionOpen?' open':'')+'><summary>Other Clone raids</summary><p>'+esc(e.companion.windows)+'</p><p>'+esc(e.companion.tiers)+'</p><p>'+esc(e.companion.shiny)+'</p></details>':'')+'</div>'+
+   (official?'':link)+'</article>';
+ }
+@@ -621,6 +692,8 @@ function paintEventRegion(node,html){
+  const focusedDisclosure=active?.tagName==='SUMMARY'&&node.contains?.(active)?active.parentElement?.dataset.eventDisclosure:'';
+  const expanded=new Set(Array.from(node.querySelectorAll?.('details[data-event-disclosure][open]')||[],d=>d.dataset.eventDisclosure));
+  const planner=node.contains?.(active)?active?.dataset?.eventPlanKey:'';
++ const focusedGraphic=node.contains?.(active)?active?.dataset?.pcInfographic:'';
++ const focusedGraphicAction=active?.dataset?.pcInfographicAction;
+  const focusedHeading=active?.classList?.contains('event-title')&&node.contains?.(active)?active.closest('[data-event-card-key]')?.dataset.eventCardKey:'';
+  node.eventMarkup=html;
+  node.innerHTML=html;
+@@ -633,6 +706,7 @@ function paintEventRegion(node,html){
+   const plan=Array.from(node.querySelectorAll?.('[data-event-plan-key]')||[]).find(button=>button.dataset.eventPlanKey===planner);
+   (plan||node.querySelector?.('#refreshEventCards'))?.focus({preventScroll:true});
+  }
++ if(focusedGraphic)Array.from(node.querySelectorAll?.('[data-pc-infographic]')||[]).find(button=>button.dataset.pcInfographic===focusedGraphic&&button.dataset.pcInfographicAction===focusedGraphicAction)?.focus({preventScroll:true});
+  if(focusedHeading)(revealEventHeading(eventCardHeading(node,focusedHeading))||document.getElementById('newsEventsHeading'))?.focus({preventScroll:true});
+  if(restoreRefresh)node.querySelector?.('#refreshEventCards')?.focus({preventScroll:true});
+  if(restoreLink)Array.from(node.querySelectorAll?.('.event-link')||[]).find(a=>a.getAttribute('href')===href&&a.getAttribute('aria-label')===label)?.focus({preventScroll:true});
+@@ -669,6 +743,29 @@ const newsEventGroups=Object.freeze({all:'All event types',raids:'Raids & Max Ba
+   const match=newsEventNorm([e.title,e.feedTitle,e.category,...(Array.isArray(e.pokemon)?e.pokemon.slice(0,80):[])].join(' '));
+   return terms.every(term=>match.includes(term));
+  }
++ // A date in the official monthly graphic is not a verified gameplay window.
++ const januaryDateNotices=Object.freeze([
++  {title:'Gone Fishing',category:'Event',startDay:19,endDay:25},
++  {title:'Max Battle Day',category:'Max Battle Day',startDay:23,endDay:23},
++  {title:'Super Mega Raid Day',category:'Super Mega Raid Day',startDay:30,endDay:30}
++ ]);
++ function januaryDateNoticeRows(now,terms,group,window,scheduled=[]){
++  if(window==='active')return [];
++  const day=number=>Date.parse('2027-01-'+String(number).padStart(2,'0')+'T00:00:00+10:00');
++  return januaryDateNotices.filter(e=>{
++   const first=day(e.startDay),last=day(e.endDay+1),title=newsEventNorm(e.title);
++   if(now>=(window==='upcoming'?first:last)||!newsMatches(e,terms,group))return false;
++   return !scheduled.some(row=>Number.isFinite(row.start)&&Number.isFinite(row.end)&&row.start>=first&&row.start<last&&row.end>row.start&&
++    (row.start-day(1))%86400000!==0&&newsEventNorm(row.title)===title);
++  });
++ }
++ function renderJanuaryDateNotices(rows){
++  if(!rows.length)return '';
++  const list=rows.map(e=>'<li><b>'+esc(e.title)+'</b> · '+e.startDay+(e.startDay===e.endDay?'':'–'+e.endDay)+' January '+
++   infographicButton({kind:'event',title:e.title,category:e.category,dateOnly:true,when:e.startDay+' January 2027 · Exact play hours unannounced',
++    note:'The official monthly graphic confirms the date. Check the event announcement for hours and bonuses.',url:'https://www.pokemongo.com/news/monthly-content-update-jan2027'})+'</li>').join('');
++  return '<section class="event-section"><h2 class="event-heading">January dates announced</h2><div class="card"><p class="muted">Dates only. Check the official update for details; exact play hours aren’t shown here.</p><ul>'+list+'</ul><a class="event-link" href="https://www.pokemongo.com/news/monthly-content-update-jan2027" target="_blank" rel="noopener noreferrer">Official January update</a></div></section>';
++ }
+  function setNewsEventSearch(value){newsEventQuery=String(value??'').slice(0,100);renderLiveEvents()}
+  function setNewsEventGroup(value){newsEventGroup=Object.hasOwn(newsEventGroups,value)?value:'all';renderLiveEvents()}
+  function setNewsEventWindow(value){newsEventWindow=Object.hasOwn(newsEventWindows,value)?value:'all';renderLiveEvents()}
+@@ -685,7 +782,7 @@ const newsEventGroups=Object.freeze({all:'All event types',raids:'Raids & Max Ba
+   const wild=(Array.isArray(detail.spawns)?detail.spawns:[]).slice(0,80).filter(x=>typeof x?.name==='string'&&x.name.trim()).map(x=>({name:x.name.trim().slice(0,80),shiny:x.shiny_available===true}));
+   const terms=[...(Array.isArray(detail.bonuses)?detail.bonuses:[]),...(Array.isArray(detail.features)?detail.features:[])].slice(0,70).map(x=>typeof x==='object'?String(x?.text||x?.title||''):String(x));
+   const shinyBoostHint=terms.some(x=>/shiny/i.test(x)&&/boost|increas|more likely|higher/i.test(x));
+-  return {wild,shinyBoostHint};
++  return {wild,shinyBoostHint,infographicBonuses:terms.map(x=>x.replace(/<[^>]*>/g,' ').trim()).filter(Boolean).slice(0,6)};
+  }
+  function weekendBounds(now,brisbane=false){
+   const d=new Date(now+(brisbane?36000000:0)),day=brisbane?d.getUTCDay():d.getDay();
+@@ -933,6 +1030,15 @@ const newsEventGroups=Object.freeze({all:'All event types',raids:'Raids & Max Ba
+   if(eventFeedError)eventFeedAttemptedAt=null;
+   renderLiveEvents();paintHuntSuggestions();refreshLiveEvents();
+  }
++function holidayGiftResearchCard(event){
++ const source='https://leekduck.com/events/holiday-gift-timed-research/';
++ if(event?.url!==source||event.title!=='Holiday Gift Timed Research'||!event.weekendLocal||
++    event.start!==eventTimestamp('2026-12-25T00:00:00',true)||
++    event.end!==eventTimestamp('2026-12-28T20:00:00',true))return event;
++ return {...event,
++  note:'Log in on Friday 25 December to receive this research. Complete it and claim your rewards by 8:00 pm local time on Monday 28 December.',
++  pokemon:['Rolycoly','Delibird wearing a holiday ribbon','Sudowoodo wearing holiday attire']};
++}
+ function renderLiveEvents(){
+  const now=Date.now(),dashboard=tab==='Today';
+  showWeekendHighlight(now);
+@@ -943,8 +1049,8 @@ function renderLiveEvents(){
+   ...e,companionOpen:!!(terms.length&&e.companion&&!newsMatches({...e,pokemon:[]},terms,group))
+  }));
+  const featuredTitles=new Set(verified.map(e=>e.feedTitle.toLowerCase()));
+- const items=[...(Array.isArray(eventFeed?.events)?eventFeed.events.filter(e=>!verifiedPlayFeedKind(e)).map(e=>newsCloneBonusOnly(e,now)):[]),...verifiedPlayEvents(eventFeed,now)]
+-  .filter(e=>e&&typeof e.title==='string'&&Number.isFinite(new Date(e.end).getTime())&&e.end>now&&Number.isFinite(new Date(e.start).getTime())&&e.start<e.end&&(!dashboard||isDashboardEvent(e)))
++ const items=[...(Array.isArray(eventFeed?.events)?eventFeed.events.filter(e=>!verifiedPlayFeedKind(e)&&!cloneRaidUmbrella(e)).map(holidayGiftResearchCard):[]),...verifiedPlayEvents(eventFeed,now),newsCloneBonusOnly(now)]
++  .filter(e=>e&&typeof e.title==='string'&&Number.isFinite(new Date(e.end).getTime())&&e.end>now&&Number.isFinite(new Date(e.start).getTime())&&e.start<e.end&&(!dashboard||(!e.newsOnly&&isDashboardEvent(e))))
+   .filter(e=>!featuredTitles.has(e.title.trim().toLowerCase())&&newsMatches(e,terms,group)&&newsMatchesWindow(e,now,window))
+   .sort((a,b)=>(a.start<=now?0:1)-(b.start<=now?0:1)||a.start-b.start);
+  const officialCards=official.length?'<section class="event-section"><h2 class="event-heading">Featured raids</h2><div class="event-stack">'+official.map(e=>renderEventTile(e,true)).join('')+'</div></section>':'';
+@@ -965,10 +1071,12 @@ function renderLiveEvents(){
+  }else{
+   node.hidden=false;
+   const active=items.filter(e=>e.start<=now),upcoming=items.filter(e=>e.start>now);
+-  const matches=items.length+official.length;
++  const dateNotices=januaryDateNoticeRows(now,terms,group,window,items);
++  const claimRows=verifiedRewardClaimRows(now).filter(e=>newsMatches(e,terms,group)&&newsMatchesWindow(e,now,window));
++  const matches=items.length+official.length+dateNotices.length+claimRows.length;
+   const count=filtering?'<p class="news-result-count" role="status">'+matches+' '+(matches===1?'matching event':'matching events')+(eventFeedError?' in the available listings':'')+'</p>':'';
+   const empty=!matches&&filtering?'<p class="event-empty">No matching events. Try another name or clear the filters.</p>':eventFeed&&!matches?'<p class="event-empty">No current or upcoming events in the feed.</p>':'';
+-  paintEventRegion(node,count+officialCards+error+section('Happening now',active)+section('Coming up',upcoming)+empty+notice);
++  paintEventRegion(node,count+officialCards+error+section('Claim rewards',claimRows)+section('Happening now',active)+section('Coming up',upcoming)+renderJanuaryDateNotices(dateNotices)+empty+notice);
+  }
+ }
+ async function refreshLiveEvents(force=false){
+@@ -1858,6 +1966,14 @@ function raidCatchHTML(name,kind){
+   '</p><p class="muted">Boosted in-game weather: '+esc(cp.weather.join(' or '))+'</p>'+
+   (cp.floor?'<p class="muted">Shadow Raid IV floor: '+[cp.floor,cp.floor,cp.floor].join('/')+' · 100% IV odds: 1 in '+cp.odds.toLocaleString('en-AU')+' per catch, assuming equally likely IVs. <a href="'+esc(cp.source)+'" target="_blank" rel="noopener">Catch reference</a></p>':'');
+ }
++function raidInfographic(raid,name=raid.name,rotation=false){
++ const kind=raid.kind||'Standard',hasRotation=rotation||raid.rotation===true,inSchedule=Number.isFinite(raid.start)&&Number.isFinite(raid.end);
++ const dates=inSchedule?(hasRotation||kind==='Shadow'?raidRotationDate.format(raid.start)+' to '+raidRotationDate.format(raid.end-1):raidCompactWindow(raid.start,raid.end))+' AEST':'';
++ return infographicButton({kind:'raid',title:name,eventTitle:raid.title,kindName:kind,tier:raid.tier,when:dates,
++  rotation:hasRotation||kind==='Shadow',shiny:rotation?RaidSchedule.rotationMemberShiny(raid,name):RaidSchedule.hasShiny(raid),
++  shinyUnavailable:raid.shinyUnavailable,cp:RaidSchedule.catchCP(name,kind),featuredAttack:raid.featuredAttack,
++  weaknesses:RaidSchedule.weak(name),doubleWeak:RaidSchedule.doubleWeak(name),url:raid.url});
++}
+ function raidShinyBadge(row,verified=RaidSchedule.hasShiny(row)){
+  if(verified)return ' <span class="pill">Shiny possible</span>';
+  return row.shinyUnavailable===true?' <span class="pill">Shiny unavailable for this event</span>':'';
+@@ -1911,7 +2027,7 @@ function renderRaidSchedule(){
+    const name=r.names[0];
+    return '<article class="raid-slot"><div class="raid-slot-top"><div><p class="raid-slot-kind">'+esc(r.title+' · '+r.tier+'★')+'</p><h5>'+esc(name)+'</h5><p class="raid-small">'+esc(raidCompactWindow(r.start,r.end))+' AEST</p>'+raidShinyBadge(r)+'</div>'+
+     '<button type="button" class="secondary raid-slot-action" data-lineup-id="'+esc(r.id)+'" data-lineup-boss="'+esc(name)+'">Plan battle</button></div>'+
+-    raidDisclosure('boss:'+r.id+':'+name,'Catch CP &amp; source',raidFeaturedAttack(r)+raidCatchHTML(name,r.kind)+'<p><a href="'+esc(r.url)+'" target="_blank" rel="noopener">Official announcement</a></p>',expanded)+'</article>';
++    raidDisclosure('boss:'+r.id+':'+name,'Catch CP &amp; source',raidFeaturedAttack(r)+raidCatchHTML(name,r.kind)+'<p><a href="'+esc(r.url)+'" target="_blank" rel="noopener">Official announcement</a></p>',expanded)+raidInfographic(r,name)+'</article>';
+   }).join('')+'</div>';
+   root.append(section);
+  }
+@@ -1921,7 +2037,7 @@ function renderRaidSchedule(){
+  const slot=r=>'<article class="raid-slot"><div class="raid-slot-top"><div><p class="raid-slot-kind">'+esc(r.kind+(r.tier?' · '+r.tier+'★':''))+'</p><h5>'+esc(r.name)+'</h5>'+
+   '<p class="raid-small">'+esc(r.kind==='Shadow'?raidRotationDate.format(r.start)+' to '+raidRotationDate.format(r.end-1):raidCompactWindow(r.start,r.end))+'</p>'+
+   raidShinyBadge(r)+'</div><button type="button" class="secondary raid-slot-action" data-plan-raid="'+esc(r.id)+'">Plan battle</button></div>'+
+-  raidDisclosure('slot:'+r.id,RaidSchedule.catchCP(r.name,r.kind)?'Catch CP &amp; source':'Source',raidCatchHTML(r.name,r.kind)+'<p><a href="'+esc(r.url)+'" target="_blank" rel="noopener">Event source</a></p>',expanded)+'</article>';
++  raidDisclosure('slot:'+r.id,RaidSchedule.catchCP(r.name,r.kind)?'Catch CP &amp; source':'Source',raidCatchHTML(r.name,r.kind)+'<p><a href="'+esc(r.url)+'" target="_blank" rel="noopener">Event source</a></p>',expanded)+raidInfographic(r)+'</article>';
+  for(const [label,key,list] of groups){
+   if(!list.length)continue;
+   const section=document.createElement('section');
+@@ -1940,7 +2056,7 @@ function renderRaidSchedule(){
+    const info='<span class="raid-lineup-summary"><strong>'+esc(r.title)+' · '+esc(r.tier)+'★</strong><span class="raid-small">'+esc(raidCompactWindow(r.start,r.end))+' · '+(r.start<=now?'Current window':'Upcoming')+'</span><span class="raid-small">'+esc(r.names.slice(0,2).join(', '))+(r.names.length>2?' + '+(r.names.length-2)+' more':'')+'</span></span>';
+    const bosses=r.names.map(name=>'<article class="raid-slot"><div class="raid-slot-top"><div><h5>'+esc(name)+'</h5>'+raidShinyBadge(r)+'</div>'+
+     '<button type="button" class="secondary raid-slot-action" data-lineup-id="'+esc(r.id)+'" data-lineup-boss="'+esc(name)+'">Plan vs '+esc(name)+'</button></div>'+
+-    (r.featuredAttack||RaidSchedule.catchCP(name,r.kind)?raidDisclosure('boss:'+r.id+':'+name,'Catch details',raidFeaturedAttack(r)+raidCatchHTML(name,r.kind),expanded):'')+'</article>').join('');
++    (r.featuredAttack||RaidSchedule.catchCP(name,r.kind)?raidDisclosure('boss:'+r.id+':'+name,'Catch details',raidFeaturedAttack(r)+raidCatchHTML(name,r.kind),expanded):'')+raidInfographic(r,name)+'</article>').join('');
+    return raidDisclosure('lineup:'+r.id,info,'<p class="raid-small"><a href="'+esc(r.url)+'" target="_blank" rel="noopener">Official announcement</a></p><div class="raid-slots">'+bosses+'</div>',expanded);
+   }).join('');
+   root.append(section);
+@@ -1950,7 +2066,7 @@ function renderRaidSchedule(){
+   section.className='raid-compact-section';
+   section.innerHTML='<h4>Announced rotations</h4>'+rotations.map(r=>{
+    const summary='<span class="raid-lineup-summary"><strong>'+esc(r.title)+' · '+esc(r.tier)+'★</strong><span class="raid-small">'+esc(raidRotationDate.format(r.start)+' to '+raidRotationDate.format(r.end-1))+'</span>'+raidShinyBadge(r)+'</span>';
+-   const buttons=r.names.filter(n=>!raidShinyOnly||RaidSchedule.rotationMemberShiny(r,n)).map(n=>'<button type="button" class="secondary" data-rotation-boss="'+esc(n)+'" data-rotation-id="'+esc(r.id)+'">'+esc(n)+'</button>').join('');
++   const buttons=r.names.filter(n=>!raidShinyOnly||RaidSchedule.rotationMemberShiny(r,n)).map(n=>'<button type="button" class="secondary" data-rotation-boss="'+esc(n)+'" data-rotation-id="'+esc(r.id)+'">'+esc(n)+'</button>'+raidInfographic(r,n,true)).join('');
+    return raidDisclosure('rotation:'+r.id,summary,'<p class="raid-small">Daily boss times are not listed. This does not mean all bosses are available together.</p><p class="raid-small"><a href="'+esc(r.url)+'" target="_blank" rel="noopener">'+(r.group?'Rotation source':'Official announcement')+'</a></p><div class="raid-schedule-filters" aria-label="Plan against a raid boss">'+buttons+'</div>',expanded,' data-raid-rotation="'+esc(r.id)+'"');
+   }).join('');
+   root.append(section);
+@@ -1976,12 +2092,12 @@ function renderRaidSchedule(){
+  });
+  root.querySelectorAll('[data-lineup-boss]').forEach(b=>b.onclick=()=>{
+   const lineup=RaidSchedule.eventLineups(Date.now(),raidScheduleFilter).find(r=>r.id===b.dataset.lineupId&&filterShiny(r));
+-  if(lineup?.names.includes(b.dataset.lineupBoss))openScheduledRaid({name:b.dataset.lineupBoss,kind:lineup.kind,shiny:lineup.shiny,shinyUnavailable:lineup.shinyUnavailable,featuredAttack:lineup.featuredAttack},true,b);
++  if(lineup?.names.includes(b.dataset.lineupBoss))openScheduledRaid({...lineup,name:b.dataset.lineupBoss,shiny:lineup.shiny,shinyUnavailable:lineup.shinyUnavailable,featuredAttack:lineup.featuredAttack},true,b);
+   else renderRaidSchedule();
+  });
+  root.querySelectorAll('[data-rotation-boss]').forEach(b=>b.onclick=()=>{
+   const rotation=RaidSchedule.rotations(Date.now(),raidScheduleFilter,raidScheduleCache).find(r=>r.id===b.dataset.rotationId);
+-  if(rotation?.names.includes(b.dataset.rotationBoss))openScheduledRaid({name:b.dataset.rotationBoss,kind:rotation.kind,shiny:RaidSchedule.rotationMemberShiny(rotation,b.dataset.rotationBoss)},true,b);
++  if(rotation?.names.includes(b.dataset.rotationBoss))openScheduledRaid({...rotation,name:b.dataset.rotationBoss,rotation:true,shiny:RaidSchedule.rotationMemberShiny(rotation,b.dataset.rotationBoss)},true,b);
+   else renderRaidSchedule();
+  });
+  if(focused){
+@@ -2074,7 +2190,7 @@ function restoreMaxPlan(){
+ }
+ function storeMaxPlan(){maxPlan={name:document.getElementById('maxBossName').value,weaknesses:document.getElementById('maxWeaknesses').value}}
+ function makeRaidPlan(raid){
+- return {name:raid.name,kind:raid.kind,shiny:RaidSchedule.hasShiny(raid),shinyUnavailable:raid.shinyUnavailable,
++ return {name:raid.name,kind:raid.kind,tier:raid.tier,start:raid.start,end:raid.end,url:raid.url,title:raid.title,rotation:raid.rotation,shiny:RaidSchedule.hasShiny(raid),shinyUnavailable:raid.shinyUnavailable,
+   featuredAttack:raid.featuredAttack,weaknesses:RaidSchedule.weak(raid.name)};
+ }
+ function syncRaidBossPicker(now=Date.now()){
+@@ -2108,11 +2224,11 @@ function selectManualRaid(){raidPickerTouched=true;plannedRaid=null;syncRaidBoss
+ function paintScheduledPlanner(){
+  const root=document.getElementById('scheduledRaidPlanner');
+  if(!root)return;
+- if(!plannedRaid){root.innerHTML='';return}
++ if(!plannedRaid){root.innerHTML=raidInfographic({name:selectedRaidBoss,kind:/^Mega /i.test(selectedRaidBoss)?'Mega':/^Shadow /i.test(selectedRaidBoss)?'Shadow':'Standard'});return}
+  const wasOpen=root.querySelector('.raid-plan-options')?.open;
+  root.innerHTML='<div class="raid-plan-card"><h4 tabindex="-1" id="raidPlanHeading">Planning: '+esc(plannedRaid.name)+'</h4>'+raidShinyBadge(plannedRaid,plannedRaid.shiny)+
+   '<details class="raid-plan-options"'+((wasOpen||!plannedRaid.weaknesses.length)?' open':'')+'><summary>Boss details &amp; weaknesses</summary>'+
+-  raidFeaturedAttack(plannedRaid)+raidCatchHTML(plannedRaid.name,plannedRaid.kind)+'<label>Boss weaknesses (comma-separated)<input id="raidPlanWeaknesses" value="'+esc(plannedRaid.weaknesses.join(', '))+'"></label><button type="button" class="secondary" id="raidReturnPreset">Use an offline preset</button></details></div>';
++  raidFeaturedAttack(plannedRaid)+raidCatchHTML(plannedRaid.name,plannedRaid.kind)+raidInfographic(plannedRaid)+'<label>Boss weaknesses (comma-separated)<input id="raidPlanWeaknesses" value="'+esc(plannedRaid.weaknesses.join(', '))+'"></label><button type="button" class="secondary" id="raidReturnPreset">Use an offline preset</button></details></div>';
+  root.querySelector('#raidReturnPreset').onclick=selectManualRaid;
+  root.querySelector('#raidPlanWeaknesses').oninput=e=>{
+   const typed=e.target.value.split(',').map(t=>t.trim().toLowerCase());
+diff --git a/infographics.js b/infographics.js
+new file mode 100644
+index 0000000..73a361c
+--- /dev/null
++++ b/infographics.js
+@@ -0,0 +1,400 @@
++/* PokéCommand: generate a portable PNG from the displayed reference, never a collection record. */
++(function(root){
++ 'use strict';
++ const hundoSource='https://pokemongohub.net/post/featured/researching-iv-mechanics-distribution-pokemon-go/';
++ const shinySource='https://www.reddit.com/r/TheSilphRoad/comments/btum0y/cresselia_shiny_rate/';
++ const clip=(value,max)=>String(value??'').replace(/\s+/g,' ').trim().slice(0,max);
++ const hostAllow=new Set(['pokemongo.com','leekduck.com','pokemongohub.net','db.pokemongohub.net','pokebattler.com','reddit.com']);
++ function safeSource(value){
++  try{const u=new URL(value),host=u.hostname.replace(/^www\./,'');return u.protocol==='https:'&&hostAllow.has(host)&&
++   !u.username&&!u.password?clip(host+u.pathname,130):'';}catch{return ''}
++ }
++ const label=(k,v)=>[k,v];
++ const list=(items,max=10)=>Array.isArray(items)?[...new Set(items.map(x=>clip(x,150)).filter(Boolean))].slice(0,max):[];
++ // The feed sometimes puts the entire lineup in the headline (not details).
++ // Only recognize named event formats, and validate every headline name as artwork.
++ function headlinePokemon(data,resolve=root.PokemonArtwork?.artwork){
++  if(!resolve||data.claimOnly||data.dateOnly)return [];
++  const title=clip(data.title,180).replace(/\s+[–—]\s+Pokémon GO$/i,'');
++  const format='(?:Raid Hour|(?:Pokémon )?Spotlight Hour|Max Monday|Max Battle Day|Community Day(?: Classic)?)';
++  const prefix=title.match(new RegExp('^'+format+'\\s*[:–—]\\s*(.+)$','i'));
++  const suffix=title.match(new RegExp('^(.+?)\\s+(?:(?:during|in)\\s+)?'+format+'$','i'))||
++   title.match(/^(.+?)\s+in\s+(?:[1-6]-star Raid Battles|(?:Mega|Shadow|Super Mega) Raids|Max Battles)$/i);
++  let exact=prefix?.[1]||suffix?.[1];if(!exact)return [];
++  const shared=exact.match(/\s*\((Therian|Incarnate) Forms?e?s?\)$/i);
++  if(shared)exact=exact.slice(0,shared.index);
++  const parts=exact.replace(/,?\s+and\s+/gi,',').split(/\s*[,/&+]\s*/).map(name=>name.trim()).filter(Boolean);
++  if(!parts.length||parts.length>8)return [];
++  const names=parts.map(name=>{
++   if(shared)return name+' ('+shared[1]+')';
++   return name.replace(/\((Therian|Incarnate) Forme?\)$/i,'($1)');
++  });
++  return names.every(name=>resolve({name}))?[...new Set(names)]:[];
++ }
++ function eventCard(data){
++  const parts=[label(data.claimOnly?'Claim window':data.dateOnly?'Announced date':'When',data.when)];
++  const bullets=list(data.bonuses,6);
++  if(data.note)parts.push(label('What to know',data.note));
++  if(bullets.length)parts.push(label('Highlights',bullets.map(t=>'• '+t).join('\n')));
++  const pokemon=list([...(Array.isArray(data.pokemon)?data.pokemon:[]),...headlinePokemon(data)],10);
++  if(pokemon.length)parts.push(label('Featured Pokémon',pokemon.join(' · ')));
++  const related=list(data.related,3);
++  if(related.length)parts.push(label('Related raids',related.join('\n')));
++  if(!data.note&&!bullets.length&&!pokemon.length&&!related.length)
++   parts.push(label('Details','Bonuses and encounters aren’t listed here. Check the event source for details.'));
++  return {kind:'event',title:data.title,eyebrow:data.category||'Pokémon GO event',parts,sources:[data.url],artwork:pokemon.map(name=>({name}))};
++ }
++ const regularLegendary=new Set(['Cresselia','Darkrai','Ho-Oh','Lugia','Regidrago','Regieleki','Heatran','Latias','Latios',
++  'Cobalion','Terrakion','Virizion','Raikou','Entei','Suicune','Reshiram','Zekrom','Kyurem','Mewtwo',
++  'Tornadus (Therian)','Thundurus (Therian)','Landorus (Therian)','Xerneas','Yveltal','Giratina (Altered)','Giratina (Origin)']);
++ const posterCatchCP={
++  'Ho-Oh':{normal:2207,boosted:2759,weather:['Sunny / Clear','Windy'],source:'https://www.pokebattler.com/raids/HO_OH'},
++  'Lugia':{normal:2115,boosted:2645,weather:['Windy'],source:'https://www.pokebattler.com/raids/LUGIA'}
++ };
++ function raidCard(data){
++  const kind=clip(data.kindName,45)||'Raid';
++  const tier=/^[1-6]$/.test(String(data.tier??''))?' · '+data.tier+'★':'';
++  const parts=[],sources=[data.url];
++  if(data.when)parts.push(label(data.rotation?'Announced dates':'Announced window',data.when));
++  else parts.push(label('Schedule','Reference only. No current raid window attached.'));
++  const available=data.shinyUnavailable===true?'Not available in this event':data.shiny===true?'Possible in this listing':'Not confirmed for this listing';
++  parts.push(label('Shiny availability',available));
++  const ordinary=data.shiny===true&&!data.shinyUnavailable&&kind==='Standard'&&String(data.tier)==='5'&&
++   regularLegendary.has(data.title)&&!/(?:raid day|raid-day|special|weekend|tour|fest|safari|shadow|mega|max)/i.test([data.eventTitle,data.url].join(' '));
++  if(ordinary){parts.push(label('Estimated shiny odds','About 1 in 20 · historical community benchmark for regular Legendary raids, not a current measurement for this boss.'));sources.push(shinySource);}
++  else parts.push(label('Estimated shiny odds',data.shinyUnavailable===true?'Not applicable to this event':'No verified rate for this boss and encounter.'));
++  const exact=kind==='Standard'&&String(data.tier)==='5'&&Object.hasOwn(posterCatchCP,data.title)?posterCatchCP[data.title]:null;
++  const cp=data.cp||exact,floor=Number(cp?.floor);
++  if(exact&&cp===exact)sources.push(exact.source);
++  let hundo=null;
++  if(kind==='Shadow'&&cp?.source&&Number.isInteger(floor)&&floor>=0&&floor<15){
++   parts.push(label('Hundo odds','1 in '+((16-floor)**3).toLocaleString('en-AU')+' ('+(100/(16-floor)**3).toFixed(2)+'%) · '+[floor,floor,floor].join('/')+' IV floor; assumes evenly distributed independent IVs.'));
++   hundo=(16-floor)**3;
++   sources.push(cp.source);
++  }else if(kind==='Standard'||kind==='Mega'){
++   parts.push(label('Hundo odds','1 in 216 (0.46%) with the standard 10/10/10 raid catch floor. Event exceptions may differ. Assumes evenly distributed independent IVs.'));
++   hundo=216;
++   sources.push(hundoSource);
++  }else parts.push(label('Hundo odds','No verified IV floor for this listing.'));
++  if(Number.isInteger(cp?.normal)&&Number.isInteger(cp?.boosted)){
++   parts.push(label('100% IV catch CP',cp.normal.toLocaleString('en-AU')+' normal (L20) · '+cp.boosted.toLocaleString('en-AU')+' weather-boosted (L25)'+
++    (cp.encounter?' · Catches as '+cp.encounter:'')+(list(cp.weather,4).length?'\nBoosted weather: '+cp.weather.join(' or '):'')));
++  }else parts.push(label('100% IV catch CP','Not verified for this exact form and encounter.'));
++  const weaker=list(data.weaknesses,12),double=list(data.doubleWeak,6);
++  if(weaker.length)parts.push(label('Weak to',weaker.join(' · ')+(double.length?'\nDouble weakness: '+double.join(' · '):'')));
++  if(data.featuredAttack)parts.push(label('Featured attack on catch',data.featuredAttack));
++  if(data.rotation)parts.push(label('Local availability','Dates are a rotation, not a daily boss schedule. Check Nearby in Pokémon GO.'));
++  return {kind:'raid',title:data.title,eyebrow:kind+tier,parts,sources,weaknesses:weaker,doubleWeak:double,
++   artwork:[{name:data.title},...(data.shiny===true&&!data.shinyUnavailable?[{name:data.title,shiny:true}]:[])],
++   stats:{ordinary,available,hundo,floor:hundo===216?10:hundo?floor:null,cp,kind,unavailable:data.shinyUnavailable===true}};
++ }
++ function slug(value){return clip(value,110).toLowerCase().normalize('NFKD').replace(/\p{Diacritic}/gu,'').replace(/[^a-z0-9]+/g,'-').replace(/^-+|-+$/g,'')||'guide'}
++ function lines(ctx,value,maxWidth){
++  const out=[];
++  for(const para of String(value).split('\n')){
++   let line='';
++   for(let word of para.trim().split(/\s+/)){
++    if(line&&ctx.measureText(line+' '+word).width>maxWidth){out.push(line);line='';}
++    while(word.length>1&&ctx.measureText(word).width>maxWidth){
++     let n=word.length-1;
++     while(n>1&&ctx.measureText(word.slice(0,n)).width>maxWidth)n--;
++     out.push(word.slice(0,n));word=word.slice(n);
++    }
++    if(word)line+=(line?' ':'')+word;
++   }
++   if(line)out.push(line);
++  }
++  return out;
++ }
++ const palettes={
++  fire:['#ff9d66','#ffc86f','#6b2947'],water:['#77deff','#8ebaff','#174b73'],
++  psychic:['#fcb9fb','#b0b8ff','#492c7b'],nature:['#b8ef93','#86ffe3','#226158'],
++  shadow:['#e7aaff','#ff92be','#4b2475'],steel:['#a9f5fc','#dce5ff','#294969'],
++  festival:['#ffe19a','#fcaee0','#633c6b']
++ };
++ const typeInk={Fire:'#ff9269',Water:'#8bdcff',Electric:'#ffde7b',Grass:'#a2ed98',Ice:'#a5f3fc',
++  Fighting:'#ffab91',Poison:'#daa5ff',Ground:'#f3c992',Flying:'#b9caff',Psychic:'#ffa6e2',Bug:'#c9e986',
++  Rock:'#e5c084',Ghost:'#d4adff',Dragon:'#bab6ff',Dark:'#c9bdce',Steel:'#a9dfed',Fairy:'#ffb8de'};
++ function paletteFor(model){
++  const s=[model.title,model.eyebrow,...(model.artwork?.map(x=>x.name)||[])].join(' ');
++  if(/shadow/i.test(s))return palettes.shadow;
++  if(/ho-oh|cinderace|charcadet|charmander|reshiram|fire|heatran|entei/i.test(s))return palettes.fire;
++  if(/lugia|splash|fishing|water|popplio|inteleon|squirtle|glalie|snow|froslass|chingling hatch|winter/i.test(s))return palettes.water;
++  if(/mewtwo|psychic|clone|giratina|necrozma|lunala|cresselia/i.test(s))return palettes.psychic;
++  if(/mega skarmory|dialga|steel/i.test(s))return palettes.steel;
++  if(/treecko|grass|gible|hatch/i.test(s))return palettes.nature;
++  return palettes.festival;
++ }
++ function statsFor(model){
++  const s=model.stats,cp=s?.cp;
++  if(!s)return [];
++  const number=value=>Number.isInteger(value)?value.toLocaleString('en-AU'):'Not verified';
++  const cpOk=Number.isInteger(cp?.normal)&&Number.isInteger(cp?.boosted);
++  return [
++   ['✦','SHINY RATE',s.ordinary?'~1 in 20':s.unavailable?'Unavailable':'Not verified',
++    s.ordinary?'Historical community estimate · ~5%':s.available],
++   ['★','HUNDO RATE',s.hundo?'1 in '+number(s.hundo):'Not verified',
++    s.hundo?(100/s.hundo).toFixed(2)+'% · '+Array(3).fill(s.floor).join('/')+' IV floor':'IV floor unknown for this listing'],
++   ['◎','NORMAL HUNDO CP',cpOk?number(cp.normal):'Not verified',cpOk?'Level 20 catch':'Exact encounter CP not available'],
++   ['◈','BOOSTED HUNDO CP',cpOk?number(cp.boosted):'Not verified',cpOk?'Level 25 · '+(list(cp.weather,4).join(' / ')||'weather boost'):'Exact encounter CP not available']
++  ];
++ }
++ function drawingPlan(ctx,model,pictures){
++  const raid=model.kind==='raid',box=984;
++  ctx.font='900 73px system-ui, Arial, sans-serif';
++  const title=lines(ctx,clip(model.title,180)||'PokéCommand guide',box-58);
++  const when=model.parts[0];
++  ctx.font='650 29px system-ui, Arial, sans-serif';
++  const dateText=clip(when?.[1],320);
++  const dates=lines(ctx,dateText.length>74?dateText.replace(/ to /,'\nTO  '):dateText,box-98);
++  const order=raid?pictures.slice(0,2):pictures.slice(0,4);
++  const artwork=order.length?raid?369:302:158;
++  const header=149+title.length*81+artwork+44+Math.max(1,dates.length)*38+25;
++  ctx.font='500 29px system-ui, Arial, sans-serif';
++  const omit=new Set(raid?['Shiny availability','Estimated shiny odds','Hundo odds','100% IV catch CP','Weak to']:[]);
++  const rows=model.parts.slice(1).filter(r=>r[1]&&!omit.has(r[0])).slice(0,10).map(([key,val])=>({
++   key:clip(key,64),lines:lines(ctx,String(val).slice(0,1450),box-82)
++  }));
++  const chips=list(model.weaknesses,12);
++  const meta=raid?(model.stats?.cp?.encounter?54:0)+(chips.length?((Math.ceil(chips.length/5))*51+61):0)+120:0;
++  const height=header+(raid?314:0)+meta+rows.reduce((sum,r)=>sum+75+r.lines.length*39,0)+(order.length?104:86);
++  return {raid,title,dates,artwork,header,rows,chips,height,order};
++ }
++ function draw(canvas,model,pictures=[]){
++  const width=1080,left=48,box=width-2*left,ctx=canvas.getContext('2d');if(!ctx)throw Error('Image drawing unavailable');
++  const p=drawingPlan(ctx,model,pictures);
++  canvas.width=width;canvas.height=p.height;
++  const [hot,cool,base]=paletteFor(model),ink='#f9faff',quiet='#c2ceed';
++  const font=(weight,size)=>{ctx.font=weight+' '+size+'px system-ui, Arial, sans-serif';};
++  const text=(s,x,y,size=29,weight=650,color=ink,align='left')=>{font(weight,size);ctx.textAlign=align;ctx.fillStyle=color;ctx.fillText(s,x,y);};
++  const rect=(x,y,w,h,r,fill,stroke)=>{ctx.beginPath();if(ctx.roundRect)ctx.roundRect(x,y,w,h,r);else ctx.rect(x,y,w,h);ctx.fillStyle=fill;ctx.fill();if(stroke){ctx.strokeStyle=stroke;ctx.lineWidth=2;ctx.stroke();}};
++  const glow=(x,y,r,color)=>{const g=ctx.createRadialGradient(x,y,0,x,y,r);g.addColorStop(0,color);g.addColorStop(1,'transparent');ctx.fillStyle=g;ctx.fillRect(x-r,y-r,r*2,r*2);};
++  ctx.textBaseline='top';
++  const bg=ctx.createLinearGradient(0,0,width,p.height);
++  bg.addColorStop(0,'#080c21');bg.addColorStop(.25,base);bg.addColorStop(.6,'#101932');bg.addColorStop(1,'#080f23');
++  ctx.fillStyle=bg;ctx.fillRect(0,0,width,p.height);
++  glow(215,p.header*.63,570,hot+'92');glow(890,p.header*.66,545,cool+'90');
++  let seed=11419;
++  function rand(){seed=(seed*1664525+1013904223)>>>0;return seed/4294967296;}
++  for(let i=0;i<180;i++){
++   const x=rand()*width,y=rand()*(p.header+110),r=rand()*3.7+1;
++   ctx.globalAlpha=.12+rand()*.52;ctx.fillStyle=i%3?cool:hot;ctx.beginPath();ctx.arc(x,y,r,0,Math.PI*2);ctx.fill();
++  }
++  ctx.globalAlpha=1;
++  const beamY=161+p.title.length*81+p.artwork*.62;
++  for(let i=0;i<7;i++){
++   ctx.strokeStyle=(i%2?cool:hot)+'40';ctx.lineWidth=i%3+1;ctx.beginPath();
++   ctx.moveTo(0,beamY+6*i);ctx.bezierCurveTo(185,beamY-150+i*14,680,beamY+165-i*12,1080,beamY-75+8*i);ctx.stroke();
++  }
++  for(let i=0;i<9;i++){
++   const x=i%2===0?-20:width+20,sign=i%2===0?1:-1,py=beamY-205+(i%5)*83;
++   const g=ctx.createLinearGradient(x,py,x+sign*290,py);
++   g.addColorStop(0,(i%2?cool:hot)+'68');g.addColorStop(1,'transparent');ctx.fillStyle=g;
++   ctx.beginPath();ctx.moveTo(x,py);ctx.lineTo(x+sign*(270+(i%3)*34),py-100);
++   ctx.lineTo(x,py+14+(i%3)*11);ctx.closePath();ctx.fill();
++  }
++  ctx.fillStyle=hot;ctx.fillRect(0,0,width,8);ctx.fillStyle=cool;ctx.fillRect(0,p.height-7,width,7);
++  rect(left,34,235,45,21,'#11182b',hot+'a9');text('◈  POKÉCOMMAND',left+117,44,21,850,hot,'center');
++  text(p.raid?'RAID FIELD GUIDE':'EVENT FIELD GUIDE',width-left,47,21,800,cool,'right');
++  text(clip(model.eyebrow,58).toUpperCase(),width/2,103,24,850,cool,'center');
++  ctx.save();ctx.shadowColor='#020514';ctx.shadowBlur=12;ctx.shadowOffsetY=5;
++    p.title.forEach((line,i)=>{
++   const ty=146+i*81,fill=ctx.createLinearGradient(0,ty,0,ty+82);
++   fill.addColorStop(0,ink);fill.addColorStop(.5,ink);fill.addColorStop(1,cool);
++   text(line,width/2,ty,73,900,fill,'center');
++  });ctx.restore();
++  let hero=149+p.title.length*81;
++  const n=p.order.length;
++  const icon= p.raid?'◉':/raid|max battle/i.test(model.eyebrow)?'✦':/research|pass/i.test(model.eyebrow)?'◇':/community/i.test(model.eyebrow)?'✧':'◈';
++  if(n===0){
++   glow(width/2,hero+67,134,hot+'8a');
++   ctx.strokeStyle=cool+'9c';ctx.lineWidth=3;
++   for(let r of [46,62,76]){ctx.beginPath();ctx.arc(width/2,hero+71,r,0,Math.PI*2);ctx.stroke();}
++   text(icon,width/2,hero+46,49,900,ink,'center');
++  }
++  p.order.forEach(({image,img,subject},i)=>{
++   const source=image||img, x=n===1?540:n===2?276+i*526:width/2+(i-(n-1)/2)*(n===3?320:243), maxW=n===1?540:n===2?475:n===3?304:232;
++   const maxH=p.artwork-45;
++   const ratio=Math.min(maxW/source.naturalWidth,maxH/source.naturalHeight);
++   const w=source.naturalWidth*ratio,h=source.naturalHeight*ratio,y=hero+(maxH-h)/2;
++   glow(x,hero+maxH*.59,Math.min(maxW*.5,220),(subject.shiny?hot:cool)+'a0');
++   ctx.save();ctx.shadowColor=subject.shiny?hot:cool;ctx.shadowBlur=22;ctx.drawImage(source,x-w/2,y,w,h);ctx.restore();
++   if(subject.shiny){text('✦',x+maxW*.33,hero+20,45,850,hot,'center');text('✧',x-maxW*.32,hero+55,28,850,ink,'center');}
++   const name=p.raid?(subject.shiny?'SHINY '+subject.name.toUpperCase():subject.name.toUpperCase()):subject.name;
++   font(800,20);const caption=lines(ctx,name,maxW-22).slice(0,2);
++   rect(x-maxW/2+10,hero+maxH-4,maxW-20,caption.length===2?53:36,17,'#080e25',cool+'80');
++   caption.forEach((line,j)=>text(line,x,hero+maxH+3+j*21,20,800,ink,'center'));
++  });
++  let y=hero+p.artwork+2;
++  const dateHead=model.parts[0]?.[0]||'Schedule';
++  const dateH=62+38*Math.max(1,p.dates.length);
++  rect(left,y,box,dateH,22,'#121a32',cool+'be');
++  text(dateHead.toUpperCase(),width/2,y+10,22,850,hot,'center');
++  p.dates.forEach((line,i)=>text(line,width/2,y+44+38*i,29,680,ink,'center'));
++  y+=dateH+24;
++  if(p.raid){
++   const tiles=statsFor(model),tileWidth=(box-16)/2;
++   tiles.forEach(([glyph,key,value,sub],i)=>{
++    const col=i%2, tx=left+col*(tileWidth+16), ty=y+Math.floor(i/2)*157,tone=col?hot:cool;
++    const panel=ctx.createLinearGradient(tx,ty,tx+tileWidth,ty+143);panel.addColorStop(0,'#172846');panel.addColorStop(1,'#12182e');
++    rect(tx,ty,tileWidth,141,19,panel,tone+'d0');
++    text(glyph,tx+22,ty+16,21,850,tone);
++    text(key,tx+54,ty+16,22,850,tone);
++    text(value,tx+22,ty+42,value.length>10?36:48,900,ink);
++    font(650,21);const subs=lines(ctx,sub,tileWidth-44).slice(0,2);
++    subs.forEach((line,j)=>text(line,tx+22,ty+94+j*21,21,650,quiet));
++   });
++   y+=314;
++   if(model.stats.cp?.encounter){
++    text('CATCH ENCOUNTER  ·  '+model.stats.cp.encounter,width/2,y+4,25,820,hot,'center');y+=54;
++   }
++   if(p.chips.length){
++    text('WEAKNESSES',left+4,y+2,23,850,cool);
++    p.chips.forEach((chip,i)=>{
++     const double=model.doubleWeak?.includes(chip),tone=typeInk[chip]||hot;
++     const x=left+(i%5)*198,cy=y+40+Math.floor(i/5)*51;
++     rect(x,cy,190,43,14,'#17243e',tone+'aa');
++     text((double?'◆  ':'')+chip,x+95,cy+8,23,800,tone,'center');
++    });
++    y+=Math.ceil(p.chips.length/5)*51+48;
++    if(model.doubleWeak?.length){text('◆  Double weakness',left+4,y,21,650,quiet);y+=23;}
++   }
++   const caveat=model.stats.ordinary?'Shiny odds are a historical benchmark, not a current measured rate.':'Shiny availability and a measured rate are separate.';
++   text(caveat,left+4,y+5,20,600,quiet);
++   text(model.stats.hundo?'Hundo odds assume equally likely IVs; encounter-specific floors can differ.':'Hundo odds are not assumed without a known IV floor.',left+4,y+32,20,600,quiet);
++   y+=77;
++  }
++  const symbols={'What to know':'✦','Highlights':'★','Featured Pokémon':'◉','Related raids':'◆','Featured attack on catch':'⚡','Local availability':'◇'};
++  for(const r of p.rows){
++   const h=63+r.lines.length*39;
++   rect(left,y,box,h,19,'#14213a',cool+'65');
++   text(symbols[r.key]||'◇',left+19,y+13,23,880,hot);
++   text(r.key.toUpperCase(),left+52,y+13,23,850,hot);
++   r.lines.forEach((line,i)=>text(line,left+27,y+49+i*39,29,510,ink));
++   y+=h+12;
++  }
++  const footer=ctx.createLinearGradient(left,0,width-left,0);
++  footer.addColorStop(0,hot+'88');footer.addColorStop(1,cool+'50');
++  ctx.fillStyle=footer;ctx.fillRect(left,p.height-61,box,1);
++  text('POKÉCOMMAND  ·  UNOFFICIAL COMMUNITY GUIDE',left+4,p.height-49,17,750,cool);
++  if(p.order.length)text('Pokémon artwork via PokéAPI',width-left,p.height-49,17,600,quiet,'right');
++  text('Encounter details and odds can change. Check Pokémon GO.',left+4,p.height-30,17,600,quiet);
++  return {width,height:p.height};
++ }
++ const artCache=new Map();
++ const artPattern=/^https:\/\/raw\.githubusercontent\.com\/PokeAPI\/sprites\/[a-f0-9]{40}\/sprites\/pokemon\/other\/(?:official-artwork|home)\/(?:shiny\/)?[1-9][0-9]{0,5}\.png$/;
++ function illustration(subject){
++  let url;
++  try{url=root.PokemonArtwork?.artwork({name:subject.name,flags:subject.shiny?'Shiny':''});}catch{return null;}
++  if(!url||!artPattern.test(url))return null;
++  const cached=artCache.get(url);
++  if(cached&&(!cached.errorAt||Date.now()-cached.errorAt<30000)){
++   artCache.delete(url);artCache.set(url,cached);return cached;
++  }
++  const img=new Image(),entry={image:null,pending:null};
++  img.crossOrigin='anonymous';
++  img.referrerPolicy='no-referrer';
++  entry.pending=new Promise(resolve=>{
++   const finish=ok=>{
++    clearTimeout(timer);img.onload=img.onerror=null;entry.pending=null;
++    if(ok&&img.naturalWidth>0&&img.naturalHeight>0)entry.image=img;
++    else entry.errorAt=Date.now();
++    resolve();
++   };
++   const timer=setTimeout(()=>finish(false),1600);
++   img.onload=()=>finish(true);img.onerror=()=>finish(false);img.src=url;
++  });
++  artCache.set(url,entry);
++  if(artCache.size>42)artCache.delete(artCache.keys().next().value);
++  return entry;
++ }
++ function cardFor(button){
++  const payload=JSON.parse(button.dataset.pcInfographic);
++  return payload.kind==='raid'?raidCard(payload):eventCard(payload);
++ }
++ function picturesFor(card){
++  const selected=[];
++  for(const subject of card.artwork||[]){
++   const entry=illustration(subject);
++   if(entry)selected.push({subject,entry});
++   if(selected.length===4)break;
++  }
++  return selected;
++ }
++ async function exportGraphic(button,status){
++  const card=cardFor(button),art=picturesFor(card),sharing=button.dataset.pcInfographicAction==='share';
++  const pending=art.map(x=>x.entry.pending).filter(Boolean);
++  if(pending.length){
++   if(status)status.textContent='Preparing infographic…';
++   await Promise.all(pending);
++   if(sharing&&navigator.userActivation?.isActive===false){
++    if(status)status.textContent='Infographic ready. Tap Share infographic again.';
++    return;
++   }
++  }
++  const render=pictures=>{const canvas=document.createElement('canvas');draw(canvas,card,pictures);return canvas.toDataURL('image/png');};
++  let url,pictures=art.filter(x=>x.entry.image).map(({subject,entry})=>({subject,image:entry.image}));
++  try{url=render(pictures);}catch(error){if(!pictures.length)throw error;url=render([]);}
++  if(!url.startsWith('data:image/png;base64,'))throw Error('PNG unavailable');
++  const filename='pokecommand-'+card.kind+'-'+slug(card.title)+'.png';
++  if(button.dataset.pcInfographicAction==='share'){
++   // Build the File synchronously so the initial tap can open the iOS share sheet.
++   const bytes=Uint8Array.from(atob(url.split(',')[1]),c=>c.charCodeAt(0));
++   const files=[new File([bytes],filename,{type:'image/png'})];
++   try{
++    // Pass only the file: an added title or URL can change the available targets.
++    if(!navigator.canShare({files})){
++     if(status)status.textContent='Image sharing is unavailable here. Use Download infographic.';
++     return;
++    }
++    if(status)status.textContent='';
++    document.dispatchEvent(new Event('pokecommand:infographic-share-open'));
++    try{await navigator.share({files});}
++    finally{document.dispatchEvent(new Event('pokecommand:infographic-share-close'));}
++   }catch(error){
++    if(status&&error?.name!=='AbortError')status.textContent='Could not open sharing. Use Download infographic.';
++   }
++   return;
++  }
++  const link=document.createElement('a');
++  link.href=url;
++  link.download=filename;
++  document.body.append(link);link.click();link.remove();
++  if(status)status.textContent='PNG download started.';
++ }
++ const api={eventCard,raidCard,draw,safeSource,slug,statsFor,paletteFor,headlinePokemon};
++ if(typeof module==='object'&&module.exports)module.exports=api;
++ else{
++  const target='button[data-pc-infographic]:not([data-pc-infographic-action])';
++  const warm=button=>{try{picturesFor(cardFor(button));}catch{}};
++  if(typeof IntersectionObserver==='function'&&typeof MutationObserver==='function'){
++   const visible=new IntersectionObserver(entries=>{
++    for(const seen of entries)if(seen.isIntersecting){visible.unobserve(seen.target);warm(seen.target);}
++   },{rootMargin:'96px'});
++   const observe=node=>{
++    if(node.matches?.(target))visible.observe(node);
++    node.querySelectorAll?.(target)?.forEach(button=>visible.observe(button));
++   };
++   observe(document);
++   new MutationObserver(records=>{
++    for(const record of records){
++     for(const node of record.addedNodes)observe(node);
++     for(const node of record.removedNodes){
++      if(node.matches?.(target))visible.unobserve(node);
++      node.querySelectorAll?.(target)?.forEach(button=>visible.unobserve(button));
++     }
++    }
++   }).observe(document.body,{childList:true,subtree:true});
++  }
++  const busy=new WeakSet();
++  root.document.addEventListener('click',async event=>{
++   const button=event.target.closest?.('button[data-pc-infographic]');
++   if(!button||busy.has(button))return;
++   const status=button.parentElement?.querySelector('[data-pc-infographic-status]');
++   busy.add(button);
++   try{await exportGraphic(button,status)}catch{
++    if(status)status.textContent='Could not make the image. Try again.';
++   }finally{busy.delete(button);}
++  });
++ }
++})(globalThis);

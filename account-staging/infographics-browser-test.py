@@ -51,7 +51,7 @@ try:
                  pw.chromium.launch(executable_path=os.getenv('PC_CHROMIUM')))
         app=browser.new_context(viewport={'width':320,'height':800},is_mobile=True,has_touch=True,
                                 accept_downloads=True,timezone_id='Australia/Brisbane')
-        app.add_cookies([{'name':'fixture','value':'A','url':origin}])
+        app.add_cookies([{'name':'fixture','value':os.getenv('PC_POSTER_FIXTURE_ID','A'),'url':origin}])
         art_dir=os.getenv('PC_CARD_ART_DIR')
         art_loaded=[]
         fixture_art={f.name:f.read_bytes() for f in Path(art_dir).glob('*.png')} if art_dir else {}
@@ -133,7 +133,7 @@ try:
         for mode in ['blur','cancel','hidden']:
             page.evaluate('mode=>{window.shareCase=mode;window.closeShareSheet=null}',mode)
             share.click()
-            page.wait_for_function('typeof window.closeShareSheet==="function"')
+            page.wait_for_function('()=>typeof window.closeShareSheet==="function"')
             expect(cover).to_be_visible()
             expect(share).to_be_hidden()
             with page.expect_response(lambda response:response.url==origin+'/session' and response.ok) if mode!='hidden' else page.expect_event('console',predicate=lambda m:m.text=='fixture is still hidden') as event:
@@ -146,7 +146,7 @@ try:
             assert page.evaluate('stageRevision===0 && stageDraft===stageSaved')
         page.evaluate('window.shareCase="normal"')
         share.click()
-        page.wait_for_function('performance.now()-stageInfographicReturnedAt<600')
+        page.wait_for_function('()=>performance.now()-stageInfographicReturnedAt<600')
         with page.expect_response(lambda response:response.url==origin+'/session' and response.ok):
             page.evaluate('dispatchEvent(new Event("blur"))')
         expect(share).to_be_visible(timeout=4000)
@@ -157,6 +157,35 @@ try:
         expect(share).to_be_visible(timeout=4000)
         if art_dir:
             assert {'official-artwork-252.png','official-artwork-249.png','shiny-249.png'}<=set(art_loaded), art_loaded
+        assert page.evaluate('stageRevision===0 && stageDraft===stageSaved')
+        # The end of play is not the end of the GO Pass claim window.
+        page.get_by_role('button', name='News', exact=True).click()
+        holiday = page.locator('article.event-tile').filter(
+            has=page.get_by_role('heading', name='Winter Holiday', exact=True))
+        for instant, claim in [('2026-12-28T19:59:59+10:00', False),
+                               ('2026-12-28T20:00:00+10:00', True),
+                               ('2026-12-30T19:59:59+10:00', True)]:
+            page.clock.set_fixed_time(datetime.fromisoformat(instant))
+            page.evaluate('renderLiveEvents()')
+            expect(holiday).to_have_count(1)
+            if claim:
+                expect(holiday).to_contain_text('Claim rewards before')
+                expect(holiday).to_contain_text('30 Dec')
+                expect(holiday).to_contain_text('8:00 pm AEST')
+                expect(holiday).not_to_contain_text('Shiny Rolycoly debuts')
+                expect(holiday.get_by_role('button', name='Plan this event')).to_have_count(0)
+                config = json.loads(holiday.get_by_role('button', name='Download infographic: Winter Holiday')
+                                    .get_attribute('data-pc-infographic'))
+                assert config['claimOnly'] is True and config['pokemon'] == []
+                page.get_by_role('button', name='Today', exact=True).click()
+                expect(holiday).to_have_count(0)
+                page.get_by_role('button', name='News', exact=True).click()
+            else:
+                expect(holiday).to_contain_text('Shiny Rolycoly debuts')
+                expect(holiday).not_to_contain_text('Claim rewards before')
+        page.clock.set_fixed_time(datetime.fromisoformat('2026-12-30T20:00:00+10:00'))
+        page.evaluate('renderLiveEvents()')
+        expect(holiday).to_have_count(0)
         assert page.evaluate('stageRevision===0 && stageDraft===stageSaved')
         assert not any(method in ('POST','PUT','DELETE','PATCH') for method,_ in requests),requests
         browser.close()

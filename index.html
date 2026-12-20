@@ -434,6 +434,7 @@ function eventSafeDetail(value){
   {id:winterHolidayEventId,title:'Winter Holiday',feedKind:'winter-holiday',previewDays:21,
    category:'Event',weekendFeature:false,pokemon:['Shiny Rolycoly','Mega Glalie','Vanillite','Cryogonal','Tangela wearing holiday attire','Tangrowth wearing holiday attire','Paldean Wooper wearing holiday attire','Clodsire wearing holiday attire'],
    start:Date.parse('2026-12-22T10:00:00+10:00'),end:Date.parse('2026-12-28T20:00:00+10:00'),
+   claimUntil:Date.parse('2026-12-30T20:00:00+10:00'),
    url:'https://www.pokemongo.com/news/winter-holiday-2026',
    note:'Shiny Rolycoly debuts. Holiday attire debuts for Tangela, Tangrowth, Paldean Wooper and Clodsire. Mega Glalie can reach Super Max after Max Level using Glalie Mega Energy. The free event GO Pass gives half hatch distance from Rank 1 for Eggs incubated during the event, and 1.5× Raid XP from Rank 20. Claim earned event GO Pass rewards by 8:00 pm AEST on 30 Dec.'},
   {id:summerSplashEventId,title:'Summer Splash Timed Research',feedKind:'summer-splash',previewDays:7,
@@ -494,6 +495,12 @@ function eventSafeDetail(value){
   const kinds=new Set((Array.isArray(feed?.events)?feed.events:[]).map(verifiedPlayFeedKind));
   return verifiedPlayWindows.filter(e=>e.end>now&&(!e.activeOnly||e.start<=now)&&(kinds.has(e.feedKind||(e.planKind==='hatch'?'hatch':'alola'))||e.start-now<=(e.previewDays||7)*86400000))
    .map(e=>({...e,timeZone:'Australia/Brisbane',timeLabel:'AEST',planKind:e.planKind||'',infoOnly:e.planKind!=='hatch'}));
+ }
+ function verifiedRewardClaimRows(now){
+  return verifiedPlayWindows.filter(e=>Number.isFinite(e.claimUntil)&&e.end<=now&&now<e.claimUntil)
+   .map(e=>({id:e.id,title:e.title,category:'GO Pass rewards',url:e.url,timeZone:'Australia/Brisbane',
+    start:e.end,end:e.claimUntil,pokemon:[],claimOnly:true,infoOnly:true,newsOnly:true,
+    note:'The event has ended. If you earned GO Pass rewards, claim them in Pokémon GO before the deadline.'}));
  }
  function openVerifiedHatchPlan(event){
   const dl='before 5:00 pm AEST';
@@ -666,9 +673,12 @@ function eventSafeDetail(value){
  const art=eventArtwork(e.category,e.title),official=Boolean(e.timeZone&&(featuredRaidDayIds.has(e.id)||e.id===cloneMorningFeatureId||e.id===cloneEveningFeatureId||verifiedPlayIds.has(e.id)));
  const url=official?e.url:eventSafeDetail(e.url);
  const link=url?'<a class="event-link" href="'+esc(url)+'" target="_blank" rel="noopener noreferrer" aria-label="Details: '+esc(e.title)+'"><span class="event-link-text">'+(official?'Official details':'Details')+'</span><svg class="event-link-arrow" width="13" height="13" viewBox="0 0 16 16" aria-hidden="true" focusable="false"><path d="M4 12 12 4M6.5 4H12v5.5" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></svg></a>':'';
+ const when=e.claimOnly?'Claim rewards before '+new Intl.DateTimeFormat('en-AU',{
+  timeZone:e.timeZone,weekday:'short',day:'numeric',month:'short',hour:'numeric',minute:'2-digit',hour12:true
+ }).format(e.end)+' AEST':(e.approximate?'About ':'')+eventRange(e.start,e.end,e.timeZone)+(e.timeLabel?' '+esc(e.timeLabel):'');
  const actions=official?'<div class="event-feature-actions">'+(e.infoOnly?'':'<button type="button" class="secondary event-feature-plan" data-event-plan-key="'+esc(e.id)+'" onclick="openEventPlan('+esc(JSON.stringify(e.id))+')">Plan this event</button>')+link+'</div>':'';
  return '<article class="event-tile'+(highlight?' event-highlight':'')+(official?' event-official':'')+'" data-event-art="'+art.kind+'" data-event-card-key="'+esc(eventCardKey(e))+'"><div class="event-art" aria-hidden="true">'+art.svg+'</div>'+
-  '<div><p class="event-meta">'+esc(e.category||'Pokémon GO event')+'</p><h3 class="event-title">'+esc(e.title)+'</h3><p class="event-when">'+(e.approximate?'About ':'')+eventRange(e.start,e.end,e.timeZone)+(e.timeLabel?' '+esc(e.timeLabel):'')+'</p>'+
+  '<div><p class="event-meta">'+esc(e.category||'Pokémon GO event')+'</p><h3 class="event-title">'+esc(e.title)+'</h3><p class="event-when">'+when+'</p>'+
   (e.note?'<p class="event-feature-note">'+esc(e.note)+'</p>':'')+actions+eventInfographic(e,url)+
   (e.companion?'<details class="event-companion" data-event-disclosure="'+esc(e.id)+'"'+(e.companionOpen?' open':'')+'><summary>Other Clone raids</summary><p>'+esc(e.companion.windows)+'</p><p>'+esc(e.companion.tiers)+'</p><p>'+esc(e.companion.shiny)+'</p></details>':'')+'</div>'+
   (official?'':link)+'</article>';
@@ -1062,10 +1072,11 @@ function renderLiveEvents(){
   node.hidden=false;
   const active=items.filter(e=>e.start<=now),upcoming=items.filter(e=>e.start>now);
   const dateNotices=januaryDateNoticeRows(now,terms,group,window,items);
-  const matches=items.length+official.length+dateNotices.length;
+  const claimRows=verifiedRewardClaimRows(now).filter(e=>newsMatches(e,terms,group)&&newsMatchesWindow(e,now,window));
+  const matches=items.length+official.length+dateNotices.length+claimRows.length;
   const count=filtering?'<p class="news-result-count" role="status">'+matches+' '+(matches===1?'matching event':'matching events')+(eventFeedError?' in the available listings':'')+'</p>':'';
   const empty=!matches&&filtering?'<p class="event-empty">No matching events. Try another name or clear the filters.</p>':eventFeed&&!matches?'<p class="event-empty">No current or upcoming events in the feed.</p>':'';
-  paintEventRegion(node,count+officialCards+error+section('Happening now',active)+section('Coming up',upcoming)+renderJanuaryDateNotices(dateNotices)+empty+notice);
+  paintEventRegion(node,count+officialCards+error+section('Claim rewards',claimRows)+section('Happening now',active)+section('Coming up',upcoming)+renderJanuaryDateNotices(dateNotices)+empty+notice);
  }
 }
 async function refreshLiveEvents(force=false){

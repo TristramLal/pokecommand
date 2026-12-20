@@ -2,6 +2,7 @@
 import {createServer} from 'node:http';
 import {existsSync,readFileSync} from 'node:fs';
 import {pinnedPackageReader} from './ocr-package-source.mjs';
+import {pathToFileURL} from 'node:url';
 import {DatabaseSync} from 'node:sqlite';
 import worker,{StagingCollection,StagingRehearsal} from './entry.mjs';
 import accounts,{AccountBetaCollection,createAccountBeta} from './account-beta-entry.mjs';
@@ -61,9 +62,13 @@ const accountApp=process.env.PC_OWNER_PANEL_FIXTURE==='1'?
  createAccountBeta(worker,{installIcon:readFileSync(new URL('../icon-192.png',import.meta.url)),
   ...(fixtureReader?{readOcrBytes:fixtureReader}:{})}):accounts;
 const useAccounts=process.env.PC_ACCOUNT_BETA_FIXTURE==='1';
-const FixtureAccountCollection=process.env.PC_INCUMBENT_STORAGE_FIXTURE==='1'?
- (await import('./account-canary-entry.mjs')).AccountBetaCollection:AccountBetaCollection;
-const accountEnv={ACCOUNT_BETA_ENABLED:'true',ACCOUNT_BETA_ORIGIN:origin,ACCOUNT_BETA_AUD:audience,ACCOUNT_FRIENDS_ENABLED:process.env.PC_FRIENDS_FIXTURE==='1'?'true':'false',ACCOUNT_BETA_ALLOWED_EMAILS:process.env.PC_FRIENDS_FIXTURE==='1'?'A@example.test,B@example.test,C@example.test':'A@example.test,B@example.test',ACCOUNT_BETA_COLLECTIONS:fixtureBinding(FixtureAccountCollection)};
+const candidate=process.env.PC_PAIRED_RELEASE_FIXTURE==='1'||process.env.PC_INCUMBENT_STORAGE_FIXTURE==='1'?
+ await import('./account-canary-entry.mjs'):null;
+const paired=process.env.PC_PAIRED_RELEASE_FIXTURE==='1'?candidate.default:null;
+const rollback=paired&&process.env.PC_PAIRED_ROLLBACK_ENTRY?
+ (await import(pathToFileURL(process.env.PC_PAIRED_ROLLBACK_ENTRY))).default:null;
+const FixtureAccountCollection=candidate?.AccountBetaCollection??AccountBetaCollection;
+const accountEnv={ACCOUNT_BETA_ENABLED:'true',ACCOUNT_BETA_ORIGIN:origin,ACCOUNT_BETA_AUD:audience,ACCOUNT_FRIENDS_ENABLED:process.env.PC_FRIENDS_FIXTURE==='1'?'true':'false',ACCOUNT_BETA_ALLOWED_EMAILS:process.env.PC_FRIENDS_FIXTURE==='1'?'A@example.test,B@example.test,C@example.test':'A@example.test,B@example.test',ACCOUNT_BETA_COLLECTIONS:fixtureBinding(FixtureAccountCollection),...(paired?{ACCOUNT_INSTALL_ALLOWED_EMAIL:'A@example.test'}:{})};
 createServer(async (incoming,outgoing)=>{
   const raw=new URL(incoming.url,origin);
   // Synthetic local identities only. This server only listens on loopback.
@@ -81,7 +86,9 @@ createServer(async (incoming,outgoing)=>{
   // Toggling this loopback-only switch changes availability without recreating storage.
   const pauseFile=process.env.PC_ACCOUNT_BETA_PAUSE_FILE;
   const options=pauseFile&&existsSync(pauseFile)?{...accountEnv,ACCOUNT_BETA_ENABLED:'false'}:accountEnv;
-  const response=useAccounts?await accountApp.fetch(request,options,ctx):await worker.fetch(request,name==='C'&&process.env.PC_ENABLE_RECOVERY_FIXTURE==='1'?{...env,STAGING_IMPORT_EMAIL:'C@example.test'}:env,ctx);
+  const selected=rollback&&process.env.PC_PAIRED_ROLLBACK_FLAG&&existsSync(process.env.PC_PAIRED_ROLLBACK_FLAG)
+   ?rollback:paired??accountApp;
+  const response=useAccounts?await selected.fetch(request,options,ctx):await worker.fetch(request,name==='C'&&process.env.PC_ENABLE_RECOVERY_FIXTURE==='1'?{...env,STAGING_IMPORT_EMAIL:'C@example.test'}:env,ctx);
   outgoing.writeHead(response.status,Object.fromEntries(response.headers));
   outgoing.end(Buffer.from(await response.arrayBuffer()));
 }).listen(fixturePort,'127.0.0.1');
