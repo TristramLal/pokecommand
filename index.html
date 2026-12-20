@@ -408,6 +408,18 @@ function eventSafeDetail(value){
  const marathonEventId='winter-marathon-warming-up-2027';
  const froslassEventId='froslass-super-mega-raid-day-2027';
  const summerSplashEventId='summer-splash-timed-research-2026';
+ const inteleonEventId='gigantamax-inteleon-makeup-2027';
+ const inteleonBrisbaneStart=Date.parse('2027-01-17T14:00:00+10:00');
+ function regionalInteleonEvent(now){
+  if(!Number.isFinite(now)||now<Date.parse("2026-12-18T00:00:00Z"))return null;
+  const start=new Date(2027,0,17,14),end=new Date(2027,0,17,17);
+  const offset=-start.getTimezoneOffset();
+  if(offset<480||offset>840||!Number.isFinite(offset)||+end<=now||+start-now>45*86400000)return null;
+  return {id:inteleonEventId,title:'Gigantamax Inteleon Special Max Battle Event',category:'Max Battle event',pokemon:['Gigantamax Inteleon'],
+   start:+start,end:+end,timeLabel:offset===600?'UTC+10':'local time',localPlayWindow:true,infoOnly:true,
+   url:'https://www.pokemongo.com/news/gmax-inteleon-returns',
+   note:'Makeup event for UTC+8 to UTC+14 only. During battles: 8× Max Particles from Power Spots, 1,600 collection cap and up to three Special Trades. From midnight to 5 pm local time, get twice the Max Particles from exploring at a quarter of the distance. Collect all available Max Particles in Nearby first. The Remote Raid limit rises to 20 from 10 am to 7 pm Brisbane time. No new tickets are sold; eligible previous buyers get the original ticket benefits.'};
+ }
  const winterHolidayEventId='winter-holiday-2026';
  const newYearEventId='new-years-2027';
  const alolaGlobalTitle='Pokémon GO Tour: Alola – Global';
@@ -474,6 +486,8 @@ function eventSafeDetail(value){
      /^(?:(?:january(?: 2027)? )?community day classic(?: treecko)?|treecko community day classic(?: january 2027)?)$/.test(title)&&near('treecko-community-day-classic-2027'))return 'treecko';
   if((path==='/events/january-communityday2027'||/^\/events\/(?:january-2027-)?charcadet-community-day(?:-2027)?$/.test(path))&&near('charcadet-community-day-2027')||
      /^(?:(?:january(?: 2027)? )?community day charcadet|charcadet community day(?: january 2027)?|january(?: 2027)? community day)$/.test(title)&&near('charcadet-community-day-2027'))return 'charcadet';
+  if(Number.isFinite(start)&&Math.abs(start-inteleonBrisbaneStart)<3*86400000&&
+     (/^\/(?:en\/)?(?:events|news)\/gmax-inteleon-returns$/.test(path)||/^(?:gigantamax )?inteleon (?:returns(?: in a special max battle event)?|(?:special )?max battle (?:event|day)(?: makeup)?|makeup(?: event)?)(?: 2027)?$/.test(title)))return 'inteleon-makeup';
   const jan9=Number.isFinite(start)&&start>=Date.parse('2027-01-09T00:00:00+10:00')&&start<Date.parse('2027-01-10T00:00:00+10:00');
   if((/^\/(?:events|news)\/froslass-super-mega-raid-day(?:-2027)?$/.test(path)||/^(?:mega )?froslass super mega raid day(?: 2027)?$/.test(title))&&near(froslassEventId)||
      title==='super mega raid day'&&jan9)return 'froslass';
@@ -493,8 +507,10 @@ function eventSafeDetail(value){
  }
  function verifiedPlayEvents(feed,now=Date.now()){
   const kinds=new Set((Array.isArray(feed?.events)?feed.events:[]).map(verifiedPlayFeedKind));
-  return verifiedPlayWindows.filter(e=>e.end>now&&(!e.activeOnly||e.start<=now)&&(kinds.has(e.feedKind||(e.planKind==='hatch'?'hatch':'alola'))||e.start-now<=(e.previewDays||7)*86400000))
+  const global=verifiedPlayWindows.filter(e=>e.end>now&&(!e.activeOnly||e.start<=now)&&(kinds.has(e.feedKind||(e.planKind==='hatch'?'hatch':'alola'))||e.start-now<=(e.previewDays||7)*86400000))
    .map(e=>({...e,timeZone:'Australia/Brisbane',timeLabel:'AEST',planKind:e.planKind||'',infoOnly:e.planKind!=='hatch'}));
+  const regional=regionalInteleonEvent(now);
+  return regional?[...global,regional]:global;
  }
  function verifiedRewardClaimRows(now){
   return verifiedPlayWindows.filter(e=>Number.isFinite(e.claimUntil)&&e.end<=now&&now<e.claimUntil)
@@ -811,7 +827,7 @@ const newsEventGroups=Object.freeze({all:'All event types',raids:'Raids & Max Ba
   const community=fresh&&Array.isArray(feed.events)?feed.events.filter(e=>e&&typeof e.title==='string'&&!officialTitles.has(newsEventNorm(e.title))&&!cloneRaidUmbrella(e)&&!verifiedPlayFeedKind(e)&&isWeekendPlayEvent(e)):[];
   const seen=new Set();
   return [...currentOfficial,...community].filter(e=>{
-   const day=e.featured?aest:local;
+   const day=e.featured&&!e.localPlayWindow?aest:local;
    if(!day||!Number.isFinite(e.start)||!Number.isFinite(e.end)||e.start>=e.end||e.end<=now||e.start>=day.next)return false;
    const key=newsEventNorm(e.title)+'|'+e.start+'|'+e.end;
    if(seen.has(key))return false;
