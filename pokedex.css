@@ -72,3 +72,5 @@
 
 .dex-filter-note{grid-column:1/-1;margin:0;color:#bfcee2;font-size:.73rem;line-height:1.35}
 .dex-odds-proof summary{cursor:pointer;margin-top:5px;padding:3px 0;color:#cfe7f2;font-size:.76rem;line-height:1.2}
+
+.dex-chip.dex-collected{background:#194832;color:#dcffe7;border:1px solid #74cc96;font-weight:700}

@@ -30,6 +30,10 @@ function replaceOnce(source,pattern,sub){
 }
 let shell=await read('index.html');
 const replace=(pattern,sub)=>{shell=replaceOnce(shell,pattern,sub)};
+// Only the signed-in app passes its current tab's records to the read-only Dex.
+for(const target of ['GoPokedex.mount(node);','GoPokedex.mount(node)}']){
+ replace(target,target.replace('mount(node)','mount(node,{readCollection:()=>data.pokemon})'));
+}
 replace(/<link rel="manifest"[^>]*>/,'');
 replace(/<link rel="apple-touch-icon"[^>]*>/,'');
 replace(/<script>\s*window\.safeAppUpdate[\s\S]*?<\/script>/,'');

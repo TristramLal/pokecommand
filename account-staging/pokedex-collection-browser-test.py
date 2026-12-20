@@ -1,0 +1,78 @@
+"""Read-only collection badges through the shared signed-in app."""
+import os, subprocess, time
+from urllib.error import HTTPError
+from urllib.request import urlopen
+from playwright.sync_api import sync_playwright, expect
+
+port=os.getenv('PC_BROWSER_FIXTURE_PORT','8896')
+origin='http://127.0.0.1:'+port
+server=subprocess.Popen(['node','account-staging/browser-server.mjs'],env={
+    **os.environ,'PC_BROWSER_FIXTURE_PORT':port,'PC_ACCOUNT_BETA_FIXTURE':'1','PC_PAIRED_RELEASE_FIXTURE':'1'})
+try:
+    for _ in range(100):
+        try: urlopen(origin+'/',timeout=.4)
+        except HTTPError as error:
+            assert error.code==403
+            break
+        except OSError: time.sleep(.1)
+    else: raise AssertionError('fixture did not start')
+    with sync_playwright() as pw:
+        browser=(pw.webkit.launch(executable_path=os.getenv('PC_WEBKIT')) if os.getenv('PC_CARD_WEBKIT')=='1'
+                 else pw.chromium.launch(executable_path=os.getenv('PC_CHROMIUM')))
+        for identity, owned in (('A',True),('B',False)):
+            ctx=browser.new_context(viewport={'width':350,'height':790},is_mobile=True,has_touch=True)
+            ctx.add_cookies([{'name':'fixture','value':identity,'url':origin}])
+            ctx.route('**/*',lambda r:r.continue_() if r.request.url.startswith((origin+'/','blob:'+origin+'/')) else r.abort())
+            page=ctx.new_page()
+            page.goto(origin+'/?collection=1')
+            page.locator('html[data-stage-open]').wait_for(state='attached')
+            page.evaluate("""owned=>{data.pokemon=owned?[
+             {id:'dex-a1',name:'Crowned Sword Zacian',flags:'Shiny'},
+             {id:'dex-a2',name:'Kyurem Black'},
+             {id:'dex-a3',name:'Charmander',flags:'Shiny'},
+             {id:'dex-a4',name:'Charmander',flags:'Shadow'},
+             {id:'dex-a5',name:'Rattata',form:'Alolan'},
+             {id:'dex-a6',name:'Charmander',flags:'Shiny, Purified'}
+            ]:[{id:'dex-b1',name:'Pikachu'}];}""",owned)
+            page.locator('[data-tab="Pokémon"]').click()
+            page.locator('#pokemonOpenDex').click()
+            search=page.get_by_role('searchbox')
+            expect(search).to_be_visible()
+            status=page.get_by_role('combobox',name='Collection status')
+            def badge():
+                return page.locator('.dex-result .dex-collected')
+            search.fill('Zacian')
+            expect(badge()).to_have_count(1 if owned else 0)
+            status.select_option('collected')
+            expect(page.locator('.dex-result')).to_have_count(1 if owned else 0)
+            status.select_option('missing')
+            expect(page.locator('.dex-result')).to_have_count(0 if owned else 1)
+            status.select_option('')
+            page.locator('.dex-result').first.click()
+            detail=page.locator('.dex-detail')
+            expect(detail.locator('.dex-collected')).to_have_count(0)
+            page.get_by_role('combobox',name='Pokémon form').select_option('crownedsword')
+            expect(detail.locator('.dex-collected')).to_have_count(2 if owned else 0)
+            page.get_by_role('button',name='Back to results',exact=False).click()
+            search.fill('Black Kyurem')
+            expect(badge()).to_have_count(1 if owned else 0)
+            search.fill('Rattata Alola')
+            expect(badge()).to_have_count(1 if owned else 0)
+            search.fill('Charmander')
+            expect(badge()).to_have_count(1 if owned else 0)
+            category=page.get_by_role('combobox',name='Form category')
+            category.select_option('Shadow')
+            expect(badge()).to_have_count(1 if owned else 0)
+            page.get_by_label('Shiny recorded',exact=False).check()
+            expect(badge()).to_have_count(0)  # separate shiny and shadow entries are not a Shiny Shadow
+            category.select_option('Purified')
+            expect(badge()).to_have_count(1 if owned else 0)
+            assert page.evaluate('stageRevision')==0
+            assert page.evaluate('data.pokemon.length')==(6 if owned else 1)
+            assert page.locator('body').evaluate('(e)=>e.scrollWidth<=innerWidth')
+            ctx.close()
+        browser.close()
+finally:
+    server.terminate()
+    server.wait(timeout=5)
+print('PASS: collection badges, exact forms, variant filters and account isolation; no writes.')

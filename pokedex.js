@@ -1,7 +1,62 @@
-/* Pokémon GO reference. This module never reads or writes a trainer collection. */
+/* Pokémon GO reference. Collection badges use a read-only snapshot supplied by the app. */
 (function(root){
  'use strict';
  const norm=v=>String(v??'').normalize('NFKD').replace(/\p{Diacritic}/gu,'').toLowerCase().replace(/♀/g,' f').replace(/♂/g,' m').replace(/[^a-z0-9]+/g,' ').trim();
+ // Do not infer forms from moves, artwork, or an unrelated nickname.
+ const formKey=v=>norm(v).replace(/\bforme?\b/g,'').replace(/\b(alolan|galarian|hisuian|paldean)\b/g,x=>({alolan:'alola',galarian:'galar',hisuian:'hisui',paldean:'paldea'})[x]).replace(/ /g,'');
+ const baseAliases=new Set(['','base','normal','standard','default']);
+ const variantWords=v=>new Set(String(v??'').split(/[,;|]+/).map(norm));
+ function collectionIndex(reference,rows){
+  const byName=new Map(reference.species.map(p=>[norm(p.name),p]));
+  const byId=new Map(reference.species.map(p=>[p.n,p]));
+  const aliases=new Map(),ambiguous=new Set();
+  for(const p of reference.species)for(const form of p.forms){
+   if(!['Fusion','Crowned','Regional'].includes(form.c))continue;
+   const n=formKey(p.name),label=formKey(form.l.split(' · ')[0]);
+   const key=formKey(form.id);
+   for(const alias of new Set([label+n,n+label,key+n,n+key,...(label.startsWith(n)||label.endsWith(n)?[label]:[])])){
+    if(aliases.has(alias))ambiguous.add(alias);
+    else aliases.set(alias,{p,form});
+   }
+  }
+  const owned=new Map();
+  for(const row of Array.isArray(rows)?rows:[]){
+   if(!row||typeof row!=='object')continue;
+   const subject=root.RaidMovesets?.formSubject?.(row.name);
+   const name=subject?.species||String(row.name??'').replace(/\s*\([^()]+\)\s*$/,'');
+   const nameCode=formKey(name), alias=!ambiguous.has(nameCode)?aliases.get(nameCode):null;
+   const p=byName.get(norm(name))||alias?.p||byId.get(Number(row.dexNumber||row.pokedexNumber));
+   if(!p)continue;
+   const id=Number(row.dexNumber||row.pokedexNumber);
+   if(byId.has(id)&&byId.get(id)!==p)continue;
+   const formName=value=>formKey(subject?.normalizeForm?.(value)||value);
+   const explicit=formName(row.form), implied=formName(subject?.implied||String(row.name??'').match(/\(([^()]+)\)\s*$/)?.[1]);
+   const named=implied||alias?.form.id||'';
+   const flags=variantWords(row.flags);
+   const variants=new Set(['any']);
+   for(const kind of ['shiny','shadow','purified'])if(flags.has(kind)||explicit===kind||named===kind)variants.add(kind);
+   const max=flags.has('gigantamax')?'gigantamax':flags.has('dynamax')?'dynamax':'';
+   for(const kind of ['shadow','purified'])if(variants.has('shiny')&&variants.has(kind))variants.add('shiny-'+kind);
+   const a=variants.has(explicit)?'':explicit,b=variants.has(named)?'':named;
+   const resolve=value=>p.forms.filter(f=>formKey(f.id)===value||formKey(f.l)===value);
+   const bad=subject?.conflict||(a&&b&&a!==b&&!resolve(a).some(f=>resolve(b).includes(f)));
+   const requested=a||b||max, speciesKey=formKey(p.name);
+   const forms=p.forms.filter(f=>{
+    if(f.s==='boss'||bad)return false;
+    if(baseAliases.has(requested))return f.id===p.base;
+    const label=formKey(f.l),key=formKey(f.id);
+    return [key,label,key+speciesKey,speciesKey+key,label+speciesKey,speciesKey+label].includes(requested)||
+      (f.c==='Regional'&&formKey(f.l.split(' · ')[0])===requested);
+   });
+   if(!owned.has(p.n))owned.set(p.n,new Map());
+   const entries=owned.get(p.n),formsToAdd=['species',...(forms.length===1?[forms[0].id]:[])];
+   for(const key of formsToAdd){
+    if(!entries.has(key))entries.set(key,new Set());
+    for(const variant of variants)entries.get(key).add(variant);
+   }
+  }
+  return owned;
+ }
  const categories=['Fusion','Crowned','Regional','Mega','Primal','Max battle','Costume','Shadow','Purified','Other forms'];
  const status={verified:'Form confirmed',listed:'Released species',reported:'Community Max roster',boss:'Boss only',unverified:'Form release unverified'};
  const weather={Sunny:['Fire','Grass','Ground'],Rain:['Water','Electric','Bug'],'Partly cloudy':['Normal','Rock'],Cloudy:['Fairy','Fighting','Poison'],Windy:['Dragon','Flying','Psychic'],Snow:['Ice','Steel'],Fog:['Dark','Ghost']};
@@ -129,7 +184,15 @@
  const dexNumber=n=>'#'+String(n).padStart(4,'0');
  const formStatus=(p,f)=>shadowFormEvidence(p,f)?'Form confirmed':f.s==='boss'?status.boss:p.released==='conflicting'?'Sources disagree on release':p.released!=='listed'&&f.s!=='verified'?'Species release unverified':status[f.s];
  let bundle=null,pending=null,holder=null,found=null,detail=null,results=null,count=null,controls=null,cta=null,chosen=null,prior=null,browseScroll=0,oddsView=null,dexMode=null,visiblePane='browse';
- const filters={q:'',type:'',category:'',include:false,shiny:false,limit:36};
+ const filters={q:'',type:'',category:'',include:false,shiny:false,collection:'',limit:36};
+ let ownership=null,readCollection=null;
+ const labelFor=v=>v==='shiny-shadow'?'Shiny Shadow collected':v==='shiny-purified'?'Shiny Purified collected':v==='shiny'?'Shiny collected':v==='shadow'?'Shadow collected':v==='purified'?'Purified collected':'Collected';
+ const variantFor=variants=>{
+  const shiny=filters.shiny||norm(filters.q).split(' ').includes('shiny');
+  return variants?(shiny?'shiny-':'')+variants.toLowerCase():shiny?'shiny':'any';
+ };
+ const hasCollection=(p,f,kind='any')=>ownership?.get(p.n)?.get(f?.id||'species')?.has(kind)===true;
+ const collectedBadge=kind=>tagged('✓ '+labelFor(kind),'collected');
  const pct=(p,digits=2)=>new Intl.NumberFormat('en-AU',{style:'percent',maximumFractionDigits:digits}).format(p);
  const number=new Intl.NumberFormat('en-AU');
  const evidence=id=>link(...shinySources[id]);
@@ -206,12 +269,15 @@
   let type=el('select',{'aria-label':'Type'},option('Any type',''),Object.keys(bundle.typeTable).sort().map(x=>option(x,x)));
   let category=el('select',{'aria-label':'Form category'},option('All forms',''),categories.map(x=>option(x,x)));
   let include=el('input',{type:'checkbox'}), shiny=el('input',{type:'checkbox'});
+  const collection=ownership?el('select',{'aria-label':'Collection status'},option('All Pokémon',''),option('Collected','collected'),option('Missing','missing')):null;
+  if(collection)collection.value=filters.collection;
   type.value=filters.type;category.value=filters.category;include.checked=filters.include;shiny.checked=filters.shiny;
-  const update=()=>{Object.assign(filters,{q:q.value,type:type.value,category:category.value,include:include.checked,shiny:shiny.checked,limit:36});renderResults()};
+  const update=()=>{Object.assign(filters,{q:q.value,type:type.value,category:category.value,include:include.checked,shiny:shiny.checked,collection:collection?.value||'',limit:36});renderResults()};
   q.addEventListener('input',update);
-  for(const v of [type,category,include,shiny])v.addEventListener('change',update);
+  for(const v of [type,category,include,shiny,collection])v?.addEventListener('change',update);
   return el('div',{class:'dex-controls'},el('label',{class:'dex-q'},'Search the Pokédex',q),
    el('label',{},'Type',type),el('label',{},'Form category',category),
+   collection?el('label',{class:'dex-q'},'Collection status',collection):null,
    el('label',{class:'dex-check'},shiny,'Shiny recorded (species level)'),
    el('label',{class:'dex-check'},include,'Include species with unverified release'),
    paragraph('Shiny and Shadow records are species-level. Using both does not verify Shiny Shadow availability.','dex-filter-note'));
@@ -222,17 +288,21 @@
   detail.hidden=true;found.hidden=false;window.scrollTo(0,browseScroll);if(prior?.isConnected)prior.focus({preventScroll:true});else controls.querySelector('input').focus({preventScroll:true});
  }
  function renderResults(){
-  const rows=search(bundle,filters.q,filters.type,filters.category,filters.include,filters.shiny);
+  const rows=search(bundle,filters.q,filters.type,filters.category,filters.include,filters.shiny).map(row=>{
+   const {p,form,variants}=row,kind=variantFor(variants);
+   const speciesRow=form.id===p.base&&!filters.category&&!filters.type&&!variants;
+   return {...row,kind,collected:hasCollection(p,speciesRow?null:form,kind)};
+  }).filter(row=>!ownership||!filters.collection||(filters.collection==='collected'?row.collected:!row.collected&&row.form.s!=='boss'));
   count.textContent=rows.length+' '+(rows.length===1?'result':'results');
   results.replaceChildren();
   const list=el('div',{class:'dex-grid'});
-  for(const {p,form,variants} of rows.slice(0,filters.limit)){
+  for(const {p,form,variants,kind,collected} of rows.slice(0,filters.limit)){
    const stats=dataOf(p,form),formText=variants?(shadowFormEvidence(p,form)?variants+' '+form.l:variants+' reference (species level)'):form.id===p.base?p.forms.length+' '+(p.forms.length===1?'form':'forms'):form.l;
-   const pick=el('button',{type:'button',class:'dex-result','aria-label':p.name+' · '+formText,onclick:event=>{
+   const pick=el('button',{type:'button',class:'dex-result','aria-label':p.name+' · '+formText+(collected?' · '+labelFor(kind):''),onclick:event=>{
      prior=event.currentTarget;browseScroll=window.scrollY;chosen={p,form,variants};
      found.hidden=true;oddsView.hidden=true;detail.hidden=false;drawDetail(true);
    }},art(p,form),el('div',{},el('div',{class:'dex-number',text:dexNumber(p.n)}),strong(p.name),
-      el('div',{class:'dex-result-form',text:formText}),el('div',{class:'dex-chips'},stats.types.map(typeTag))));
+      el('div',{class:'dex-result-form',text:formText}),el('div',{class:'dex-chips'},stats.types.map(typeTag),collected?collectedBadge(kind):null)));
    list.append(pick);
   }
   results.append(rows.length?list:paragraph('No matches. Try another spelling, number or form, or clear your filters.','dex-empty'));
@@ -289,6 +359,13 @@
   const head=el('section',{class:'dex-detail-top'},art(p,form,true),el('div',{},el('div',{class:'dex-number',text:dexNumber(p.n)+(p.gen?' · Gen '+p.gen:'')}),
     title,el('p',{class:'dex-form-name',text:variants&&shadowFormEvidence(p,form)?variants+' '+form.l:form.l}),el('div',{class:'dex-chips'},d.types.map(typeTag),tagged(formStatus(p,form)))));
   detail.replaceChildren(button('‹ Back to results',goBack),head,el('label',{class:'dex-form-select'},'Choose a form',options));
+  if(ownership){
+   const kind=variantFor(variants),has=hasCollection(p,form,kind);
+   detail.append(el('section',{class:'dex-panel'},heading('Your collection'),
+    has?el('div',{class:'dex-chips'},collectedBadge(kind)) :
+    paragraph(hasCollection(p,null,kind)?'You have this species, but this exact form isn’t recorded.':'Not recorded in My Pokémon.'),
+    kind==='any'?el('div',{class:'dex-chips'},['shiny','shadow','purified'].filter(v=>hasCollection(p,form,v)).map(collectedBadge)):null));
+  }
   if(form.n||form.u)detail.append(el('section',{class:'dex-panel dex-form-note'},
     form.n?paragraph(form.n):null,form.u?link(form.s==='reported'?'Max roster source':'Official form details',form.u):null));
   if(d.stats&&form.s!=='boss'){
@@ -326,17 +403,18 @@
   if(extra.length)detail.append(el('section',{class:'dex-panel'},heading(variants||'Other details'),extra));
   if(focus){title.focus({preventScroll:true});window.scrollTo(0,Math.max(0,holder.getBoundingClientRect().top+window.scrollY-8))}
  }
- function mount(node){
-  holder=node;let attempt=node;
+ function mount(node,options={}){
+  holder=node;let attempt=node;readCollection=options.readCollection;ownership=null;
   node.replaceChildren(paragraph('Loading the GO Pokédex…','dex-empty'));
   load().then(()=>{
    if(holder!==attempt||!attempt.isConnected)return;
    chosen=null;prior=null;
+   ownership=typeof readCollection==='function'?collectionIndex(bundle,readCollection()):null;
    const catalogue=bundle.species.filter(p=>p.released==='listed').length;
    controls=searchBar();count=el('p',{class:'dex-count',role:'status','aria-live':'polite'});
    results=el('div',{});cta=el('div',{class:'dex-more'});
    found=el('div',{},el('div',{class:'dex-header'},el('p',{class:'dex-kicker',text:'FIELD GUIDE · POKÉMON GO'}),
-     el('h2',{tabindex:'-1',text:'Pokédex'}),paragraph(catalogue+' species listed as released. Browse forms, stats and moves without changing your collection.')),
+     el('h2',{tabindex:'-1',text:'Pokédex'}),paragraph(ownership?ownership.size+' species in My Pokémon. Badges use this app’s collection, not your Pokémon GO history.':catalogue+' species listed as released. Browse forms, stats and moves without changing your collection.')),
      controls,count,results,cta,el('details',{class:'dex-sources'},el('summary',{text:'Data and availability'}),
       paragraph('Snapshot: '+bundle.asOf+'. Released means documented in GO, not necessarily obtainable today. Some game-data, costume and Max forms are unverified or incomplete. This is a community reference, not the in-game Pokédex.'),
       link('PoGoAPI source data','https://pogoapi.net/documentation/'),' · ',link('Form and appearance reference','https://github.com/mknepprath/lily-dex-api'),' · ',link('Community Max roster','https://godex.site/maxdex')));
@@ -347,7 +425,7 @@
    }
    node.replaceChildren(dexMode,found,oddsView,detail);renderResults();switchDexPage(visiblePane,false);
   }).catch(()=>{
-   if(holder===attempt&&attempt.isConnected)attempt.replaceChildren(paragraph('Couldn’t load the Pokédex. Check your connection and try again.','dex-empty'),button('Retry',()=>{mount(attempt)}))
+   if(holder===attempt&&attempt.isConnected)attempt.replaceChildren(paragraph('Couldn’t load the Pokédex. Check your connection and try again.','dex-empty'),button('Retry',()=>{mount(attempt,options)}))
   });
  }
  root.GoPokedex={mount};
