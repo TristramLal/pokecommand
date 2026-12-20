@@ -1,0 +1,79 @@
+"""Exercise Shiny controls from the signed-in PokéCommand app with synthetic accounts."""
+import os, subprocess, time
+from urllib.error import HTTPError
+from urllib.request import urlopen
+from playwright.sync_api import sync_playwright, expect
+
+port=os.getenv('PC_BROWSER_FIXTURE_PORT','8902')
+origin='http://127.0.0.1:'+port
+server=subprocess.Popen(['node','account-staging/browser-server.mjs'],env={
+    **os.environ,'PC_BROWSER_FIXTURE_PORT':port,'PC_ACCOUNT_BETA_FIXTURE':'1','PC_PAIRED_RELEASE_FIXTURE':'1'})
+try:
+    for _ in range(100):
+        try: urlopen(origin+'/',timeout=.4)
+        except HTTPError as error:
+            assert error.code==403
+            break
+        except OSError: time.sleep(.1)
+    else: raise AssertionError('fixture did not start')
+    with sync_playwright() as pw:
+        browser=(pw.webkit.launch(executable_path=os.getenv('PC_WEBKIT')) if os.getenv('PC_CARD_WEBKIT')=='1'
+                 else pw.chromium.launch(executable_path=os.getenv('PC_CHROMIUM')))
+        for identity in ('A','B'):
+            ctx=browser.new_context(viewport={'width':350,'height':790},is_mobile=True,has_touch=True)
+            ctx.add_cookies([{'name':'fixture','value':identity,'url':origin}])
+            ctx.route('**/*',lambda r:r.continue_() if r.request.url.startswith((origin+'/','blob:'+origin+'/')) else r.abort())
+            page=ctx.new_page()
+            page.goto(origin+'/?collection=1')
+            page.locator('html[data-stage-open]').wait_for(state='attached')
+            page.locator('[data-tab="Pokémon"]').click()
+            page.get_by_role('button',name='+ Add Pokémon',exact=True).click()
+            dialog=page.locator('#modal')
+            btn=dialog.get_by_role('button',name='Shiny',exact=True)
+            expect(btn).to_have_attribute('aria-pressed','false')
+            dialog.locator('[name="name"]').fill('Charmander')
+            dialog.locator('[name="flags"]').fill('Shadow, Favourite')
+            btn.click()
+            expect(btn).to_have_attribute('aria-pressed','true')
+            dialog.get_by_role('button',name='Save',exact=True).click()
+            assert page.evaluate('data.pokemon.map(p=>p.flags)')==['Shadow, Favourite, Shiny']
+            assert page.evaluate('stageRevision')==0
+
+            page.locator('#pokeList').get_by_text('Charmander',exact=True).click()
+            expect(btn).to_have_attribute('aria-pressed','true')
+            btn.click()
+            expect(btn).to_have_attribute('aria-pressed','false')
+            expect(dialog.locator('[data-value="flags"]')).to_have_text('Shadow, Favourite')
+            dialog.locator('#detailEdit').click()
+            btn.click()
+            dialog.locator('#detailCancel').click()
+            expect(btn).to_have_attribute('aria-pressed','false')
+            assert page.evaluate('data.pokemon.map(p=>p.flags)')==['Shadow, Favourite']
+            btn.click()
+            expect(btn).to_have_attribute('aria-pressed','true')
+            dialog.locator('#detailClose').click()
+
+            # Appraisal review uses the same add control without assuming Shininess from OCR.
+            page.evaluate("()=>{appraisalDraft={name:'Eevee'};openAppraisalReview();}")
+            expect(btn).to_have_attribute('aria-pressed','false')
+            btn.click()
+            dialog.get_by_role('button',name='Save',exact=True).click()
+            expect(dialog.get_by_role('heading',name='Edit Pokémon',exact=True)).to_be_visible()
+            expect(btn).to_have_attribute('aria-pressed','true')
+            dialog.get_by_role('button',name='Cancel',exact=True).click()
+            assert page.evaluate('stageRevision')==0
+            page.evaluate("document.getElementById('stage-save').click()")
+            page.wait_for_function('()=>stageRevision===1 && stageSaved===stageDraft',timeout=10000)
+            page.reload()
+            page.locator('html[data-stage-open]').wait_for(state='attached')
+            assert page.evaluate('data.pokemon.map(p=>p.flags)')==['Shadow, Favourite, Shiny','Shiny']
+            page.locator('[data-tab="Pokémon"]').click()
+            page.locator('#pokemonOpenDex').click()
+            page.get_by_role('searchbox').fill('Shiny Charmander')
+            expect(page.locator('.dex-result .dex-collected')).to_have_text('✓ Shiny collected')
+            ctx.close()
+        browser.close()
+finally:
+    server.terminate()
+    server.wait(timeout=5)
+print('PASS: add, detail and appraisal controls preserve flags; explicit sync persists and updates the Dex.')

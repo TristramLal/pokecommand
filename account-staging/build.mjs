@@ -135,6 +135,22 @@ replace(/^function showPokemonDetail\(id\)\{[^\n]+/m,line=>{
  line=replaceOnce(line,"toggle(false)});d.querySelector('#detailDelete')","toggle(false);if(picker)d.querySelector('#detailNotice').textContent='Changes aren’t synced yet. Close this window, then tap Save to account.'});d.querySelector('#detailDelete')");
  return line;
 });
+// One toggle in add/edit, appraisal review, and the Pokémon detail dialog.
+const shinyControls=await read('account-staging/shiny-controls.js');
+replace('function field(k,label,value=',()=>shinyControls+'\nfunction field(k,label,value=');
+replace('</style>','.account-shiny-row{margin:8px 0 13px}.account-shiny-row button{min-height:44px;border:1px solid #8194ab}.account-shiny-row [aria-pressed=true]{background:#514019;color:#fff3bc;border-color:#ffd66c;font-weight:750}</style>');
+replace("modal(id?'Edit Pokémon':'Add Pokémon',keys.map","modal(id?'Edit Pokémon':'Add Pokémon',accountShinyButton()+keys.map");
+replace("const form=document.querySelector('#modal #editform');mountRaidMovesetRating(form,",
+ "const form=document.querySelector('#modal #editform');accountBindShinyForm(form);mountRaidMovesetRating(form,");
+replace(/^function openAppraisalReview\(\)\{[^\n]+/m,line=>{
+ line=replaceOnce(line,"+field('name','Pokémon name / species'",`+accountShinyButton()+'<input type="hidden" name="flags" value="">'+field('name','Pokémon name / species'`);
+ line=replaceOnce(line,"hp:f.get('hp'),fast:","hp:f.get('hp'),flags:f.get('flags'),fast:");
+ return replaceOnce(line,"const form=document.getElementById('editform');mountScanFormPicker",
+  "const form=document.getElementById('editform');accountBindShinyForm(form);mountScanFormPicker");
+});
+replace(/(function showPokemonDetail\(id\)\{[^]*?)(let editing=false;function toggle\(on\)\{editing=on;)/,
+ (all,start)=>replaceOnce(start,"+collectionFormBadge(collectionFormLabel(p))+"," +collectionFormBadge(collectionFormLabel(p))+accountShinyButton()+")+
+ "let editing=false;const paintShiny=accountBindShinyDetail(d,p,()=>editing);function toggle(on){editing=on;paintShiny();");
 replace(/async function readBackupPhotos\(ids\)\{[\s\S]*?\n\}\nfunction encodeBackupPhoto/, 'async function readBackupPhotos(ids){const saved=await stageSavedPhotos(new Set(ids));return ids.map(id=>stagePhotos.get(id)??saved.get(id));}\nfunction encodeBackupPhoto');
 replace(/const privateCloudEndpoint=.*?;/,"const privateCloudEndpoint='';");
 replace(/const pokemonCloud=createPokémonCloudControls\([\s\S]*?\);\npokemonCloud\?\.start\(\);/,'const pokemonCloud=null;');
