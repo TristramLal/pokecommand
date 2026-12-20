@@ -404,6 +404,7 @@ function eventSafeDetail(value){
  // Official play windows override only these exact community listings. Do not
  // treat one continuous feed interval as continuous event gameplay overnight.
  const chinglingEventId='chingling-hatch-day-2026';
+ const januaryPassEventId='go-pass-january-2027';
  const duolingoEventId='duolingo-2026';
  const marathonEventId='winter-marathon-warming-up-2027';
  const froslassEventId='froslass-super-mega-raid-day-2027';
@@ -471,6 +472,13 @@ function eventSafeDetail(value){
    claimUntil:Date.parse('2027-01-27T20:00:00+10:00'),
    url:'https://pokemongo.com/news/gone-fishing-2027',
    note:'Wishiwashi debuts in Party Play encounters. Queensland’s 1★ raid is Stretchy Form Tatsugiri, with a chance to be Shiny. Pyukumuku and Dondozo are in 3★ raids. Free GO Pass: double Rainy Lure duration from Rank 1 and 2× XP for Nice Throws or better from Rank 20. Claim earned GO Pass rewards by 8:00 pm AEST on 27 January.'},
+  {id:januaryPassEventId,title:'GO Pass: January',feedKind:'january-go-pass',previewDays:45,category:'GO Pass',
+   weekendFeature:false,newsOnly:true,pokemon:['Reshiram'],
+   start:Date.parse('2027-01-05T10:00:00+10:00'),end:Date.parse('2027-02-02T10:00:00+10:00'),
+   claimUntil:Date.parse('2027-02-04T10:00:00+10:00'),
+   claimNote:'If you unlocked the free Reshiram encounter or other January GO Pass rewards, claim them before the deadline. If you already claimed the Deluxe Lucky Trinket, use it by 11:59 pm AEST on 7 February.',
+   url:'https://pokemongo.com/news/go-pass-january-2027',
+   note:'The free track includes Reshiram (Shiny possible). Rank 1 boosts Friendship XP and doubles the friendship damage bonus in raids, not total damage. No daily GO Points cap on 30–31 Jan. Rank up until 2 Feb at 10:00 am AEST; claim earned rewards before 4 Feb at 10:00 am AEST. The Deluxe-only Lucky Trinket expires 7 Feb at 11:59 pm AEST. It requires Great Friends or higher and does not extend trading distance.'},
   {id:duolingoEventId,title:'Pokémon GO and Duolingo Timed Research',feedKind:'duolingo',
    category:'Timed Research',weekendFeature:false,newsOnly:true,activeOnly:true,pokemon:['Pikachu','Meowth','Chatot','Lucario'],
    start:Date.parse('2026-11-17T10:00:00+09:00'),end:Date.parse('2026-12-31T23:59:00+10:00'),
@@ -505,6 +513,7 @@ function eventSafeDetail(value){
   if((/^\/events\/new-years?-2027$/.test(path)||/^new year ?s? 2027$/.test(title))&&near(newYearEventId))return 'new-year';
   if((/^\/(?:en\/)?(?:events|news)\/gone-fishing(?:-2027)?$/.test(path)||/^gone fishing(?: 2027)?$/.test(title))&&near(goneFishingEventId))return 'gone-fishing';
   if((path==='/events/winter-marathon-warming-up-2027'||title==='winter marathon warming up')&&near(marathonEventId))return 'marathon';
+  if((/^\/(?:en\/)?(?:events|news)\/go-pass-january(?:-2027)?$/.test(path)||/^(?:pokemon go )?go pass january(?: 2027)?$/.test(title))&&near(januaryPassEventId))return 'january-go-pass';
   // This crossover spans several deadlines; match a known title only within its official window.
   if(path==='/events/duolingo-timed-research-2026'||/^(?:pokemon go (?:x|and) duolingo(?: timed research)?|duolingo (?:x|and) pokemon go|duo s pokemon party|catch a new language(?: with pokemon go and duolingo)?)$/.test(title)){
    const crossover=verifiedPlayWindows.find(e=>e.id===duolingoEventId);
@@ -523,8 +532,8 @@ function eventSafeDetail(value){
  function verifiedRewardClaimRows(now){
   return verifiedPlayWindows.filter(e=>Number.isFinite(e.claimUntil)&&e.end<=now&&now<e.claimUntil)
    .map(e=>({id:e.id,title:e.title,category:'GO Pass rewards',url:e.url,timeZone:'Australia/Brisbane',
-    start:e.end,end:e.claimUntil,pokemon:[],claimOnly:true,infoOnly:true,newsOnly:true,
-    note:'The event has ended. If you earned GO Pass rewards, claim them in Pokémon GO before the deadline.'}));
+    start:e.end,end:e.claimUntil,pokemon:e.claimNote?e.pokemon:[],claimOnly:true,infoOnly:true,newsOnly:true,
+    note:e.claimNote||'The event has ended. If you earned GO Pass rewards, claim them in Pokémon GO before the deadline.'}));
  }
  function openVerifiedHatchPlan(event){
   const dl='before 5:00 pm AEST';

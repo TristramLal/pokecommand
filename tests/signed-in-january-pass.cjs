@@ -1,0 +1,42 @@
+const {test}=require('node:test');
+const {readFileSync}=require('node:fs');
+const vm=require('node:vm');
+const assert=require('node:assert/strict');
+const src=readFileSync('index.html','utf8');
+const scope=vm.createContext({Date,URL,eventSafeDetail:x=>x,newsEventNorm:x=>String(x??'').toLowerCase().replace(/[^a-z0-9]+/g,' ').trim()});
+vm.runInContext(src.slice(src.indexOf(' const chinglingEventId='),src.indexOf(' function openVerifiedHatchPlan(')),scope);
+const id='go-pass-january-2027', at=value=>Date.parse(value+'+10:00');
+const start=at('2027-01-05T10:00:00'),end=at('2027-02-02T10:00:00'),claimEnd=at('2027-02-04T10:00:00');
+test('signed-in January pass is an illustrated News-only listing even without the community feed',()=>{
+ const row=scope.verifiedPlayEvents(null,at('2026-12-21T07:12:00')).find(e=>e.id===id);
+ assert.equal(row.start,start);
+ assert.equal(row.end,end);
+ assert.equal(row.timeZone,'Australia/Brisbane');
+ assert.equal(row.pokemon.join(','),'Reshiram');
+ assert.equal(row.newsOnly,true);
+ assert.equal(row.weekendFeature,false);
+ assert.equal(row.infoOnly,true);
+ assert.match(row.note,/free track includes Reshiram \(Shiny possible\).*not total damage.*4 Feb at 10:00 am AEST.*Deluxe-only Lucky Trinket expires 7 Feb at 11:59 pm AEST/);
+});
+test('January feed dedupe leaves December and Winter Marathon untouched',()=>{
+ const kind=(title,url,startAt=start)=>scope.verifiedPlayFeedKind({title,url,start:startAt});
+ assert.equal(kind('GO Pass: January 2027'),'january-go-pass');
+ assert.equal(kind('Reshiram', 'https://pokemongo.com/en/news/go-pass-january-2027?hl=en'),'january-go-pass');
+ assert.notEqual(kind('GO Pass: Winter Marathon'),'january-go-pass');
+ assert.notEqual(kind('GO Pass: December'),'january-go-pass');
+ assert.notEqual(kind('GO Pass: January','https://pokemongo.com/news/go-pass-january-2026',at('2026-01-06T10:00:00')),'january-go-pass');
+});
+test('the monthly pass switches to claim-only at 10 am and expires at its separate deadline',()=>{
+ const play=now=>scope.verifiedPlayEvents(null,now).filter(e=>e.id===id);
+ const claim=now=>scope.verifiedRewardClaimRows(now).filter(e=>e.id===id);
+ assert.equal(play(end-1).length,1);
+ assert.equal(claim(end-1).length,0);
+ assert.equal(play(end).length,0);
+ const [row]=claim(end);
+ assert.equal(claim(claimEnd-1).length,1);
+ assert.equal(row.end,claimEnd);
+ assert.equal(row.claimOnly,true);
+ assert.equal(row.newsOnly,true);
+ assert.match(row.note,/Reshiram.*Deluxe Lucky Trinket.*11:59 pm AEST on 7 February/);
+ assert.equal(claim(claimEnd).length,0);
+});
