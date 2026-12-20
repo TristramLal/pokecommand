@@ -97,6 +97,10 @@ with TemporaryDirectory(prefix='pc-long-video-fixture-') as td:
             assert all(i*segment<=row['time']<(i+1)*segment for i,row in enumerate(output['rows'])),output
             assert all(r['ivs']==[15,8,4] for r in output['rows']),output
             assert any(x['stage']=='scan-summary' and x['samples']==duration*10 for x in output['events']),output
+            if os.environ.get('PC_EXPECT_EXACT_REUSE')=='1':
+                summary=next(event for event in output['events'] if event['stage']=='scan-summary')
+                print('Exact-frame counters',summary['ocrAttempts'],summary['exactFrameReuses'],flush=True)
+                assert summary['exactFrameReuses']>summary['ocrAttempts'],summary
             assert all(method in ('GET','HEAD') for method,_ in requests),requests
             if verify_photos:
                 report=page.evaluate("""async () => Promise.all(bulkState.rows.map(async row => ({

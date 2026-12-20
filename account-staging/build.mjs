@@ -366,6 +366,39 @@ assets['/bulk-import.js']=replaceOnce(assets['/bulk-import.js'],
 assets['/bulk-import.js']=replaceOnce(assets['/bulk-import.js'],
  "bulkCleanupVideo(video,url,state);",
  "if(canvas){canvas.width=0;canvas.height=0;}if(probe){probe.width=0;probe.height=0;}bulkCleanupVideo(video,url,state);");
+// Only the signed-in video scanner can reuse a previously retained exact frame.
+const exactVideoFrame=await read('account-staging/video-exact-frame.js');
+assets['/bulk-import.js']=replaceOnce(assets['/bulk-import.js'],
+ 'function bulkShouldReadFrame(t,lastOCR,barStable,segmentRow){',
+ ()=>exactVideoFrame+'\nfunction bulkShouldReadFrame(t,lastOCR,barStable,segmentRow){');
+assets['/bulk-import.js']=replaceOnce(assets['/bulk-import.js'],
+ 'detailAttempts=0,segmentRow=null;',
+ 'detailAttempts=0,segmentRow=null,exactFrameCache=null,exactFrameReuses=0;');
+assets['/bulk-import.js']=replaceOnce(assets['/bulk-import.js'],
+ "previousPixels=null;stableFrames=0;previousBars='';barStable=0;segmentRow=null;",
+ "previousPixels=null;stableFrames=0;previousBars='';barStable=0;segmentRow=null;exactFrameCache=null;");
+assets['/bulk-import.js']=replaceOnce(assets['/bulk-import.js'],
+ "if(stableFrames<1){previousBars='';barStable=0;segmentRow=null;",
+ "if(stableFrames<1){previousBars='';barStable=0;segmentRow=null;exactFrameCache=null;");
+assets['/bulk-import.js']=replaceOnce(assets['/bulk-import.js'],
+ 'if(signature!==previousBars)segmentRow=null;',
+ 'if(signature!==previousBars){segmentRow=null;exactFrameCache=null;}');
+assets['/bulk-import.js']=replaceOnce(assets['/bulk-import.js'],
+ 'lastOCR=t;ocrAttempts++;',
+ `const exactFrame=bulkReadExactVideoFrame(canvas,ctx);
+   const lastRow=state.rows[state.rows.length-1];
+   lastOCR=t;
+   if(bulkReuseExactVideoFrame(exactFrameCache,exactFrame,lastRow,t)){exactFrameReuses++;continue}
+   exactFrameCache=null;ocrAttempts++;`);
+assets['/bulk-import.js']=replaceOnce(assets['/bulk-import.js'],
+ "bulkLog('frame-merged',{",
+ "exactFrameCache=exactFrame?{frame:exactFrame,row:previous}:null;bulkLog('frame-merged',{");
+assets['/bulk-import.js']=replaceOnce(assets['/bulk-import.js'],
+ "state.rows.push(row);bulkLog('candidate-kept'",
+ "state.rows.push(row);exactFrameCache=exactFrame?{frame:exactFrame,row}:null;bulkLog('candidate-kept'");
+assets['/bulk-import.js']=replaceOnce(assets['/bulk-import.js'],
+ "'scan-summary',{samples:count,ocrAttempts,skippedMotion,candidates:",
+ "'scan-summary',{samples:count,ocrAttempts,skippedMotion,exactFrameReuses,candidates:");
 // Offline name references are already shipped in the app's Pokédex. Keep
 // recognition available when the separate stats API cannot be reached.
 const localOcrNames=[...new Set(JSON.parse(assets['/pokedex-data.json']).species.map(row=>row.name))];
