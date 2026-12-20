@@ -67,6 +67,22 @@ try:
             expect(badge()).to_have_count(0)  # separate shiny and shadow entries are not a Shiny Shadow
             category.select_option('Purified')
             expect(badge()).to_have_count(1 if owned else 0)
+            type_filter=page.get_by_role('combobox',name='Type',exact=True)
+            type_filter.select_option('Fire')
+            unverified=page.get_by_label('Include species with unverified release',exact=False)
+            unverified.check()
+            status.select_option('missing')
+            search.fill('not-a-pokemon-1234')
+            reset=page.get_by_role('button',name='Clear search and filters',exact=True)
+            expect(reset).to_be_visible()
+            reset.click()
+            for control in (search,status,category,type_filter):
+                expect(control).to_have_value('')
+            expect(unverified).not_to_be_checked()
+            expect(page.get_by_label('Shiny recorded',exact=False)).not_to_be_checked()
+            expect(search).to_be_focused()
+            expect(page.locator('.dex-result')).to_have_count(36)
+            expect(reset).to_have_count(0)
             assert page.evaluate('stageRevision')==0
             assert page.evaluate('data.pokemon.length')==(6 if owned else 1)
             assert page.locator('body').evaluate('(e)=>e.scrollWidth<=innerWidth')

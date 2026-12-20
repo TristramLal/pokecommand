@@ -19,13 +19,17 @@ try:
     with sync_playwright() as pw:
         browser=(pw.webkit.launch(executable_path=os.getenv('PC_WEBKIT')) if os.getenv('PC_CARD_WEBKIT')=='1'
                  else pw.chromium.launch(executable_path=os.getenv('PC_CHROMIUM')))
+        def fresh_device(identity):
+            device=browser.new_context(viewport={'width':350,'height':790},is_mobile=True,has_touch=True)
+            device.add_cookies([{'name':'fixture','value':identity,'url':origin}])
+            device.route('**/*',lambda r:r.continue_() if r.request.url.startswith((origin+'/','blob:'+origin+'/')) else r.abort())
+            opened=device.new_page()
+            opened.goto(origin+'/?collection=1')
+            opened.locator('html[data-stage-open]').wait_for(state='attached')
+            return device,opened
+
         for identity in ('A','B'):
-            ctx=browser.new_context(viewport={'width':350,'height':790},is_mobile=True,has_touch=True)
-            ctx.add_cookies([{'name':'fixture','value':identity,'url':origin}])
-            ctx.route('**/*',lambda r:r.continue_() if r.request.url.startswith((origin+'/','blob:'+origin+'/')) else r.abort())
-            page=ctx.new_page()
-            page.goto(origin+'/?collection=1')
-            page.locator('html[data-stage-open]').wait_for(state='attached')
+            ctx,page=fresh_device(identity)
             page.locator('[data-tab="Pokémon"]').click()
             page.get_by_role('button',name='+ Add Pokémon',exact=True).click()
             dialog=page.locator('#modal')
@@ -100,9 +104,26 @@ try:
             expect(dialog).to_be_hidden()
             assert page.evaluate('()=>data.pokemon.map(p=>p.flags)')==['Shadow, Favourite, Shiny','Shiny','Shadow, Shiny']
             assert page.evaluate('()=>stagePhotos.size===1 && stageRevision===1')
+            # An independent install sees the new Shiny only after explicit save.
+            before,old=fresh_device(identity)
+            assert old.evaluate("()=>!data.pokemon.some(p=>p.name==='Squirtle')")
+            before.close()
+            page.evaluate("document.getElementById('stage-save').click()")
+            page.wait_for_function('()=>stageRevision===2 && stageSaved===stageDraft',timeout=10000)
+            synced,fresh=fresh_device(identity)
+            assert fresh.evaluate("()=>data.pokemon.find(p=>p.name==='Squirtle').flags")== 'Shadow, Shiny'
+            fresh.locator('[data-tab="Pokémon"]').click()
+            fresh.locator('#pokemonOpenDex').click()
+            fresh.get_by_role('searchbox').fill('Shiny Squirtle')
+            expect(fresh.locator('.dex-result .dex-collected')).to_have_text('✓ Shiny collected')
+            synced.close()
+            if identity=='A':
+                other,empty=fresh_device('B')
+                assert empty.evaluate('()=>data.pokemon.length===0 && stageRevision===0')
+                other.close()
             ctx.close()
         browser.close()
 finally:
     server.terminate()
     server.wait(timeout=5)
-print('PASS: add, detail, appraisal and bulk controls preserve flags; explicit sync persists and updates the Dex.')
+print('PASS: add, detail, appraisal and bulk controls preserve flags; explicit sync updates the Dex on another install without crossing accounts.')

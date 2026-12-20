@@ -183,7 +183,7 @@
  const heading=(text,level='h3')=>el(level,{text});
  const dexNumber=n=>'#'+String(n).padStart(4,'0');
  const formStatus=(p,f)=>shadowFormEvidence(p,f)?'Form confirmed':f.s==='boss'?status.boss:p.released==='conflicting'?'Sources disagree on release':p.released!=='listed'&&f.s!=='verified'?'Species release unverified':status[f.s];
- let bundle=null,pending=null,holder=null,found=null,detail=null,results=null,count=null,controls=null,cta=null,chosen=null,prior=null,browseScroll=0,oddsView=null,dexMode=null,visiblePane='browse';
+ let bundle=null,pending=null,holder=null,found=null,detail=null,results=null,count=null,controls=null,cta=null,chosen=null,prior=null,browseScroll=0,oddsView=null,dexMode=null,visiblePane='browse',resetBrowseFilters=null;
  const filters={q:'',type:'',category:'',include:false,shiny:false,collection:'',limit:36};
  let ownership=null,readCollection=null;
  const labelFor=v=>v==='shiny-shadow'?'Shiny Shadow collected':v==='shiny-purified'?'Shiny Purified collected':v==='shiny'?'Shiny collected':v==='shadow'?'Shadow collected':v==='purified'?'Purified collected':'Collected';
@@ -273,6 +273,13 @@
   if(collection)collection.value=filters.collection;
   type.value=filters.type;category.value=filters.category;include.checked=filters.include;shiny.checked=filters.shiny;
   const update=()=>{Object.assign(filters,{q:q.value,type:type.value,category:category.value,include:include.checked,shiny:shiny.checked,collection:collection?.value||'',limit:36});renderResults()};
+  resetBrowseFilters=()=>{
+   q.value=type.value=category.value='';
+   if(collection)collection.value='';
+   include.checked=shiny.checked=false;
+   update();
+   q.focus();
+  };
   q.addEventListener('input',update);
   for(const v of [type,category,include,shiny,collection])v?.addEventListener('change',update);
   return el('div',{class:'dex-controls'},el('label',{class:'dex-q'},'Search the Pokédex',q),
@@ -307,6 +314,9 @@
   }
   results.append(rows.length?list:paragraph('No matches. Try another spelling, number or form, or clear your filters.','dex-empty'));
   cta.replaceChildren();
+  if(!rows.length&&(filters.q||filters.type||filters.category||filters.include||filters.shiny||filters.collection)){
+   cta.append(button('Clear search and filters',()=>resetBrowseFilters?.()));
+  }
   if(rows.length>filters.limit)cta.append(button('Show 36 more',()=>{
    const previous=filters.limit;filters.limit+=36;renderResults();results.querySelectorAll('.dex-result')[previous]?.focus({preventScroll:true});
   }));
