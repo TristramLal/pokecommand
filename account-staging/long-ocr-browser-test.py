@@ -17,6 +17,7 @@ segment=int(os.environ.get('PC_TEST_SEGMENT_SECONDS','60'))
 root=Path(__file__).resolve().parent.parent
 webkit=os.environ.get('PC_LONG_OCR_WEBKIT')=='1'
 verify_photos=os.environ.get('PC_VERIFY_FRAME_IMPORT')=='1'
+interrupt=os.environ.get('PC_TEST_INTERRUPTED_SCAN')=='1'
 layouts=os.environ.get('PC_TEST_SHIFTED_RAILS')=='1'
 species=['Eevee','Pikachu','Treecko'] if layouts else ['Eevee','Pikachu']
 shifts=[0,-.025,-.05] if layouts else [0,0]
@@ -74,6 +75,14 @@ with TemporaryDirectory(prefix='pc-long-video-fixture-') as td:
                 page.get_by_role('button',name='Pokémon',exact=True).click()
             page.evaluate('bulkGuide()')
             page.locator('#bulkVideoFile').set_input_files(clip)
+            if interrupt:
+                page.evaluate("""() => {
+                  const sample=bulkSampleVideoFrame;
+                  bulkSampleVideoFrame=(...args)=>{
+                    if(bulkState.rows.length)throw new Error('Synthetic decoder interruption');
+                    return sample(...args);
+                  };
+                }""")
             page.locator('#bulkAnalyse').click()
             deadline=time.monotonic()+float(os.environ.get('PC_TEST_DEADLINE_SECONDS','180'))
             observed=''
@@ -93,6 +102,55 @@ with TemporaryDirectory(prefix='pc-long-video-fixture-') as td:
               revision:stageRevision
             })""")
             assert output['revision']==0,output
+            if interrupt:
+                assert [r['name'] for r in output['rows']]==species[:1],output
+                assert output['rows'][0]['ivs']==[15,8,4],output
+                assert len([x for x in output['events'] if x['stage']=='scan-error' and 'eight consecutive frames' in x['error']])==1,output
+                assert not any(x['stage']=='scan-summary' for x in output['events']),output
+                expect(page.locator('#bulkVideoStatus')).to_contain_text('no Pokémon were imported.')
+                expect(page.locator('[data-bulk-include]')).to_have_count(1)
+                expect(page.locator('[data-bulk-include]')).not_to_be_checked()
+                expect(page.locator('#bulkAnalyse')).to_be_enabled()
+                assert page.locator('#bulkVideoFile').evaluate('(f) => f.files.length')==1
+                assert page.evaluate('() => data.pokemon.length===0 && stageDraft===stageSaved && !stageImportPending && stagePhotos.size===0'),output
+                assert all(method in ('GET','HEAD') for method,_ in requests),requests
+                if os.environ.get('PC_TEST_RESCAN_PROTECTION')=='1':
+                    field=page.locator('[data-bulk-row="0"][data-bulk-field="cp"]')
+                    field.fill('452')
+                    count=page.evaluate("() => bulkState.logs.filter(e=>e.stage==='scan-start').length")
+                    dialogs=[]
+                    def reject_native(dialog):
+                        dialogs.append(dialog.message)
+                        dialog.dismiss()
+                    page.on('dialog',reject_native)
+                    page.locator('#bulkAnalyse').click()
+                    confirm=page.get_by_role('group',name='Restart video analysis')
+                    expect(confirm).to_be_visible()
+                    expect(confirm.get_by_role('button',name='Keep review')).to_be_focused()
+                    expect(field).to_have_value('452')
+                    confirm.get_by_role('button',name='Keep review').click()
+                    expect(confirm).to_be_hidden()
+                    expect(field).to_have_value('452')
+                    assert page.evaluate("() => bulkState.logs.filter(e=>e.stage==='scan-start').length")==count
+                    # Stop the replacement before it recognises anything; old
+                    # fields may disappear only after an explicit Start again.
+                    page.evaluate("() => {bulkSampleVideoFrame=()=>{throw new Error('Synthetic retry failure')}}")
+                    page.locator('#bulkAnalyse').click()
+                    confirm.get_by_role('button',name='Start again').click()
+                    expect(field).to_have_count(0)
+                    expect(page.locator('#bulkVideoStatus')).to_contain_text('Video analysis stopped')
+                    assert page.evaluate("() => bulkState.logs.filter(e=>e.stage==='scan-start').length")==count+1
+                    page.locator('#bulkAnalyse').click()
+                    expect(confirm).to_be_hidden()
+                    expect(page.locator('#bulkVideoStatus')).to_contain_text('Video analysis stopped')
+                    assert page.evaluate("() => bulkState.logs.filter(e=>e.stage==='scan-start').length")==count+2
+                    assert page.evaluate("() => data.pokemon.length===0 && stageDraft===stageSaved && stagePhotos.size===0")
+                    assert all(method in ('GET','HEAD') for method,_ in requests),requests
+                    assert not dialogs,dialogs
+                    print('PASS: Keep review preserved the edit; Start again and zero-row retry were explicit and safe.',flush=True)
+                browser.close()
+                print('PASS: interruption preserved recognised appraisal for review without adding anything.',flush=True)
+                raise SystemExit(0)
             assert [r['name'] for r in output['rows']]==species,output
             assert all(i*segment<=row['time']<(i+1)*segment for i,row in enumerate(output['rows'])),output
             assert all(r['ivs']==[15,8,4] for r in output['rows']),output

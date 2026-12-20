@@ -366,6 +366,26 @@ assets['/bulk-import.js']=replaceOnce(assets['/bulk-import.js'],
 assets['/bulk-import.js']=replaceOnce(assets['/bulk-import.js'],
  "bulkCleanupVideo(video,url,state);",
  "if(canvas){canvas.width=0;canvas.height=0;}if(probe){probe.width=0;probe.height=0;}bulkCleanupVideo(video,url,state);");
+// A retry with no results is immediate; replacing an existing review is explicit.
+const videoRescanConfirm=await read('account-staging/video-rescan-confirm.js');
+assets['/bulk-import.js']=replaceOnce(assets['/bulk-import.js'],
+ `async function bulkAnalyse(){
+ if(bulkState.busy||!bulkState.file)return;
+ let state=bulkState;state.busy=true;state.cancel=false;state.rows=[];bulkLog('scan-start',{filename:state.file.name});`,
+ ()=>videoRescanConfirm+`
+async function bulkAnalyse(restart=null){
+ if(bulkState.busy||!bulkState.file)return;
+ let state=bulkState;
+ if(${accountBulkDraft}&&state.rows.length){
+  const root=document.getElementById('bulkResults'),button=document.getElementById('bulkAnalyse');
+  if(!root||!button||!document.getElementById('modal')?.open)return;
+  if(restart?.file!==state.file||restart?.rows!==state.rows){
+   bulkConfirmVideoRescan(root,button,state.file,state.rows);return;
+  }
+  root.querySelectorAll('.bulk-frame').forEach(img=>img.bulkReleaseUrl?.());
+  root.replaceChildren();
+ }
+ state.busy=true;state.cancel=false;state.rows=[];bulkLog('scan-start',{filename:state.file.name});`);
 // Only the signed-in video scanner can reuse a previously retained exact frame.
 const exactVideoFrame=await read('account-staging/video-exact-frame.js');
 assets['/bulk-import.js']=replaceOnce(assets['/bulk-import.js'],
@@ -424,8 +444,7 @@ assets['/bulk-import.js']=replaceOnce(assets['/bulk-import.js'],"bulkStatus('Loa
 assets['/bulk-import.js']=replaceOnce(assets['/bulk-import.js'],
  " bulkBindGuideDialog(d,d.querySelector('#bulkResults'));",
  " addAccountReaderCheck(d);bulkBindGuideDialog(d,d.querySelector('#bulkResults'));");
-for(const entry of ['bulkAnalyse','bulkAnalyseImages']){
- const marker='async function '+entry+'(){';
+for(const marker of ['async function bulkAnalyse(restart=null){','async function bulkAnalyseImages(){']){
  assets['/bulk-import.js']=replaceOnce(assets['/bulk-import.js'],marker,
   marker+"\n if(accountReaderCheckPending){bulkStatus('Wait for the text-reader check to finish.');return;}");
 }
