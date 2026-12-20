@@ -71,9 +71,38 @@ try:
             page.locator('#pokemonOpenDex').click()
             page.get_by_role('searchbox').fill('Shiny Charmander')
             expect(page.locator('.dex-result .dex-collected')).to_have_text('✓ Shiny collected')
+            # Both bulk file entry points use the same review.
+            page.locator('#pokemonOpenCollection').click()
+            page.evaluate("""async()=>{
+             const canvas=document.createElement('canvas');canvas.width=48;canvas.height=48;
+             const blob=await new Promise(resolve=>canvas.toBlob(resolve,'image/jpeg'));
+             bulkGuide();bulkState.cancel=false;
+             bulkState.rows=[
+              {name:'Squirtle',cp:'400',atk:'9',def:'11',hp:'12',flags:'Shadow',time:1,blob,include:true},
+              {name:'Treecko',cp:'500',atk:'9',def:'11',hp:'12',flags:'Favourite',time:2,blob,include:false}
+             ];bulkReview();
+            }""")
+            first=page.get_by_role('button',name='Shiny for candidate 1',exact=True)
+            second=page.get_by_role('button',name='Shiny for candidate 2',exact=True)
+            first.click();second.click()
+            expect(first).to_have_attribute('aria-pressed','true')
+            expect(second).to_have_attribute('aria-pressed','true')
+            assert page.evaluate("()=>[...document.querySelectorAll('[data-bulk-include]')].map(x=>x.checked)")==[True,False]
+            assert page.evaluate('()=>data.pokemon.length===2 && stageRevision===1')
+            page.get_by_role('button',name='Import selected Pokémon').click()
+            first.click()
+            page.get_by_role('button',name='Add to collection',exact=True).click()
+            expect(page.locator('#bulkImportFeedback')).to_contain_text('selection changed')
+            assert page.evaluate('()=>data.pokemon.length===2 && stagePhotos.size===0')
+            first.click()
+            page.get_by_role('button',name='Import selected Pokémon').click()
+            page.get_by_role('button',name='Add to collection',exact=True).click()
+            expect(dialog).to_be_hidden()
+            assert page.evaluate('()=>data.pokemon.map(p=>p.flags)')==['Shadow, Favourite, Shiny','Shiny','Shadow, Shiny']
+            assert page.evaluate('()=>stagePhotos.size===1 && stageRevision===1')
             ctx.close()
         browser.close()
 finally:
     server.terminate()
     server.wait(timeout=5)
-print('PASS: add, detail and appraisal controls preserve flags; explicit sync persists and updates the Dex.')
+print('PASS: add, detail, appraisal and bulk controls preserve flags; explicit sync persists and updates the Dex.')

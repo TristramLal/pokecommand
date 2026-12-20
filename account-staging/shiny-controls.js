@@ -12,7 +12,10 @@ function accountShinyButton(){
  return '<div class="account-shiny-row"><button type="button" class="secondary" data-account-shiny aria-pressed="false"><span aria-hidden="true">✦</span> Shiny</button></div>';
 }
 function accountBindShinyForm(form){
- const button=form.querySelector('[data-account-shiny]'),field=form.elements.namedItem('flags');
+ accountBindShinyToggle(form.querySelector('[data-account-shiny]'),form.elements.namedItem('flags'));
+}
+function accountBindShinyToggle(button,field){
+ if(!button||!field)return;
  const paint=()=>button.setAttribute('aria-pressed',String(accountHasShiny(field.value)));
  field.addEventListener('input',paint);
  button.addEventListener('click',()=>{

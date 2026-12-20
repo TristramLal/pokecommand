@@ -138,7 +138,7 @@ replace(/^function showPokemonDetail\(id\)\{[^\n]+/m,line=>{
 // One toggle in add/edit, appraisal review, and the Pokémon detail dialog.
 const shinyControls=await read('account-staging/shiny-controls.js');
 replace('function field(k,label,value=',()=>shinyControls+'\nfunction field(k,label,value=');
-replace('</style>','.account-shiny-row{margin:8px 0 13px}.account-shiny-row button{min-height:44px;border:1px solid #8194ab}.account-shiny-row [aria-pressed=true]{background:#514019;color:#fff3bc;border-color:#ffd66c;font-weight:750}</style>');
+replace('</style>','.account-shiny-row{margin:8px 0 13px}.bulk-review-tools .account-shiny-row{margin:0}.account-shiny-row button{min-height:44px;border:1px solid #8194ab}.account-shiny-row [aria-pressed=true]{background:#514019;color:#fff3bc;border-color:#ffd66c;font-weight:750}</style>');
 replace("modal(id?'Edit Pokémon':'Add Pokémon',keys.map","modal(id?'Edit Pokémon':'Add Pokémon',accountShinyButton()+keys.map");
 replace("const form=document.querySelector('#modal #editform');mountRaidMovesetRating(form,",
  "const form=document.querySelector('#modal #editform');accountBindShinyForm(form);mountRaidMovesetRating(form,");
@@ -151,6 +151,21 @@ replace(/^function openAppraisalReview\(\)\{[^\n]+/m,line=>{
 replace(/(function showPokemonDetail\(id\)\{[^]*?)(let editing=false;function toggle\(on\)\{editing=on;)/,
  (all,start)=>replaceOnce(start,"+collectionFormBadge(collectionFormLabel(p))+"," +collectionFormBadge(collectionFormLabel(p))+accountShinyButton()+")+
  "let editing=false;const paintShiny=accountBindShinyDetail(d,p,()=>editing);function toggle(on){editing=on;paintShiny();");
+// Bulk screenshot/video review: reuse the same per-record Shiny control.
+assets['/bulk-import.js']=replaceOnce(assets['/bulk-import.js'],
+ "Text-based suggestions are experimental; add missing Shadow, Shiny, Purified or other flags manually.",
+ "Text suggestions are experimental. Use the Shiny button for a verified shiny, and check other flags manually.");
+assets['/bulk-import.js']=replaceOnce(assets['/bulk-import.js'],
+ `+'</div><button class="secondary"`,
+ `+'</div><div class="row bulk-review-tools">'+accountShinyButton()+'<button class="secondary"`);
+assets['/bulk-import.js']=replaceOnce(assets['/bulk-import.js'],
+ 'View captured frame</button></div>', 'View captured frame</button></div></div>');
+assets['/bulk-import.js']=replaceOnce(assets['/bulk-import.js'],
+ "  mountScanFormPicker(locate('name'),locate('form'),'bulkScanFormPicker-'+i);",
+ `  const shiny=locate('flags')?.closest('.bulk-row')?.querySelector('[data-account-shiny]');
+  shiny?.setAttribute('aria-label','Shiny for candidate '+(i+1));
+  accountBindShinyToggle(shiny,locate('flags'));
+  mountScanFormPicker(locate('name'),locate('form'),'bulkScanFormPicker-'+i);`);
 replace(/async function readBackupPhotos\(ids\)\{[\s\S]*?\n\}\nfunction encodeBackupPhoto/, 'async function readBackupPhotos(ids){const saved=await stageSavedPhotos(new Set(ids));return ids.map(id=>stagePhotos.get(id)??saved.get(id));}\nfunction encodeBackupPhoto');
 replace(/const privateCloudEndpoint=.*?;/,"const privateCloudEndpoint='';");
 replace(/const pokemonCloud=createPokémonCloudControls\([\s\S]*?\);\npokemonCloud\?\.start\(\);/,'const pokemonCloud=null;');
