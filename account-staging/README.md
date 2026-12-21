@@ -14,6 +14,10 @@ npx --yes wrangler@4.171.1 deploy --dry-run --config account-staging/wrangler.to
 
 The build derives the staging shell from the existing checked-out live app code without modifying it. It deliberately leaves out the PWA service worker, the live portable-backup controls, live encrypted backup and automatic scanner reporting. Test photo rendering, account switching in the same browser, late image writes, and offline Back before expanding access. This is not an assertion that the installed iPhone app or real backup migration works.
 
+### Signed-in canary: save while an app update is offered
+
+After building the account canary, run `python account-staging/account-save-update-race-browser-test.py` using the local Playwright setup. Set `PC_CARD_WEBKIT=1` to run the WebKit variant. The fixture uses an isolated, in-memory account store and generated users. It holds a collection save while an update is offered, then commits the save but drops the reply. Both states must block reload. A clean device on the same account sees exactly one saved entry; the other account stays empty.
+
 ## Invite-only Cloudflare deployment
 
 Deploy as a **new** Worker named `pokecommand-full-staging`, not by modifying either existing Worker. Use the `account-staging` branch, repository root, no build directory, and deploy command:

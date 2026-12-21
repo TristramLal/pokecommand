@@ -1754,33 +1754,65 @@ function beginSuggestedHunt(option,beforeRender){
 function huntCompleted(h){return Boolean(h&&typeof h.completedAt==='string'&&Number.isFinite(Date.parse(h.completedAt)))}
 function huntHeadingId(id){return 'active-hunt-'+String(id)}
 const huntGoals=Object.freeze({shiny:'Shiny',hundo:'Hundo',shundo:'Shundo'});
-let completedHuntGoal='all',activeHuntGoal='all';
+let completedHuntGoal='all',activeHuntGoal='all',activeHuntQuery='';
+function activeHuntNameMatches(name,query){
+ const norm=value=>String(value??'').normalize('NFKD').replace(/\p{Diacritic}/gu,'').toLowerCase().replace(/[^a-z0-9]+/g,' ').trim();
+ const text=norm(name);
+ return norm(query).split(' ').filter(Boolean).every(term=>text.includes(term));
+}
 function revealActiveHuntGoal(h){
  if(activeHuntGoal!=='all'&&activeHuntGoal!==huntGoal(h))activeHuntGoal='all';
+ if(!activeHuntNameMatches(h.name,activeHuntQuery))activeHuntQuery='';
+}
+function activeHuntFilterMessage(shown){
+ return activeHuntQuery.trim()?(shown?shown+' matching active hunt'+(shown===1?'':'s'):'No active hunts match this name and goal.'):
+  !shown?'No active hunts for this goal. Choose another goal or show all.':'';
 }
 function renderActiveHuntList(active,renderHunt){
  if(!active.length)return '<p class="muted">No active hunts. Start a new one or reopen a completed hunt.</p>';
  const counts=Object.fromEntries(Object.keys(huntGoals).map(goal=>[goal,active.filter(h=>huntGoal(h)===goal).length]));
- const selected=activeHuntGoal,empty=!counts[selected]&&selected!=='all';
+ const selected=activeHuntGoal;
  const filter='<div class="hunt-order"><label for="activeHuntGoalFilter">Show active goals</label><select id="activeHuntGoalFilter" onchange="setActiveHuntGoal(this.value)">'+
   ['all',...Object.keys(huntGoals)].map(goal=>'<option value="'+goal+'"'+(goal===selected?' selected':'')+'>'+(goal==='all'?'All goals ('+active.length+')':huntGoals[goal]+' ('+counts[goal]+')')+'</option>').join('')+'</select></div>';
- return filter+'<div id="activeHuntRows">'+active.map(h=>{
-  const goal=huntGoal(h);
-  return '<div class="active-hunt-row" data-active-hunt-goal="'+goal+'"'+(selected!=='all'&&selected!==goal?' hidden':'')+'>'+renderHunt(h,false)+'</div>';
- }).join('')+'</div><p id="activeHuntGoalEmpty" class="muted" role="status"'+(empty?'':' hidden')+'>No active hunts for this goal. Choose another goal or show all.</p>';
-}
-function setActiveHuntGoal(goal){
- if(tab!=='Hunts'||(goal!=='all'&&!Object.hasOwn(huntGoals,goal))||goal===activeHuntGoal)return;
- const rows=[...document.querySelectorAll('#activeHuntRows [data-active-hunt-goal]')];
- const empty=document.getElementById('activeHuntGoalEmpty');
- activeHuntGoal=goal;
+ const search='<div class="raid-boss-search"><label>Find an active hunt<input type="search" maxlength="80" id="activeHuntSearch" autocomplete="off" value="'+esc(activeHuntQuery)+'" oninput="setActiveHuntSearch(this.value)"></label>'+
+  '<button id="clearActiveHuntSearch" class="secondary" type="button" onclick="clearActiveHuntSearch()"'+(activeHuntQuery?'':' hidden')+'>Clear search</button></div>';
  let shown=0;
- for(const row of rows){
-  const visible=goal==='all'||row.dataset.activeHuntGoal===goal;
+ const rows=active.map(h=>{
+  const goal=huntGoal(h);
+  const visible=(selected==='all'||selected===goal)&&activeHuntNameMatches(h.name,activeHuntQuery);
+  if(visible)shown++;
+  return '<div class="active-hunt-row" data-active-hunt-goal="'+goal+'" data-active-hunt-name="'+esc(h.name)+'"'+(visible?'':' hidden')+'>'+renderHunt(h,false)+'</div>';
+ }).join('');
+ const message=activeHuntFilterMessage(shown);
+ return filter+search+'<p id="activeHuntGoalEmpty" class="muted" role="status"'+(message?'':' hidden')+'>'+message+'</p><div id="activeHuntRows">'+rows+'</div>';
+}
+function paintActiveHuntFilters(){
+ let shown=0;
+ for(const row of document.querySelectorAll('#activeHuntRows [data-active-hunt-goal]')){
+  const visible=(activeHuntGoal==='all'||row.dataset.activeHuntGoal===activeHuntGoal)&&activeHuntNameMatches(row.dataset.activeHuntName,activeHuntQuery);
   row.hidden=!visible;
   if(visible)shown++;
  }
- if(empty)empty.hidden=shown!==0;
+ const status=document.getElementById('activeHuntGoalEmpty'),clear=document.getElementById('clearActiveHuntSearch');
+ if(clear)clear.hidden=!activeHuntQuery;
+ if(status){
+  const message=activeHuntFilterMessage(shown);
+  if(status.textContent!==message)status.textContent=message;
+  status.hidden=!message;
+ }
+}
+function setActiveHuntGoal(goal){
+ if(tab!=='Hunts'||(goal!=='all'&&!Object.hasOwn(huntGoals,goal))||goal===activeHuntGoal)return;
+ activeHuntGoal=goal;paintActiveHuntFilters();
+}
+function setActiveHuntSearch(query){
+ if(tab!=='Hunts')return;
+ activeHuntQuery=String(query??'').slice(0,80);paintActiveHuntFilters();
+}
+function clearActiveHuntSearch(){
+ const field=document.getElementById('activeHuntSearch');
+ if(!field)return;
+ field.value='';field.focus({preventScroll:true});setActiveHuntSearch('');
 }
 function setCompletedHuntGoal(goal){
  if(tab!=='Hunts'||(goal!=='all'&&!Object.hasOwn(huntGoals,goal))||goal===completedHuntGoal)return;

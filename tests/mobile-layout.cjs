@@ -118,20 +118,24 @@ for(const file of ['index.html','beta/index.html']){
  assert.equal(sampleControls.closed,true);
  context.data.hunts=[{id:'existing',name:'Armored Mewtwo',goal:'hundo'}];
  context.huntHeadingId=id=>'active-'+id;context.focusHuntHeading=id=>sampleControls.focused=id;
- const goalFilter=source.indexOf("let completedHuntGoal='all',activeHuntGoal='all';");
+ const goalFilter=source.indexOf("let completedHuntGoal='all',activeHuntGoal='all'");
  if(goalFilter!==-1){
   const helpers=source.slice(goalFilter,source.indexOf('function renderActiveHuntList(',goalFilter));
   const goalLookup=source.match(/^function huntGoal\(h\).+$/m)?.[0];
   const goals=source.match(/^const huntGoals=.+$/m)?.[0];
   assert.ok(goalLookup&&goals,'active hunt fixtures need the actual goal logic');
   vm.runInContext(goals+'\n'+helpers+'\n'+goalLookup+"\nactiveHuntGoal='shiny';",context);
+  if(helpers.includes('activeHuntQuery'))vm.runInContext("activeHuntQuery='Eevee';",context);
  }
  context.render=()=>{};context.openEventPlan(planId);
  assert.match(sampleControls.html,/View active Hundo hunt/);
  context.beginSuggestedHunt=()=>assert.fail('Existing hunt must not be duplicated');
  sampleControls['[data-event-plan-hunt]'].onclick();
  assert.equal(sampleControls.focused,'active-existing');
- if(goalFilter!==-1)assert.equal(vm.runInContext('activeHuntGoal',context),'all');
+ if(goalFilter!==-1){
+  assert.equal(vm.runInContext('activeHuntGoal',context),'all');
+  if(source.includes("activeHuntQuery=''"))assert.equal(vm.runInContext('activeHuntQuery',context),'');
+ }
  context.openScheduledRaid=e=>sampleControls.raid=e;
  sampleControls['[data-event-plan-team]'].onclick();
  assert.equal(sampleControls.raid.name,'Armored Mewtwo');assert.equal(context.tab,'Raids');
