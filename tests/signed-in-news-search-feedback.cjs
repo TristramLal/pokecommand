@@ -39,3 +39,21 @@ test('Brisbane weekend uses Saturday to Monday exclusive and stays put on Sunday
  assert.equal(f.newsMatchesWindow({start,end},now,'upcoming',null),true);
  assert.equal(f.newsMatchesWeekend(NaN,end,now,range),false);
 });
+
+test('Today weekend shortcut opens an unfiltered Brisbane weekend and focuses News',()=>{
+ const a=src.indexOf(' function openBrisbaneWeekendNews('),b=src.indexOf(' function newsEventToolbar(',a);
+ assert.ok(a>=0&&b>a);
+ const calls=[],scope=vm.createContext({tab:'Today',newsEventQuery:'old',newsEventGroup:'raids',newsEventWindow:'upcoming',
+  render:()=>calls.push('render'),document:{getElementById:id=>{
+   assert.equal(id,'newsEventsHeading');
+   return {focus:o=>calls.push(o.preventScroll?'focus':'unexpected focus'),scrollIntoView:o=>calls.push(o.block)};
+  }}});
+ vm.runInContext(src.slice(a,b),scope);
+ scope.openBrisbaneWeekendNews();
+ assert.equal(scope.tab,'News');
+ assert.equal(scope.newsEventQuery,'');
+ assert.equal(scope.newsEventGroup,'all');
+ assert.equal(scope.newsEventWindow,'weekend');
+ assert.deepEqual(calls,['render','focus','start']);
+ assert.match(src,/<section id="todayEvent">[^]*?<\/section><div class="event-feed-foot"><button [^>]+id="todayWeekendNews" onclick="openBrisbaneWeekendNews\(\)"/);
+});
