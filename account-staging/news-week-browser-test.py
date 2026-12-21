@@ -178,6 +178,30 @@ try:
                 timing.select_option("all")
                 timing.select_option("ending")
                 expect(live.get_by_role("heading", name=re.compile(r"Gone Fishing", re.I))).to_have_count(0)
+                if os.environ.get("PC_NEWS_VERIFY_MORE_MATCHES") == "1":
+                    page.clock.set_fixed_time(monday_aest)
+                    timing.select_option("all")
+                    page.evaluate('''()=>{
+                      const start=Date.now()+3600000;
+                      eventFeed={...eventFeed,checked:Date.now(),events:Array.from({length:27},(_,i)=>({
+                        title:'Indexed search fixture '+String(i+1).padStart(2,'0'),
+                        category:'Timed Research',start:start+i*60000,end:start+7200000,
+                        url:'https://leekduck.com/events/synthetic-news-window/',pokemon:[]
+                      }))};
+                      renderLiveEvents();
+                    }''')
+                    last_match=live.get_by_role("heading",name="Indexed search fixture 27",exact=True,include_hidden=True)
+                    overflow=live.locator('details[data-event-disclosure="more:Coming up"]')
+                    expect(overflow).to_be_visible()
+                    expect(last_match).to_be_hidden()
+                    search.fill("indexed search fixture")
+                    expect(last_match).to_be_visible()
+                    expect(live.get_by_role("heading",name=re.compile(r"^Indexed search fixture "))).to_have_count(27)
+                    expect(overflow).to_have_count(0)
+                    expect(search).to_have_value("indexed search fixture")
+                    search.fill("")
+                    expect(overflow).to_be_visible()
+                    expect(last_match).to_be_hidden()
                 assert page.evaluate("document.documentElement.scrollWidth<=innerWidth")
                 assert page.evaluate("stageRevision===0 && stageDraft===stageSaved"), identity
                 assert not writes, writes

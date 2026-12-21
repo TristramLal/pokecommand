@@ -89,6 +89,12 @@ replace('<div class="news-filterfields"><input id="newsEventSearch"',
 replace(`oninput="setNewsEventSearch(this.value)"><select id="newsEventGroup"`,
  `oninput="setNewsEventSearch(this.value)"><button id="newsClearSearch" type="button" class="secondary" onclick="clearNewsEventQuery()"'+(newsEventQuery?'':' hidden')+'>Clear search</button></div><select id="newsEventGroup"`);
 replace('</style>',`.news-query{min-width:0;display:flex;gap:6px;align-items:stretch}.news-query input{min-width:0;flex:1}.news-query button{flex:0 0 auto;min-height:44px}.news-query button[hidden]{display:none}@media(max-width:600px){.news-query{grid-column:1/-1}}</style>`);
+// Give text searches every counted News result without expanding ordinary browsing.
+replace(" const section=(heading,rows)=>rows.length?", ` const sectionLimit=terms.length?Infinity:24;
+ const section=(heading,rows)=>rows.length?`);
+replace("rows.slice(0,24).map(e=>renderEventTile(e,false,!dashboard))",
+ "rows.slice(0,sectionLimit).map(e=>renderEventTile(e,false,!dashboard))");
+replace("(rows.length>24?","(rows.length>sectionLimit?");
 // Keep browsing compact, but do not count search matches hidden behind Show more.
 replace("const visible=list.slice(0,5),more=list.slice(5);",
  "const visible=queryActive?list:list.slice(0,5),more=queryActive?[]:list.slice(5);");
