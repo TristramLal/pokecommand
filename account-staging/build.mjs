@@ -70,6 +70,9 @@ replace('</style>',`.news-query{min-width:0;display:flex;gap:6px;align-items:str
 // Keep browsing compact, but do not count search matches hidden behind Show more.
 replace("const visible=list.slice(0,5),more=list.slice(5);",
  "const visible=queryActive?list:list.slice(0,5),more=queryActive?[]:list.slice(5);");
+// Share Hunt search's Pokémon spelling and Nidoran gender rules with raids.
+replace(/function raidScheduleBossMatches\(name,query\)\{[\s\S]*?\n\}(?=\nfunction raidScheduleMatchSummary)/,
+ 'function raidScheduleBossMatches(name,query){return activeHuntNameMatches(name,query)}');
 // Report the feed separately from what the trainer's current filters can show.
 replace("function raidScheduleStatus({busy,error,snapshot,now,hasAnnouncements,hasSavedListings}){",
  "function raidScheduleStatus({busy,error,snapshot,now,hasAnnouncements,hasSavedListings,hasVisibleSaved=true,hasVisibleAnnouncements=true}){");

@@ -12,6 +12,8 @@ from playwright.sync_api import expect, sync_playwright
 port = os.environ.get("PC_RAID_FIXTURE_PORT", "8916")
 source_status = os.environ.get("PC_RAID_VERIFY_SOURCE_STATUS", "")
 assert source_status in ("", "1", "legacy")
+gender_search = os.environ.get("PC_RAID_VERIFY_GENDER_SEARCH", "")
+assert gender_search in ("", "1", "legacy")
 origin = "http://127.0.0.1:" + port
 feed_url = "https://pokelitee.github.io/leak-duck/events.json"
 server = subprocess.Popen(["node", "account-staging/browser-server.mjs"], env={
@@ -70,6 +72,8 @@ try:
                     if feed["mode"] == "error":
                         return route.abort("internetdisconnected")
                     rows = [raid("Lugia", "10:00", "12:00"), raid("Ho-Oh", "10:00", "16:00")]
+                    if gender_search:
+                        rows.extend(raid(name, "10:00", "16:00") for name in ("Nidoran♀", "Nidoran♂"))
                     if feed["mode"] == "initial":
                         rows.extend(raid("Practice Boss " + suffix, "10:00", "16:00")
                                     for suffix in ("Alpha", "Bravo", "Charlie", "Delta", "Echo", "Foxtrot", "Golf"))
@@ -92,6 +96,24 @@ try:
                 overflow = schedule.locator('details[data-raid-disclosure="more:current"]')
                 expect(overflow).to_be_visible()
                 expect(practice).to_be_hidden()
+                if gender_search:
+                    female=schedule.get_by_role("heading", name="Nidoran♀", exact=True)
+                    male=schedule.get_by_role("heading", name="Nidoran♂", exact=True)
+                    search.fill("nidoran")
+                    expect(page.locator("#raidBossSearchStatus")).to_have_text("2 matching bosses")
+                    expect(female).to_be_visible()
+                    expect(male).to_be_visible()
+                    search.fill("nidoran♀")
+                    if gender_search == "legacy":
+                        expect(page.locator("#raidBossSearchStatus")).to_have_text("2 matching bosses")
+                    else:
+                        expect(page.locator("#raidBossSearchStatus")).to_have_text("1 matching boss")
+                        expect(female).to_be_visible()
+                        expect(male).to_have_count(0)
+                        search.fill("nidoran male")
+                        expect(page.locator("#raidBossSearchStatus")).to_have_text("1 matching boss")
+                        expect(male).to_be_visible()
+                        expect(female).to_have_count(0)
                 search.fill("practice boss")
                 expect(page.locator("#raidBossSearchStatus")).to_have_text("7 matching bosses")
                 expect(schedule.get_by_role("heading", name="Practice Boss")).to_have_count(7)
