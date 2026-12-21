@@ -133,6 +133,26 @@ try:
                 expect(schedule.get_by_role("heading", name="Ho-Oh")).to_have_count(0)
                 expect(schedule.locator("[data-raid-window-closing]")).to_have_count(1)
 
+                if os.environ.get("PC_RAID_EMPTY_FILTER_RESET") == "1":
+                    filters = schedule.get_by_text("Filters & refresh", exact=True)
+                    empty_clear = schedule.get_by_role("button", name="Clear raid filters", exact=True)
+                    expect(empty_clear).to_have_count(0)
+                    tier.select_option("1")
+                    expect(page.locator("#raidBossSearchStatus")).to_have_text("0 matching bosses")
+                    filters.tap(timeout=45000)
+                    expect(empty_clear).to_be_visible()
+                    empty_clear.tap(timeout=45000)
+                    expect(search).to_have_value("Lugia")
+                    expect(search).to_be_focused()
+                    expect(empty_clear).to_have_count(0)
+                    expect(schedule.get_by_role("heading", name="Lugia")).to_be_visible()
+                    filters.tap(timeout=45000)
+                    expect(running).to_have_attribute("aria-pressed", "false")
+                    expect(tier).to_have_value("")
+                    running.tap(timeout=45000)
+                    tier.select_option("5")
+                    expect(schedule.get_by_role("heading", name="Lugia")).to_be_visible()
+
                 feed["mode"] = "error"
                 refresh = schedule.get_by_role("button", name="Refresh schedule")
                 refresh.tap(timeout=45000)

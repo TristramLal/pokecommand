@@ -92,6 +92,26 @@ replace('</style>',`.news-query{min-width:0;display:flex;gap:6px;align-items:str
 // Keep browsing compact, but do not count search matches hidden behind Show more.
 replace("const visible=list.slice(0,5),more=list.slice(5);",
  "const visible=queryActive?list:list.slice(0,5),more=queryActive?[]:list.slice(5);");
+// Make the recovery action visible where a filtered schedule has no results.
+replace("  root.append(p);\n }\n root.querySelector('#raidScheduleTier')",
+ `  root.append(p);
+  if(!raidScheduleBusy&&activeRaidScheduleFilters()){
+   const clear=document.createElement('button');
+   clear.type='button';
+   clear.id='raidClearEmptyFilters';
+   clear.className='secondary';
+   clear.textContent='Clear raid filters';
+   clear.onclick=()=>{
+    resetRaidScheduleFilters();
+    const field=document.getElementById('raidBossSearch');
+    const summary=root.querySelector('[data-raid-disclosure="filters"] summary');
+    (raidScheduleQuery.trim()?field:summary)?.focus({preventScroll:true});
+   };
+   root.append(clear);
+  }
+ }
+ root.querySelector('#raidScheduleTier')`);
+replace('</style>','#raidClearEmptyFilters{min-height:44px;margin-top:.35rem}</style>');
 // Share Hunt search's Pokémon spelling and Nidoran gender rules with raids.
 replace(/function raidScheduleBossMatches\(name,query\)\{[\s\S]*?\n\}(?=\nfunction raidScheduleMatchSummary)/,
  'function raidScheduleBossMatches(name,query){return activeHuntNameMatches(name,query)}');
