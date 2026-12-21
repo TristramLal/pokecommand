@@ -30,6 +30,18 @@ function replaceOnce(source,pattern,sub){
 }
 let shell=await read('index.html');
 const replace=(pattern,sub)=>{shell=replaceOnce(shell,pattern,sub)};
+// The signed-in Pokédex can clear one search without losing the selected filters.
+assets['/pokedex.js']=replaceOnce(assets['/pokedex.js'],
+ "  const update=()=>{\n   Object.assign(filters,{q:q.value",
+ `  const clearQuery=button('Clear search',()=>{q.value='';update();q.focus({preventScroll:true});});
+  clearQuery.hidden=!q.value;
+  const update=()=>{
+   clearQuery.hidden=!q.value;
+   Object.assign(filters,{q:q.value`);
+assets['/pokedex.js']=replaceOnce(assets['/pokedex.js'],
+ "return el('div',{class:'dex-controls'},el('label',{class:'dex-q'},'Search the Pokédex',q),",
+ "return el('div',{class:'dex-controls'},el('div',{class:'dex-q dex-search-line'},el('label',{},'Search the Pokédex',q),clearQuery),");
+assets['/pokedex.css']+='\n.dex-search-line{display:flex;align-items:end;gap:7px;flex-wrap:wrap}.dex-search-line label{flex:1 1 9rem;min-width:0}.dex-search-line button{min-height:44px}.dex-search-line button[hidden]{display:none}\n';
 // Keep browsing compact, but do not count search matches hidden behind Show more.
 replace("const visible=list.slice(0,5),more=list.slice(5);",
  "const visible=queryActive?list:list.slice(0,5),more=queryActive?[]:list.slice(5);");

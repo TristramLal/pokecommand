@@ -1,5 +1,6 @@
 """Read-only collection badges through the shared signed-in app."""
 import os, subprocess, time
+from datetime import datetime
 from urllib.error import HTTPError
 from urllib.request import urlopen
 from playwright.sync_api import sync_playwright, expect
@@ -20,10 +21,12 @@ try:
         browser=(pw.webkit.launch(executable_path=os.getenv('PC_WEBKIT')) if os.getenv('PC_CARD_WEBKIT')=='1'
                  else pw.chromium.launch(executable_path=os.getenv('PC_CHROMIUM')))
         for identity, owned in (('A',True),('B',False)):
-            ctx=browser.new_context(viewport={'width':350,'height':790},is_mobile=True,has_touch=True)
+            ctx=browser.new_context(viewport={'width':320,'height':790},is_mobile=True,has_touch=True)
             ctx.add_cookies([{'name':'fixture','value':identity,'url':origin}])
             ctx.route('**/*',lambda r:r.continue_() if r.request.url.startswith((origin+'/','blob:'+origin+'/')) else r.abort())
             page=ctx.new_page()
+            page.bring_to_front()
+            page.clock.set_fixed_time(datetime.fromisoformat('2026-12-21T18:03:00+10:00'))
             page.goto(origin+'/?collection=1')
             page.locator('html[data-stage-open]').wait_for(state='attached')
             page.evaluate("""owned=>{data.pokemon=owned?[
@@ -43,6 +46,8 @@ try:
             status=page.get_by_role('combobox',name='Collection status')
             def badge():
                 return page.locator('.dex-result .dex-collected')
+            clear_query=page.get_by_role('button',name='Clear search',exact=True)
+            expect(clear_query).to_have_count(0)
             reset=page.get_by_role('button',name='Clear search and filters',exact=True)
             expect(reset).to_have_count(0)
             search.fill('Zacian')
@@ -111,6 +116,17 @@ try:
             unverified=page.get_by_label('Include species with unverified release',exact=False)
             unverified.check()
             status.select_option('missing')
+            search.fill('not-a-pokemon-1234')
+            expect(clear_query).to_be_visible()
+            expect(page.locator('.dex-result')).to_have_count(0)
+            clear_query.tap(timeout=45000)
+            expect(search).to_have_value('')
+            expect(search).to_be_focused()
+            expect(clear_query).to_have_count(0)
+            expect(type_filter).to_have_value('Fire')
+            expect(status).to_have_value('missing')
+            expect(unverified).to_be_checked()
+            assert page.evaluate('document.documentElement.scrollWidth<=innerWidth')
             search.fill('not-a-pokemon-1234')
             reset=page.get_by_role('button',name='Clear search and filters',exact=True)
             expect(reset).to_be_visible()
