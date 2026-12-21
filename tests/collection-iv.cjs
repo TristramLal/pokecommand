@@ -99,3 +99,20 @@ for(const file of ['index.html','beta/index.html']){
  assert.equal(filtered.at(-1),'');
 }
 console.log('Collection search and visible settings survive rerendering; Clear filters keeps search text');
+
+{
+ const html=fs.readFileSync(path.join(__dirname,'../index.html'),'utf8');
+ const ctx=vm.createContext({});
+ vm.runInContext(html.slice(html.indexOf('function matchCollectionStatus('),html.indexOf('function filterPokemon(')),ctx);
+ const good={flags:'Shadow; sHiNy | Dynamax',atk:15,def:'15',hp:15};
+ assert.equal(ctx.matchCollectionStatus(good,'Shundo'),true);
+ for(const record of [{...good,flags:'Not shiny'}, {...good,flags:'Shadow'}, {...good,hp:14},
+  {...good,atk:16,def:14}, {...good,atk:true}, {...good,hp:undefined}, {...good,hp:''}]){
+   assert.equal(ctx.matchCollectionStatus(record,'Shundo'),false);
+ }
+ assert.equal(ctx.matchCollectionStatus({...good,hp:14},'Shiny'),true);
+ assert.equal(ctx.matchCollectionStatus(good,'Dynamax'),true);
+ assert.equal(ctx.matchCollectionStatus(good,''),true);
+ assert.match(html,/<option>Shiny<\/option><option>Shundo<\/option>/);
+ assert.match(html,/if\(!matchCollectionStatus\(p,f.flag\)\)return false/);
+}
