@@ -16,7 +16,7 @@ The build derives the staging shell from the existing checked-out live app code 
 
 ### Signed-in canary: save while an app update is offered
 
-After building the account canary, run `python account-staging/account-save-update-race-browser-test.py` using the local Playwright setup. Set `PC_CARD_WEBKIT=1` to run the WebKit variant. The fixture uses an isolated, in-memory account store and generated users. It holds a collection save while an update is offered, then commits the save but drops the reply. Both states must block reload. A clean device on the same account sees exactly one saved entry; the other account stays empty.
+After building the account canary, run `python account-staging/account-save-update-race-browser-test.py` using the local Playwright setup. Set `PC_CARD_WEBKIT=1` to run the WebKit variant. The fixture uses an isolated, in-memory account store and generated users. It holds a collection save while an update is offered, then commits the save but drops the reply. Both states must block reload. A clean device on the same account sees exactly one saved entry; the other account stays empty. Set `PC_SAVE_RACE_PHOTO=1` to hold the final publication of a generated appraisal image instead; the other device must see the same original image bytes exactly once.
 
 Run `python account-staging/raid-reconnect-browser-test.py` with the same browser setup to verify raid-feed recovery after a dropped connection. The fixture checks that reconnect refreshes the open schedule without clearing search, filters or keyboard focus, does not interrupt Build Team, and never writes account data.
 

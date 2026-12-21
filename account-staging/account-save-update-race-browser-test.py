@@ -1,18 +1,41 @@
 """An offered app update must not interrupt a real save or discard an uncertain draft."""
 from datetime import datetime
+from io import BytesIO
 import os
+import re
 from pathlib import Path
 import subprocess
 import time
 from urllib.error import HTTPError
 from urllib.request import urlopen
 
+from PIL import Image
 from playwright.sync_api import expect, sync_playwright
 
 port = os.getenv("PC_BROWSER_FIXTURE_PORT", "8915")
 origin = f"http://127.0.0.1:{port}"
 install = origin + "/?collection=1"
 metadata = origin + "/metadata"
+photo_mode = os.getenv("PC_SAVE_RACE_PHOTO") == "1"
+save_url = re.compile(re.escape(origin) + r"/photo-save/batch/[^/]+/publish$") if photo_mode else metadata
+save_method = "POST" if photo_mode else "PUT"
+photo = None
+if photo_mode:
+    generated = BytesIO()
+    Image.new("RGB", (160, 320), "#f19174").save(generated, format="PNG")
+    photo = generated.getvalue()
+
+
+def final_write(request):
+    return request.method == save_method and (
+        bool(save_url.fullmatch(request.url)) if photo_mode else request.url == save_url)
+
+
+def local_photo_bytes(page):
+    return bytes(page.evaluate("""async () => {
+        const blob = await stageLoadPhoto(data.pokemon[0].id);
+        return Array.from(new Uint8Array(await blob.arrayBuffer()));
+    }"""))
 server = subprocess.Popen(["node", str(Path(__file__).with_name("browser-server.mjs"))], env={
     **os.environ, "PC_BROWSER_FIXTURE_PORT": port, "PC_ACCOUNT_BETA_FIXTURE": "1",
     "PC_PAIRED_RELEASE_FIXTURE": "1",
@@ -32,7 +55,13 @@ def add(page, name):
     page.get_by_role("button", name="+ Add Pokémon", exact=True).click()
     modal = page.locator("#modal")
     modal.locator('[name="name"]').fill(name)
+    if photo_mode:
+        modal.locator('[name="stageAppraisal"]').set_input_files({
+            "name": "generated-appraisal.png", "mimeType": "image/png", "buffer": photo,
+        })
     modal.get_by_role("button", name="Save", exact=True).click()
+    if photo_mode:
+        page.wait_for_function("()=>stagePhotos.size===1 && !stageReadingPhoto")
 
 
 try:
@@ -61,7 +90,7 @@ try:
             # The response is deliberately held by the fixture. Exercise save state, not timeout length.
             context.add_init_script("""if(location.hostname==='127.0.0.1'){
               const timeout=AbortSignal.timeout.bind(AbortSignal);
-              AbortSignal.timeout=ms=>timeout(ms===10000?45000:ms);
+              AbortSignal.timeout=ms=>timeout(ms===10000||ms===18000?60000:ms);
             }""")
             page = context.new_page()
             page.clock.set_fixed_time(datetime.fromisoformat("2026-12-21T07:00:00+10:00"))
@@ -84,10 +113,10 @@ try:
             writer.on("request", lambda req: writes.append((req.method, req.url))
                       if req.method not in ("GET", "HEAD") else None)
             delayed = []
-            writer.route(metadata, lambda route: delayed.append(route), times=1)
+            writer.route(save_url, lambda route: delayed.append(route), times=1)
             writer.bring_to_front()
             add(writer, "Eevee")
-            with writer.expect_request(lambda req: req.url == metadata and req.method == "PUT"):
+            with writer.expect_request(final_write, timeout=45000):
                 writer.get_by_role("button", name="Save to account", exact=True).click()
             expect(writer.get_by_role("button", name="Save to account", exact=True)).to_be_disabled()
             assert writer.evaluate("stageSaving && stageRevision===0 && stageDraft!==stageSaved")
@@ -100,7 +129,16 @@ try:
             expect(apply).to_be_visible()
             apply.click()
             expect(updates.get_by_role("status")).to_contain_text("Your account is saving.")
-            assert collection(writer) == ["Eevee"] and not navs and writes == [("PUT", metadata)]
+            assert collection(writer) == ["Eevee"] and not navs
+            before = list(writes)
+            if photo_mode:
+                assert len(before) == 3, before
+                assert before[0] == ("POST", origin + "/photo-save/begin")
+                assert before[1][0] == "POST" and "/part?" in before[1][1]
+                assert before[2][0] == "POST" and save_url.fullmatch(before[2][1])
+                assert local_photo_bytes(writer) == photo
+            else:
+                assert before == [("PUT", metadata)]
 
             # The Worker really commits the delayed request, but the browser never sees its confirmation.
             assert len(delayed) == 1
@@ -113,7 +151,10 @@ try:
             expect(updates.get_by_role("status")).to_contain_text("Your last save wasn’t confirmed.")
             assert not navs and collection(writer) == ["Eevee"]
             assert writer.evaluate("stageRevision===0 && stageDraft!==stageSaved && stageSaveUnconfirmed")
-            assert writes == [("PUT", metadata)]
+            assert writes == before
+            if photo_mode:
+                assert local_photo_bytes(writer) == photo
+                assert writer.evaluate("stagePhotos.size===1 && !!stagePendingPhotoSave")
 
             same.bring_to_front()
             same.get_by_role("button", name="Account", exact=True).click()
@@ -122,6 +163,9 @@ try:
             ready(same)
             assert same.url == install and same.evaluate("stageRevision") == 1
             assert collection(same) == ["Eevee"]
+            if photo_mode:
+                assert same.evaluate("stageRemoteIds.size===1 && stagePhotos.size===0")
+                assert local_photo_bytes(same) == photo
 
             other.bring_to_front()
             other.get_by_role("button", name="Account", exact=True).click()
@@ -129,8 +173,30 @@ try:
             expect(other.locator("#stage-status")).to_have_text("You have the latest saved account collection.")
             assert other.evaluate("stageRevision") == 0 and collection(other) == []
             assert not navs
-            print("PASS: actual pending save and dropped acknowledgement block app updates; "
-                  "same-account device sees one saved record, separate account remains empty.")
+            assert other.evaluate("stageRemoteIds.size===0 && stagePhotos.size===0")
+            if photo_mode:
+                # Retry the same saved appraisal rather than send the photo again.
+                writer.bring_to_front()
+                ready(writer)
+                settings = writer.get_by_role("dialog")
+                settings.get_by_role("button", name="Close", exact=True).click()
+                expect(settings).to_be_hidden()
+                account = writer.get_by_role("button", name="Account", exact=True)
+                if account.get_attribute("aria-expanded") != "true":
+                    account.click()
+                with writer.expect_request(final_write, timeout=45000):
+                    writer.get_by_role("button", name="Save to account", exact=True).click()
+                expect(writer.locator("#stage-status")).to_have_text("Account collection saved.")
+                assert writer.evaluate("""stageRevision===1 && !stageSaving &&
+                    stageDraft===stageSaved && !stagePendingPhotoSave && !stageSaveUnconfirmed &&
+                    stageRemoteIds.size===1 && stagePhotos.size===0""")
+                assert writes == [*before, before[-1]], writes
+                assert local_photo_bytes(writer) == photo and not navs
+            kind = "appraisal photo publication" if photo_mode else "collection metadata save"
+            print(f"PASS: pending {kind} and dropped acknowledgement block app updates; "
+                  "same-account device sees one exact saved record, separate account remains empty."
+                  + (" Retrying confirms the same revision without re-uploading." if photo_mode else ""),
+                  flush=True)
         finally:
             for context in (writer_ctx, same_ctx, other_ctx):
                 context.close()
