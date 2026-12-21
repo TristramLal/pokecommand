@@ -89,6 +89,14 @@ replace('<div class="news-filterfields"><input id="newsEventSearch"',
 replace(`oninput="setNewsEventSearch(this.value)"><select id="newsEventGroup"`,
  `oninput="setNewsEventSearch(this.value)"><button id="newsClearSearch" type="button" class="secondary" onclick="clearNewsEventQuery()"'+(newsEventQuery?'':' hidden')+'>Clear search</button></div><select id="newsEventGroup"`);
 replace('</style>',`.news-query{min-width:0;display:flex;gap:6px;align-items:stretch}.news-query input{min-width:0;flex:1}.news-query button{flex:0 0 auto;min-height:44px}.news-query button[hidden]{display:none}@media(max-width:600px){.news-query{grid-column:1/-1}}</style>`);
+// Show a compact, lazy-loaded picture strip for explicitly listed News Pokémon.
+const newsPokemonPreview=await read('account-staging/news-pokemon-preview.js');
+replace(' function renderEventTile(e,highlight=false,includeNewsTools=false){',
+ ()=>newsPokemonPreview+'\n function renderEventTile(e,highlight=false,includeNewsTools=false){');
+replace("actions+eventInfographic(e,url)+",
+ "actions+(includeNewsTools?newsPokemonPreview(e):'')+eventInfographic(e,url)+");
+replace('</style>',`.event-pokemon-preview{display:flex;flex-wrap:wrap;gap:4px;margin:.45rem 0 .55rem;padding:0;list-style:none;min-width:0}.event-pokemon-preview li{display:inline-flex;align-items:center;gap:.25rem;max-width:100%;overflow-wrap:anywhere;padding:.12rem .4rem;border-radius:.55rem;background:#fff1;font-size:.75rem}.event-pokemon-preview img{width:1.5rem;height:1.5rem;object-fit:contain;flex:none}.event-pokemon-preview img[hidden]{display:none}</style>`);
+replace('official.map(e=>renderEventTile(e,true))','official.map(e=>renderEventTile(e,true,!dashboard))');
 // Give text searches every counted News result without expanding ordinary browsing.
 replace(" const section=(heading,rows)=>rows.length?", ` const sectionLimit=terms.length?Infinity:24;
  const section=(heading,rows)=>rows.length?`);

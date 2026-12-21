@@ -37,6 +37,11 @@ fixture = {"Fixtures": [
     event("Later tonight fixture", "2026-12-21T20:00:00", "2026-12-21T21:00:00", "Timed Research"),
 ]}
 
+if os.environ.get("PC_NEWS_VERIFY_POKEMON_PREVIEW") == "1":
+    fixture["Fixtures"][1]["details"]={"spawns":[
+        {"name":"Stretchy Form Tatsugiri"},{"name":"Eevee"},{"name":"Unknown specimen"},{"name":"Pikachu"}
+    ]}
+
 try:
     for _ in range(100):
         try:
@@ -132,6 +137,18 @@ try:
                     "datetime", "2026-12-27T08:00:00.000Z")
                 expect(sunday_card).to_contain_text("6:00 pm")
                 expect(sunday_card).to_contain_text("AEST")
+                if os.environ.get("PC_NEWS_VERIFY_POKEMON_PREVIEW") == "1":
+                    preview=sunday_card.get_by_role("list",name="Pokémon listed for this event")
+                    expect(preview).to_be_visible()
+                    expect(preview.get_by_text("Stretchy Form Tatsugiri",exact=True)).to_be_visible()
+                    expect(preview.get_by_text("Unknown specimen",exact=True)).to_be_visible()
+                    expect(preview.get_by_text("+1 more",exact=True)).to_be_visible()
+                    expect(preview.locator("img")).to_have_count(2)
+                    assert preview.locator("img").first.get_attribute("src")==page.evaluate(
+                        "()=>PokemonArtwork.artwork({name:'Tatsugiri (Stretchy)'})")
+                    expect(preview.locator("img").first).to_have_attribute("loading","lazy")
+                    expect(ongoing_card.get_by_role("list",name="Pokémon listed for this event")).to_have_count(0)
+                    assert page.evaluate("document.documentElement.scrollWidth<=innerWidth")
 
                 expect(next_monday).to_have_count(0)
                 event_type = page.get_by_role("combobox", name="Event type")
