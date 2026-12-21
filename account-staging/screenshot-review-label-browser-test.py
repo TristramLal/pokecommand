@@ -1,0 +1,85 @@
+"""Exercise real screenshot decoding and source labels, without OCR or writes."""
+import os
+import subprocess
+import time
+from urllib.error import HTTPError
+from urllib.request import urlopen
+from playwright.sync_api import expect, sync_playwright
+
+port=os.environ.get('PC_BROWSER_FIXTURE_PORT','8984')
+base='http://127.0.0.1:'+port
+server=subprocess.Popen(['node','account-staging/browser-server.mjs'],env={
+    **os.environ,'PC_BROWSER_FIXTURE_PORT':port,'PC_ACCOUNT_BETA_FIXTURE':'1',
+    'PC_PAIRED_RELEASE_FIXTURE':'1'})
+try:
+    for _ in range(180):
+        try:
+            urlopen(base+'/',timeout=.4)
+        except HTTPError as error:
+            assert error.code==403
+            break
+        except OSError:
+            time.sleep(.1)
+    else:
+        raise AssertionError('Fixture did not start')
+    with sync_playwright() as pw:
+        webkit=os.environ.get('PC_CARD_WEBKIT')=='1'
+        engine=pw.webkit if webkit else pw.chromium
+        browser=engine.launch(executable_path=os.environ['PC_WEBKIT' if webkit else 'PC_CHROMIUM'])
+        for identity in ('A','B'):
+            ctx=browser.new_context(viewport={'width':320,'height':800},is_mobile=True,has_touch=True)
+            ctx.add_cookies([{'name':'fixture','value':identity,'url':base}])
+            requests=[]
+            ctx.route('**/*',lambda r:r.continue_() if r.request.url.startswith((base+'/', 'blob:'+base+'/')) else r.abort())
+            page=ctx.new_page()
+            page.bring_to_front()
+            page.on('request',lambda r:requests.append(r.method))
+            assert page.goto(base+'/?collection=1').status==200
+            page.locator('html[data-stage-open]').wait_for(state='attached')
+            before=page.evaluate('()=>[data.pokemon.length,stagePhotos.size,stageRevision]')
+            awaitable='''async()=>{
+              bulkGuide();
+              bulkLoadOCR=async()=>{};
+              bulkAccountOcrReady=async()=>{};
+              bulkEnsureReferences=async()=>{};
+              bulkAutoReport=async()=>{};
+              bulkOCRRegions=async()=>[{text:'Eevee'}];
+              bulkResolveFields=async()=>({name:'Eevee',cp:'452',maxHP:'82'});
+              AppraisalScanner.scan=()=>({atk:15,def:8,hp:4});
+              const c=document.createElement('canvas');
+              c.width=240;c.height=520;
+              const bg=c.getContext('2d');bg.fillStyle='#663399';bg.fillRect(0,0,240,520);
+              const png=await new Promise(resolve=>c.toBlob(resolve,'image/png'));
+              bulkChooseImages({files:[
+                new File([png],'local-one.png',{type:'image/png'}),
+                new File(['not a PNG'],'local-unreadable.png',{type:'image/png'}),
+                new File([png],'local-three.png',{type:'image/png'})
+              ]});
+              await bulkAnalyseImages();
+            }'''
+            page.evaluate(awaitable)
+            results=page.locator('#bulkResults')
+            expect(results.locator('h3')).to_have_text('Review 2 candidates')
+            expect(results.locator('.bulk-row small')).to_have_text(['Screenshot 1 of 3','Screenshot 3 of 3'])
+            expect(page.locator('#bulkVideoStatus')).to_contain_text('1 unreadable screenshot')
+            expect(results.get_by_text('Screenshot 2 of 3',exact=True)).to_have_count(0)
+            assert not any(results.locator('input[data-bulk-include]').all()[i].is_checked() for i in (0,1))
+            results.get_by_role('button',name='View screenshot',exact=True).last.press('Enter',timeout=30000)
+            photo=results.get_by_role('img',name='Pokémon appraisal screenshot',exact=True)
+            expect(photo).to_be_visible()
+            page.wait_for_function("()=>document.querySelector('.bulk-frame')?.naturalWidth===240")
+            page.evaluate('''()=>{
+              bulkState.imageFiles=[];
+              bulkState.rows=[{name:'Eevee',cp:'452',time:12.5,observations:2}];
+              bulkReview();
+            }''')
+            expect(results.locator('.bulk-row small')).to_have_text('Frame at 12.5s · 2 observation(s)')
+            expect(results.get_by_role('button',name='View captured frame',exact=True)).to_be_visible()
+            assert page.evaluate('()=>[data.pokemon.length,stagePhotos.size,stageRevision]')==before
+            assert all(method in ('GET','HEAD') for method in requests),requests
+            print(f'PASS {engine.name} {identity}: screenshot source index survives an unreadable file, previews and video labels work.',flush=True)
+            ctx.close()
+        browser.close()
+finally:
+    server.terminate()
+    server.wait(timeout=10)

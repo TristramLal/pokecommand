@@ -359,6 +359,19 @@ assets['/bulk-import.js']=replaceOnce(assets['/bulk-import.js'],
  "+' Review their details in your collection.');",
  "+("+accountBulkDraft+"?' Tap Save to account and wait for confirmation. Closing this tab first will lose these imports.':' Review their details in your collection.'));");
 
+// Screenshot indexes refer to the accepted batch, not video seconds.
+assets['/bulk-import.js']=replaceOnce(assets['/bulk-import.js'],
+ 'hp:bars.hp,time:i,blob:file,raw,include:false',
+ 'hp:bars.hp,time:i,screenshotIndex:i+1,screenshotCount:files.length,blob:file,raw,include:false');
+assets['/bulk-import.js']=replaceOnce(assets['/bulk-import.js'],
+ `<small>Frame at '+p.time.toFixed(1)+'s · '+(p.observations||1)+' observation(s)</small>`,
+ `<small>'+(p.screenshotIndex?'Screenshot '+p.screenshotIndex+' of '+p.screenshotCount:'Frame at '+p.time.toFixed(1)+'s · '+(p.observations||1)+' observation(s)')+'</small>`);
+assets['/bulk-import.js']=replaceOnce(assets['/bulk-import.js'],
+ `+i+')">View captured frame</button>`,
+ `+i+')">'+(p.screenshotIndex?'View screenshot':'View captured frame')+'</button>`);
+assets['/bulk-import.js']=replaceOnce(assets['/bulk-import.js'],
+ "img.alt='Captured Pokémon appraisal frame';",
+ "img.alt=p.screenshotIndex?'Pokémon appraisal screenshot':'Captured Pokémon appraisal frame';");
 // Use live field validity to explain selection readiness beside the import button.
 const bulkReviewSelection=await read('account-staging/bulk-review-selection.js');
 assets['/bulk-import.js']=replaceOnce(assets['/bulk-import.js'],'function bulkSelectReview(select){',
