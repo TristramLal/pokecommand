@@ -14,6 +14,8 @@ stays isolated from the second test account without touching real accounts.
 With PC_TEST_STOP_AND_REVIEW=1, PC_VERIFY_VIDEO_PROGRESS=1 also checks the
 visible status with real decoding but mocked recognition; use legacy against
 the incumbent. The default tests still exercise real recognition.
+PC_TEST_DECODER_ONLY=1 keeps real video seeking and IV rail detection but
+substitutes pixel markers for text recognition to isolate long-video decoding.
 """
 from pathlib import Path
 from datetime import datetime
@@ -37,7 +39,9 @@ stop_and_review=os.environ.get('PC_TEST_STOP_AND_REVIEW')=='1'
 video_progress=os.environ.get('PC_VERIFY_VIDEO_PROGRESS','')
 save_stopped_review=os.environ.get('PC_TEST_SAVE_STOPPED_REVIEW')=='1'
 profile=os.environ.get('PC_TEST_PROFILE_SCAN')=='1'
+decoder_only=os.environ.get('PC_TEST_DECODER_ONLY')=='1'
 assert not profile or not (interrupt or stop_and_review)
+assert not decoder_only or not (profile or interrupt or stop_and_review or verify_photos)
 assert not save_stopped_review or (stop_and_review and verify_photos)
 assert video_progress in ('','1','legacy') and (not video_progress or stop_and_review)
 assert not (interrupt and stop_and_review)
@@ -48,9 +52,11 @@ duration=len(species)*segment
 font=os.environ.get('PC_TEST_FONT','/usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf')
 assert Path(os.environ['PC_OCR_FIXTURE_DIRECTORY']).is_dir()
 def generate(directory):
-    for name,shift in zip(species,shifts):
+    for i,(name,shift) in enumerate(zip(species,shifts)):
         frame=Image.new('RGB',(w,h),(222,222,222))
         draw=ImageDraw.Draw(frame)
+        if decoder_only:
+            draw.rectangle((0,12,96,70),fill=((255,0,0),(0,255,0),(0,0,255))[i])
         for text,y,size in [('CP 452',120,72),(name,480,72),('82 / 82 HP',555,56),
                             ('This '+name+' was caught.',1720,48)]:
             draw.text((w//2,y),text,fill='black',anchor='mt',font=ImageFont.truetype(font,size))
@@ -99,6 +105,35 @@ with TemporaryDirectory(prefix='pc-long-video-fixture-') as td:
                 page.get_by_role('button',name='Pokémon',exact=True).click()
             page.evaluate('bulkGuide()')
             page.locator('#bulkVideoFile').set_input_files(clip)
+            if decoder_only:
+                page.evaluate('''names=>{
+                  bulkLoadOCR=async()=>{};
+                  bulkAccountOcrReady=async()=>{};
+                  bulkEnsureReferences=async()=>{};
+                  bulkReadCPHeader=async()=> '452';
+                  const sample=bulkSampleVideoFrame,log=bulkLog;
+                  const probe=window.decoderProbe={frames:0,errors:0};
+                  bulkSampleVideoFrame=async(...args)=>{
+                    const result=await sample(...args);
+                    probe.frames++;
+                    return result;
+                  };
+                  bulkLog=(stage,details)=>{
+                    if(['video-frame-error','scan-error','ocr-error'].includes(stage))probe.errors++;
+                    return log(stage,details);
+                  };
+                  bulkOCRRegions=async canvas=>{
+                    const data=canvas.getContext('2d').getImageData(
+                      Math.round(canvas.width*.05),Math.round(canvas.height*.02),1,1
+                    ).data;
+                    const colour=Array.from(data.slice(0,3));
+                    const index=colour.findIndex((value,i)=>value>160&&colour.every((v,j)=>j===i||v<85));
+                    const name=names[index];
+                    if(!name)throw new Error('Did not decode a fixture marker');
+                    return [{region:'synthetic-decoder-marker',confidence:99,
+                      text:['CP 452',name,'82 / 82 HP','This '+name+' was caught.'].join(String.fromCharCode(10))}];
+                  };
+                }''',species)
             if profile:
                 page.evaluate('''() => {
                   const entries=Object.create(null);
@@ -326,6 +361,11 @@ with TemporaryDirectory(prefix='pc-long-video-fixture-') as td:
             assert all(i*segment<=row['time']<(i+1)*segment for i,row in enumerate(output['rows'])),output
             assert all(r['ivs']==[15,8,4] for r in output['rows']),output
             assert any(x['stage']=='scan-summary' and x['samples']==duration*10 for x in output['events']),output
+            if decoder_only:
+                probe=page.evaluate('window.decoderProbe')
+                assert probe=={'frames':duration*10,'errors':0},probe
+                assert page.evaluate('''()=>data.pokemon.length===0&&stagePhotos.size===0&&
+                  !stageImportPending&&stageDraft===stageSaved''')
             if profile:
                 summary=next(event for event in output['events'] if event['stage']=='scan-summary')
                 print('Profile frame counters', {key:summary.get(key) for key in
@@ -380,4 +420,7 @@ with TemporaryDirectory(prefix='pc-long-video-fixture-') as td:
                 print('PASS: the video-generated JPEGs decoded and survived explicit account save and reopen.',flush=True)
             browser.close()
     finally: server.terminate();server.wait(timeout=5)
-print(f'PASS: {duration}-second signed-in '+('WebKit MP4' if webkit else 'Chromium VP8')+' scan; all appraisal segments decoded and recognised'+(', synthetic photos imported and saved.' if verify_photos else ', nothing imported.'))
+print(f'PASS: {duration}-second signed-in '+('WebKit MP4' if webkit else 'Chromium VP8')+
+      (' decoded appraisal segments with simulated text' if decoder_only else
+       ' scan; all appraisal segments decoded and recognised')+
+      (', synthetic photos imported and saved.' if verify_photos else ', nothing imported.'))

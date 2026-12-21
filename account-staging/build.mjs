@@ -409,6 +409,22 @@ assets['/bulk-import.js']=replaceOnce(assets['/bulk-import.js'],
   catch(e){bulkLog('video-hp-crop-unavailable');}
  }
  parsed.flags=bulkAttributeSuggestions(raw);`);
+// If two credible reads disagree, the existing selector always discards the
+// targeted header result. In video only, avoid more crops once that is certain.
+assets['/bulk-import.js']=replaceOnce(assets['/bulk-import.js'],
+ 'async function bulkReadCPHeader(canvas){\n const w=canvas.width,h=canvas.height,samples=[];',
+ 'async function bulkReadCPHeader(canvas,stopAtConflict=false){\n const w=canvas.width,h=canvas.height,samples=[];let acceptedCP=\'\';');
+assets['/bulk-import.js']=replaceOnce(assets['/bulk-import.js'],
+ '    samples.push({cp:bulkParseCPLine(data.text),confidence:data.confidence||0,crop});',
+ `    const reading={cp:bulkParseCPLine(data.text),confidence:data.confidence||0,crop};
+    if(stopAtConflict&&reading.cp&&Number.isFinite(reading.confidence)&&reading.confidence>=45){
+     if(acceptedCP&&acceptedCP!==reading.cp)return '';
+     acceptedCP=reading.cp;
+    }
+    samples.push(reading);`);
+assets['/bulk-import.js']=replaceOnce(assets['/bulk-import.js'],
+ 'try{targeted=await bulkReadCPHeader(canvas)}catch(e)',
+ 'try{targeted=await bulkReadCPHeader(canvas,video)}catch(e)');
 // Signed-in single and bulk screenshots share the packaged reader and rail checks.
 const screenshotRecovery=await read('account-staging/screenshot-recovery.js');
 assets['/bulk-import.js']=replaceOnce(assets['/bulk-import.js'],
