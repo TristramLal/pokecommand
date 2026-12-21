@@ -20,6 +20,8 @@ After building the account canary, run `python account-staging/account-save-upda
 
 Run `python account-staging/raid-reconnect-browser-test.py` with the same browser setup to verify raid-feed recovery after a dropped connection. The fixture checks that reconnect refreshes the open schedule without clearing search, filters or keyboard focus, does not interrupt Build Team, and never writes account data.
 
+Run `python account-staging/news-week-browser-test.py` to check Brisbane event filtering from other device time zones. Run `python account-staging/weekend-popup-account-browser-test.py` to check reopen, the daily hide choice, manual replay, and expiry on the signed-in install route. Both use generated events and accounts; neither uses the live feed or writes collection data.
+
 ## Invite-only Cloudflare deployment
 
 Deploy as a **new** Worker named `pokecommand-full-staging`, not by modifying either existing Worker. Use the `account-staging` branch, repository root, no build directory, and deploy command:
