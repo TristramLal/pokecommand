@@ -1,9 +1,11 @@
 """Small-screen signed-in collection search and explicit status-tag test."""
 import os
+import re
 import subprocess
 import time
 from urllib.error import HTTPError
 from urllib.request import urlopen
+from datetime import datetime
 
 from playwright.sync_api import expect, sync_playwright
 
@@ -15,11 +17,18 @@ server = subprocess.Popen(["node", "account-staging/browser-server.mjs"], env={
 })
 
 
-def add(page, name, flags):
+def add(page, name, flags="", *, form="", nickname="", dex=""):
     page.get_by_role("button", name="+ Add Pokémon", exact=True).tap(timeout=45000)
     dialog = page.locator("#modal")
     dialog.locator('[name="name"]').fill(name)
     dialog.locator('[name="flags"]').fill(flags)
+    if form:
+        dialog.get_by_role("combobox", name="Form", exact=True).select_option("__manual_form__")
+        dialog.get_by_role("textbox", name="Custom form").fill(form)
+    if dex:
+        dialog.locator('[name="dexNumber"]').fill(dex)
+    if nickname:
+        dialog.locator('[name="nickname"]').fill(nickname)
     dialog.get_by_role("button", name="Save", exact=True).tap(timeout=45000)
     expect(dialog).to_be_hidden()
 
@@ -56,6 +65,7 @@ try:
                 context.route("**/*", route_request)
                 page = context.new_page()
                 page.bring_to_front()
+                page.clock.set_fixed_time(datetime.fromisoformat("2026-12-21T18:03:00+10:00"))
                 assert page.goto(origin + "/?collection=1").status == 200
                 page.locator("html[data-stage-open]").wait_for(state="attached")
                 page.get_by_role("button", name="Pokémon", exact=True).tap(timeout=45000)
@@ -89,6 +99,33 @@ try:
                     status.select_option(flag)
                     expect(charmander).to_be_visible()
                     expect(eevee).to_have_count(0)
+                status.select_option("")
+                add(page, "Flabébé", nickname="Flower keeper")
+                add(page, "Nidoran♀", nickname="Nidoran male", dex="29")
+                add(page, "Nidoran♂", nickname="Nidoran female", dex="32")
+                add(page, "Zacian", form="Crowned Sword")
+                add(page, "Sirfetch’d")
+                tiles = page.locator("#pokeList .poke-tile")
+                for query, expected in (
+                    ("flabebe", "Flabébé"),
+                    ("keeper Flabebe", "Flabébé"),
+                    ("sirfetchd", "Sirfetch’d"),
+                    ("sword zacian", "Zacian"),
+                    ("nidoran female", "Nidoran♀"),
+                    ("nidoran-m", "Nidoran♂"),
+                    ("nidoran♂", "Nidoran♂"),
+                ):
+                    search.fill(query)
+                    expect(tiles).to_have_count(1)
+                    expect(tiles.first).to_have_accessible_name(re.compile(expected))
+                search.fill("nidoran")
+                expect(tiles).to_have_count(2)
+                search.fill("#0029")
+                expect(tiles).to_have_count(1)
+                expect(tiles.first).to_have_accessible_name(re.compile("Nidoran♀"))
+                expect(tiles.first.locator(".dex-label")).to_have_text("#0029")
+                search.fill("#002")
+                expect(tiles).to_have_count(0)
                 assert page.evaluate("document.documentElement.scrollWidth<=innerWidth")
                 assert page.evaluate("stageRevision===0 && stageDraft!==stageSaved"), identity
                 assert not writes, writes

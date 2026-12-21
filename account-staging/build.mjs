@@ -30,6 +30,15 @@ function replaceOnce(source,pattern,sub){
 }
 let shell=await read('index.html');
 const replace=(pattern,sub)=>{shell=replaceOnce(shell,pattern,sub)};
+// Tolerate ordinary keyboard spellings and form words without relaxing exact # searches.
+replace(
+ "return [p.name,p.nickname,p.flags,p.form,collectionFormLabel(p),dex?'#'+dex:'',dex||''].join(' ').toLowerCase().includes(term);",
+ `const query=term.normalize('NFKD').replace(/\\p{Diacritic}/gu,'');
+ const nidoran=huntSuggestionNameKey(query);
+ if(nidoran.startsWith('nidoran:'))return huntSuggestionNameKey(p.name)===nidoran;
+ const fields=[p.name,p.nickname,p.flags,p.form,collectionFormLabel(p),dex?'#'+dex:'',dex||''].join(' ');
+ if(fields.toLowerCase().includes(term))return true;
+ return /[a-z0-9♀♂]/.test(query)&&activeHuntNameMatches(fields,query);`);
 // During a retry, show what is actually available instead of repeating a stale error.
 replace("if(eventFeedPending)return 'Refreshing…';", "if(eventFeedPending)return eventFeed?'Refreshing · showing saved events':'Checking for events…';");
 replace("const error=!eventFeed&&eventFeedError?", "const error=!eventFeedPending&&!eventFeed&&eventFeedError?");
