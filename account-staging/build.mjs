@@ -382,6 +382,12 @@ assets['/bulk-import.js']=replaceOnce(assets['/bulk-import.js'],
 assets['/bulk-import.js']=replaceOnce(assets['/bulk-import.js'],
  "bulkCleanupVideo(video,url,state);",
  "if(canvas){canvas.width=0;canvas.height=0;}if(probe){probe.width=0;probe.height=0;}bulkCleanupVideo(video,url,state);");
+// Some file pickers surface a dismissal as a change with an empty FileList.
+for(const choose of ['bulkChoose','bulkChooseImages']){
+ const signature='function '+choose+'(input){';
+ assets['/bulk-import.js']=replaceOnce(assets['/bulk-import.js'],signature,
+  ()=>signature+'\n if('+accountBulkDraft+'&&!input?.files?.length)return;');
+}
 // A retry with no results is immediate; replacing an existing review is explicit.
 const videoRescanConfirm=await read('account-staging/video-rescan-confirm.js');
 assets['/bulk-import.js']=replaceOnce(assets['/bulk-import.js'],
