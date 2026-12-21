@@ -110,6 +110,15 @@ console.log('Collection search and visible settings survive rerendering; Clear f
   {...good,atk:16,def:14}, {...good,atk:true}, {...good,hp:undefined}, {...good,hp:''}]){
    assert.equal(ctx.matchCollectionStatus(record,'Shundo'),false);
  }
+ vm.runInContext(fs.readFileSync(path.join(__dirname,'../account-staging/shiny-controls.js'),'utf8'),ctx);
+ for(const flags of ['Shiny','shiny, Shadow','Shadow; SHINY','Dynamax | Shiny','Not shiny','Shiny Shadow','almost shiny','']){
+  const record={...good,flags};
+  const marked=ctx.accountHasShiny(flags);
+  const before={...record};
+  assert.equal(ctx.matchCollectionStatus({...record,hp:14},'Shiny'),marked, flags);
+  assert.equal(ctx.matchCollectionStatus(record,'Shundo'),marked, flags);
+  assert.deepEqual(record,before);
+ }
  assert.equal(ctx.matchCollectionStatus({...good,hp:14},'Shiny'),true);
  assert.equal(ctx.matchCollectionStatus(good,'Dynamax'),true);
  assert.equal(ctx.matchCollectionStatus(good,''),true);

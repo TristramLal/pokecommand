@@ -1528,8 +1528,11 @@ function matchesCollectionSearch(p,dex,term){
 function matchCollectionStatus(p,flag){
  if(!flag)return true;
  const flags=String(p.flags||'');
- if(flag==='Shundo')return flags.split(/[,;|]/).some(token=>/^shiny$/i.test(token.trim()))&&
-  [p.atk,p.def,p.hp].every(iv=>iv===15||typeof iv==='string'&&iv.trim()==='15');
+ if(flag==='Shiny'||flag==='Shundo'){
+  // The signed-in Shiny toggle recognises a standalone flag, not a free-text mention.
+  const shiny=flags.split(/[,;|]/).some(token=>/^shiny$/i.test(token.trim()));
+  return shiny&&(flag==='Shiny'||[p.atk,p.def,p.hp].every(iv=>iv===15||typeof iv==='string'&&iv.trim()==='15'));
+ }
  return flags.toLowerCase().includes(flag.toLowerCase());
 }
 function filterPokemon(q){let f=pokemonFilters,term=String(q||'').toLowerCase().trim();let rows=data.pokemon.filter(p=>{let n=dexNumber(p),types=resolvedPokemonTypes(p).types,iv=pokeIVTotal(p),cp=Number(p.cp)||0;if(!matchesCollectionSearch(p,n,term))return false;if(f.type&&!types.some(t=>t.toLowerCase()===f.type.toLowerCase()))return false;if(!matchCollectionStatus(p,f.flag))return false;if(f.minIV&&(iv===null||iv<Number(f.minIV)))return false;if(f.minCP&&cp<Number(f.minCP))return false;if(f.maxCP&&cp>Number(f.maxCP))return false;return true});rows.sort((a,b)=>f.sort==='dex'?(dexNumber(a)??99999)-(dexNumber(b)??99999):f.sort==='cpHigh'?(Number(b.cp)||0)-(Number(a.cp)||0):f.sort==='cpLow'?(Number(a.cp)||0)-(Number(b.cp)||0):f.sort==='ivHigh'?(pokeIVTotal(b)??-1)-(pokeIVTotal(a)??-1):String(a.name).localeCompare(String(b.name)));let list=document.getElementById('pokeList');if(!list)return;list.innerHTML='<p class="muted">'+rows.length+' of '+data.pokemon.length+' Pokémon</p>'+(rows.length?'<div class="poke-grid">'+rows.map(p=>{const form=collectionFormLabel(p),dex=dexNumber(p),cp=Number(p.cp);return '<section class="poke-tile" role="button" tabindex="0" data-tile-id="'+esc(p.id)+'" aria-label="View '+esc(p.name)+(form?', '+esc(form):'')+' details">'+pokemonPhotoTile(p)+'<div class="collection-tile-meta"><h3>'+esc(p.name)+pokeTileIVLabel(p)+(p.nickname?' · '+esc(p.nickname):'')+'</h3>'+collectionFormBadge(form)+(dex?'<div class="dex-label">#'+String(dex).padStart(4,'0')+'</div>':'')+(Number.isInteger(cp)&&cp>0?'<span class="collection-list-cp">CP '+cp+'</span>':'')+'</div></section>'}).join('')+'</div>':'<p class="muted">No Pokémon match your filters.</p>');list.querySelectorAll('[data-tile-id]').forEach(node=>{let id=node.dataset.tileId;node.addEventListener('click',()=>showPokemonDetail(id));node.addEventListener('keydown',e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();showPokemonDetail(id)}})});showPokemonPhotos()}
