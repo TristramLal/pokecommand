@@ -163,7 +163,16 @@
  }
  const observationFor=(n,id)=>shinySamples.filter(x=>x.n===n&&x.form===id);
  const exceptionFor=(n,id)=>shinyExceptions.find(x=>x.n===n&&x.form===id);
- const Core={norm,categories,status,weather,defensives,cp,dataOf,attacks,search,shadowFormEvidence,shinyBenchmarks,shinySamples,shinyInterval,atLeastOne,observationFor,exceptionFor};
+ // Separate battle reference; never insert these into regular moves or the TM pool.
+ const glalieMegaAttack=Object.freeze({
+  name:'Ice Beam+',raidPower:170,trainerPower:80,startsAt:Date.parse('2026-12-22T10:00:00+10:00'),
+  source:'https://pokemongo.com/news/winter-holiday-2026',mechanic:'https://pokemongo.com/news/more-mega-updates-2026'
+ });
+ function additionalMegaAttack(p,form,now=Date.now()){
+  if(p?.n!==362||form?.id!=='mega'||form?.c!=='Mega'||!Number.isFinite(now))return null;
+  return {...glalieMegaAttack,upcoming:now<glalieMegaAttack.startsAt};
+ }
+ const Core={norm,categories,status,weather,defensives,cp,dataOf,attacks,search,shadowFormEvidence,shinyBenchmarks,shinySamples,shinyInterval,atLeastOne,observationFor,exceptionFor,additionalMegaAttack};
  if(typeof module==='object'&&module.exports){module.exports=Core;return}
  const path=new URL('pokedex-data.json?v=1',document.currentScript.src);
  const el=(name,props,...children)=>{
@@ -374,6 +383,16 @@
   panel.append(paragraph('Legacy listings are not a guarantee of Elite TM availability. Check the in-game move list before using one.'));
   update('r');return panel;
  }
+ function additionalMegaSection(p,form){
+  const attack=additionalMegaAttack(p,form);
+  if(!attack)return null;
+  return el('section',{class:'dex-panel','aria-label':'Additional Mega Charged Attack'},heading('Additional Mega Charged Attack'),
+   el('p',{},strong(attack.name),attack.upcoming?' · Starts 22 Dec at 10:00 am AEST':' · While Mega Evolved'),
+   paragraph('Available at any Mega Level while Glalie is Mega Evolved. You do not need Super Max to use it.'),
+   paragraph('Published power: '+attack.raidPower+' in Raid Battles · '+attack.trainerPower+' in Trainer Battles. Power scales with Mega Level.'),
+   paragraph('It is not a TM option and cannot be used against Gym defenders.'),
+   el('p',{},link('Winter Holiday announcement',attack.source),' · ',link('How additional Mega attacks work',attack.mechanic)));
+ }
  function drawDetail(focus=false){
   const {p,form,variants}=chosen, d=dataOf(p,form),options=el('select',{'aria-label':'Pokémon form'});
   for(const f of p.forms)options.append(option(f.l+' · '+formStatus(p,f),f.id));
@@ -402,6 +421,7 @@
     paragraph('CP assumes perfect IVs at the levels shown. It does not guarantee a catch or that this form can be caught at those levels.')));
   }
   detail.append(effectivenessSection(p,form,d),movesSection(p,form,d));
+  const megaAttack=additionalMegaSection(p,form);if(megaAttack)detail.append(megaAttack);
   const extra=[];
   const excluded=exceptionFor(p.n,form.id),history=observationFor(p.n,form.id);
   const shinyCards=[];
