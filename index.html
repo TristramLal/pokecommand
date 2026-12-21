@@ -830,7 +830,7 @@ function paintEventRegion(node,html){
  if(restoreLink)Array.from(node.querySelectorAll?.('.event-link')||[]).find(a=>a.getAttribute('href')===href&&a.getAttribute('aria-label')===label)?.focus({preventScroll:true});
 }
 const newsEventGroups=Object.freeze({all:'All event types',raids:'Raids & Max Battles',research:'Research & GO Passes',community:'Community & Spotlight',other:'Other events'});
- const newsEventWindows=Object.freeze({all:'Now & upcoming',active:'Happening now',upcoming:'Coming up',week:'Next 7 days (AEST)',weekend:'This weekend (AEST)'});
+ const newsEventWindows=Object.freeze({all:'Now & upcoming',active:'Happening now',ending:'Ending in 24 hours',upcoming:'Coming up',week:'Next 7 days (AEST)',weekend:'This weekend (AEST)'});
  let newsEventQuery='',newsEventGroup='all',newsEventWindow='all';
  function brisbaneNewsWeekend(now){
   if(!Number.isFinite(now))return null;
@@ -851,6 +851,8 @@ const newsEventGroups=Object.freeze({all:'All event types',raids:'Raids & Max Ba
  }
  function newsMatchesWindow(event,now,window,range){
   if(window==='weekend'||window==='week')return newsMatchesWeekend(event.start,event.end,now,range||newsBrisbaneRange(now,window));
+  if(window==='ending')return Number.isFinite(event.start)&&Number.isFinite(event.end)&&
+   event.start<=now&&now<event.end&&event.end-now<=86400000;
   return window==='all'||(window==='active'?event.start<=now&&event.end>now:now<event.start);
  }
  function newsEventNorm(value){return String(value??'').normalize('NFKD').replace(/\p{Diacritic}/gu,'').toLowerCase().replace(/[^a-z0-9]+/g,' ').trim()}
@@ -885,7 +887,7 @@ const newsEventGroups=Object.freeze({all:'All event types',raids:'Raids & Max Ba
   {title:'Super Mega Raid Day',category:'Super Mega Raid Day',startDay:30,endDay:30}
  ]);
  function januaryDateNoticeRows(now,terms,group,window,scheduled=[]){
-  if(window==='active')return [];
+  if(window==='active'||window==='ending')return [];
   const day=number=>Date.parse('2027-01-'+String(number).padStart(2,'0')+'T00:00:00+10:00');
   return januaryDateNotices.filter(e=>{
    const first=day(e.startDay),last=day(e.endDay+1),title=newsEventNorm(e.title);
@@ -1211,6 +1213,10 @@ function renderLiveEvents(){
   .filter(e=>e&&typeof e.title==='string'&&Number.isFinite(new Date(e.end).getTime())&&e.end>now&&Number.isFinite(new Date(e.start).getTime())&&e.start<e.end&&(!dashboard||(!e.newsOnly&&isDashboardEvent(e))))
   .filter(e=>!featuredTitles.has(e.title.trim().toLowerCase())&&newsMatches(e,terms,group)&&newsMatchesWindow(e,now,window,timingRange))
   .sort((a,b)=>(a.start<=now?0:1)-(b.start<=now?0:1)||a.start-b.start);
+ if(window==='ending'){
+  const byDeadline=(a,b)=>a.end-b.end||a.start-b.start||a.title.localeCompare(b.title);
+  items.sort(byDeadline);official.sort(byDeadline);
+ }
  const officialCards=official.length?'<section class="event-section"><h2 class="event-heading">Featured raids</h2><div class="event-stack">'+official.map(e=>renderEventTile(e,true)).join('')+'</div></section>':'';
  const status=eventFeedStatus(now);
  const notice='<div class="event-feed-foot"><small role="status">Community event feed · '+esc(status)+eventFeedCredit(now)+'</small><button type="button" class="secondary" id="refreshEventCards" onclick="refreshLiveEvents(true)"'+(eventFeedPending?' aria-disabled="true"':'')+'>Refresh events</button></div>';
@@ -1237,7 +1243,8 @@ function renderLiveEvents(){
   const empty=feedback.empty?'<p class="event-empty">'+esc(feedback.empty)+'</p>':'';
   const timingDates=timingRange?new Intl.DateTimeFormat('en-AU',{timeZone:'Australia/Brisbane',weekday:'short',day:'numeric',month:'short'}):null;
   const timingNote=timingDates?'<p class="event-meta">'+(window==='weekend'?'Weekend in Brisbane: ':'Today and the next six days: ')+esc(timingDates.format(timingRange.start)+' to '+timingDates.format(timingRange.end-1))+' (AEST).</p>':'';
-  paintEventRegion(node,timingNote+count+officialCards+error+section('Claim rewards',claimRows)+section('Happening now',active)+section('Coming up',upcoming)+renderJanuaryDateNotices(dateNotices)+empty+notice);
+  const endingNote=window==='ending'?'<p class="event-meta">Running events and reward claims that close in the next 24 hours. Upcoming and date-only notices are hidden.</p>':'';
+  paintEventRegion(node,timingNote+endingNote+count+officialCards+error+section('Claim rewards',claimRows)+section('Happening now',active)+section('Coming up',upcoming)+renderJanuaryDateNotices(dateNotices)+empty+notice);
  }
 }
 async function refreshLiveEvents(force=false){

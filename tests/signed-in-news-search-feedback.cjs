@@ -94,3 +94,20 @@ test('signed-in event feed treats local wall times as Brisbane and preserves abs
  assert.match(src,/weekendLocal:item\.is_local_time===true,timeZone:'Australia\/Brisbane',timeLabel:'AEST'/);
  assert.match(src,/EVENT_KEY='pokecommand:live-events:v2'/);
 });
+
+test('Ending in 24 hours includes active windows and reward claims up to the exact cutoff',()=>{
+ const first=src.indexOf('const newsEventGroups='),last=src.indexOf(' function huntFeedFields(',first);
+ const f=vm.runInNewContext(src.slice(first,last)+'\n({newsMatchesWindow,januaryDateNoticeRows})');
+ const now=Date.parse('2027-01-23T07:00:00Z'),day=86400000;
+ const show=(start,end)=>f.newsMatchesWindow({start,end},now,'ending');
+ assert.equal(show(now-1,now+day),true);
+ assert.equal(show(now,now+day),true);
+ assert.equal(show(now-1,now+day+1),false);
+ assert.equal(show(now-1,now),false);
+ assert.equal(show(now+1,now+2),false);
+ assert.equal(show(NaN,now+1),false);
+ assert.equal(show(now-1,Infinity),false);
+ assert.equal(f.januaryDateNoticeRows(now,[],'all','ending').length,0);
+ assert.match(src,/items.sort\(byDeadline\);official.sort\(byDeadline\)/);
+ assert.match(src,/verifiedRewardClaimRows\(now\).*newsMatchesWindow\(e,now,window,timingRange\)/);
+});

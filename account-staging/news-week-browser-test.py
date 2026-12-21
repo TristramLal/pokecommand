@@ -30,6 +30,9 @@ fixture = {"Fixtures": [
     event("Local ongoing fixture", "2026-12-19T22:00:00Z", "2026-12-22T08:00:00Z", "Raid Battles", local=False),
     event("Sunday scope fixture", "2026-12-27T18:00:00", "2026-12-27T22:00:00", "Pokémon Spotlight Hour"),
     event("Next Monday fixture", "2026-12-28T00:00:00", "2026-12-28T12:00:00", "Raid Battles"),
+    event("Soonest ending fixture", "2026-12-21T17:00:00", "2026-12-21T18:15:00", "Timed Research"),
+    event("Outside deadline fixture", "2026-12-21T10:00:00", "2026-12-22T18:04:00", "Timed Research"),
+    event("Later tonight fixture", "2026-12-21T20:00:00", "2026-12-21T21:00:00", "Timed Research"),
 ]}
 
 try:
@@ -75,6 +78,16 @@ try:
                 sunday = live.get_by_text("Sunday scope fixture", exact=True)
                 next_monday = live.get_by_text("Next Monday fixture", exact=True)
                 expect(next_monday).to_be_visible()
+                timing.select_option("ending")
+                expect(live.get_by_text("Running events and reward claims", exact=False)).to_be_visible()
+                expect(live.get_by_text("Soonest ending fixture", exact=True)).to_be_visible()
+                expect(ongoing).to_be_visible()
+                expect(sunday).to_have_count(0)
+                expect(live.get_by_text("Outside deadline fixture", exact=True)).to_have_count(0)
+                expect(live.get_by_text("Later tonight fixture", exact=True)).to_have_count(0)
+                headings = live.get_by_role("heading", level=3).all_text_contents()
+                assert headings.index("Soonest ending fixture") < headings.index("Local ongoing fixture")
+                expect(live.get_by_role("heading", name="January dates announced", exact=True)).to_have_count(0)
                 timing.select_option("week")
                 expect(live.get_by_text(re.compile(r"^Today and the next six days: Mon,? 21 Dec to Sun,? 27 Dec \(AEST\)\.$"))).to_be_visible()
                 expect(ongoing).to_be_visible()
@@ -108,6 +121,14 @@ try:
                 expect(date_notes.get_by_text("Max Battle Day", exact=True)).to_be_visible()
                 expect(date_notes.get_by_text("Super Mega Raid Day", exact=True)).to_have_count(0)
                 expect(date_notes.get_by_text("Dates only.", exact=False)).to_be_visible()
+                page.clock.set_fixed_time(datetime.fromisoformat("2027-01-26T21:00:00+10:00"))
+                timing.select_option("ending")
+                expect(live.get_by_role("heading", name=re.compile(r"^Claim rewards"))).to_be_visible()
+                expect(live.get_by_role("heading", name=re.compile(r"Gone Fishing", re.I))).to_be_visible()
+                page.clock.set_fixed_time(datetime.fromisoformat("2027-01-27T20:00:00+10:00"))
+                timing.select_option("all")
+                timing.select_option("ending")
+                expect(live.get_by_role("heading", name=re.compile(r"Gone Fishing", re.I))).to_have_count(0)
                 assert page.evaluate("document.documentElement.scrollWidth<=innerWidth")
                 assert page.evaluate("stageRevision===0 && stageDraft===stageSaved"), identity
                 assert not writes, writes
