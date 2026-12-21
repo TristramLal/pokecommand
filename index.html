@@ -136,7 +136,7 @@ body[data-region="kalos"]{--region-a:#6195f0;--region-b:#f08dad;--region-c:#3349
  .raid-mode-tabs button,.raid-filter-actions button{padding:6px 8px;min-height:41px;font-size:.76rem}
  .raid-muted-tag{font-size:.68rem}
 }
-.active-hunt-row[hidden],#activeHuntGoalEmpty[hidden]{display:none} .hunt-completed{margin-top:16px}.hunt-completed>summary{cursor:pointer;padding:12px 0;min-height:44px;color:#f4efff}.hunt-completed>.card:first-of-type{margin-top:8px}.hunt-log{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));margin:12px 0 4px}.hunt-log button{min-height:44px}
+.active-hunt-row[hidden],.completed-hunt-row[hidden],#activeHuntGoalEmpty[hidden],#completedHuntSearchStatus[hidden]{display:none} .hunt-completed{margin-top:16px}.hunt-completed>summary{cursor:pointer;padding:12px 0;min-height:44px;color:#f4efff}.hunt-completed>.card:first-of-type{margin-top:8px}.hunt-log{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));margin:12px 0 4px}.hunt-log button{min-height:44px}
 .event-feature-note{font-size:.78rem;margin:.35rem 0;color:#e6edf8}.event-tile.event-official{grid-template-columns:68px minmax(0,1fr);align-items:start}
 .event-plan-card{display:grid;gap:10px;margin:10px 0;min-width:0}
 .event-plan-block{border:1px solid #ffffff26;border-radius:14px;padding:12px;min-width:0}
@@ -1328,7 +1328,7 @@ if(tab==='Hunts'){
  const summaries=Object.keys(huntGoals).filter(goal=>historyGoal==='all'||goal===historyGoal).map(goal=>[goal,completed.filter(h=>huntGoal(h)===goal)]).filter(([,hunts])=>hunts.length)
   .map(([goal,hunts])=>card('Lifetime '+huntGoals[goal].toLowerCase()+' hunt totals','<p class="muted">Completed hunts only. Observed rate comes from your logged encounters, not the estimated odds.</p>'+huntStats(huntTotals(hunts),goal))).join('');
  out='<h2>Hunts</h2><div class="row">'+btn('+ New hunt','editHunt()')+btn('Browse suggestions','jumpToSuggestedHunts()','secondary')+'</div><p id="huntSuggestionStatus" class="muted" aria-live="polite"></p><h3 id="activeHuntsHeading" tabindex="-1">Active hunts</h3>'+renderActiveHuntList(active,renderHunt)+
- '<section class="card" id="huntSuggestions"></section><details class="card hunt-completed"><summary id="completedHuntsSummary"><strong>Completed hunts ('+completed.length+')</strong></summary>'+(completed.length?completedFilter+(shownHistory.length?shownHistory.map(h=>renderHunt(h,true)).join('')+summaries:'<p class="muted">No completed '+huntGoals[historyGoal].toLowerCase()+' hunts yet.</p>'):'<p class="muted">Completed hunts will appear here with their results.</p>')+'</details>';
+ '<section class="card" id="huntSuggestions"></section><details class="card hunt-completed"><summary id="completedHuntsSummary"><strong>Completed hunts ('+completed.length+')</strong></summary>'+(completed.length?completedFilter+renderCompletedHuntList(shownHistory,historyGoal,renderHunt)+summaries:'<p class="muted">Completed hunts will appear here with their results.</p>')+'</details>';
 }
 if(tab==='Pokémon'){
  const view=document.getElementById('view');
@@ -1754,7 +1754,7 @@ function beginSuggestedHunt(option,beforeRender){
 function huntCompleted(h){return Boolean(h&&typeof h.completedAt==='string'&&Number.isFinite(Date.parse(h.completedAt)))}
 function huntHeadingId(id){return 'active-hunt-'+String(id)}
 const huntGoals=Object.freeze({shiny:'Shiny',hundo:'Hundo',shundo:'Shundo'});
-let completedHuntGoal='all',activeHuntGoal='all',activeHuntQuery='';
+let completedHuntGoal='all',activeHuntGoal='all',activeHuntQuery='',completedHuntQuery='';
 function activeHuntNameMatches(name,query){
  const norm=value=>String(value??'').normalize('NFKD').replace(/\p{Diacritic}/gu,'').toLowerCase().replace(/[^a-z0-9]+/g,' ').trim();
  const text=norm(name);
@@ -1813,6 +1813,44 @@ function clearActiveHuntSearch(){
  const field=document.getElementById('activeHuntSearch');
  if(!field)return;
  field.value='';field.focus({preventScroll:true});setActiveHuntSearch('');
+}
+function completedHuntFilterMessage(shown,goal){
+ if(completedHuntQuery.trim())return shown?shown+' matching completed hunt'+(shown===1?'':'s'):'No completed hunts match this name and goal.';
+ return shown?'':goal==='all'?'No completed hunts yet.':'No completed '+huntGoals[goal].toLowerCase()+' hunts yet.';
+}
+function renderCompletedHuntList(hunts,goal,renderHunt){
+ const search='<div class="raid-boss-search"><label>Find a completed hunt<input type="search" maxlength="80" id="completedHuntSearch" autocomplete="off" value="'+esc(completedHuntQuery)+'" oninput="setCompletedHuntSearch(this.value)"></label>'+
+  '<button id="clearCompletedHuntSearch" aria-label="Clear completed hunt search" class="secondary" type="button" onclick="clearCompletedHuntSearch()"'+(completedHuntQuery?'':' hidden')+'>Clear search</button></div>';
+ let shown=0;
+ const rows=hunts.map(h=>{
+  const visible=activeHuntNameMatches(h.name,completedHuntQuery);
+  if(visible)shown++;
+  return '<div class="completed-hunt-row" data-completed-hunt-name="'+esc(h.name)+'"'+(visible?'':' hidden')+'>'+renderHunt(h,true)+'</div>';
+ }).join('');
+ const message=completedHuntFilterMessage(shown,goal);
+ return search+'<p id="completedHuntSearchStatus" class="muted" role="status"'+(message?'':' hidden')+'>'+message+'</p><div id="completedHuntRows">'+rows+'</div>';
+}
+function setCompletedHuntSearch(query){
+ if(tab!=='Hunts')return;
+ completedHuntQuery=String(query??'').slice(0,80);
+ let shown=0;
+ for(const row of document.querySelectorAll('#completedHuntRows [data-completed-hunt-name]')){
+  const visible=activeHuntNameMatches(row.dataset.completedHuntName,completedHuntQuery);
+  row.hidden=!visible;
+  if(visible)shown++;
+ }
+ const status=document.getElementById('completedHuntSearchStatus'),clear=document.getElementById('clearCompletedHuntSearch');
+ if(clear)clear.hidden=!completedHuntQuery;
+ if(status){
+  const message=completedHuntFilterMessage(shown,completedHuntGoal);
+  if(status.textContent!==message)status.textContent=message;
+  status.hidden=!message;
+ }
+}
+function clearCompletedHuntSearch(){
+ const field=document.getElementById('completedHuntSearch');
+ if(!field)return;
+ field.value='';field.focus({preventScroll:true});setCompletedHuntSearch('');
 }
 function setCompletedHuntGoal(goal){
  if(tab!=='Hunts'||(goal!=='all'&&!Object.hasOwn(huntGoals,goal))||goal===completedHuntGoal)return;

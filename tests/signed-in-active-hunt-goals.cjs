@@ -8,7 +8,8 @@ assert.ok(a>=0&&end>a);
 const fakeRows=['shiny','hundo','shundo'].map((goal,i)=>({dataset:{activeHuntGoal:goal,activeHuntName:['Flabébé','Ho-Oh','Kyurem'][i]},hidden:false}));
 const empty={hidden:true};
 const clear={hidden:true};
-const ctx=vm.createContext({tab:'Hunts',esc:String,document:{querySelectorAll:()=>fakeRows,getElementById:id=>id==='clearActiveHuntSearch'?clear:empty}});
+const completedRows=['Eevee','Ho-Oh'].map(name=>({dataset:{completedHuntName:name},hidden:false}));
+const ctx=vm.createContext({tab:'Hunts',esc:String,document:{querySelectorAll:s=>s.includes('completedHuntRows')?completedRows:fakeRows,getElementById:id=>id.startsWith('clear')?clear:empty}});
 vm.runInContext(src.slice(a,end),ctx);
 test('active hunt goal filter counts legacy shiny and keeps completed state independent',()=>{
  const hunts=[{name:'Legacy'},{name:'New hundo',goal:'hundo'},{name:'New shundo',goal:'shundo'}];
@@ -44,4 +45,18 @@ test('name search works with goal filters and existing hunts stay visible after 
  assert.equal(vm.runInContext('activeHuntGoal',ctx),'all');
  assert.equal(vm.runInContext('activeHuntQuery',ctx),'');
  assert.equal(vm.runInContext('completedHuntGoal',ctx),'all');
+});
+
+test('completed name search stays separate and keeps a goal subset intact',()=>{
+ const hunts=[{name:'Eevee'},{name:'Ho-Oh'}];
+ ctx.setCompletedHuntSearch('Ho oh');
+ assert.equal(vm.runInContext('activeHuntQuery',ctx),'');
+ assert.deepEqual(completedRows.map(r=>r.hidden),[true,false]);
+ assert.equal(empty.textContent,'1 matching completed hunt');
+ assert.match(ctx.renderCompletedHuntList(hunts,'shiny',h=>h.name),/data-completed-hunt-name="Eevee" hidden/);
+ assert.match(ctx.renderCompletedHuntList([hunts[0]],'shiny',h=>h.name),/No completed hunts match this name and goal/);
+ assert.deepEqual(hunts,[{name:'Eevee'},{name:'Ho-Oh'}]);
+ ctx.setCompletedHuntSearch('');
+ assert.deepEqual(completedRows.map(r=>r.hidden),[false,false]);
+ assert.equal(clear.hidden,true);
 });
