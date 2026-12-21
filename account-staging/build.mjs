@@ -49,6 +49,28 @@ assets['/pokedex.js']=replaceOnce(assets['/pokedex.js'],
  "return el('div',{class:'dex-controls'},el('label',{class:'dex-q'},'Search the Pokédex',q),",
  "return el('div',{class:'dex-controls'},el('div',{class:'dex-q dex-search-line'},el('label',{},'Search the Pokédex',q),clearQuery),");
 assets['/pokedex.css']+='\n.dex-search-line{display:flex;align-items:end;gap:7px;flex-wrap:wrap}.dex-search-line label{flex:1 1 9rem;min-width:0}.dex-search-line button{min-height:44px}.dex-search-line button[hidden]{display:none}\n';
+// Listing or finding a Dex number doesn't need a text descriptor for every form.
+assets['/pokedex.js']=replaceOnce(assets['/pokedex.js'],
+ "  const numeric=/^0*(\\d+)$/.exec(tokens.join(' '));",
+ "  const numeric=/^0*(\\d+)$/.exec(tokens.join(' '));\n  const needsWords=tokens.length>0&&!numeric;");
+assets['/pokedex.js']=replaceOnce(assets['/pokedex.js'],
+ `   for(const form of forms){`,
+ `   const speciesOnly=!exactForms&&!category&&!type&&needsWords&&!variants&&
+    tokens.every(t=>norm(p.name).includes(t));
+   for(const form of forms){
+    if(speciesOnly&&form!==base)continue;`);
+assets['/pokedex.js']=replaceOnce(assets['/pokedex.js'],
+ `    const details=dataOf(p,form);
+    if(type&&!details.types.includes(type))continue;
+    const descriptor=norm([p.name,form.l,form.c,form.id,...details.types,variants?'shadow purified':''].join(' '));
+    if(tokens.length&&!numeric&&!tokens.every(t=>descriptor.includes(t)))continue;
+    if(!exactForms&&!category&&!type&&!numeric&&tokens.length&&!variants&&tokens.every(t=>norm(p.name).includes(t))&&form!==base)continue;`,
+ `    const types=type||needsWords?dataOf(p,form).types:null;
+    if(type&&!types.includes(type))continue;
+    if(needsWords){
+     const descriptor=norm([p.name,form.l,form.c,form.id,...types,variants?'shadow purified':''].join(' '));
+     if(!tokens.every(t=>descriptor.includes(t)))continue;
+    }`);
 // Clear just the News search without disturbing either selector.
 replace(" function setNewsEventSearch(value){newsEventQuery=String(value??'').slice(0,100);renderLiveEvents()}",
  ` function setNewsEventSearch(value){
