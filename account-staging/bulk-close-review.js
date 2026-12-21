@@ -18,7 +18,13 @@ function bulkAskBeforeClosing(root,trigger){
  discard.textContent='Discard review';
  keep.onclick=()=>{
   panel.remove();
-  (prior?.isConnected&&dialog.contains(prior)?prior:dialog.querySelector('#bulkCancel'))?.focus();
+  // Removing the focused button can trigger native dialog focus restoration.
+  // Restore the actual initiating control once that default action has settled.
+  requestAnimationFrame(()=>{
+   if(!dialog.open||dialog.querySelector('#bulkResults')!==root||dialog.querySelector('[data-bulk-close-review]'))return;
+   const destination=prior?.isConnected&&dialog.contains(prior)?prior:dialog.querySelector('#bulkCancel');
+   destination?.focus({preventScroll:true});
+  });
  };
  discard.onclick=()=>{
   if(dialog.open&&dialog.querySelector('#bulkResults')===root&&rows===bulkState.rows){
