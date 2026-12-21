@@ -67,6 +67,9 @@ try:
                     if feed["mode"] == "error":
                         return route.abort("internetdisconnected")
                     rows = [raid("Lugia", "10:00", "12:00"), raid("Ho-Oh", "10:00", "16:00")]
+                    if feed["mode"] == "initial":
+                        rows.extend(raid("Practice Boss " + suffix, "10:00", "16:00")
+                                    for suffix in ("Alpha", "Bravo", "Charlie", "Delta", "Echo", "Foxtrot", "Golf"))
                     if feed["mode"] == "restored":
                         rows = [raid("Lugia", "12:00", "18:00"), *rows]
                     route.fulfill(json={"Raid Battles": rows},
@@ -82,6 +85,19 @@ try:
                 fresh = schedule.get_by_text("Community listings updated", exact=False)
                 expect(fresh).to_be_visible()
                 search = page.get_by_label("Find a scheduled boss")
+                practice = schedule.get_by_role("heading", name="Practice Boss Golf", exact=True)
+                overflow = schedule.locator('details[data-raid-disclosure="more:current"]')
+                expect(overflow).to_be_visible()
+                expect(practice).to_be_hidden()
+                search.fill("practice boss")
+                expect(page.locator("#raidBossSearchStatus")).to_have_text("7 matching bosses")
+                expect(schedule.get_by_role("heading", name="Practice Boss")).to_have_count(7)
+                expect(practice).to_be_visible()
+                expect(overflow).to_have_count(0)
+                assert page.evaluate("document.documentElement.scrollWidth<=innerWidth")
+                page.get_by_role("button", name="Clear search", exact=True).tap(timeout=45000)
+                expect(overflow).to_be_visible()
+                expect(practice).to_be_hidden()
                 search.fill("Lugia")
                 schedule.get_by_text("Filters & refresh", exact=True).tap(timeout=45000)
                 running = schedule.get_by_role("button", name="Running windows only")

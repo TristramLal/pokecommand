@@ -30,6 +30,9 @@ function replaceOnce(source,pattern,sub){
 }
 let shell=await read('index.html');
 const replace=(pattern,sub)=>{shell=replaceOnce(shell,pattern,sub)};
+// Keep browsing compact, but do not count search matches hidden behind Show more.
+replace("const visible=list.slice(0,5),more=list.slice(5);",
+ "const visible=queryActive?list:list.slice(0,5),more=queryActive?[]:list.slice(5);");
 // Tolerate ordinary keyboard spellings and form words without relaxing exact # searches.
 replace(
  "return [p.name,p.nickname,p.flags,p.form,collectionFormLabel(p),dex?'#'+dex:'',dex||''].join(' ').toLowerCase().includes(term);",
