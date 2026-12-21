@@ -57,3 +57,21 @@ test('Today weekend shortcut opens an unfiltered Brisbane weekend and focuses Ne
  assert.deepEqual(calls,['render','focus','start']);
  assert.match(src,/<section id="todayEvent">[^]*?<\/section><div class="event-feed-foot"><button [^>]+id="todayWeekendNews" onclick="openBrisbaneWeekendNews\(\)"/);
 });
+
+test('Next seven days uses Brisbane dates, keeps ongoing events, and excludes the eighth day',()=>{
+ const first=src.indexOf('const newsEventGroups='),last=src.indexOf(' function huntFeedFields(',first);
+ const f=vm.runInNewContext(src.slice(first,last)+'\n({newsBrisbaneRange,newsMatchesWindow,januaryDateNoticeRows})');
+ const now=Date.parse('2026-12-21T08:42:00Z');
+ const start=Date.parse('2026-12-20T14:00:00Z'),end=Date.parse('2026-12-27T14:00:00Z');
+ assert.deepEqual({...f.newsBrisbaneRange(now,'week')},{start,end});
+ assert.deepEqual({...f.newsBrisbaneRange(end,'week')},{start:end,end:end+7*86400000});
+ assert.equal(f.newsBrisbaneRange(NaN,'week'),null);
+ assert.equal(f.newsMatchesWindow({start:start-1,end:now+1},now,'week'),true);
+ assert.equal(f.newsMatchesWindow({start:start-1,end:now},now,'week'),false);
+ assert.equal(f.newsMatchesWindow({start:end-1,end:end+1},now,'week'),true);
+ assert.equal(f.newsMatchesWindow({start:end,end:end+1},now,'week'),false);
+ const january=Date.parse('2027-01-19T16:00:00+10:00');
+ assert.deepEqual(Array.from(f.januaryDateNoticeRows(january,[],'all','week'),r=>r.title),['Max Battle Day']);
+ assert.deepEqual(Array.from(f.januaryDateNoticeRows(january,[],'research','week'),r=>r.title),[]);
+ assert.match(src,/Today and the next six days: /);
+});

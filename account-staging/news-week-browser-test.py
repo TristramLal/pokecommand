@@ -1,0 +1,110 @@
+"""Exercise the signed-in Next 7 days News filter without external requests."""
+from datetime import datetime
+import os
+import re
+import subprocess
+import time
+from urllib.error import HTTPError
+from urllib.request import urlopen
+
+from playwright.sync_api import expect, sync_playwright
+
+port = os.getenv("PC_NEWS_FIXTURE_PORT", "8930")
+origin = f"http://127.0.0.1:{port}"
+monday_aest = datetime.fromisoformat("2026-12-21T18:03:00+10:00")
+server = subprocess.Popen(["node", "account-staging/browser-server.mjs"], env={
+    **os.environ, "PC_BROWSER_FIXTURE_PORT": port, "PC_ACCOUNT_BETA_FIXTURE": "1",
+    "PC_PAIRED_RELEASE_FIXTURE": "1",
+})
+
+
+feed_url = "https://pokelitee.github.io/leak-duck/events.json"
+
+
+def event(title, start, end, category):
+    return {"title": title, "start_time": start, "end_time": end, "is_local_time": True,
+            "category": category, "article_url": "https://leekduck.com/events/synthetic-news-window/"}
+
+
+fixture = {"Fixtures": [
+    event("Local ongoing fixture", "2026-12-20T08:00:00+10:00", "2026-12-22T18:00:00+10:00", "Raid Battles"),
+    event("Sunday scope fixture", "2026-12-27T18:00:00+10:00", "2026-12-27T22:00:00+10:00", "Pokémon Spotlight Hour"),
+    event("Next Monday fixture", "2026-12-28T00:00:00+10:00", "2026-12-28T12:00:00+10:00", "Raid Battles"),
+]}
+
+try:
+    for _ in range(100):
+        try:
+            urlopen(origin + "/", timeout=.3)
+        except HTTPError as error:
+            assert error.code == 403
+            break
+        except OSError:
+            time.sleep(.1)
+    else:
+        raise AssertionError("Fixture server did not start")
+    with sync_playwright() as pw:
+        webkit = os.getenv("PC_CARD_WEBKIT") == "1"
+        engine = pw.webkit if webkit else pw.chromium
+        browser = engine.launch(executable_path=os.environ["PC_WEBKIT" if webkit else "PC_CHROMIUM"])
+        for identity, timezone in (("A", "America/Los_Angeles"), ("B", "Pacific/Kiritimati")):
+            writes = []
+            with browser.new_context(viewport={"width": 320, "height": 800}, is_mobile=True,
+                                     has_touch=True, timezone_id=timezone) as context:
+                context.add_cookies([{"name": "fixture", "value": identity, "url": origin}])
+
+                def route_request(route):
+                    if route.request.method not in ("GET", "HEAD"):
+                        writes.append((route.request.method, route.request.url))
+                    if route.request.url.startswith(origin + "/"):
+                        return route.continue_()
+                    if route.request.url.split("?")[0] == feed_url:
+                        return route.fulfill(json=fixture, headers={"access-control-allow-origin": "*"})
+                    return route.abort()
+
+                context.route("**/*", route_request)
+                page = context.new_page()
+                page.bring_to_front()
+                page.clock.set_fixed_time(monday_aest)
+                assert page.goto(origin + "/?collection=1").status == 200
+                page.locator("html[data-stage-open]").wait_for(state="attached")
+                page.get_by_role("button", name="News", exact=True).tap(timeout=45000)
+                timing = page.get_by_role("combobox", name="Event timing")
+                live = page.locator("#liveEvents")
+                ongoing = live.get_by_text("Local ongoing fixture", exact=True)
+                sunday = live.get_by_text("Sunday scope fixture", exact=True)
+                next_monday = live.get_by_text("Next Monday fixture", exact=True)
+                expect(next_monday).to_be_visible()
+                timing.select_option("week")
+                expect(live.get_by_text(re.compile(r"^Today and the next six days: Mon,? 21 Dec to Sun,? 27 Dec \(AEST\)\.$"))).to_be_visible()
+                expect(ongoing).to_be_visible()
+                expect(sunday).to_be_visible()
+                expect(next_monday).to_have_count(0)
+                event_type = page.get_by_role("combobox", name="Event type")
+                event_type.select_option("raids")
+                expect(ongoing).to_be_visible()
+                expect(sunday).to_have_count(0)
+                search = page.get_by_role("searchbox", name="Search events or Pokémon")
+                search.fill("Next Monday fixture")
+                expect(next_monday).to_have_count(0)
+                page.get_by_role("button", name="Clear filters", exact=True).tap(timeout=45000)
+                expect(timing).to_have_value("all")
+                expect(search).to_have_value("")
+                expect(next_monday).to_be_visible()
+
+                page.clock.set_fixed_time(datetime.fromisoformat("2027-01-19T16:00:00+10:00"))
+                timing.select_option("week")
+                date_notes = live.locator("section").filter(has=page.get_by_role("heading",
+                                                   name="January dates announced", exact=True))
+                expect(date_notes.get_by_text("Max Battle Day", exact=True)).to_be_visible()
+                expect(date_notes.get_by_text("Super Mega Raid Day", exact=True)).to_have_count(0)
+                expect(date_notes.get_by_text("Dates only.", exact=False)).to_be_visible()
+                assert page.evaluate("document.documentElement.scrollWidth<=innerWidth")
+                assert page.evaluate("stageRevision===0 && stageDraft===stageSaved"), identity
+                assert not writes, writes
+                print(f"PASS {identity}: Brisbane range, filters, date-only notes, and zero writes in {timezone}.",
+                      flush=True)
+        browser.close()
+finally:
+    server.terminate()
+    server.wait(timeout=5)
