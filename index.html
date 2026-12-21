@@ -474,11 +474,11 @@ function eventSafeDetail(value){
     '1★ raids: holiday Dedenne, holiday Wooloo and Rolycoly. All can be Shiny.',
     '3★ raids: holiday Sudowoodo, Tangrowth, Charjabug and Clodsire. All wear holiday attire and can be Shiny.',
     'Wild debuts: holiday Tangela and Paldean Wooper can be Shiny.',
-    'Field Research includes Swinub, ribbon Delibird, Cetoddle and Glalie Mega Energy.',
+    'Field Research can reward Swinub, ribbon Delibird or Cetoddle. Some tasks and the free GO Pass also reward Glalie Mega Energy.',
     'Extra GO Pass tasks from 25 Dec at 10 am AEST. No daily GO Points cap from midnight starting 26 Dec until the event ends.',
     'Deluxe only: 2× Gift-opening Stardust from Rank 1; one extra daily Raid Pass from Gym spins from Rank 20.'
    ],
-   note:'Shiny Rolycoly debuts. Holiday attire debuts for Tangela, Tangrowth, Paldean Wooper and Clodsire. Mega Glalie can reach Super Max after Max Level using Glalie Mega Energy. The free event GO Pass gives half hatch distance from Rank 1 for Eggs incubated during the event, and 1.5× Raid XP from Rank 20. Claim earned event GO Pass rewards by 8:00 pm AEST on 30 Dec.'},
+   note:'Shiny Rolycoly debuts. Holiday attire debuts for Tangela, Tangrowth, Paldean Wooper and Clodsire. Glalie gains access to Ice Beam+ while Mega Evolved. To reach Super Max, get to Max Level first, then spend Glalie Mega Energy; Mega Evolving alone won’t raise it to Super Max. The free event GO Pass gives half hatch distance from Rank 1 for Eggs incubated during the event, and 1.5× Raid XP from Rank 20. Claim earned event GO Pass rewards by 8:00 pm AEST on 30 Dec.'},
   {id:summerSplashEventId,title:'Summer Splash Timed Research',feedKind:'summer-splash',previewDays:7,
    category:'Timed Research',weekendFeature:false,newsOnly:true,pokemon:['Psyduck','Marill','Squirtle'],
    start:Date.parse('2026-12-07T10:00:00+10:00'),end:Date.parse('2027-01-31T20:00:00+10:00'),
@@ -709,7 +709,7 @@ function eventSafeDetail(value){
   const option=eventPlanHunt(eventPlanEvent(id));
   if(!option)return;
   const active=huntSuggestionActive(data.hunts,option);
-  if(active){dialog.close();tab='Hunts';render();focusHuntHeading(huntHeadingId(active.id));return;}
+  if(active){dialog.close();tab='Hunts';revealActiveHuntGoal(active);render();if(!focusHuntHeading(huntHeadingId(active.id)))focusHuntHeading('activeHuntsHeading');return;}
   beginSuggestedHunt(option,()=>{dialog.close();tab='Hunts';});
  }
  function eventCardKey(event){
