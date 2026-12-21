@@ -30,6 +30,11 @@ function replaceOnce(source,pattern,sub){
 }
 let shell=await read('index.html');
 const replace=(pattern,sub)=>{shell=replaceOnce(shell,pattern,sub)};
+// Match same-goal active hunts without collapsing Nidoran or named forms.
+const huntSuggestionIdentity=await read('account-staging/hunt-suggestion-identity.js');
+replace('function huntSuggestionActive(hunts,option){',()=>huntSuggestionIdentity+'\nfunction huntSuggestionActive(hunts,option){');
+replace('newsEventNorm(h.name)===newsEventNorm(option.name)','huntSuggestionNameKey(h.name)===huntSuggestionNameKey(option.name)');
+replace("const key=r.name.toLowerCase()+'|'+r.kind;","const key=huntSuggestionNameKey(r.name)+'|'+r.kind;");
 // Only the signed-in app passes its current tab's records to the read-only Dex.
 for(const target of ['GoPokedex.mount(node);','GoPokedex.mount(node)}']){
  replace(target,target.replace('mount(node)','mount(node,{readCollection:()=>data.pokemon})'));
