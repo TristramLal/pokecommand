@@ -49,6 +49,24 @@ assets['/pokedex.js']=replaceOnce(assets['/pokedex.js'],
  "return el('div',{class:'dex-controls'},el('label',{class:'dex-q'},'Search the Pokédex',q),",
  "return el('div',{class:'dex-controls'},el('div',{class:'dex-q dex-search-line'},el('label',{},'Search the Pokédex',q),clearQuery),");
 assets['/pokedex.css']+='\n.dex-search-line{display:flex;align-items:end;gap:7px;flex-wrap:wrap}.dex-search-line label{flex:1 1 9rem;min-width:0}.dex-search-line button{min-height:44px}.dex-search-line button[hidden]{display:none}\n';
+// Clear just the News search without disturbing either selector.
+replace(" function setNewsEventSearch(value){newsEventQuery=String(value??'').slice(0,100);renderLiveEvents()}",
+ ` function setNewsEventSearch(value){
+  newsEventQuery=String(value??'').slice(0,100);
+  const clear=document.getElementById('newsClearSearch');if(clear)clear.hidden=!newsEventQuery;
+  renderLiveEvents();
+ }
+ function clearNewsEventQuery(){
+  const input=document.getElementById('newsEventSearch');if(!input)return;
+  input.value='';input.focus({preventScroll:true});setNewsEventSearch('');
+ }`);
+replace("  const timeSelect=document.getElementById('newsEventWindow');if(timeSelect)timeSelect.value='all';\n  renderLiveEvents();",
+ "  const timeSelect=document.getElementById('newsEventWindow');if(timeSelect)timeSelect.value='all';\n  setNewsEventSearch('');");
+replace('<div class="news-filterfields"><input id="newsEventSearch"',
+ '<div class="news-filterfields"><div class="news-query"><input id="newsEventSearch"');
+replace(`oninput="setNewsEventSearch(this.value)"><select id="newsEventGroup"`,
+ `oninput="setNewsEventSearch(this.value)"><button id="newsClearSearch" type="button" class="secondary" onclick="clearNewsEventQuery()"'+(newsEventQuery?'':' hidden')+'>Clear search</button></div><select id="newsEventGroup"`);
+replace('</style>',`.news-query{min-width:0;display:flex;gap:6px;align-items:stretch}.news-query input{min-width:0;flex:1}.news-query button{flex:0 0 auto;min-height:44px}.news-query button[hidden]{display:none}@media(max-width:600px){.news-query{grid-column:1/-1}}</style>`);
 // Keep browsing compact, but do not count search matches hidden behind Show more.
 replace("const visible=list.slice(0,5),more=list.slice(5);",
  "const visible=queryActive?list:list.slice(0,5),more=queryActive?[]:list.slice(5);");

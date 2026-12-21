@@ -10,6 +10,8 @@ from urllib.request import urlopen
 from playwright.sync_api import expect, sync_playwright
 
 port = os.getenv("PC_NEWS_FIXTURE_PORT", "8930")
+clear_search = os.getenv("PC_NEWS_VERIFY_CLEAR_SEARCH", "")
+assert clear_search in ("", "1", "legacy")
 origin = f"http://127.0.0.1:{port}"
 monday_aest = datetime.fromisoformat("2026-12-21T18:03:00+10:00")
 server = subprocess.Popen(["node", "account-staging/browser-server.mjs"], env={
@@ -139,6 +141,23 @@ try:
                 search = page.get_by_role("searchbox", name="Search events or Pokémon")
                 search.fill("Next Monday fixture")
                 expect(next_monday).to_have_count(0)
+                if clear_search:
+                    query_clear = page.get_by_role("button", name="Clear search", exact=True)
+                    if clear_search == "legacy":
+                        expect(query_clear).to_have_count(0)
+                    else:
+                        expect(query_clear).to_be_visible()
+                        assert page.evaluate("document.documentElement.scrollWidth<=innerWidth")
+                        query_clear.tap(timeout=45000)
+                        expect(query_clear).to_be_hidden()
+                        expect(search).to_have_value("")
+                        expect(search).to_be_focused()
+                        expect(timing).to_have_value("week")
+                        expect(event_type).to_have_value("raids")
+                        expect(ongoing).to_be_visible()
+                        expect(next_monday).to_have_count(0)
+                        expect(sunday).to_have_count(0)
+                        search.fill("Next Monday fixture")
                 page.get_by_role("button", name="Clear filters", exact=True).tap(timeout=45000)
                 expect(timing).to_have_value("all")
                 expect(search).to_have_value("")
