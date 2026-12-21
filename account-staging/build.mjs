@@ -214,6 +214,20 @@ assets['/bulk-import.js']=replaceOnce(assets['/bulk-import.js'],
  "+' Review their details in your collection.');",
  "+("+accountBulkDraft+"?' Tap Save to account and wait for confirmation. Closing this tab first will lose these imports.':' Review their details in your collection.'));");
 
+// Use live field validity to explain selection readiness beside the import button.
+const bulkReviewSelection=await read('account-staging/bulk-review-selection.js');
+assets['/bulk-import.js']=replaceOnce(assets['/bulk-import.js'],'function bulkSelectReview(select){',
+ ()=>bulkReviewSelection+'\nfunction bulkSelectReview(select){');
+assets['/bulk-import.js']=replaceOnce(assets['/bulk-import.js'],
+ ` '<div class="row"><button type="button" onclick="bulkCommit()">`,
+ ` (${accountBulkDraft}?'<p id="bulkReviewReady" class="muted" role="status"></p>':'')+'<div class="row"><button type="button" onclick="bulkCommit()">`);
+assets['/bulk-import.js']=replaceOnce(assets['/bulk-import.js'],' offerBulkPhotoRecovery(root);',
+ ` if(${accountBulkDraft})bulkMountAccountSelection(root);
+ offerBulkPhotoRecovery(root);`);
+assets['/bulk-import.js']=replaceOnce(assets['/bulk-import.js'],
+ " const status=document.getElementById('bulkSelectionStatus');",
+ " accountBulkSelectionRefresh.get(root)?.updateAll();\n const status=document.getElementById('bulkSelectionStatus');");
+
 // Native confirmation can blur an installed iPhone app and lock its session.
 assets['/bulk-import.js']=replaceOnce(assets['/bulk-import.js'],
  'onclick="bulkCommit()">Import selected Pokémon</button><button',
