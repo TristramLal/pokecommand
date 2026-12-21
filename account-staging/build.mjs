@@ -248,7 +248,7 @@ assets['/bulk-import.js']=replaceOnce(assets['/bulk-import.js'],'function bulkSe
  ()=>bulkReviewSelection+'\nfunction bulkSelectReview(select){');
 assets['/bulk-import.js']=replaceOnce(assets['/bulk-import.js'],
  ` '<div class="row"><button type="button" onclick="bulkCommit()">`,
- ` (${accountBulkDraft}?'<p id="bulkReviewReady" class="muted" role="status"></p>':'')+'<div class="row"><button type="button" onclick="bulkCommit()">`);
+ ` (${accountBulkDraft}?'<p id="bulkReviewReady" class="muted" role="status"></p><button type="button" class="secondary" id="bulkReviewCorrection" hidden>Go to first correction</button>':'')+'<div class="row"><button type="button" onclick="bulkCommit()">`);
 assets['/bulk-import.js']=replaceOnce(assets['/bulk-import.js'],' offerBulkPhotoRecovery(root);',
  ` if(${accountBulkDraft})bulkMountAccountSelection(root);
  offerBulkPhotoRecovery(root);`);
