@@ -2,6 +2,8 @@
 
 Requires Pillow, ffmpeg with libvpx, Chromium/Playwright and the three
 byte-pinned large OCR members in PC_OCR_FIXTURE_DIRECTORY. No real footage.
+For repeated still screens, PC_TEST_FIXTURE_FPS=1 speeds up encoding
+without changing the two-minute duration or the scanner sampling cadence.
 
 To verify a stopped review through an account save, set
 PC_TEST_STOP_AND_REVIEW=1, PC_VERIFY_FRAME_IMPORT=1, and
@@ -9,6 +11,7 @@ PC_TEST_SAVE_STOPPED_REVIEW=1. Use the paired fixture to verify the save
 stays isolated from the second test account without touching real accounts.
 """
 from pathlib import Path
+from datetime import datetime
 from tempfile import TemporaryDirectory
 from urllib.error import HTTPError
 from urllib.request import urlopen
@@ -19,6 +22,8 @@ from playwright.sync_api import sync_playwright, expect
 base='http://127.0.0.1:'+os.environ.get('PC_BROWSER_FIXTURE_PORT','8794')
 w,h=886,1920
 segment=int(os.environ.get('PC_TEST_SEGMENT_SECONDS','60'))
+fps=int(os.environ.get('PC_TEST_FIXTURE_FPS','8'))
+assert 1<=fps<=8
 root=Path(__file__).resolve().parent.parent
 webkit=os.environ.get('PC_LONG_OCR_WEBKIT')=='1'
 verify_photos=os.environ.get('PC_VERIFY_FRAME_IMPORT')=='1'
@@ -48,12 +53,12 @@ def generate(directory):
         frame.save(directory/(name+'.png'))
     clip=directory/('synthetic-appraisals.mp4' if webkit else 'synthetic-appraisals.webm')
     codec=['-c:v','libx264','-profile:v','baseline','-preset','ultrafast','-movflags','+faststart'] if webkit else ['-c:v','libvpx','-deadline','realtime','-cpu-used','8']
-    inputs=[arg for name in species for arg in ('-loop','1','-framerate','8','-i',str(directory/(name+'.png')))]
+    inputs=[arg for name in species for arg in ('-loop','1','-framerate',str(fps),'-i',str(directory/(name+'.png')))]
     trim=''.join(f'[{i}:v]trim=duration={segment}[v{i}];' for i in range(len(species)))
     concat=''.join(f'[v{i}]' for i in range(len(species)))+f'concat=n={len(species)}:v=1:a=0[v]'
-    subprocess.run(['ffmpeg','-hide_banner','-loglevel','error',*inputs,
+    subprocess.run(['ffmpeg','-hide_banner','-loglevel','error','-filter_complex_threads','1',*inputs,
         '-filter_complex',trim+concat,'-map','[v]','-pix_fmt','yuv420p',*codec,
-        '-b:v','500k','-g','32','-y',str(clip)],check=True,timeout=90)
+        '-b:v','500k','-g',str(4*fps),'-threads','2','-y',str(clip)],check=True,timeout=150)
     return clip
 
 with TemporaryDirectory(prefix='pc-long-video-fixture-') as td:
@@ -76,9 +81,10 @@ with TemporaryDirectory(prefix='pc-long-video-fixture-') as td:
             requests=[]
             context.route('**/*',lambda route:route.continue_() if route.request.url.startswith((base+'/','blob:'+base+'/')) else route.abort())
             page=context.new_page()
-            page.clock.set_fixed_time(1797213600000)  # Weekday fixture; avoid real weekend alerts.
+            page.bring_to_front()
+            page.clock.set_fixed_time(datetime.fromisoformat('2026-12-21T18:03:00+10:00'))
             page.on('request',lambda r:requests.append((r.method,r.url)))
-            page.goto(base+'/?collection=1')
+            assert page.goto(base+'/?collection=1').status == 200
             page.locator("html[data-stage-open]").wait_for(state="attached")
             if verify_photos:
                 page.get_by_role('button',name='Pokémon',exact=True).click()
