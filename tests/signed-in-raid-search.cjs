@@ -27,3 +27,18 @@ test('raid search feedback counts distinct visible boss labels and stays quiet w
  assert.match(src,/id="raidClearBossSearch"[^>]+onclick="clearRaidScheduleQuery\(\)"/);
  assert.match(src,/id="raidBossSearchStatus" role="status"/);
 });
+
+test('ending-soon raid labels use half-open timed windows and skip approximate rotations',()=>{
+ const closing=scope.raidWindowClosing, end=5*3600000, start=end-2*3600000;
+ const raid={start,end,kind:'Max'};
+ assert.equal(closing(raid,end-3600001),false);
+ assert.equal(closing(raid,end-3600000),true);
+ assert.equal(closing(raid,end-1),true);
+ assert.equal(closing(raid,end),false);
+ assert.equal(closing({...raid,start:end-5},end-30),false);
+ assert.equal(closing({...raid,kind:'Shadow'},end-1),false);
+ assert.equal(closing({...raid,group:true},end-1),false);
+ assert.equal(closing({...raid,end:undefined},end-1),false);
+ assert.equal(closing(raid,NaN),false);
+ assert.match(src,/rows.map\(r=>\[r.start<=now,closing\(r\)\]\),lineups.map\(r=>\[r.start<=now,closing\(r\)\]\)/);
+});

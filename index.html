@@ -2295,6 +2295,10 @@ function raidScheduleMatchSummary(active,names){
  const count=new Set(names.map(name=>name.trim().toLowerCase())).size;
  return count===1?'1 matching boss':count+' matching bosses';
 }
+function raidWindowClosing(row,now){
+ if(!row||row.group||row.kind==='Shadow'||![row.start,row.end,now].every(Number.isFinite))return false;
+ return row.start<=now&&now<row.end&&row.end-now<=3600000;
+}
 function clearRaidScheduleQuery(){
  const field=document.getElementById('raidBossSearch');
  if(!field)return;
@@ -2334,7 +2338,10 @@ function renderRaidSchedule(){
  root.raidLastQuery=groupSearchKey;
  const fresh=raidScheduleCache&&Number.isFinite(raidScheduleCache.checked)&&now-raidScheduleCache.checked<86400000&&raidScheduleCache.checked<=now+60000;
  const status=raidScheduleBusy?'Checking schedule…':raidScheduleError?(fresh?'Refresh failed. Showing recent cached schedule.':'Schedule unavailable. Manual planners still work.'):fresh?'Updated '+raidScheduleDate.format(raidScheduleCache.checked)+' AEST.':'No recent feed update.';
- const viewKey=JSON.stringify([status,raidScheduleFilter,raidShinyOnly,raidScheduleQuery,rows,rotations,lineups,rows.map(r=>r.start<=now),lineups.map(r=>r.start<=now)]);
+ const closing=r=>raidWindowClosing(r,now);
+ const closingBadge=r=>closing(r)?' <span class="pill" data-raid-window-closing>Listed window ends within 1 hour</span>':'';
+ const viewKey=JSON.stringify([status,raidScheduleFilter,raidShinyOnly,raidScheduleQuery,rows,rotations,lineups,
+  rows.map(r=>[r.start<=now,closing(r)]),lineups.map(r=>[r.start<=now,closing(r)])]);
  if(root.raidViewKey===viewKey)return;
  root.raidViewKey=viewKey;
  const focused=root.contains(document.activeElement)?raidControlKey(document.activeElement):'';
@@ -2349,7 +2356,7 @@ function renderRaidSchedule(){
   const section=document.createElement('section');section.className='raid-compact-section';
   section.innerHTML='<h4>Featured raids</h4><div class="raid-slots">'+featuredLineups.map(r=>{
    const name=r.names[0];
-   return '<article class="raid-slot"><div class="raid-slot-top"><div><p class="raid-slot-kind">'+esc(r.title+' · '+r.tier+'★')+'</p><h5>'+esc(name)+'</h5><p class="raid-small">'+esc(raidCompactWindow(r.start,r.end))+' AEST</p>'+raidShinyBadge(r)+'</div>'+
+   return '<article class="raid-slot"><div class="raid-slot-top"><div><p class="raid-slot-kind">'+esc(r.title+' · '+r.tier+'★')+'</p><h5>'+esc(name)+'</h5><p class="raid-small">'+esc(raidCompactWindow(r.start,r.end))+' AEST</p>'+raidShinyBadge(r)+closingBadge(r)+'</div>'+
     '<button type="button" class="secondary raid-slot-action" data-lineup-id="'+esc(r.id)+'" data-lineup-boss="'+esc(name)+'">Plan battle</button></div>'+
     raidDisclosure('boss:'+r.id+':'+name,'Catch CP &amp; source',raidFeaturedAttack(r)+raidCatchHTML(name,r.kind)+'<p><a href="'+esc(r.url)+'" target="_blank" rel="noopener">Official announcement</a></p>',expanded)+raidInfographic(r,name)+'</article>';
   }).join('')+'</div>';
@@ -2360,7 +2367,7 @@ function renderRaidSchedule(){
   ['Shadow rotations','shadow',rows.filter(r=>r.kind==='Shadow')]];
  const slot=r=>'<article class="raid-slot"><div class="raid-slot-top"><div><p class="raid-slot-kind">'+esc(r.kind+(r.tier?' · '+r.tier+'★':''))+'</p><h5>'+esc(r.name)+'</h5>'+
   '<p class="raid-small">'+esc(r.kind==='Shadow'?raidRotationDate.format(r.start)+' to '+raidRotationDate.format(r.end-1):raidCompactWindow(r.start,r.end))+'</p>'+
-  raidShinyBadge(r)+'</div><button type="button" class="secondary raid-slot-action" data-plan-raid="'+esc(r.id)+'">Plan battle</button></div>'+
+  raidShinyBadge(r)+closingBadge(r)+'</div><button type="button" class="secondary raid-slot-action" data-plan-raid="'+esc(r.id)+'">Plan battle</button></div>'+
   raidDisclosure('slot:'+r.id,RaidSchedule.catchCP(r.name,r.kind)?'Catch CP &amp; source':'Source',raidCatchHTML(r.name,r.kind)+'<p><a href="'+esc(r.url)+'" target="_blank" rel="noopener">Event source</a></p>',expanded)+raidInfographic(r)+'</article>';
  for(const [label,key,list] of groups){
   if(!list.length)continue;
@@ -2377,7 +2384,7 @@ function renderRaidSchedule(){
   const section=document.createElement('section');
   section.className='raid-compact-section';
   section.innerHTML='<h4>Event raid lineups</h4>'+moreLineups.map(r=>{
-   const info='<span class="raid-lineup-summary"><strong>'+esc(r.title)+' · '+esc(r.tier)+'★</strong><span class="raid-small">'+esc(raidCompactWindow(r.start,r.end))+' · '+(r.start<=now?'Current window':'Upcoming')+'</span><span class="raid-small">'+esc(r.names.slice(0,2).join(', '))+(r.names.length>2?' + '+(r.names.length-2)+' more':'')+'</span></span>';
+   const info='<span class="raid-lineup-summary"><strong>'+esc(r.title)+' · '+esc(r.tier)+'★</strong><span class="raid-small">'+esc(raidCompactWindow(r.start,r.end))+' · '+(r.start<=now?'Current window':'Upcoming')+'</span><span class="raid-small">'+esc(r.names.slice(0,2).join(', '))+(r.names.length>2?' + '+(r.names.length-2)+' more':'')+'</span>'+closingBadge(r)+'</span>';
    const bosses=r.names.map(name=>'<article class="raid-slot"><div class="raid-slot-top"><div><h5>'+esc(name)+'</h5>'+raidShinyBadge(r)+'</div>'+
     '<button type="button" class="secondary raid-slot-action" data-lineup-id="'+esc(r.id)+'" data-lineup-boss="'+esc(name)+'">Plan vs '+esc(name)+'</button></div>'+
     (r.featuredAttack||RaidSchedule.catchCP(name,r.kind)?raidDisclosure('boss:'+r.id+':'+name,'Catch details',raidFeaturedAttack(r)+raidCatchHTML(name,r.kind),expanded):'')+raidInfographic(r,name)+'</article>').join('');

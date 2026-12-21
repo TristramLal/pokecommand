@@ -118,11 +118,20 @@ for(const file of ['index.html','beta/index.html']){
  assert.equal(sampleControls.closed,true);
  context.data.hunts=[{id:'existing',name:'Armored Mewtwo',goal:'hundo'}];
  context.huntHeadingId=id=>'active-'+id;context.focusHuntHeading=id=>sampleControls.focused=id;
+ const goalFilter=source.indexOf("let completedHuntGoal='all',activeHuntGoal='all';");
+ if(goalFilter!==-1){
+  const helpers=source.slice(goalFilter,source.indexOf('function renderActiveHuntList(',goalFilter));
+  const goalLookup=source.match(/^function huntGoal\(h\).+$/m)?.[0];
+  const goals=source.match(/^const huntGoals=.+$/m)?.[0];
+  assert.ok(goalLookup&&goals,'active hunt fixtures need the actual goal logic');
+  vm.runInContext(goals+'\n'+helpers+'\n'+goalLookup+"\nactiveHuntGoal='shiny';",context);
+ }
  context.render=()=>{};context.openEventPlan(planId);
  assert.match(sampleControls.html,/View active Hundo hunt/);
  context.beginSuggestedHunt=()=>assert.fail('Existing hunt must not be duplicated');
  sampleControls['[data-event-plan-hunt]'].onclick();
  assert.equal(sampleControls.focused,'active-existing');
+ if(goalFilter!==-1)assert.equal(vm.runInContext('activeHuntGoal',context),'all');
  context.openScheduledRaid=e=>sampleControls.raid=e;
  sampleControls['[data-event-plan-team]'].onclick();
  assert.equal(sampleControls.raid.name,'Armored Mewtwo');assert.equal(context.tab,'Raids');
@@ -134,9 +143,11 @@ for(const file of ['index.html','beta/index.html']){
  context.renderLiveEvents();
  assert.equal((nodes.liveEvents.innerHTML.match(/class="event-title">Armored Mewtwo/g)||[]).length,1);
  assert.doesNotMatch(nodes.liveEvents.innerHTML,/class="event-title">Clone Special Raid Day/);
- const januaryCount=source.includes("id:'treecko-community-day-classic-2027'")?2:0;
- const marathonCount=source.includes("id:marathonEventId")?1:0;
- assert.match(nodes.liveEvents.innerHTML,new RegExp('Show '+(3+januaryCount+marathonCount+(source.includes('const froslassEventId=')?1:0)+(source.includes('const winterHolidayEventId=')?2:0))+' more events.*Fixture event 26'));
+ const upcoming=nodes.liveEvents.innerHTML.match(/Coming up <span class="event-heading-count">(\d+)<\/span>/);
+ assert.ok(upcoming&&Number(upcoming[1])>=27,'The heading counts all 27 fixture events and any current editorial cards');
+ assert.ok(nodes.liveEvents.innerHTML.includes('Show '+(Number(upcoming[1])-24)+' more events'));
+ assert.equal((nodes.liveEvents.innerHTML.match(/class="event-title">Fixture event \d+<\/h3>/g)||[]).length,27);
+ assert.match(nodes.liveEvents.innerHTML,/Show \d+ more events.*Fixture event 26/);
  assert.deepEqual(JSON.parse(JSON.stringify(context.newsPokemonNames({research:[{name:'Café Pokémon'}],raids:[{name:'Café Pokémon'},{name:'Gengar'}],features:['Ignore me']}))),['Café Pokémon','Gengar']);
  context.eventFeed.events.push({title:'Clone Special Raid Day',category:'Raid Day',...dates,pokemon:['Clone Pikachu','Armored Mewtwo']});
  context.eventFeed.events.push({title:'Timed bonus',category:'Timed Research',...dates,pokemon:['Café Pokémon']});
@@ -249,7 +260,7 @@ for(const file of ['index.html','beta/index.html']){
 
  }
  // Test generic global and short event types, with a controlled app-local Saturday.
- const sat=new Date(2027,0,24,12).getTime(),early=sat-2*3600000,late=sat+2*3600000;
+ const sat=new Date(2027,2,13,12).getTime(),early=sat-2*3600000,late=sat+2*3600000;
  const fixtures=[
   {title:'Fixture Raid Day',category:'Raid Day',start:early,end:late},
   {title:'Fixture Hatch Day',category:'Event',start:early,end:late+10*60000},
@@ -443,7 +454,7 @@ for(const file of ['index.html','beta/index.html']){
  let options=[replaced];
  const root={querySelectorAll:()=>options};
  const context=vm.createContext({
-  RaidSchedule:{weak:()=>['Fighting']},
+  RaidSchedule:{weak:()=>['Fighting']},esc:String,
   makeRaidPlan:raid=>raid,syncRaidBossPicker:()=>{},paintScheduledPlanner:()=>{},team:()=>{},
   restoreMaxPlan:()=>{},maxReadiness:()=>{},trainerRaidNote:()=>'',card:(title,body)=>title+body,
   document:{getElementById:id=>id==='raidSchedule'?root:panels[id],

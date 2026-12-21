@@ -5,16 +5,27 @@ import {ACCOUNT_OCR_BUNDLE} from './bundle.mjs';
 import {OCR_PINS,bundledOcrReader,matchesPinnedOcr,servePinnedOcr} from './pinned-ocr.mjs';
 import {pinnedPackageReader} from './ocr-package-source.mjs';
 
-test('signed-in loader and worker are served without a vendor network request',async()=>{
- const reader=bundledOcrReader(ACCOUNT_OCR_BUNDLE,()=>{throw Error('source offline')});
- for(const name of ['tesseract.min.js','worker.min.js']){
+const embedded=process.env.PC_TEST_EMBEDDED_OCR==='1';
+const loaderFiles=['tesseract.min.js','worker.min.js'];
+const engineFiles=['tesseract-core-lstm.wasm.js','tesseract-core-simd-lstm.wasm.js','eng.traineddata.gz'];
+test('signed-in OCR assets match the chosen build and work without a vendor network',async()=>{
+ const expected=embedded?[...loaderFiles,...engineFiles]:loaderFiles;
+ const unavailable=embedded?[]:engineFiles;
+ const fallback=[];
+ const reader=bundledOcrReader(ACCOUNT_OCR_BUNDLE,name=>{fallback.push(name);throw Error('source offline')});
+ for(const name of expected){
   const response=await servePinnedOcr(new Request('https://fixture.invalid/account-ocr/'+name),reader);
-  assert.equal(response.status,200);
-  assert.equal(response.headers.get('content-type'),'text/javascript; charset=utf-8');
-  assert.ok(await matchesPinnedOcr(name,await response.arrayBuffer()));
+  assert.equal(response.status,200,name);
+  assert.equal(response.headers.get('content-type'),name.endsWith('.gz')?'application/gzip':'text/javascript; charset=utf-8');
+  assert.equal(response.headers.get('content-length'),String(OCR_PINS[name][0]));
+  assert.ok(await matchesPinnedOcr(name,await response.arrayBuffer()),name);
  }
- assert.equal((await servePinnedOcr(new Request('https://fixture.invalid/account-ocr/eng.traineddata.gz'),reader)).status,503);
+ assert.deepEqual(fallback,[],'available assets must not ask the fallback');
+ for(const name of unavailable){
+  assert.equal((await servePinnedOcr(new Request('https://fixture.invalid/account-ocr/'+name),reader)).status,503,name);
+ }
  assert.equal((await servePinnedOcr(new Request('https://fixture.invalid/account-ocr/tesseract.min.js?other=1'),reader)).status,404);
+ assert.deepEqual(fallback,unavailable);
 });
 test('pinned server fallback rejects corrupt content and sends no account credentials',async()=>{
  const name='worker.min.js',len=OCR_PINS[name][0],requests=[];
