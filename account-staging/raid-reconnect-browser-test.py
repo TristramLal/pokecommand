@@ -139,7 +139,7 @@ try:
                 tier.select_option("")
                 search.fill("Rolycoly")
                 card = schedule.locator("article.raid-slot").filter(
-                    has=schedule.get_by_role("heading", name="Rolycoly", exact=True))
+                    has=page.get_by_role("heading", name="Rolycoly", exact=True))
                 expect(card).to_be_visible()
                 expect(card.get_by_text("Shiny possible", exact=True)).to_be_visible()
                 card.get_by_text("Catch details", exact=True).tap(timeout=45000)
