@@ -52,6 +52,26 @@ assets['/pokedex.css']+='\n.dex-search-line{display:flex;align-items:end;gap:7px
 // Keep browsing compact, but do not count search matches hidden behind Show more.
 replace("const visible=list.slice(0,5),more=list.slice(5);",
  "const visible=queryActive?list:list.slice(0,5),more=queryActive?[]:list.slice(5);");
+// Report the feed separately from what the trainer's current filters can show.
+replace("function raidScheduleStatus({busy,error,snapshot,now,hasAnnouncements,hasSavedListings}){",
+ "function raidScheduleStatus({busy,error,snapshot,now,hasAnnouncements,hasSavedListings,hasVisibleSaved=true,hasVisibleAnnouncements=true}){");
+replace("  if(fresh&&hasSavedListings)return 'Refresh failed. Showing recent saved community listings.';",
+ `  if(fresh&&hasSavedListings)return hasVisibleSaved?'Refresh failed. Showing recent saved community listings.':
+   'Refresh failed. Saved community listings are available, but none match this view.';
+  if(hasAnnouncements&&!hasVisibleAnnouncements)return 'Community listings unavailable. No official announcements match this view.';`);
+replace(` const announcements=lineups.length>0||rotations.some(r=>!r.group);
+ const status=raidScheduleStatus({busy:raidScheduleBusy,error:raidScheduleError,
+  snapshot:raidScheduleCache,now,hasAnnouncements:announcements,hasSavedListings:rows.length>0||rotations.some(r=>r.group)});`,
+ ` const hasVisibleAnnouncements=lineups.length>0||rotations.some(r=>!r.group);
+ const hasVisibleSaved=rows.length>0||rotations.some(r=>r.group);
+ const checkingFallback=raidScheduleError&&!raidScheduleBusy;
+ const allRotations=checkingFallback?RaidSchedule.rotations(now,'',raidScheduleCache):rotations;
+ const hasAnnouncements=hasVisibleAnnouncements||checkingFallback&&
+  (RaidSchedule.eventLineups(now,'').length>0||allRotations.some(r=>!r.group));
+ const hasSavedListings=hasVisibleSaved||checkingFallback&&
+  (RaidSchedule.visible(raidScheduleCache,now,'').length>0||allRotations.some(r=>r.group));
+ const status=raidScheduleStatus({busy:raidScheduleBusy,error:raidScheduleError,
+  snapshot:raidScheduleCache,now,hasAnnouncements,hasSavedListings,hasVisibleSaved,hasVisibleAnnouncements});`);
 // Tolerate ordinary keyboard spellings and form words without relaxing exact # searches.
 replace(
  "return [p.name,p.nickname,p.flags,p.form,collectionFormLabel(p),dex?'#'+dex:'',dex||''].join(' ').toLowerCase().includes(term);",

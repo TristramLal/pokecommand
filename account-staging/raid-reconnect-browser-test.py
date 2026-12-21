@@ -10,6 +10,8 @@ from urllib.request import urlopen
 from playwright.sync_api import expect, sync_playwright
 
 port = os.environ.get("PC_RAID_FIXTURE_PORT", "8916")
+source_status = os.environ.get("PC_RAID_VERIFY_SOURCE_STATUS", "")
+assert source_status in ("", "1", "legacy")
 origin = "http://127.0.0.1:" + port
 feed_url = "https://pokelitee.github.io/leak-duck/events.json"
 server = subprocess.Popen(["node", "account-staging/browser-server.mjs"], env={
@@ -116,6 +118,21 @@ try:
                                             exact=True)).to_be_visible()
                 assert requests.count("error") == 1
                 expect(search).to_have_value("Lugia")
+
+                if source_status:
+                    search.fill("Unlisted example boss")
+                    expect(page.locator("#raidBossSearchStatus")).to_have_text("0 matching bosses")
+                    expected = ("Community listings unavailable. Manual planning still works."
+                                if source_status == "legacy" else
+                                "Refresh failed. Saved community listings are available, but none match this view.")
+                    expect(schedule.get_by_text(expected, exact=True)).to_be_visible()
+                    expect(tier).to_have_value("5")
+                    expect(running).to_have_attribute("aria-pressed", "true")
+                    assert requests.count("error") == 1
+                    search.fill("Lugia")
+                    expect(schedule.get_by_text("Refresh failed. Showing recent saved community listings.",
+                                                exact=True)).to_be_visible()
+                    expect(schedule.get_by_role("heading", name="Lugia")).to_be_visible()
 
                 feed["mode"] = "restored"
                 page.get_by_role("button", name="Build Team", exact=True).tap(timeout=45000)
