@@ -388,26 +388,24 @@ for(const choose of ['bulkChoose','bulkChooseImages']){
  assets['/bulk-import.js']=replaceOnce(assets['/bulk-import.js'],signature,
   ()=>signature+'\n if('+accountBulkDraft+'&&!input?.files?.length)return;');
 }
-// A retry with no results is immediate; replacing an existing review is explicit.
-const videoRescanConfirm=await read('account-staging/video-rescan-confirm.js');
+// A retry with no results is immediate; replacing either scan review is explicit.
+const bulkRescanConfirm=await read('account-staging/video-rescan-confirm.js');
 assets['/bulk-import.js']=replaceOnce(assets['/bulk-import.js'],
  `async function bulkAnalyse(){
  if(bulkState.busy||!bulkState.file)return;
  let state=bulkState;state.busy=true;state.cancel=false;state.rows=[];bulkLog('scan-start',{filename:state.file.name});`,
- ()=>videoRescanConfirm+`
+ ()=>bulkRescanConfirm+`
 async function bulkAnalyse(restart=null){
  if(bulkState.busy||!bulkState.file)return;
  let state=bulkState;
- if(${accountBulkDraft}&&state.rows.length){
-  const root=document.getElementById('bulkResults'),button=document.getElementById('bulkAnalyse');
-  if(!root||!button||!document.getElementById('modal')?.open)return;
-  if(restart?.file!==state.file||restart?.rows!==state.rows){
-   bulkConfirmVideoRescan(root,button,state.file,state.rows);return;
-  }
-  root.querySelectorAll('.bulk-frame').forEach(img=>img.bulkReleaseUrl?.());
-  root.replaceChildren();
- }
+ if(${accountBulkDraft}&&state.rows.length&&!bulkAllowRescan('video',restart))return;
  state.busy=true;state.cancel=false;state.rows=[];bulkLog('scan-start',{filename:state.file.name});`);
+assets['/bulk-import.js']=replaceOnce(assets['/bulk-import.js'],
+ `async function bulkAnalyseImages(){
+ if(bulkState.busy||!bulkState.imageFiles?.length)return;`,
+ `async function bulkAnalyseImages(restart=null){
+ if(bulkState.busy||!bulkState.imageFiles?.length)return;
+ if(${accountBulkDraft}&&bulkState.rows.length&&!bulkAllowRescan('screenshots',restart))return;`);
 // Keep already recognised rows when the trainer stops a video early.
 const partialVideoReview=await read('account-staging/video-partial-review.js');
 assets['/bulk-import.js']=replaceOnce(assets['/bulk-import.js'],
@@ -483,7 +481,7 @@ assets['/bulk-import.js']=replaceOnce(assets['/bulk-import.js'],"bulkStatus('Loa
 assets['/bulk-import.js']=replaceOnce(assets['/bulk-import.js'],
  " bulkBindGuideDialog(d,d.querySelector('#bulkResults'));",
  " addAccountReaderCheck(d);bulkBindGuideDialog(d,d.querySelector('#bulkResults'));");
-for(const marker of ['async function bulkAnalyse(restart=null){','async function bulkAnalyseImages(){']){
+for(const marker of ['async function bulkAnalyse(restart=null){','async function bulkAnalyseImages(restart=null){']){
  assets['/bulk-import.js']=replaceOnce(assets['/bulk-import.js'],marker,
   marker+"\n if(accountReaderCheckPending){bulkStatus('Wait for the text-reader check to finish.');return;}");
 }

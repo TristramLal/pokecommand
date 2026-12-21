@@ -1,4 +1,4 @@
-"""A dismissed or empty media picker must not discard a signed-in scan review."""
+"""Media picker dismissal and same-source rescan keep signed-in review edits."""
 import os
 import subprocess
 import time
@@ -95,6 +95,38 @@ try:
                     expect(status).to_have_text('Synthetic scan in progress')
                     expect(cp).to_have_value('452')
                     page.evaluate('()=> { bulkState.busy = false; }')
+                    # Re-analysing the same source must require an explicit replacement.
+                    description = 'Restart video analysis' if file[0].endswith('.mov') else 'Restart screenshot analysis'
+                    confirm = page.get_by_role('group', name=description)
+                    keep = confirm.get_by_role('button', name='Keep review', exact=True)
+                    start = confirm.get_by_role('button', name='Start again', exact=True)
+                    page.evaluate("""()=> {
+                      window.__fixtureRetryCount = 0;
+                      bulkLoadOCR = async () => {
+                        window.__fixtureRetryCount++;
+                        throw Error('Synthetic retry stopped');
+                      };
+                    }""")
+                    active.click(timeout=45000)
+                    expect(confirm).to_be_visible()
+                    expect(keep).to_be_focused()
+                    keep.click(timeout=45000)
+                    expect(active).to_be_focused()
+                    expect(confirm).to_have_count(0)
+                    expect(cp).to_have_value('452')
+                    expect(included).to_be_checked()
+                    assert page.evaluate('()=> window.__fixtureRetryCount === 0')
+                    active.click(timeout=45000)
+                    start.click(timeout=45000)
+                    expect(confirm).to_have_count(0)
+                    expect(cp).to_have_count(0)
+                    expect(status).to_contain_text('Synthetic retry stopped')
+                    assert page.evaluate('()=> window.__fixtureRetryCount === 1')
+                    # With no review there is nothing to replace: retry immediately.
+                    active.click(timeout=45000)
+                    expect(confirm).to_have_count(0)
+                    expect(status).to_contain_text('Synthetic retry stopped')
+                    assert page.evaluate('()=> window.__fixtureRetryCount === 2')
                     # Choosing an actual replacement still invalidates old results.
                     other.set_input_files({'name':'replacement.txt','mimeType':'text/plain','buffer':b'fixture'})
                     expect(cp).to_have_count(0)
@@ -103,7 +135,7 @@ try:
                     expect(status).to_contain_text('Choose')
                 assert page.evaluate('()=> stageRevision === 0 && !data.pokemon.length && !stagePhotos.size')
                 assert not writes, writes
-                print(f'PASS: {engine.name} identity {identity} kept edits and selection on either picker dismissal',flush=True)
+                print(f'PASS: {engine.name} identity {identity} kept edits on either picker dismissal and required explicit rescans',flush=True)
         browser.close()
 finally:
     server.terminate()
