@@ -34,6 +34,24 @@ const replace=(pattern,sub)=>{shell=replaceOnce(shell,pattern,sub)};
 const collectionFilterWork=await read('account-staging/collection-filter-work.js');
 replace('function filterPokemon(q){',()=>collectionFilterWork+'\nfunction filterPokemon(q){');
 replace("p=>{let n=dexNumber(p),types=resolvedPokemonTypes(p).types,iv=pokeIVTotal(p),cp=Number(p.cp)||0;if(!matchesCollectionSearch(p,n,term))return false;if(f.type&&!types.some(t=>t.toLowerCase()===f.type.toLowerCase()))return false;if(!matchCollectionStatus(p,f.flag))return false;if(f.minIV&&(iv===null||iv<Number(f.minIV)))return false;if(f.minCP&&cp<Number(f.minCP))return false;if(f.maxCP&&cp>Number(f.maxCP))return false;return true}", "p=>accountCollectionFilterMatch(p,f,term)");
+// Recover an empty filtered collection without erasing the query or sort order.
+replace(" pokemonFilters={...collectionFilterDefaults};\n paintCollectionFilters(document);",
+ " pokemonFilters={...collectionFilterDefaults,sort:pokemonFilters.sort};\n paintCollectionFilters(document);");
+replace("function collectionFormLabel(p){", `function clearEmptyAccountCollection(){
+ clearPokeFilters();
+ document.querySelector('.filter-panel summary')?.focus({preventScroll:true});
+}
+function emptyAccountCollection(total,search,filters){
+ if(!total)return '<p class="muted">No Pokémon in this collection yet.</p>';
+ const filtered=Object.keys(collectionFilterDefaults).some(key=>key!=='sort'&&filters[key]!==collectionFilterDefaults[key]);
+ const message=filtered?'No Pokémon match your current filters.':search?'No Pokémon match your search.':'No Pokémon to show.';
+ return '<p class="muted">'+message+'</p>'+(filtered?
+  '<button type="button" class="secondary collection-clear-empty" onclick="clearEmptyAccountCollection()">Clear collection filters</button>':'');
+}
+function collectionFormLabel(p){`);
+replace(":'<p class=\"muted\">No Pokémon match your filters.</p>');list.querySelectorAll",
+ ":emptyAccountCollection(data.pokemon.length,term,f));list.querySelectorAll");
+replace('</style>',`.collection-clear-empty{min-height:44px;margin:0 0 .6rem}</style>`);
 // Rolycoly's standard GO form: bundled Dex base stats (#837), not research CP.
 assets['/raid-schedule.js']=replaceOnce(assets['/raid-schedule.js'], ' const catchReference={',
  ' const catchReference={\n  Rolycoly:{stats:[73,91,102],weather:[\"Partly Cloudy\"]},');

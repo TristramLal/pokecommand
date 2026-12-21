@@ -75,6 +75,9 @@ try:
                 page.locator("html[data-stage-open]").wait_for(state="attached")
                 page.get_by_role("button", name="Pokémon", exact=True).tap(timeout=45000)
                 expect(page.locator("#pokeList")).to_contain_text("0 of 0 Pokémon")
+                if os.environ.get("PC_COLLECTION_VERIFY_EMPTY") == "1":
+                    expect(page.locator("#pokeList")).to_contain_text("No Pokémon in this collection yet.")
+                    expect(page.get_by_role("button", name="Clear collection filters")).to_have_count(0)
                 # Give the fixture offline type references after the signed-in shell opens.
                 page.evaluate("""typeDB={fetchedAt: Date.now(), records: [
                     {name:'Eevee',form:'Normal',types:['Normal']},
@@ -106,6 +109,21 @@ try:
                 expect(eevee).to_be_visible()
                 expect(status).to_have_value("Purified")
                 expect(sort).to_have_value("name")
+                if os.environ.get("PC_COLLECTION_VERIFY_EMPTY") == "1":
+                    empty_clear = page.get_by_role("button", name="Clear collection filters")
+                    search.fill("Charmander")
+                    expect(empty_clear).to_be_visible()
+                    empty_clear.tap(timeout=45000)
+                    expect(search).to_have_value("Charmander")
+                    expect(status).to_have_value("")
+                    expect(sort).to_have_value("name")
+                    expect(charmander).to_be_visible()
+                    expect(eevee).to_have_count(0)
+                    expect(page.locator(".filter-panel summary")).to_be_focused()
+                    search.fill("Nonexistent")
+                    expect(page.locator("#pokeList")).to_contain_text("No Pokémon match your search.")
+                    expect(empty_clear).to_have_count(0)
+                    search.fill("")
                 for flag in ("Dynamax", "Shadow"):
                     status.select_option(flag)
                     expect(charmander).to_be_visible()
