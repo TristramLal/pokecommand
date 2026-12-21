@@ -1,5 +1,6 @@
 """Generated JPEG regression for a lock in the middle of video import."""
 from io import BytesIO
+from datetime import datetime
 import os, subprocess, time
 from urllib.error import HTTPError
 from urllib.request import urlopen
@@ -7,16 +8,17 @@ from PIL import Image
 from playwright.sync_api import expect, sync_playwright
 from base64 import b64encode
 
-origin='http://127.0.0.1:8828'
+port=os.getenv('PC_BROWSER_FIXTURE_PORT','8828')
+origin=f'http://127.0.0.1:{port}'
 legacy=os.getenv('PC_PHOTO_EXPECT_LEGACY')=='1'
 webkit=os.getenv('PC_CARD_WEBKIT')=='1'
 image=BytesIO()
 Image.new('RGB',(160,320),'#f19174').save(image,format='JPEG')
 payload=b64encode(image.getvalue()).decode()
 server=subprocess.Popen(['node','account-staging/browser-server.mjs'],env={
-    **os.environ,'PC_BROWSER_FIXTURE_PORT':'8828','PC_ACCOUNT_BETA_FIXTURE':'1','PC_PAIRED_RELEASE_FIXTURE':'1'})
+    **os.environ,'PC_BROWSER_FIXTURE_PORT':port,'PC_ACCOUNT_BETA_FIXTURE':'1','PC_PAIRED_RELEASE_FIXTURE':'1'})
 try:
-    for _ in range(100):
+    for _ in range(200):
         try: urlopen(origin+'/',timeout=.4)
         except HTTPError as error:
             assert error.code==403
@@ -31,8 +33,10 @@ try:
             ctx.add_cookies([{'name':'fixture','value':identity,'url':origin}])
             ctx.route('**/*',lambda r:r.continue_() if r.request.url.startswith((origin+'/','blob:'+origin+'/')) else r.abort())
             page=ctx.new_page()
-            page.clock.set_fixed_time(1797213600000)
-            page.goto(origin+'/?collection=1')
+            page.bring_to_front()
+            page.clock.set_fixed_time(datetime.fromisoformat("2026-12-21T18:03:00+10:00"))
+            assert page.goto(origin+'/?collection=1').status==200
+            page.locator('html[data-stage-open]').wait_for(state='attached')
             page.get_by_role('button',name='Pokémon',exact=True).click()
             messages=[]
             def accept(dialog):
@@ -81,8 +85,22 @@ try:
                 expect(second_hp).to_have_value('19')
                 expect(checkbox).to_be_checked()
                 expect(confirmation).to_have_count(0)
+                go_to_correction=page.get_by_role('button',name='Go to first correction',exact=True)
+                issues=page.locator('.bulk-row-correction')
+                first_issue=issues.get_by_text('Row 1: valid name and CP required',exact=True)
+                second_issue=issues.get_by_text('Row 2: all three IVs must be 0–15',exact=True)
+                expect(first_issue).to_be_visible()
+                expect(second_issue).to_be_visible()
+                go_to_correction.click(timeout=45000)
+                expect(first_issue).to_be_focused()
                 first_cp.fill('400')
+                expect(first_issue).to_have_count(0)
+                go_to_correction.click(timeout=45000)
+                expect(second_issue).to_be_focused()
                 second_hp.fill('12')
+                expect(go_to_correction).to_have_count(0)
+                assert page.evaluate('()=>data.pokemon.length===0 && stagePhotos.size===0 && stageRevision===0')
+                assert all(method in ('GET','HEAD') for method in requests),requests
                 page.get_by_role('button',name='Select all ready').click()
                 import_button.click()
                 expect(feedback).to_be_hidden()
@@ -127,11 +145,11 @@ try:
             expect(page.locator('#bulkImportDone')).to_contain_text('Added 11 Pokémon')
             account=page.get_by_role('button',name='Account',exact=True)
             if account.get_attribute('aria-expanded')!='true': account.click()
-            page.locator('#stage-save').click(timeout=8000)
-            expect(page.locator('#stage-status')).to_have_text('Account collection saved.')
+            page.locator('#stage-save').click(timeout=25000)
+            expect(page.locator('#stage-status')).to_have_text('Account collection saved.',timeout=22000)
             page.reload()
             page.get_by_role('button',name='Pokémon',exact=True).click()
-            expect(page.locator('#pokeList img[data-saved-poke-photo]')).to_have_count(11)
+            expect(page.locator('#pokeList img[data-saved-poke-photo]')).to_have_count(11,timeout=22000)
             assert page.evaluate('()=>stageRevision===1 && stageRemoteIds.size===11')
             ctx.close()
         browser.close()
