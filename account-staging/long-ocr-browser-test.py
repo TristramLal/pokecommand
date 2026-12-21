@@ -2,6 +2,11 @@
 
 Requires Pillow, ffmpeg with libvpx, Chromium/Playwright and the three
 byte-pinned large OCR members in PC_OCR_FIXTURE_DIRECTORY. No real footage.
+
+To verify a stopped review through an account save, set
+PC_TEST_STOP_AND_REVIEW=1, PC_VERIFY_FRAME_IMPORT=1, and
+PC_TEST_SAVE_STOPPED_REVIEW=1. Use the paired fixture to verify the save
+stays isolated from the second test account without touching real accounts.
 """
 from pathlib import Path
 from tempfile import TemporaryDirectory
@@ -19,6 +24,8 @@ webkit=os.environ.get('PC_LONG_OCR_WEBKIT')=='1'
 verify_photos=os.environ.get('PC_VERIFY_FRAME_IMPORT')=='1'
 interrupt=os.environ.get('PC_TEST_INTERRUPTED_SCAN')=='1'
 stop_and_review=os.environ.get('PC_TEST_STOP_AND_REVIEW')=='1'
+save_stopped_review=os.environ.get('PC_TEST_SAVE_STOPPED_REVIEW')=='1'
+assert not save_stopped_review or (stop_and_review and verify_photos)
 assert not (interrupt and stop_and_review)
 layouts=os.environ.get('PC_TEST_SHIFTED_RAILS')=='1'
 species=['Eevee','Pikachu','Treecko'] if layouts else ['Eevee','Pikachu']
@@ -115,6 +122,12 @@ with TemporaryDirectory(prefix='pc-long-video-fixture-') as td:
                 expect(page.locator('#bulkAnalyse')).to_be_enabled()
                 assert page.evaluate('()=>bulkState.rows[0].name===\"Eevee\" && data.pokemon.length===0 && stagePhotos.size===0 && stageRevision===0')
                 assert all(method in ('GET','HEAD') for method,_ in requests),requests
+                if save_stopped_review:
+                    retained_photo=page.evaluate('''async () => {
+                      const blob=bulkState.rows[0].blob;
+                      return Array.from(new Uint8Array(await blob.arrayBuffer()));
+                    }''')
+                    assert retained_photo[:3]==[255,216,255] and len(retained_photo)>3
                 page.locator('[data-bulk-row="0"][data-bulk-field="cp"]').fill('452')
                 page.locator('[data-bulk-include="0"]').check()
                 page.get_by_role('button',name='Import selected Pokémon').click()
@@ -122,8 +135,42 @@ with TemporaryDirectory(prefix='pc-long-video-fixture-') as td:
                 expect(page.locator('#modal')).to_be_hidden()
                 assert page.evaluate('()=>data.pokemon.length===1 && stagePhotos.size===1 && stageRevision===0')
                 assert all(method in ('GET','HEAD') for method,_ in requests),requests
-                browser.close()
                 print('PASS: stop kept one row; explicit import added only that draft and no account write.',flush=True)
+                if save_stopped_review:
+                    photos=page.locator('#pokeList img[data-saved-poke-photo]')
+                    expect(photos).to_have_count(1)
+                    page.wait_for_function("()=>document.querySelector('#pokeList img[data-saved-poke-photo]')?.naturalWidth>0")
+                    item_id=page.evaluate('()=>data.pokemon[0].id')
+                    toggle=page.get_by_role('button',name='Account',exact=True)
+                    if toggle.get_attribute('aria-expanded')!='true':
+                        toggle.click()
+                    page.get_by_role('button',name='Save to account').click()
+                    expect(page.locator('#stage-status')).to_have_text('Account collection saved.')
+                    page.reload()
+                    page.get_by_role('button',name='Pokémon',exact=True).click()
+                    expect(photos).to_have_count(1)
+                    page.wait_for_function("()=>document.querySelector('#pokeList img[data-saved-poke-photo]')?.naturalWidth>0")
+                    assert page.evaluate('''id => stageRevision===1 && stageRemoteIds.has(id) &&
+                      data.pokemon.length===1 && data.pokemon[0].id===id && data.pokemon[0].name==='Eevee'
+                    ''',item_id)
+                    # The display revokes its object URL after loading the JPEG.
+                    # Inspect the same authenticated photo loader, not that URL.
+                    reopened_photo=page.evaluate('''async id => {
+                      const photo=await stageLoadPhoto(id);
+                      if(!photo)throw Error('Saved photo unavailable');
+                      return Array.from(new Uint8Array(await photo.arrayBuffer()));
+                    }''',item_id)
+                    assert reopened_photo==retained_photo, 'Reloaded appraisal photo differs from the retained frame'
+                    with browser.new_context() as other:
+                        other.add_cookies([{'name':'fixture','value':'B','url':base}])
+                        other.route('**/*',lambda route:route.continue_() if route.request.url.startswith(base+'/') else route.abort())
+                        other_page=other.new_page()
+                        other_page.clock.set_fixed_time(1797213600000)
+                        assert other_page.goto(base+'/?collection=1').status==200
+                        other_page.locator('html[data-stage-open]').wait_for(state='attached')
+                        assert other_page.evaluate('()=>stageRevision===0 && data.pokemon.length===0 && stageRemoteIds.size===0')
+                    print('PASS: the stopped review saved the original JPEG only for the first account.',flush=True)
+                browser.close()
                 raise SystemExit(0)
             deadline=time.monotonic()+float(os.environ.get('PC_TEST_DEADLINE_SECONDS','180'))
             observed=''
