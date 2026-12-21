@@ -85,3 +85,22 @@ test('raid tier filtering uses only listed tiers, not category or names',()=>{
  assert.match(src,/id="raidScheduleTier" aria-describedby="raidScheduleTierHint"/);
  assert.ok(src.includes('.filter(filterTier).map(matchedRotation)'));
 });
+
+test('running raid windows come out in end order without changing source rows',()=>{
+ const raid=(name,start,end,kind='Standard')=>({name,start,end,kind});
+ const rows=[raid('Long',0,20),raid('Ends now',1,10),raid('Zeta',7,14),raid('Alpha',7,14),raid('First',6,13),raid('Later',11,12),raid('Shadow',0,11,'Shadow')];
+ const result=scope.raidWindowsEndingFirst(rows,10);
+ assert.deepEqual(Array.from(result,r=>r.name),['First','Alpha','Zeta','Long']);
+ assert.deepEqual(rows.map(r=>r.name),['Long','Ends now','Zeta','Alpha','First','Later','Shadow']);
+ assert.match(src,/Soonest to end first[.]/);
+});
+test('reset schedule filters clears all four filters but preserves search text',()=>{
+ const reset=vm.createContext({renderRaidSchedule:()=>{},document:{getElementById:()=>null},
+  raidScheduleFilter:'Mega',raidShinyOnly:true,raidRunningOnly:true,raidScheduleTier:'5',raidScheduleQuery:'Lugia'});
+ vm.runInContext(src.slice(src.indexOf('function activeRaidScheduleFilters(){'),src.indexOf('function raidWindowClosing(')),reset);
+ assert.equal(reset.activeRaidScheduleFilters(),true);
+ reset.resetRaidScheduleFilters();
+ assert.equal(reset.activeRaidScheduleFilters(),false);
+ assert.equal(reset.raidScheduleQuery,'Lugia');
+ assert.match(src,/id="raidResetFilters">Reset schedule filters/);
+});

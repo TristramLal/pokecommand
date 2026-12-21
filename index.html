@@ -2302,6 +2302,17 @@ function raidWindowRunning(row,now){
  if(!row||row.group||row.kind==='Shadow'||![row.start,row.end,now].every(Number.isFinite))return false;
  return row.start<=now&&now<row.end;
 }
+function raidWindowsEndingFirst(rows,now){
+ return rows.filter(r=>raidWindowRunning(r,now)).sort((a,b)=>a.end-b.end||a.start-b.start||a.name.localeCompare(b.name));
+}
+function activeRaidScheduleFilters(){
+ return !!(raidScheduleFilter||raidShinyOnly||raidRunningOnly||raidScheduleTier);
+}
+function resetRaidScheduleFilters(){
+ raidScheduleFilter='';raidShinyOnly=false;raidRunningOnly=false;raidScheduleTier='';
+ renderRaidSchedule();
+ document.getElementById('raidScheduleTier')?.focus({preventScroll:true});
+}
 function raidWindowClosing(row,now){
  return raidWindowRunning(row,now)&&row.end-now<=3600000;
 }
@@ -2372,7 +2383,7 @@ function renderRaidSchedule(){
   '<div class="raid-tier-filter"><label for="raidScheduleTier">Raid tier</label><select id="raidScheduleTier" aria-describedby="raidScheduleTierHint"><option value="">All tiers</option>'+
    raidScheduleTiers.map(tier=>'<option value="'+tier+'"'+(raidScheduleTier===tier?' selected':'')+'>'+tier+'★</option>').join('')+'</select></div>'+
    '<p class="raid-small" id="raidScheduleTierHint"'+(raidScheduleTier?'':' hidden')+'>Listings without a confirmed tier are hidden.</p>'+
-  '<div class="raid-filter-actions"><button type="button" id="raidShinyOnly" class="secondary" aria-pressed="'+raidShinyOnly+'">Shiny possible only</button> <button type="button" id="raidRunningOnly" class="secondary" aria-pressed="'+raidRunningOnly+'">Running windows only</button> <button type="button" id="raidScheduleRefresh" class="secondary" '+(raidScheduleBusy?'aria-disabled="true"':'')+'>Refresh schedule</button></div>'+
+  '<div class="raid-filter-actions"><button type="button" id="raidShinyOnly" class="secondary" aria-pressed="'+raidShinyOnly+'">Shiny possible only</button> <button type="button" id="raidRunningOnly" class="secondary" aria-pressed="'+raidRunningOnly+'">Running windows only</button> <button type="button" id="raidScheduleRefresh" class="secondary" '+(raidScheduleBusy?'aria-disabled="true"':'')+'>Refresh schedule</button>'+(activeRaidScheduleFilters()?'<button type="button" class="secondary" id="raidResetFilters">Reset schedule filters</button>':'')+'</div>'+
   '<p class="raid-small">Community feed: <a href="https://leekduck.com/events/" target="_blank" rel="noopener">Leek Duck</a>. The schedule lists announced windows, not gyms with live raids.</p>'+(raidRunningOnly?'<p class="raid-small">Upcoming windows and rotations without exact daily times are hidden.</p>':'');
  root.innerHTML='<div class="raid-schedule-at-a-glance"><p class="raid-small">Brisbane time (AEST) · Check Nearby for local raids.</p><p class="raid-small" role="status">'+esc(status)+'</p></div>'+
   raidDisclosure('filters','<strong>Filters &amp; refresh</strong><span class="raid-muted-tag">'+esc(filterLabel)+'</span>',searchControls,expanded);
@@ -2388,7 +2399,7 @@ function renderRaidSchedule(){
   root.append(section);
  }
  const timed=rows.filter(r=>r.kind!=='Shadow');
- const groups=[['Current window','current',timed.filter(r=>r.start<=now)],['Upcoming','upcoming',timed.filter(r=>r.start>now)],
+ const groups=[['Current window','current',raidWindowsEndingFirst(timed,now)],['Upcoming','upcoming',timed.filter(r=>r.start>now)],
   ['Shadow rotations','shadow',rows.filter(r=>r.kind==='Shadow')]];
  const slot=r=>'<article class="raid-slot"><div class="raid-slot-top"><div><p class="raid-slot-kind">'+esc(r.kind+(r.tier?' · '+r.tier+'★':''))+'</p><h5>'+esc(r.name)+'</h5>'+
   '<p class="raid-small">'+esc(r.kind==='Shadow'?raidRotationDate.format(r.start)+' to '+raidRotationDate.format(r.end-1):raidCompactWindow(r.start,r.end))+'</p>'+
@@ -2399,7 +2410,8 @@ function renderRaidSchedule(){
   const section=document.createElement('section');
   section.className='raid-compact-section';
   const visible=list.slice(0,5),more=list.slice(5);
-  section.innerHTML='<h4>'+label+'</h4>'+(key==='shadow'?'<p class="raid-small">Rotation dates only. Check Nearby for daily spawns.</p>':'')+
+  section.innerHTML='<h4>'+label+'</h4>'+(key==='shadow'?'<p class="raid-small">Rotation dates only. Check Nearby for daily spawns.</p>':
+   key==='current'&&list.length>1?'<p class="raid-small">Soonest to end first.</p>':'')+
    '<div class="raid-slots">'+visible.map(slot).join('')+'</div>'+
    (more.length?raidDisclosure('more:'+key,'Show '+more.length+' more', '<div class="raid-slots">'+more.map(slot).join('')+'</div>',expanded):'');
   root.append(section);
@@ -2444,6 +2456,8 @@ function renderRaidSchedule(){
   raidScheduleTier=raidScheduleTiers.includes(e.currentTarget.value)?e.currentTarget.value:'';
   renderRaidSchedule();root.querySelector('#raidScheduleTier')?.focus({preventScroll:true});
  };
+ const resetFilters=root.querySelector('#raidResetFilters');
+ if(resetFilters)resetFilters.onclick=resetRaidScheduleFilters;
  root.querySelector('#raidScheduleRefresh').onclick=()=>refreshRaidSchedule(true);
  root.querySelector('#raidRunningOnly').onclick=()=>{
   raidRunningOnly=!raidRunningOnly;renderRaidSchedule();root.querySelector('#raidRunningOnly')?.focus({preventScroll:true});
