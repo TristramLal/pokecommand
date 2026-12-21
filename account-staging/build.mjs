@@ -67,6 +67,23 @@ assets['/pokedex.js']=replaceOnce(assets['/pokedex.js'],
  "return el('div',{class:'dex-controls'},el('label',{class:'dex-q'},'Search the Pokédex',q),",
  "return el('div',{class:'dex-controls'},el('div',{class:'dex-q dex-search-line'},el('label',{},'Search the Pokédex',q),clearQuery),");
 assets['/pokedex.css']+='\n.dex-search-line{display:flex;align-items:end;gap:7px;flex-wrap:wrap}.dex-search-line label{flex:1 1 9rem;min-width:0}.dex-search-line button{min-height:44px}.dex-search-line button[hidden]{display:none}\n';
+// Let a filtered Pokédex search recover without retyping a species or form.
+assets['/pokedex.js']=replaceOnce(assets['/pokedex.js'],
+ 'clearMatchingFilters=null;', 'clearMatchingFilters=null,clearDexFiltersKeepSearch=null;');
+assets['/pokedex.js']=replaceOnce(assets['/pokedex.js'], '  resetBrowseFilters=()=>{',
+ `  clearDexFiltersKeepSearch=()=>{
+   type.value=category.value='';
+   if(collection)collection.value='';
+   include.checked=shiny.checked=false;
+   update();
+   type.focus({preventScroll:true});
+  };
+  resetBrowseFilters=()=>{`);
+assets['/pokedex.js']=replaceOnce(assets['/pokedex.js'],
+ "   cta.append(button('Clear search and filters',()=>resetBrowseFilters?.()));",
+ `   const hasRefinements=Boolean(filters.type||filters.category||filters.include||filters.shiny||filters.collection);
+   if(filters.q.trim()&&hasRefinements)cta.append(button('Clear filters, keep search',()=>clearDexFiltersKeepSearch?.()));
+   cta.append(button('Clear search and filters',()=>resetBrowseFilters?.()));`);
 // Listing or finding a Dex number doesn't need a text descriptor for every form.
 assets['/pokedex.js']=replaceOnce(assets['/pokedex.js'],
  "  const numeric=/^0*(\\d+)$/.exec(tokens.join(' '));",
