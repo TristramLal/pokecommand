@@ -531,6 +531,10 @@ for(const choose of ['bulkChoose','bulkChooseImages']){
  assets['/bulk-import.js']=replaceOnce(assets['/bulk-import.js'],signature,
   ()=>signature+'\n if('+accountBulkDraft+'&&!input?.files?.length)return;');
 }
+// Some document pickers report a supported recording as generic binary data.
+assets['/bulk-import.js']=replaceOnce(assets['/bulk-import.js'],
+ ' if(type)return /^(?:video',
+ " if(type&&type!=='application/octet-stream')return /^(?:video");
 // A rejected picker choice must not replace a populated review or the last valid source.
 assets['/bulk-import.js']=replaceOnce(assets['/bulk-import.js'],
  " const file=input?.files?.[0];\n // Switching importer modes",

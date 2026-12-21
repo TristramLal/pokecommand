@@ -8,6 +8,7 @@ from urllib.request import urlopen
 from playwright.sync_api import expect, sync_playwright
 
 port = os.getenv('PC_BULK_PICKER_PORT', '8952')
+video_type = 'video/quicktime' if os.getenv('PC_GENERIC_VIDEO_CONTROL') == '1' else 'application/octet-stream'
 origin = f'http://127.0.0.1:{port}'
 server = subprocess.Popen(['node', 'account-staging/browser-server.mjs'], env={
     **os.environ, 'PC_ACCOUNT_BETA_FIXTURE': '1', 'PC_PAIRED_RELEASE_FIXTURE': '1',
@@ -67,7 +68,7 @@ try:
                 expect(video_button).to_be_disabled()
                 expect(image_button).to_be_disabled()
                 for source, other, file, active, inactive in (
-                    (video, images, ('screen.mov','video/quicktime'), video_button, image_button),
+                    (video, images, ('screen.mov',video_type), video_button, image_button),
                     (images, video, ('screen.png','image/png'), image_button, video_button),
                 ):
                     source.set_input_files({'name': file[0], 'mimeType': file[1], 'buffer': b'fixture'})
@@ -101,6 +102,14 @@ try:
                         expect(inactive).to_be_disabled()
                         assert page.evaluate("file => (bulkState.file ?? bulkState.imageFiles[0])?.name === file",
                                              file[0])
+                    if file[0].endswith('.mov'):
+                        for wrong, mime in (('scan.exe','application/octet-stream'),('scan.mov','application/pdf')):
+                            video.set_input_files({'name':wrong,'mimeType':mime,'buffer':b'fixture'})
+                            expect(status).to_contain_text('Your current review was kept.')
+                            expect(cp).to_have_value('452')
+                            expect(included).to_be_checked()
+                            expect(active).to_be_enabled()
+                            assert page.evaluate("()=>bulkState.file?.name==='screen.mov'")
                     # An empty selection cannot overwrite progress while a scan is active.
                     page.evaluate("()=> { bulkState.busy = true; bulkStatus('Synthetic scan in progress'); }")
                     other.dispatch_event('change')
