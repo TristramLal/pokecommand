@@ -4,6 +4,8 @@ Requires Pillow, ffmpeg with libvpx, Chromium/Playwright and the three
 byte-pinned large OCR members in PC_OCR_FIXTURE_DIRECTORY. No real footage.
 For repeated still screens, PC_TEST_FIXTURE_FPS=1 speeds up encoding
 without changing the two-minute duration or the scanner sampling cadence.
+Set PC_TEST_PROFILE_SCAN=1 to print aggregate timings for synthetic clips.
+OCR timings are nested and are not additive. No production inputs are logged.
 
 To verify a stopped review through an account save, set
 PC_TEST_STOP_AND_REVIEW=1, PC_VERIFY_FRAME_IMPORT=1, and
@@ -30,6 +32,8 @@ verify_photos=os.environ.get('PC_VERIFY_FRAME_IMPORT')=='1'
 interrupt=os.environ.get('PC_TEST_INTERRUPTED_SCAN')=='1'
 stop_and_review=os.environ.get('PC_TEST_STOP_AND_REVIEW')=='1'
 save_stopped_review=os.environ.get('PC_TEST_SAVE_STOPPED_REVIEW')=='1'
+profile=os.environ.get('PC_TEST_PROFILE_SCAN')=='1'
+assert not profile or not (interrupt or stop_and_review)
 assert not save_stopped_review or (stop_and_review and verify_photos)
 assert not (interrupt and stop_and_review)
 layouts=os.environ.get('PC_TEST_SHIFTED_RAILS')=='1'
@@ -90,6 +94,35 @@ with TemporaryDirectory(prefix='pc-long-video-fixture-') as td:
                 page.get_by_role('button',name='Pokémon',exact=True).click()
             page.evaluate('bulkGuide()')
             page.locator('#bulkVideoFile').set_input_files(clip)
+            if profile:
+                page.evaluate('''() => {
+                  const entries=Object.create(null);
+                  const record=(name,start)=>{
+                    const elapsed=performance.now()-start;
+                    const entry=entries[name]??={calls:0,totalMs:0,firstMs:elapsed,maxMs:0};
+                    entry.calls++;
+                    entry.totalMs+=elapsed;
+                    entry.maxMs=Math.max(entry.maxMs,elapsed);
+                  };
+                  const timed=(name,fn)=>function(...args){
+                    const start=performance.now();
+                    let result;
+                    try{result=fn.apply(this,args)}
+                    catch(error){record(name,start);throw error}
+                    if(result && typeof result.finally==='function'){
+                      return result.finally(()=>record(name,start));
+                    }
+                    record(name,start);
+                    return result;
+                  };
+                  bulkSampleVideoFrame=timed('sampleFrame',bulkSampleVideoFrame);
+                  BulkVideoAppraisalScanner.scan=timed('scanRails',BulkVideoAppraisalScanner.scan);
+                  bulkOCRRegions=timed('readRegions',bulkOCRRegions);
+                  bulkResolveFields=timed('resolveFields',bulkResolveFields);
+                  bulkReadCPHeader=timed('readCPHeader',bulkReadCPHeader);
+                  bulkRecognize=timed('recognise',bulkRecognize);
+                  window.scanProfile=entries;
+                }''')
             if interrupt:
                 page.evaluate("""() => {
                   const sample=bulkSampleVideoFrame;
@@ -188,7 +221,12 @@ with TemporaryDirectory(prefix='pc-long-video-fixture-') as td:
                 if not sample['busy']: break
                 time.sleep(1.5)
             else:
+                if profile:
+                    print('Incomplete scan profile (ms)',page.evaluate('window.scanProfile'),flush=True)
                 raise AssertionError(f'Fixture scan did not finish. Last state {observed}')
+            if profile:
+                measurements=page.evaluate('window.scanProfile')
+                print('Scan profile (ms)',measurements,flush=True)
             expect(page.locator('#modal')).to_be_visible()
             output=page.evaluate("""() => ({
               rows:bulkState.rows.map(({name,time,atk,def,hp})=>({name,time,ivs:[atk,def,hp]})),
@@ -249,6 +287,12 @@ with TemporaryDirectory(prefix='pc-long-video-fixture-') as td:
             assert all(i*segment<=row['time']<(i+1)*segment for i,row in enumerate(output['rows'])),output
             assert all(r['ivs']==[15,8,4] for r in output['rows']),output
             assert any(x['stage']=='scan-summary' and x['samples']==duration*10 for x in output['events']),output
+            if profile:
+                summary=next(event for event in output['events'] if event['stage']=='scan-summary')
+                print('Profile frame counters', {key:summary.get(key) for key in
+                    ('samples','ocrAttempts','exactFrameReuses','candidates')},flush=True)
+                assert all(measurements.get(key,{}).get('calls',0)>0 for key in
+                    ('sampleFrame','scanRails','readRegions','resolveFields','readCPHeader','recognise')),measurements
             if os.environ.get('PC_EXPECT_EXACT_REUSE')=='1':
                 summary=next(event for event in output['events'] if event['stage']=='scan-summary')
                 print('Exact-frame counters',summary['ocrAttempts'],summary['exactFrameReuses'],flush=True)
