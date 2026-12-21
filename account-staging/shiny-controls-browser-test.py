@@ -36,23 +36,38 @@ try:
             btn=dialog.get_by_role('button',name='Shiny',exact=True)
             expect(btn).to_have_attribute('aria-pressed','false')
             dialog.locator('[name="name"]').fill('Charmander')
-            dialog.locator('[name="flags"]').fill('Shadow, Favourite')
+            dialog.locator('[name="flags"]').fill('Shadow, Favourite, Not shiny')
+            for iv in ('atk','def','hp'):
+                dialog.locator(f'[name="{iv}"]').fill('15')
             btn.click()
             expect(btn).to_have_attribute('aria-pressed','true')
             dialog.get_by_role('button',name='Save',exact=True).click()
-            assert page.evaluate('data.pokemon.map(p=>p.flags)')==['Shadow, Favourite, Shiny']
+            assert page.evaluate('data.pokemon.map(p=>p.flags)')==['Shadow, Favourite, Not shiny, Shiny']
             assert page.evaluate('stageRevision')==0
 
-            page.locator('#pokeList').get_by_text('Charmander',exact=True).click()
+            page.locator('.filter-panel summary').click()
+            status_filter=page.get_by_label('Special status')
+            tile=page.get_by_role('button',name='View Charmander details',exact=True)
+            for choice in ('Shiny','Shundo'):
+                status_filter.select_option(choice)
+                expect(tile).to_be_visible()
+            tile.click()
             expect(btn).to_have_attribute('aria-pressed','true')
             btn.click()
             expect(btn).to_have_attribute('aria-pressed','false')
-            expect(dialog.locator('[data-value="flags"]')).to_have_text('Shadow, Favourite')
+            expect(dialog.locator('[data-value="flags"]')).to_have_text('Shadow, Favourite, Not shiny')
             dialog.locator('#detailEdit').click()
             btn.click()
             dialog.locator('#detailCancel').click()
             expect(btn).to_have_attribute('aria-pressed','false')
-            assert page.evaluate('data.pokemon.map(p=>p.flags)')==['Shadow, Favourite']
+            assert page.evaluate('data.pokemon.map(p=>p.flags)')==['Shadow, Favourite, Not shiny']
+            dialog.locator('#detailClose').click()
+            for choice in ('Shiny','Shundo'):
+                status_filter.select_option(choice)
+                expect(tile).to_have_count(0)
+            status_filter.select_option('')
+            expect(tile).to_be_visible()
+            tile.click()
             btn.click()
             expect(btn).to_have_attribute('aria-pressed','true')
             dialog.locator('#detailClose').click()
@@ -70,8 +85,14 @@ try:
             page.wait_for_function('()=>stageRevision===1 && stageSaved===stageDraft',timeout=10000)
             page.reload()
             page.locator('html[data-stage-open]').wait_for(state='attached')
-            assert page.evaluate('data.pokemon.map(p=>p.flags)')==['Shadow, Favourite, Shiny','Shiny']
+            assert page.evaluate('data.pokemon.map(p=>p.flags)')==['Shadow, Favourite, Not shiny, Shiny','Shiny']
             page.locator('[data-tab="Pokémon"]').click()
+            if not page.locator('.filter-panel').evaluate('el=>el.open'):
+                page.locator('.filter-panel summary').click()
+            status_filter.select_option('Shundo')
+            expect(tile).to_be_visible()
+            expect(page.locator('#pokeList [data-tile-id]')).to_have_count(1)
+            status_filter.select_option('')
             page.locator('#pokemonOpenDex').click()
             page.get_by_role('searchbox').fill('Shiny Charmander')
             expect(page.locator('.dex-result .dex-collected')).to_have_text('✓ Shiny collected')
@@ -102,7 +123,7 @@ try:
             page.get_by_role('button',name='Import selected Pokémon').click()
             page.get_by_role('button',name='Add to collection',exact=True).click()
             expect(dialog).to_be_hidden()
-            assert page.evaluate('()=>data.pokemon.map(p=>p.flags)')==['Shadow, Favourite, Shiny','Shiny','Shadow, Shiny']
+            assert page.evaluate('()=>data.pokemon.map(p=>p.flags)')==['Shadow, Favourite, Not shiny, Shiny','Shiny','Shadow, Shiny']
             assert page.evaluate('()=>stagePhotos.size===1 && stageRevision===1')
             # An independent install sees the new Shiny only after explicit save.
             before,old=fresh_device(identity)

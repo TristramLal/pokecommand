@@ -2216,18 +2216,37 @@ function raidControlKey(node){
  if(node.tagName==='A')return 'link:'+node.closest('[data-raid-disclosure]')?.dataset.raidDisclosure+':'+node.getAttribute('href');
  return node.tagName+':'+JSON.stringify(node.dataset);
 }
+let raidScheduleQuery='';
+function raidScheduleBossMatches(name,query){
+ const norm=value=>String(value??'').normalize('NFKD').replace(/\p{Diacritic}/gu,'').toLowerCase().replace(/[^a-z0-9]+/g,' ').trim();
+ const words=norm(query).split(' ').filter(Boolean);
+ const boss=norm(name);
+ return words.every(word=>boss.includes(word));
+}
+function setRaidScheduleQuery(value){
+ raidScheduleQuery=String(value??'').slice(0,80);
+ renderRaidSchedule();
+}
 function renderRaidSchedule(){
  const root=document.getElementById('raidSchedule');
  if(!root)return;
  const now=Date.now(),filterShiny=r=>!raidShinyOnly||RaidSchedule.hasShiny(r);
  syncRaidBossPicker(now);
- const rows=RaidSchedule.visible(raidScheduleCache,now,raidScheduleFilter).filter(filterShiny),
-  rotations=RaidSchedule.rotations(now,raidScheduleFilter,raidScheduleCache).filter(r=>!raidShinyOnly||r.names.some(n=>RaidSchedule.rotationMemberShiny(r,n))),
-  lineups=RaidSchedule.eventLineups(now,raidScheduleFilter).filter(filterShiny);
+ const search=name=>raidScheduleBossMatches(name,raidScheduleQuery);
+ const matchedMembers=row=>({...row,names:row.names.filter(search)});
+ const rows=RaidSchedule.visible(raidScheduleCache,now,raidScheduleFilter).filter(r=>filterShiny(r)&&search(r.name)),
+  rotations=RaidSchedule.rotations(now,raidScheduleFilter,raidScheduleCache).map(matchedMembers)
+   .filter(r=>r.names.length&&(!raidShinyOnly||r.names.some(n=>RaidSchedule.rotationMemberShiny(r,n)))),
+  lineups=RaidSchedule.eventLineups(now,raidScheduleFilter).filter(filterShiny).map(matchedMembers).filter(r=>r.names.length);
  const expanded=new Set([...root.querySelectorAll('details[open][data-raid-disclosure]')].map(node=>node.dataset.raidDisclosure));
+ if(root.raidLastQuery!==raidScheduleQuery&&raidScheduleQuery.trim()){
+  lineups.forEach(r=>expanded.add('lineup:'+r.id));
+  rotations.forEach(r=>expanded.add('rotation:'+r.id));
+ }
+ root.raidLastQuery=raidScheduleQuery;
  const fresh=raidScheduleCache&&Number.isFinite(raidScheduleCache.checked)&&now-raidScheduleCache.checked<86400000&&raidScheduleCache.checked<=now+60000;
  const status=raidScheduleBusy?'Checking schedule…':raidScheduleError?(fresh?'Refresh failed. Showing recent cached schedule.':'Schedule unavailable. Manual planners still work.'):fresh?'Updated '+raidScheduleDate.format(raidScheduleCache.checked)+' AEST.':'No recent feed update.';
- const viewKey=JSON.stringify([status,raidScheduleFilter,raidShinyOnly,rows,rotations,lineups,rows.map(r=>r.start<=now),lineups.map(r=>r.start<=now)]);
+ const viewKey=JSON.stringify([status,raidScheduleFilter,raidShinyOnly,raidScheduleQuery,rows,rotations,lineups,rows.map(r=>r.start<=now),lineups.map(r=>r.start<=now)]);
  if(root.raidViewKey===viewKey)return;
  root.raidViewKey=viewKey;
  const focused=root.contains(document.activeElement)?raidControlKey(document.activeElement):'';
@@ -2291,7 +2310,7 @@ function renderRaidSchedule(){
  if(!rows.length&&!rotations.length&&!lineups.length){
   const p=document.createElement('p');
   p.className='raid-empty';
-  p.textContent=raidShinyOnly?'No confirmed shiny opportunities in this view. Turn off the filter to see unverified listings.':'No listed bosses for this view. You can still use Build Team.';
+  p.textContent=raidScheduleQuery.trim()?'No bosses match this search and your current filters. Clear the search or change the filters.':raidShinyOnly?'No confirmed shiny opportunities in this view. Turn off the filter to see unverified listings.':'No listed bosses for this view. You can still use Build Team.';
   root.append(p);
  }
  root.querySelector('#raidScheduleRefresh').onclick=()=>refreshRaidSchedule(true);
@@ -2347,7 +2366,7 @@ function raidWorkspace(){
  const back='<button type="button" class="secondary raid-back-to-schedule" onclick="returnToRaidSchedule()">← Back to raid schedule</button>';
  const buttons=Object.entries(raidViews).map(([key,label])=>'<button type="button" class="secondary" data-raid-view="'+key+'" aria-controls="raidView-'+key+'" onclick="showRaidView(this.dataset.raidView)">'+label+'</button>').join('');
  return '<h2 class="raid-workspace-title">Raids</h2><div class="raid-view-tabs" role="group" aria-label="Raid views">'+buttons+'</div>'+
-  '<div data-raid-panel id="raidView-schedule">'+card('Raid schedule','<div id="raidSchedule"></div>')+ '</div>'+
+  '<div data-raid-panel id="raidView-schedule">'+card('Raid schedule','<label>Find a scheduled boss<input type="search" maxlength="80" autocomplete="off" value="'+esc(raidScheduleQuery)+'" oninput="setRaidScheduleQuery(this.value)"></label><div id="raidSchedule"></div>')+ '</div>'+
   '<div data-raid-panel id="raidView-build" hidden><div class="row raid-mode-tabs" role="group" aria-label="Battle type">'+
   ['standard','max'].map(key=>'<button class="secondary" type="button" data-raid-mode="'+key+'" aria-controls="raidMode-'+key+'" onclick="showRaidView(&quot;build&quot;,this.dataset.raidMode)">'+(key==='standard'?'Standard':'Max Battle')+'</button>').join('')+'</div>'+
   '<div data-raid-panel id="raidMode-standard">'+card('Standard raid planner',back+'<div data-trainer-raid-note>'+trainerRaidNote()+'</div><label>Choose boss<select id="boss" onchange="selectRaidBoss()" aria-describedby="raidPickerHelp"></select></label><small id="raidPickerHelp">Presets work offline and are not current bosses.</small><div id="scheduledRaidPlanner"></div><div id="team"></div><details class="raid-team-tools"><summary>Manage saved teams</summary><div class="row"><button id="editRaidParty" type="button" class="secondary">Build or edit default team</button><button id="newRaidLineup" type="button" class="secondary">New named lineup</button></div></details>','','standardPlannerHeading')+ '</div>'+
