@@ -25,7 +25,7 @@ run('tar',['-xf','-','-C',output],{input:archive});
 const inviteePatch=fileURLToPath(new URL('./releases/invitee-posters.patch',import.meta.url));
 const overlay=new Map([
  ['index.html','6d10720eee467b6e22ad5b88a31953ea3fc6043747af6c4c95488ac4d67b1c97'],
- ['infographics.js','d153a856650f3d28d0cc2a79d83d25004f3edb8d1939e2164e0336a5dd03d24e'],
+ ['infographics.js','558e45e89955f5e804b57db5e52dd08469b758a91f9cd4f0e78adcaa15caf172'],
  ['account-staging/client.js','a5557068c66eab3fa1cf85cb667b75b5af6e7b3b177482ef003209a6c47e7ced'],
  ['account-staging/build.mjs','d66d50c6c6a47550dfd97528defaa33e21295ca01d5eebe3212760b693a81307']
 ]);

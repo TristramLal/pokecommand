@@ -321,40 +321,52 @@
   }
   return selected;
  }
+ // Keep only the last prepared file, tied to the same live share button.
+ let preparedShare=null;
+ async function shareGraphic(button,status,file){
+  if(navigator.userActivation?.isActive===false){
+   preparedShare={button,payload:button.dataset.pcInfographic,file};
+   if(status)status.textContent='Infographic ready. Tap Share infographic again.';
+   return;
+  }
+  const files=[file];
+  try{
+   // Pass only the file: an added title or URL can change the available targets.
+   if(!navigator.canShare({files})){
+    if(status)status.textContent='Image sharing is unavailable here. Use Download infographic.';
+    return;
+   }
+   if(status)status.textContent='';
+   document.dispatchEvent(new Event('pokecommand:infographic-share-open'));
+   try{await navigator.share({files});}
+   finally{document.dispatchEvent(new Event('pokecommand:infographic-share-close'));}
+  }catch(error){
+   if(status&&error?.name!=='AbortError')status.textContent='Could not open sharing. Use Download infographic.';
+  }
+ }
  async function exportGraphic(button,status){
-  const card=cardFor(button),art=picturesFor(card),sharing=button.dataset.pcInfographicAction==='share';
+  const sharing=button.dataset.pcInfographicAction==='share';
+  if(sharing){
+   const retry=preparedShare;
+   preparedShare=null;
+   if(retry?.button===button&&retry.payload===button.dataset.pcInfographic)
+    return shareGraphic(button,status,retry.file);
+  }
+  const card=cardFor(button),art=picturesFor(card);
   const pending=art.map(x=>x.entry.pending).filter(Boolean);
   if(pending.length){
    if(status)status.textContent='Preparing infographic…';
    await Promise.all(pending);
-   if(sharing&&navigator.userActivation?.isActive===false){
-    if(status)status.textContent='Infographic ready. Tap Share infographic again.';
-    return;
-   }
   }
   const render=pictures=>{const canvas=document.createElement('canvas');draw(canvas,card,pictures);return canvas.toDataURL('image/png');};
   let url,pictures=art.filter(x=>x.entry.image).map(({subject,entry})=>({subject,image:entry.image}));
   try{url=render(pictures);}catch(error){if(!pictures.length)throw error;url=render([]);}
   if(!url.startsWith('data:image/png;base64,'))throw Error('PNG unavailable');
   const filename='pokecommand-'+card.kind+'-'+slug(card.title)+'.png';
-  if(button.dataset.pcInfographicAction==='share'){
-   // Build the File synchronously so the initial tap can open the iOS share sheet.
+  if(sharing){
+   // Even synchronous PNG generation may outlast the first gesture on iOS.
    const bytes=Uint8Array.from(atob(url.split(',')[1]),c=>c.charCodeAt(0));
-   const files=[new File([bytes],filename,{type:'image/png'})];
-   try{
-    // Pass only the file: an added title or URL can change the available targets.
-    if(!navigator.canShare({files})){
-     if(status)status.textContent='Image sharing is unavailable here. Use Download infographic.';
-     return;
-    }
-    if(status)status.textContent='';
-    document.dispatchEvent(new Event('pokecommand:infographic-share-open'));
-    try{await navigator.share({files});}
-    finally{document.dispatchEvent(new Event('pokecommand:infographic-share-close'));}
-   }catch(error){
-    if(status&&error?.name!=='AbortError')status.textContent='Could not open sharing. Use Download infographic.';
-   }
-   return;
+   return shareGraphic(button,status,new File([bytes],filename,{type:'image/png'}));
   }
   const link=document.createElement('a');
   link.href=url;

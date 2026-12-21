@@ -99,11 +99,58 @@ try:
         assert page.evaluate('stageRevision')==0
         requests=[]
         page.on('request',lambda r:requests.append((r.method,r.url)))
+        if os.environ.get('PC_TEST_SHARE_GESTURE_RETRY')=='1':
+            page.get_by_role('button',name='News',exact=True).click()
+            value='Winter Holiday'
+            share=page.get_by_role('button',name='Share infographic: '+value,exact=True)
+            status=share.locator('..').locator('[data-pc-infographic-status]')
+            page.evaluate('''() => {
+              const encode=HTMLCanvasElement.prototype.toDataURL;
+              window.gestureExpired=false;
+              window.posterEncodes=0;
+              Object.defineProperty(navigator,'userActivation',{
+                value:{get isActive(){return !gestureExpired;}}
+              });
+              HTMLCanvasElement.prototype.toDataURL=function(...args){
+                const result=encode.apply(this,args);
+                if(this.width===1080){posterEncodes++;gestureExpired=true;}
+                return result;
+              };
+            }''')
+            share.click()
+            expect(status).to_have_text('Infographic ready. Tap Share infographic again.')
+            assert page.evaluate('sharedGraphics.length===0 && posterEncodes===1')
+            # A second deliberate tap supplies a new gesture. The prepared PNG
+            # must be reused without calling the expensive encoder again.
+            page.evaluate('gestureExpired=false')
+            share.click()
+            page.wait_for_function('()=>sharedGraphics.length===1')
+            assert page.evaluate('posterEncodes')==1
+            png=page.evaluate('sharedGraphics[0]')
+            assert png['name']=='pokecommand-event-winter-holiday.png'
+            assert png['signature']==[137,80,78,71,13,10,26,10]
+            if art_dir:
+                assert page.evaluate('posterArtwork')==['837.png','10074.png','582.png','615.png']
+            assert all(method in ('GET','HEAD') for method,_ in requests),requests
+            browser.close()
+            print('PASS: one PNG encode, no automatic share, second tap succeeds.',flush=True)
+            raise SystemExit(0)
         for section,title,kind in [('News','Lugia Raid Hour','event'),('News','Sample Research Weekend','event'),('News','Summer Splash Timed Research','event'),('News','Winter Holiday','event'),('News','Holiday Gift Timed Research','event'),('News','Gone Fishing','event'),('Raids','Lugia','raid')]:
             page.get_by_role('button',name=section,exact=True).click()
             before=page.evaluate('sharedGraphics.length')
-            page.get_by_role('button',name='Share infographic: '+title,exact=True).click()
-            page.wait_for_function('count=>sharedGraphics.length===count',arg=before+1)
+            share_label='Share infographic: '+title
+            share_button=page.get_by_role('button',name=share_label,exact=True)
+            share_button.click()
+            progress=page.wait_for_function('''([count,label])=>{
+                if(sharedGraphics.length===count)return 'shared';
+                const button=[...document.querySelectorAll('[data-pc-infographic-action="share"]')]
+                  .find(b=>b.getAttribute('aria-label')===label);
+                const hint=button?.parentElement?.querySelector('[data-pc-infographic-status]')?.textContent;
+                return hint==='Infographic ready. Tap Share infographic again.'?'retry':false;
+            }''',arg=[before+1,share_label]).json_value()
+            if progress=='retry':
+                share_button.click()
+                page.wait_for_function('count=>sharedGraphics.length===count',arg=before+1)
             shared=page.evaluate('sharedGraphics.at(-1)')
             assert shared['name'].startswith('pokecommand-'+kind)
             assert shared['signature']==[137,80,78,71,13,10,26,10]
