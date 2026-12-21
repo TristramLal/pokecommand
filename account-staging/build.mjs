@@ -524,6 +524,19 @@ assets['/bulk-import.js']=replaceOnce(assets['/bulk-import.js'],
  'bulkCleanupVideo(video,url,state);partial?.finish();');
 assets['/bulk-import.js']=replaceOnce(assets['/bulk-import.js'],
  "rows.length+' candidates</h3>", "rows.length+(rows.length===1?' candidate':' candidates')+'</h3>");
+// Explain where a video scan is spending time, without changing OCR or cancellation.
+assets['/bulk-import.js']=replaceOnce(assets['/bulk-import.js'],
+ "   bulkStatus('Checking video '+Math.round(t)+'s / '+Math.round(Math.min(video.duration,360))+'s · '+state.rows.length+' recognised · '+ocrAttempts+' OCR checks');",
+ `   const frameProgress=Math.round(t)+'s / '+Math.round(Math.min(video.duration,360))+'s · '+state.rows.length+' recognised';
+   bulkStatus('Checking video '+frameProgress+' · '+ocrAttempts+' OCR checks');`);
+assets['/bulk-import.js']=replaceOnce(assets['/bulk-import.js'],
+ '   try{regions=await bulkOCRRegions(canvas);',
+ `   bulkStatus('Reading Pokémon text at '+frameProgress);
+   try{regions=await bulkOCRRegions(canvas);`);
+assets['/bulk-import.js']=replaceOnce(assets['/bulk-import.js'],
+ '   try{parsed=await bulkResolveFields(canvas,raw,bars,{video:true})}',
+ `   bulkStatus('Checking CP and HP at '+frameProgress);
+   try{parsed=await bulkResolveFields(canvas,raw,bars,{video:true})}`);
 // Only the signed-in video scanner can reuse a previously retained exact frame.
 const exactVideoFrame=await read('account-staging/video-exact-frame.js');
 assets['/bulk-import.js']=replaceOnce(assets['/bulk-import.js'],

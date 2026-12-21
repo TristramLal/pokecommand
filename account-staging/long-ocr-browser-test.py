@@ -11,6 +11,9 @@ To verify a stopped review through an account save, set
 PC_TEST_STOP_AND_REVIEW=1, PC_VERIFY_FRAME_IMPORT=1, and
 PC_TEST_SAVE_STOPPED_REVIEW=1. Use the paired fixture to verify the save
 stays isolated from the second test account without touching real accounts.
+With PC_TEST_STOP_AND_REVIEW=1, PC_VERIFY_VIDEO_PROGRESS=1 also checks the
+visible status with real decoding but mocked recognition; use legacy against
+the incumbent. The default tests still exercise real recognition.
 """
 from pathlib import Path
 from datetime import datetime
@@ -31,10 +34,12 @@ webkit=os.environ.get('PC_LONG_OCR_WEBKIT')=='1'
 verify_photos=os.environ.get('PC_VERIFY_FRAME_IMPORT')=='1'
 interrupt=os.environ.get('PC_TEST_INTERRUPTED_SCAN')=='1'
 stop_and_review=os.environ.get('PC_TEST_STOP_AND_REVIEW')=='1'
+video_progress=os.environ.get('PC_VERIFY_VIDEO_PROGRESS','')
 save_stopped_review=os.environ.get('PC_TEST_SAVE_STOPPED_REVIEW')=='1'
 profile=os.environ.get('PC_TEST_PROFILE_SCAN')=='1'
 assert not profile or not (interrupt or stop_and_review)
 assert not save_stopped_review or (stop_and_review and verify_photos)
+assert video_progress in ('','1','legacy') and (not video_progress or stop_and_review)
 assert not (interrupt and stop_and_review)
 layouts=os.environ.get('PC_TEST_SHIFTED_RAILS')=='1'
 species=['Eevee','Pikachu','Treecko'] if layouts else ['Eevee','Pikachu']
@@ -142,7 +147,40 @@ with TemporaryDirectory(prefix='pc-long-video-fixture-') as td:
                     return sample(...args);
                   };
                 }''')
+            if video_progress:
+                page.evaluate('''() => {
+                  bulkLoadOCR=async()=>{};
+                  bulkEnsureReferences=async()=>{};
+                  bulkRecognize=async(_canvas,whitelist)=>({data:{
+                    text:whitelist?'CP 452':['CP 452','Eevee','82 / 82 HP','This Eevee was caught.'].join(String.fromCharCode(10)),
+                    confidence:94
+                  }});
+                  const holdOnce=fn=>{
+                    let waited=false;
+                    return async(...args)=>{
+                      if(!waited){
+                        waited=true;
+                        await new Promise(resolve=>window.releaseProgressStage=resolve);
+                      }
+                      return fn(...args);
+                    };
+                  };
+                  bulkOCRRegions=holdOnce(bulkOCRRegions);
+                  bulkResolveFields=holdOnce(bulkResolveFields);
+                }''')
             page.locator('#bulkAnalyse').click()
+            if video_progress:
+                for stage in ('Reading Pokémon text at ','Checking CP and HP at '):
+                    page.wait_for_function('()=>Boolean(window.releaseProgressStage)',timeout=120000)
+                    expected='Checking video ' if video_progress=='legacy' else stage
+                    expect(page.locator('#bulkVideoStatus')).to_contain_text(expected)
+                    expect(page.locator('#bulkVideoStatus')).to_contain_text('0 recognised')
+                    assert page.evaluate('()=>bulkState.busy && data.pokemon.length===0 && stageRevision===0')
+                    page.evaluate('''()=>{
+                      const release=window.releaseProgressStage;
+                      window.releaseProgressStage=null;
+                      release();
+                    }''')
             if stop_and_review:
                 page.wait_for_function('()=>Boolean(window.releaseReviewFrame)',timeout=120000)
                 stop=page.get_by_role('button',name='Stop and review',exact=True)
