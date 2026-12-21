@@ -1,6 +1,7 @@
 """Raid schedule reconnect regression using fixture accounts and a fake feed."""
 from datetime import datetime
 import os
+import json
 import subprocess
 import time
 from urllib.error import HTTPError
@@ -133,6 +134,24 @@ try:
                 expect(schedule.get_by_role("heading", name="Lugia")).to_have_count(1)
                 expect(schedule.get_by_role("heading", name="Ho-Oh")).to_have_count(0)
                 assert requests.count("restored") == 1
+
+                page.clock.set_fixed_time(datetime.fromisoformat("2026-12-22T10:01:00+10:00"))
+                tier.select_option("")
+                search.fill("Rolycoly")
+                card = schedule.locator("article.raid-slot").filter(
+                    has=schedule.get_by_role("heading", name="Rolycoly", exact=True))
+                expect(card).to_be_visible()
+                expect(card.get_by_text("Shiny possible", exact=True)).to_be_visible()
+                card.get_by_text("Catch details", exact=True).tap(timeout=45000)
+                expect(card.get_by_text("100% IV catch CP:", exact=False)).to_contain_text(
+                    "349 normal · 437 weather-boosted")
+                expect(card.get_by_text("Boosted in-game weather: Partly Cloudy", exact=True)).to_be_visible()
+                button = card.get_by_role("button", name="Download infographic: Rolycoly", exact=True)
+                config = json.loads(button.get_attribute("data-pc-infographic"))
+                assert config["tier"] == "1" and config["shiny"] is True
+                assert config["cp"] == {"normal": 349, "boosted": 437, "weather": ["Partly Cloudy"]}
+                assert page.evaluate("RaidSchedule.catchCP('Rolycoly','Max') === null && "
+                                     "RaidSchedule.catchCP('Shadow Rolycoly','Shadow') === null")
                 assert page.evaluate("stageRevision===0 && stageDraft===stageSaved"), identity
                 assert not writes, writes
                 print(f"PASS {identity}: failed feed recovers on reconnect, keeps filters and focus, "

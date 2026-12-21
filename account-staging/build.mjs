@@ -30,7 +30,10 @@ function replaceOnce(source,pattern,sub){
 }
 let shell=await read('index.html');
 const replace=(pattern,sub)=>{shell=replaceOnce(shell,pattern,sub)};
-// The signed-in Pokédex can clear one search without losing the selected filters.
+// Rolycoly's standard GO form: bundled Dex base stats (#837), not research CP.
+assets['/raid-schedule.js']=replaceOnce(assets['/raid-schedule.js'], ' const catchReference={',
+ ' const catchReference={\n  Rolycoly:{stats:[73,91,102],weather:[\"Partly Cloudy\"]},');
+
 assets['/pokedex.js']=replaceOnce(assets['/pokedex.js'],
  "  const update=()=>{\n   Object.assign(filters,{q:q.value",
  `  const clearQuery=button('Clear search',()=>{q.value='';update();q.focus({preventScroll:true});});
