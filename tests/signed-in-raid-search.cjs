@@ -42,3 +42,18 @@ test('ending-soon raid labels use half-open timed windows and skip approximate r
  assert.equal(closing(raid,NaN),false);
  assert.match(src,/rows.map\(r=>\[r.start<=now,closing\(r\)\]\),lineups.map\(r=>\[r.start<=now,closing\(r\)\]\)/);
 });
+
+test('running-only filter includes just precise windows and leaves planner data alone',()=>{
+ const now=Date.parse('2026-12-21T01:00:00Z'), running=scope.raidWindowRunning;
+ const sample={kind:'Standard',start:now,end:now+1};
+ assert.equal(running(sample,now),true);
+ assert.equal(running(sample,now-1),false);
+ assert.equal(running(sample,now+1),false);
+ assert.equal(running({...sample,kind:'Shadow'},now),false);
+ assert.equal(running({...sample,group:true},now),false);
+ assert.equal(running({...sample,end:null},now),false);
+ assert.equal(running(sample,Infinity),false);
+ assert.ok(src.includes('rotations=raidRunningOnly?[]:RaidSchedule.rotations'));
+ assert.ok(src.includes('filter(r=>filterShiny(r)&&filterTime(r)).map(matchedLineup)'));
+ assert.ok(src.includes("root.querySelector('#raidRunningOnly')?.focus({preventScroll:true})"));
+});
