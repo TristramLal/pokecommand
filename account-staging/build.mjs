@@ -452,6 +452,25 @@ for(const choose of ['bulkChoose','bulkChooseImages']){
  assets['/bulk-import.js']=replaceOnce(assets['/bulk-import.js'],signature,
   ()=>signature+'\n if('+accountBulkDraft+'&&!input?.files?.length)return;');
 }
+// A rejected picker choice must not replace a populated review or the last valid source.
+assets['/bulk-import.js']=replaceOnce(assets['/bulk-import.js'],
+ " const file=input?.files?.[0];\n // Switching importer modes",
+ ` const file=input?.files?.[0];
+ if(${accountBulkDraft}&&bulkState.rows.length&&!bulkIsVideoFile(file)){
+  if(input)input.value='';
+  bulkStatus('Choose an MP4, MOV, M4V or WebM screen recording. Your current review was kept.');
+  return;
+ }
+ // Switching importer modes`);
+assets['/bulk-import.js']=replaceOnce(assets['/bulk-import.js'],
+ " const rejected=files.length-accepted.length;\n // Switching importer modes",
+ ` const rejected=files.length-accepted.length;
+ if(${accountBulkDraft}&&bulkState.rows.length&&!accepted.length){
+  if(input)input.value='';
+  bulkStatus('No supported screenshots selected. Your current review was kept.');
+  return;
+ }
+ // Switching importer modes`);
 // Closing a populated review explicitly avoids losing an edited screenshot or video batch.
 const bulkCloseReview=await read('account-staging/bulk-close-review.js');
 assets['/bulk-import.js']=assets['/bulk-import.js'].replaceAll('onclick="bulkStop()"','onclick="bulkStop(this)"');

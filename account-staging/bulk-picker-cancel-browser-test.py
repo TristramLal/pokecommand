@@ -91,6 +91,16 @@ try:
                         expect(status).to_have_text(choose_message)
                     assert page.evaluate("""file => bulkState.rows.length === 1 &&
                         (bulkState.file ?? bulkState.imageFiles[0])?.name === file""",file[0])
+                    # A wrong file must not clear the active source, review edits or selection.
+                    for control in (other, source):
+                        control.set_input_files({'name':'wrong.txt','mimeType':'text/plain','buffer':b'fixture'})
+                        expect(status).to_contain_text('Your current review was kept.')
+                        expect(cp).to_have_value('452')
+                        expect(included).to_be_checked()
+                        expect(active).to_be_enabled()
+                        expect(inactive).to_be_disabled()
+                        assert page.evaluate("file => (bulkState.file ?? bulkState.imageFiles[0])?.name === file",
+                                             file[0])
                     # An empty selection cannot overwrite progress while a scan is active.
                     page.evaluate("()=> { bulkState.busy = true; bulkStatus('Synthetic scan in progress'); }")
                     other.dispatch_event('change')
