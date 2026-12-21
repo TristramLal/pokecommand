@@ -452,6 +452,23 @@ for(const choose of ['bulkChoose','bulkChooseImages']){
  assets['/bulk-import.js']=replaceOnce(assets['/bulk-import.js'],signature,
   ()=>signature+'\n if('+accountBulkDraft+'&&!input?.files?.length)return;');
 }
+// Closing a populated review explicitly avoids losing an edited screenshot or video batch.
+const bulkCloseReview=await read('account-staging/bulk-close-review.js');
+assets['/bulk-import.js']=replaceOnce(assets['/bulk-import.js'],'function bulkStop(){',
+ ()=>bulkCloseReview+`
+function bulkStop(){
+ const root=document.getElementById('bulkResults');
+ if(${accountBulkDraft}&&bulkAskBeforeClosing(root))return;
+ bulkCloseGuide();
+}
+function bulkCloseGuide(){`);
+assets['/bulk-import.js']=replaceOnce(assets['/bulk-import.js'],
+ "function nativeCancel(){\n  if(dialog.querySelector('#bulkResults')===root)",
+ `function nativeCancel(event){
+  if(dialog.querySelector('#bulkResults')===root&&${accountBulkDraft}&&bulkAskBeforeClosing(root)){
+   event.preventDefault();return;
+  }
+  if(dialog.querySelector('#bulkResults')===root)`);
 // A retry with no results is immediate; replacing either scan review is explicit.
 const bulkRescanConfirm=await read('account-staging/video-rescan-confirm.js');
 assets['/bulk-import.js']=replaceOnce(assets['/bulk-import.js'],

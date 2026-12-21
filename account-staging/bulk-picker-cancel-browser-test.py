@@ -1,5 +1,6 @@
 """Media picker dismissal and same-source rescan keep signed-in review edits."""
 import os
+from datetime import datetime
 import subprocess
 import time
 from urllib.error import HTTPError
@@ -47,6 +48,7 @@ try:
                 ctx.route('**/*', route)
                 page = ctx.new_page()
                 page.bring_to_front()
+                page.clock.set_fixed_time(datetime.fromisoformat("2026-12-21T18:03:00+10:00"))
                 assert page.goto(origin + '/?collection=1').status == 200
                 page.locator('html[data-stage-open]').wait_for(state='attached')
                 page.get_by_role('button', name='Pokémon', exact=True).tap(timeout=45000)
@@ -116,6 +118,24 @@ try:
                     expect(cp).to_have_value('452')
                     expect(included).to_be_checked()
                     assert page.evaluate('()=> window.__fixtureRetryCount === 0')
+                    close_choice = page.get_by_role('group', name='Discard scan review?')
+                    keep_reviewing = close_choice.get_by_role('button', name='Keep reviewing', exact=True)
+                    cancel = page.locator('#bulkCancel')
+                    cancel.click(timeout=45000)
+                    expect(close_choice).to_be_visible()
+                    expect(keep_reviewing).to_be_focused()
+                    expect(cp).to_have_value('452')
+                    keep_reviewing.click(timeout=45000)
+                    expect(cancel).to_be_focused()
+                    expect(close_choice).to_have_count(0)
+                    cp.focus()
+                    page.keyboard.press('Escape')
+                    expect(close_choice).to_be_visible()
+                    expect(keep_reviewing).to_be_focused()
+                    keep_reviewing.click(timeout=45000)
+                    expect(cp).to_be_focused()
+                    expect(cp).to_have_value('452')
+                    expect(included).to_be_checked()
                     active.click(timeout=45000)
                     start.click(timeout=45000)
                     expect(confirm).to_have_count(0)
@@ -134,6 +154,14 @@ try:
                     expect(inactive).to_be_disabled()
                     expect(status).to_contain_text('Choose')
                 assert page.evaluate('()=> stageRevision === 0 && !data.pokemon.length && !stagePhotos.size')
+                modal = page.locator('#modal')
+                page.locator('#bulkCancel').click(timeout=45000)
+                expect(modal).to_be_hidden()  # no candidates after the synthetic failed rescan
+                page.evaluate("""()=>{bulkGuide();bulkState.rows=[{name:'Pikachu',cp:'400',time:0}];bulkReview();}""")
+                modal.get_by_role('button', name='Cancel', exact=True).click(timeout=45000)
+                page.get_by_role('button', name='Discard review', exact=True).click(timeout=45000)
+                expect(modal).to_be_hidden()
+                assert page.evaluate('()=>bulkState.cancel && !data.pokemon.length && stageRevision===0')
                 assert not writes, writes
                 print(f'PASS: {engine.name} identity {identity} kept edits on either picker dismissal and required explicit rescans',flush=True)
         browser.close()
