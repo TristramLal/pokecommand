@@ -1120,6 +1120,20 @@ const newsEventGroups=Object.freeze({all:'All event types',raids:'Raids & Max Ba
   if(eventFeedError)return 'Feed unavailable · showing cached results';
   return age===null||age>=eventFeedFreshMs?'Showing cached results':'Local times';
  }
+ function eventSearchFeedback(matches,filtering,pending,hasFeed,stale,failed){
+  if(!filtering)return {count:'',empty:!matches&&hasFeed?(stale||failed?'No current or upcoming events in the saved listings.':'No current or upcoming events in the feed.'):''};
+  const label=matches+' '+(matches===1?'matching event':'matching events');
+  if(pending||(!hasFeed&&!failed))return {
+   count:matches?label+' so far · Checking for more…':'Checking for matching events…',empty:''
+  };
+  if(!hasFeed)return {
+   count:matches?label+' in official highlights':'',empty:matches?'':'No matching official highlights. Refresh events to check the community feed.'
+  };
+  if(stale||failed)return {
+   count:label+' in the available listings',empty:matches?'':'No matching events in the saved listings. Refresh events for the latest schedule.'
+  };
+  return {count:label,empty:matches?'':'No matching events. Try another name or clear the filters.'};
+ }
  function eventFeedCredit(now){
   if(eventFeedAge(now)===null)return '';
   const when=new Date(Number(eventFeed.checked));
@@ -1177,8 +1191,9 @@ function renderLiveEvents(){
   const dateNotices=januaryDateNoticeRows(now,terms,group,window,items);
   const claimRows=verifiedRewardClaimRows(now).filter(e=>newsMatches(e,terms,group)&&newsMatchesWindow(e,now,window));
   const matches=items.length+official.length+dateNotices.length+claimRows.length;
-  const count=filtering?'<p class="news-result-count" role="status">'+matches+' '+(matches===1?'matching event':'matching events')+(eventFeedError?' in the available listings':'')+'</p>':'';
-  const empty=!matches&&filtering?'<p class="event-empty">No matching events. Try another name or clear the filters.</p>':eventFeed&&!matches?'<p class="event-empty">No current or upcoming events in the feed.</p>':'';
+  const age=eventFeedAge(now),feedback=eventSearchFeedback(matches,filtering,eventFeedPending,!!eventFeed,age===null||age>=eventFeedFreshMs,!!eventFeedError);
+  const count=feedback.count?'<p class="news-result-count" role="status">'+esc(feedback.count)+'</p>':'';
+  const empty=feedback.empty?'<p class="event-empty">'+esc(feedback.empty)+'</p>':'';
   paintEventRegion(node,count+officialCards+error+section('Claim rewards',claimRows)+section('Happening now',active)+section('Coming up',upcoming)+renderJanuaryDateNotices(dateNotices)+empty+notice);
  }
 }
