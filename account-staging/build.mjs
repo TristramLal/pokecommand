@@ -89,6 +89,22 @@ replace('<div class="news-filterfields"><input id="newsEventSearch"',
 replace(`oninput="setNewsEventSearch(this.value)"><select id="newsEventGroup"`,
  `oninput="setNewsEventSearch(this.value)"><button id="newsClearSearch" type="button" class="secondary" onclick="clearNewsEventQuery()"'+(newsEventQuery?'':' hidden')+'>Clear search</button></div><select id="newsEventGroup"`);
 replace('</style>',`.news-query{min-width:0;display:flex;gap:6px;align-items:stretch}.news-query input{min-width:0;flex:1}.news-query button{flex:0 0 auto;min-height:44px}.news-query button[hidden]{display:none}@media(max-width:600px){.news-query{grid-column:1/-1}}</style>`);
+// Change only the selectors when clearing News filters, not the typed search.
+replace(" function resetNewsEventSearch(){", ` function clearNewsEventFilters(){
+  newsEventGroup='all';newsEventWindow='all';
+  const groupSelect=document.getElementById('newsEventGroup');
+  const timeSelect=document.getElementById('newsEventWindow');
+  if(groupSelect)groupSelect.value='all';
+  if(timeSelect){timeSelect.value='all';timeSelect.focus({preventScroll:true});}
+  renderLiveEvents();
+ }
+ function resetNewsEventSearch(){`);
+replace('onclick="resetNewsEventSearch()">Clear filters','onclick="clearNewsEventFilters()">Clear filters');
+replace(" const timingDates=timingRange?", ` const clearEmptyFilters=feedback.empty&&(group!=='all'||window!=='all')?
+  '<button type="button" class="secondary news-clear-empty" onclick="clearNewsEventFilters()">Clear event filters</button>':'';
+ const timingDates=timingRange?`);
+replace("+renderJanuaryDateNotices(dateNotices)+empty+notice", "+renderJanuaryDateNotices(dateNotices)+empty+clearEmptyFilters+notice");
+replace('</style>',`.news-clear-empty{min-height:44px;margin:.25rem 0 .55rem}</style>`);
 // Show a compact, lazy-loaded picture strip for explicitly listed News Pokémon.
 const newsPokemonPreview=await read('account-staging/news-pokemon-preview.js');
 replace(' function renderEventTile(e,highlight=false,includeNewsTools=false){',
