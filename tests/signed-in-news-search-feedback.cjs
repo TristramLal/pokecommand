@@ -75,3 +75,22 @@ test('Next seven days uses Brisbane dates, keeps ongoing events, and excludes th
  assert.deepEqual(Array.from(f.januaryDateNoticeRows(january,[],'research','week'),r=>r.title),[]);
  assert.match(src,/Today and the next six days: /);
 });
+
+test('signed-in event feed treats local wall times as Brisbane and preserves absolute times',()=>{
+ const a=src.indexOf('function eventTimestamp('),b=src.indexOf('function isDashboardEvent(',a);
+ const parse=vm.runInNewContext(src.slice(a,b)+'\neventTimestamp');
+ const start=Date.parse('2026-12-26T18:00:00+10:00');
+ assert.equal(parse('2026-12-26T18:00:00',true),start);
+ assert.equal(parse('2026-12-26T18:00',true),start);
+ assert.equal(parse('2026-12-26T18:00:00.125',true),start+125);
+ assert.equal(parse('2026-12-26T08:00:00Z',false),start);
+ assert.equal(parse('2026-12-26T17:00:00+09:00',true),start);
+ assert.equal(parse(start/1000,false),start);
+ assert.equal(parse(String(start),false),start);
+ assert.ok(Number.isNaN(parse('2026-12-26T18:00:00',false)));
+ assert.ok(Number.isNaN(parse('2026-02-30T18:00:00',true)));
+ assert.ok(Number.isNaN(parse('2026-12-31T24:00:00',true)));
+ assert.ok(Number.isNaN(parse(Infinity,true)));
+ assert.match(src,/weekendLocal:item\.is_local_time===true,timeZone:'Australia\/Brisbane',timeLabel:'AEST'/);
+ assert.match(src,/EVENT_KEY='pokecommand:live-events:v2'/);
+});

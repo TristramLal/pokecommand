@@ -260,7 +260,7 @@ try{
  data=loadedCollection===null?defaults():JSON.parse(loadedCollection);
  collectionReadable=!!data&&['hunts','pokemon','community'].every(key=>Array.isArray(data[key]));
 }catch{}
-if(!collectionReadable)data=defaults();const TAB_KEY='pokecommand:active-tab:v1';let tab='Today';try{let stored=sessionStorage.getItem(TAB_KEY);if(['Today','Raids','Pokémon','Hunts','Community','News'].includes(stored))tab=stored}catch(e){}const tabs=['Today','Raids','Pokémon','Hunts','Community','News'];const EVENT_KEY='pokecommand:live-events:v1',EVENT_URL='https://pokelitee.github.io/leak-duck/events.json';let eventFeed=null,eventFeedError='';try{let cached=JSON.parse(localStorage.getItem(EVENT_KEY)||'null');if(cached&&Array.isArray(cached.events)){eventFeed=cached}}catch(e){}
+if(!collectionReadable)data=defaults();const TAB_KEY='pokecommand:active-tab:v1';let tab='Today';try{let stored=sessionStorage.getItem(TAB_KEY);if(['Today','Raids','Pokémon','Hunts','Community','News'].includes(stored))tab=stored}catch(e){}const tabs=['Today','Raids','Pokémon','Hunts','Community','News'];const EVENT_KEY='pokecommand:live-events:v2',EVENT_URL='https://pokelitee.github.io/leak-duck/events.json';let eventFeed=null,eventFeedError='';try{let cached=JSON.parse(localStorage.getItem(EVENT_KEY)||'null');if(cached&&Array.isArray(cached.events)){eventFeed=cached}}catch(e){}
 // A local display profile is not an account, and its writes never touch collection storage.
 const TRAINER_PROFILE_KEY='pokecommand:trainer-profile:v1';
 const MAX_TRAINER_LEVEL=80;
@@ -312,7 +312,20 @@ function openTrainerProfile(){
   else for(const el of document.querySelectorAll('[data-trainer-raid-note]'))el.innerHTML=trainerRaidNote();
  };
 }
-function eventTimestamp(v,isLocal){if(typeof v==='number')return (v<1e11?v*1000:v);if(typeof v!=='string')return NaN;if(/^\d{10,13}$/.test(v))return +v*(v.length===10?1000:1);let text=v.trim();if(isLocal&&!/[zZ]|[+-]\d\d:\d\d$/.test(text))return new Date(text).getTime();return new Date(text).getTime()}
+// Feed-local wall times use the configured Brisbane schedule. Absolute timestamps keep their instant.
+function eventTimestamp(value,isLocal){
+ if(typeof value==='number'||typeof value==='string'&&/^(?:\d{10}|\d{13})$/.test(value)){
+  const n=Number(value),millis=n<1e11?n*1000:n;
+  return Number.isSafeInteger(n)&&Number.isFinite(new Date(millis).getTime())?millis:NaN;
+ }
+ if(typeof value!=='string')return NaN;
+ const match=/^(\d{4}-\d{2}-\d{2})T(\d{2}:\d{2})(?::(\d{2})(\.\d{1,3})?)?(Z|[+-]\d{2}:\d{2})?$/i.exec(value.trim());
+ if(!match||!match[5]&&isLocal!==true)return NaN;
+ const wall=match[1]+'T'+match[2]+':'+(match[3]||'00');
+ const check=new Date(wall+'Z');
+ if(!Number.isFinite(+check)||check.toISOString().slice(0,19)!==wall)return NaN;
+ return Date.parse(wall+(match[4]||'')+(match[5]||'+10:00'));
+}
 function isDashboardEvent(e){let t=(e.title+' '+e.category).toLowerCase();if(/spotlight\s*hour|raid\s*hour/.test(t))return true;if(/adidas|collab|merch|fashion|partnership|collection|store|product launch|sponsored/.test(t))return false;let d=e.timeZone==='Australia/Brisbane'?new Date(e.start+36000000).getUTCDay():new Date(e.start).getDay();return(d===0||d===6)&&(/community day|research day|hatch day|raid day|max battle day|gigantamax|go fest|go tour|safari|weekend|special event|event day|wild area/.test(t)||/^(event|weekend event|special event|community day|raid day)$/i.test(e.category))}
 function eventArtwork(category,title){
  const name=String(category||'').toLowerCase();
@@ -934,7 +947,7 @@ const newsEventGroups=Object.freeze({all:'All event types',raids:'Raids & Max Ba
   const community=fresh&&Array.isArray(feed.events)?feed.events.filter(e=>e&&typeof e.title==='string'&&!officialTitles.has(newsEventNorm(e.title))&&!cloneRaidUmbrella(e)&&!verifiedPlayFeedKind(e)&&isWeekendPlayEvent(e)):[];
   const seen=new Set();
   return [...currentOfficial,...community].filter(e=>{
-   const day=e.featured&&!e.localPlayWindow?aest:local;
+   const day=!e.localPlayWindow&&(e.featured||e.timeZone==='Australia/Brisbane')?aest:local;
    if(!day||!Number.isFinite(e.start)||!Number.isFinite(e.end)||e.start>=e.end||e.end<=now||e.start>=day.next)return false;
    const key=newsEventNorm(e.title)+'|'+e.start+'|'+e.end;
    if(seen.has(key))return false;
@@ -1250,7 +1263,7 @@ async function refreshLiveEvents(force=false){
     if(!item||typeof item.title!=='string')continue;
     const start=eventTimestamp(item.start_time,item.is_local_time),end=eventTimestamp(item.end_time,item.is_local_time);
     if(!Number.isFinite(new Date(start).getTime())||!Number.isFinite(new Date(end).getTime())||end<=start)continue;
-    events.push({title:item.title.slice(0,180),category:String(item.category||category).slice(0,80),start,end,url:eventSafeDetail(item.article_url),pokemon:newsPokemonNames(item.details),weekendLocal:item.is_local_time===true,banner:safeWeekendArt(item.banner_url),...huntFeedFields(item)});
+    events.push({title:item.title.slice(0,180),category:String(item.category||category).slice(0,80),start,end,url:eventSafeDetail(item.article_url),pokemon:newsPokemonNames(item.details),weekendLocal:item.is_local_time===true,timeZone:'Australia/Brisbane',timeLabel:'AEST',banner:safeWeekendArt(item.banner_url),...huntFeedFields(item)});
    }
   }
   if(!events.length)throw Error('No valid dated events returned');

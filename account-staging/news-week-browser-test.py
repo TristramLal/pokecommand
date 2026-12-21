@@ -21,15 +21,15 @@ server = subprocess.Popen(["node", "account-staging/browser-server.mjs"], env={
 feed_url = "https://pokelitee.github.io/leak-duck/events.json"
 
 
-def event(title, start, end, category):
-    return {"title": title, "start_time": start, "end_time": end, "is_local_time": True,
+def event(title, start, end, category, local=True):
+    return {"title": title, "start_time": start, "end_time": end, "is_local_time": local,
             "category": category, "article_url": "https://leekduck.com/events/synthetic-news-window/"}
 
 
 fixture = {"Fixtures": [
-    event("Local ongoing fixture", "2026-12-20T08:00:00+10:00", "2026-12-22T18:00:00+10:00", "Raid Battles"),
-    event("Sunday scope fixture", "2026-12-27T18:00:00+10:00", "2026-12-27T22:00:00+10:00", "Pokémon Spotlight Hour"),
-    event("Next Monday fixture", "2026-12-28T00:00:00+10:00", "2026-12-28T12:00:00+10:00", "Raid Battles"),
+    event("Local ongoing fixture", "2026-12-19T22:00:00Z", "2026-12-22T08:00:00Z", "Raid Battles", local=False),
+    event("Sunday scope fixture", "2026-12-27T18:00:00", "2026-12-27T22:00:00", "Pokémon Spotlight Hour"),
+    event("Next Monday fixture", "2026-12-28T00:00:00", "2026-12-28T12:00:00", "Raid Battles"),
 ]}
 
 try:
@@ -79,6 +79,15 @@ try:
                 expect(live.get_by_text(re.compile(r"^Today and the next six days: Mon,? 21 Dec to Sun,? 27 Dec \(AEST\)\.$"))).to_be_visible()
                 expect(ongoing).to_be_visible()
                 expect(sunday).to_be_visible()
+                ongoing_card = live.locator("article").filter(has=page.get_by_text("Local ongoing fixture", exact=True))
+                sunday_card = live.locator("article").filter(has=page.get_by_text("Sunday scope fixture", exact=True))
+                expect(ongoing_card.locator("time").first).to_have_attribute(
+                    "datetime", "2026-12-19T22:00:00.000Z")
+                expect(sunday_card.locator("time").first).to_have_attribute(
+                    "datetime", "2026-12-27T08:00:00.000Z")
+                expect(sunday_card).to_contain_text("6:00 pm")
+                expect(sunday_card).to_contain_text("AEST")
+
                 expect(next_monday).to_have_count(0)
                 event_type = page.get_by_role("combobox", name="Event type")
                 event_type.select_option("raids")
