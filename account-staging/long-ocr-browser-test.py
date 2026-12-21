@@ -150,6 +150,7 @@ with TemporaryDirectory(prefix='pc-long-video-fixture-') as td:
             if video_progress:
                 page.evaluate('''() => {
                   bulkLoadOCR=async()=>{};
+                  bulkAccountOcrReady=async()=>{};
                   bulkEnsureReferences=async()=>{};
                   bulkRecognize=async(_canvas,whitelist)=>({data:{
                     text:whitelist?'CP 452':['CP 452','Eevee','82 / 82 HP','This Eevee was caught.'].join(String.fromCharCode(10)),
@@ -171,7 +172,7 @@ with TemporaryDirectory(prefix='pc-long-video-fixture-') as td:
             page.locator('#bulkAnalyse').click()
             if video_progress:
                 for stage in ('Reading Pokémon text at ','Checking CP and HP at '):
-                    page.wait_for_function('()=>Boolean(window.releaseProgressStage)',timeout=120000)
+                    page.wait_for_function('()=>Boolean(window.releaseProgressStage)||!bulkState.busy',timeout=120000)
                     expected='Checking video ' if video_progress=='legacy' else stage
                     expect(page.locator('#bulkVideoStatus')).to_contain_text(expected)
                     expect(page.locator('#bulkVideoStatus')).to_contain_text('0 recognised')
@@ -182,7 +183,7 @@ with TemporaryDirectory(prefix='pc-long-video-fixture-') as td:
                       release();
                     }''')
             if stop_and_review:
-                page.wait_for_function('()=>Boolean(window.releaseReviewFrame)',timeout=120000)
+                page.wait_for_function('()=>Boolean(window.releaseReviewFrame)||!bulkState.busy',timeout=120000)
                 stop=page.get_by_role('button',name='Stop and review',exact=True)
                 expect(stop).to_be_visible()
                 stop.click()
