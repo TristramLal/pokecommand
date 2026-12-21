@@ -413,6 +413,16 @@ assets['/bulk-import.js']=replaceOnce(assets['/bulk-import.js'],
 assets['/bulk-import.js']=replaceOnce(assets['/bulk-import.js'],
  "if(failures)bulkStatus('Finished with '+failures+' unreadable screenshot(s). Review '+state.rows.length+' results; no Pokémon have been imported.');",
  "if(failures)bulkStatus(bulkScreenshotFailureSummary(failedScreenshots,state.rows.length));");
+// Keep zero-result advice specific to the selected media; do not change recognition.
+assets['/bulk-import.js']=replaceOnce(assets['/bulk-import.js'],
+ "if(!rows.length){root.innerHTML='<p class=\"notice\">No Pokémon names or appraisal bars were recognised. Try a clearer recording.</p>';return}",
+ `if(!rows.length){
+  const screenshots=bulkState.imageFiles?.length>0&&!bulkState.file;
+  root.innerHTML=screenshots?
+   '<p class="notice">No Pokémon were recognised in these screenshots. Try an uncropped Appraise screenshot with the name and all three IV bars visible. PNG or JPEG is best if the file could not be opened.</p>':
+   '<p class="notice">No Pokémon were recognised in this video. Keep Appraise open, pause for 2–3 seconds on each Pokémon, and try a short clip first.</p>';
+  return;
+ }`);
 // Screenshot indexes refer to the accepted batch, not video seconds.
 assets['/bulk-import.js']=replaceOnce(assets['/bulk-import.js'],
  'hp:bars.hp,time:i,blob:file,raw,include:false',

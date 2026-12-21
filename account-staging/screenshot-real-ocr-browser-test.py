@@ -83,6 +83,33 @@ try:
         assert len([x for x in result['log'] if x['stage']=='image-error' and x['index']==1])==1,result
         assert result['storage']==before and all(m in ('GET','HEAD') for m in methods),result
         expect(page.locator('#bulkVideoStatus')).to_have_text('No result for screenshot 2. Review 2 results. No Pokémon were imported.')
+        if os.environ.get("PC_VERIFY_EMPTY_SCAN_ADVICE") == "1":
+            # A real all-unreadable screenshot batch must never give video instructions.
+            page.locator("#bulkCancel").dispatch_event("click")
+            discard = page.get_by_role("button", name="Discard review", exact=True)
+            expect(discard).to_be_visible()
+            discard.dispatch_event("click")
+            expect(page.locator("#modal")).to_be_hidden()
+            page.evaluate("bulkGuide()")
+            page.locator("#bulkImageFiles").set_input_files(
+                {"name":"corrupt-sample.png","mimeType":"image/png","buffer":b"not a PNG"})
+            expect(go).to_be_enabled()
+            go.dispatch_event("click")
+            page.wait_for_function("()=>bulkState.logs.some(entry=>entry.stage==='image-scan-summary') && !bulkState.busy",timeout=90000)
+            results=page.locator("#bulkResults")
+            expect(results).to_contain_text("No Pokémon were recognised in these screenshots.")
+            expect(results).to_contain_text("uncropped Appraise screenshot")
+            expect(results).not_to_contain_text("this video")
+            expect(page.locator("#bulkVideoStatus")).to_contain_text("No Pokémon were imported.")
+            expect(page.get_by_role("button",name="Import selected Pokémon")).to_have_count(0)
+            assert page.evaluate("()=>[data.pokemon.length,stagePhotos.size,stageRevision]")==before
+            assert all(m in ("GET","HEAD") for m in methods)
+            # Exercise only the video empty-review UI, not text recognition.
+            page.evaluate("()=>{bulkState.imageFiles=[];bulkState.file=new File([], 'empty.mp4',{type:'video/mp4'});bulkReview()}")
+            expect(results).to_contain_text("No Pokémon were recognised in this video.")
+            expect(results).to_contain_text("try a short clip first.")
+            expect(results).not_to_contain_text("these screenshots")
+            expect(page.get_by_role("button",name="Import selected Pokémon")).to_have_count(0)
         browser.close()
 finally:
     server.terminate()
