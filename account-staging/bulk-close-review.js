@@ -18,11 +18,12 @@ function bulkAskBeforeClosing(root,trigger){
  discard.textContent='Discard review';
  keep.onclick=()=>{
   panel.remove();
-  // Removing the focused button can trigger native dialog focus restoration.
-  // Restore the actual initiating control once that default action has settled.
+  // Continue at the selected review instead of the discard control on touch.
+  // Escape returns a keyboard user to the field they were using.
   requestAnimationFrame(()=>{
    if(!dialog.open||dialog.querySelector('#bulkResults')!==root||dialog.querySelector('[data-bulk-close-review]'))return;
-   const destination=prior?.isConnected&&dialog.contains(prior)?prior:dialog.querySelector('#bulkCancel');
+   const review=root.querySelector('[data-bulk-include]:checked')||root.querySelector('[data-bulk-include]');
+   const destination=trigger?review:(prior?.isConnected&&dialog.contains(prior)?prior:review);
    destination?.focus({preventScroll:true});
   });
  };

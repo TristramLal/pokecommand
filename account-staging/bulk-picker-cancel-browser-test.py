@@ -126,7 +126,7 @@ try:
                     expect(keep_reviewing).to_be_focused()
                     expect(cp).to_have_value('452')
                     keep_reviewing.click(timeout=45000)
-                    expect(cancel).to_be_focused()
+                    expect(included).to_be_focused()  # Keep moves focus back into the selected review.
                     expect(close_choice).to_have_count(0)
                     cp.focus()
                     page.keyboard.press('Escape')
