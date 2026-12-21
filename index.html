@@ -1756,9 +1756,14 @@ function huntHeadingId(id){return 'active-hunt-'+String(id)}
 const huntGoals=Object.freeze({shiny:'Shiny',hundo:'Hundo',shundo:'Shundo'});
 let completedHuntGoal='all',activeHuntGoal='all',activeHuntQuery='',completedHuntQuery='';
 function activeHuntNameMatches(name,query){
- const norm=value=>String(value??'').normalize('NFKD').replace(/\p{Diacritic}/gu,'').toLowerCase().replace(/[^a-z0-9]+/g,' ').trim();
- const text=norm(name);
- return norm(query).split(' ').filter(Boolean).every(term=>text.includes(term));
+ const norm=value=>String(value??'').normalize('NFKD').replace(/\p{Diacritic}/gu,'').toLowerCase()
+  .replace(/['’‘]/g,'').replace(/[^a-z0-9♀♂]+/g,' ').trim()
+  .replace(/\bnidoran\s*(♀|♂)/g,'nidoran $1')
+  .replace(/\bnidoran (female|male|f|m)\b/g,(_,gender)=>'nidoran '+(gender.startsWith('f')?'♀':'♂'));
+ const text=norm(name),terms=norm(query).split(' ').filter(Boolean);
+ if(terms.every(term=>text.includes(term)))return true;
+ // Match punctuation-free species spelling without joining unrelated words across spaces.
+ return terms.length===1&&terms[0].length>1&&String(name??'').split(/\s+/).some(word=>norm(word).replace(/ /g,'').includes(terms[0]));
 }
 function revealActiveHuntGoal(h){
  if(activeHuntGoal!=='all'&&activeHuntGoal!==huntGoal(h))activeHuntGoal='all';

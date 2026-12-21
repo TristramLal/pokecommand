@@ -60,3 +60,22 @@ test('completed name search stays separate and keeps a goal subset intact',()=>{
  assert.deepEqual(completedRows.map(r=>r.hidden),[false,false]);
  assert.equal(clear.hidden,true);
 });
+
+test('hunt search knows explicit Nidoran forms and punctuation-free spellings',()=>{
+ const match=ctx.activeHuntNameMatches;
+ for(const query of ['nidoran♀','Nidoran ♀','Nidoran F','nidoran-female']){
+  assert.equal(match('Nidoran♀',query),true,query);
+  assert.equal(match('Nidoran♂',query),false,query);
+ }
+ for(const query of ['nidoran♂','Nidoran ♂','Nidoran M','Nidoran Male']){
+  assert.equal(match('Nidoran♂',query),true,query);
+  assert.equal(match('Nidoran♀',query),false,query);
+ }
+ assert.equal(match('Nidoran♀','nidoran'),true);
+ assert.equal(match('Nidoran♂','nidoran'),true);
+ assert.equal(match('Nidoran F','Nidoran♀'),true);
+ assert.equal(match('Nidoran♀','nidoran fire'),false);
+ assert.equal(match("Galarian Farfetch’d",'farfetchd'),true);
+ assert.equal(match('Ho-Oh','hooh'),true);
+ assert.equal(match('Ho Oh','hooh'),false);
+});

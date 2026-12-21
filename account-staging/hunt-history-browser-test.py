@@ -99,6 +99,28 @@ try:
               return stageRevision===1 && total.raids===3 && total.hundos===2 &&
                 total.shinies===1 && total.shundos===1 && h.history.length===3;
             }""")
+            create('Nidoran♀','shiny')
+            create('Nidoran♂','shiny')
+            active=page.locator('#activeHuntRows')
+            search=page.get_by_label('Find an active hunt')
+            search.fill('nidoran female')
+            expect(active.get_by_role('heading',name='Nidoran♀',exact=True)).to_be_visible()
+            expect(active.get_by_role('heading',name='Nidoran♂',exact=True)).to_be_hidden()
+            active.get_by_role('button',name='✓ Complete hunt',exact=True).click()
+            search.fill('nidoran♂')
+            expect(active.get_by_role('heading',name='Nidoran♂',exact=True)).to_be_visible()
+            active.get_by_role('button',name='✓ Complete hunt',exact=True).click()
+            if not completed.evaluate('el=>el.open'):
+                completed.locator('summary').first.click()
+            goal.select_option('shiny')
+            finished=completed.get_by_label('Find a completed hunt')
+            finished.fill('nidoran f')
+            expect(completed.get_by_role('heading',name='Nidoran♀',exact=True)).to_be_visible()
+            expect(completed.get_by_role('heading',name='Nidoran♂',exact=True)).to_be_hidden()
+            finished.fill('nidoran')
+            expect(completed.get_by_role('heading',name='Nidoran♀',exact=True)).to_be_visible()
+            expect(completed.get_by_role('heading',name='Nidoran♂',exact=True)).to_be_visible()
+            assert page.evaluate('stageRevision===1 && stageDraft!==stageSaved')
             with browser.new_context(viewport={'width':320,'height':800},is_mobile=True,has_touch=True) as other:
                 second=open_account(other,'B')
                 expect(second.get_by_text('Completed hunts (0)',exact=True)).to_be_visible()
