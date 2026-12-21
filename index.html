@@ -135,7 +135,7 @@ body[data-region="kalos"]{--region-a:#6195f0;--region-b:#f08dad;--region-c:#3349
  .raid-mode-tabs button,.raid-filter-actions button{padding:6px 8px;min-height:41px;font-size:.76rem}
  .raid-muted-tag{font-size:.68rem}
 }
-.hunt-completed{margin-top:16px}.hunt-completed>summary{cursor:pointer;padding:12px 0;min-height:44px;color:#f4efff}.hunt-completed>.card:first-of-type{margin-top:8px}.hunt-log{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));margin:12px 0 4px}.hunt-log button{min-height:44px}
+.active-hunt-row[hidden],#activeHuntGoalEmpty[hidden]{display:none} .hunt-completed{margin-top:16px}.hunt-completed>summary{cursor:pointer;padding:12px 0;min-height:44px;color:#f4efff}.hunt-completed>.card:first-of-type{margin-top:8px}.hunt-log{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));margin:12px 0 4px}.hunt-log button{min-height:44px}
 .event-feature-note{font-size:.78rem;margin:.35rem 0;color:#e6edf8}.event-tile.event-official{grid-template-columns:68px minmax(0,1fr);align-items:start}
 .event-plan-card{display:grid;gap:10px;margin:10px 0;min-width:0}
 .event-plan-block{border:1px solid #ffffff26;border-radius:14px;padding:12px;min-width:0}
@@ -1303,7 +1303,7 @@ if(tab==='Hunts'){
   ['all',...Object.keys(huntGoals)].map(goal=>'<option value="'+goal+'"'+(goal===historyGoal?' selected':'')+'>'+(goal==='all'?'All goals':huntGoals[goal])+'</option>').join('')+'</select></div>';
  const summaries=Object.keys(huntGoals).filter(goal=>historyGoal==='all'||goal===historyGoal).map(goal=>[goal,completed.filter(h=>huntGoal(h)===goal)]).filter(([,hunts])=>hunts.length)
   .map(([goal,hunts])=>card('Lifetime '+huntGoals[goal].toLowerCase()+' hunt totals','<p class="muted">Completed hunts only. Observed rate comes from your logged encounters, not the estimated odds.</p>'+huntStats(huntTotals(hunts),goal))).join('');
- out='<h2>Hunts</h2><div class="row">'+btn('+ New hunt','editHunt()')+btn('Browse suggestions','jumpToSuggestedHunts()','secondary')+'</div><p id="huntSuggestionStatus" class="muted" aria-live="polite"></p><h3 id="activeHuntsHeading" tabindex="-1">Active hunts</h3>'+(active.length?active.map(h=>renderHunt(h,false)).join(''):'<p class="muted">No active hunts. Start a new one or reopen a completed hunt.</p>')+
+ out='<h2>Hunts</h2><div class="row">'+btn('+ New hunt','editHunt()')+btn('Browse suggestions','jumpToSuggestedHunts()','secondary')+'</div><p id="huntSuggestionStatus" class="muted" aria-live="polite"></p><h3 id="activeHuntsHeading" tabindex="-1">Active hunts</h3>'+renderActiveHuntList(active,renderHunt)+
  '<section class="card" id="huntSuggestions"></section><details class="card hunt-completed"><summary id="completedHuntsSummary"><strong>Completed hunts ('+completed.length+')</strong></summary>'+(completed.length?completedFilter+(shownHistory.length?shownHistory.map(h=>renderHunt(h,true)).join('')+summaries:'<p class="muted">No completed '+huntGoals[historyGoal].toLowerCase()+' hunts yet.</p>'):'<p class="muted">Completed hunts will appear here with their results.</p>')+'</details>';
 }
 if(tab==='Pokémon'){
@@ -1720,6 +1720,7 @@ function beginSuggestedHunt(option,beforeRender){
  data.hunts=[...before,h];
  try{writeCollection()}catch(error){data.hunts=before;reportCollectionSaveError(error,'Could not start this hunt. Nothing was changed.');return false;}
  beforeRender?.();
+ revealActiveHuntGoal(h);
  render();
  if(!focusHuntHeading(huntHeadingId(h.id)))focusHuntHeading('activeHuntsHeading');
  const status=document.getElementById('huntSuggestionStatus');
@@ -1729,7 +1730,34 @@ function beginSuggestedHunt(option,beforeRender){
 function huntCompleted(h){return Boolean(h&&typeof h.completedAt==='string'&&Number.isFinite(Date.parse(h.completedAt)))}
 function huntHeadingId(id){return 'active-hunt-'+String(id)}
 const huntGoals=Object.freeze({shiny:'Shiny',hundo:'Hundo',shundo:'Shundo'});
-let completedHuntGoal='all';
+let completedHuntGoal='all',activeHuntGoal='all';
+function revealActiveHuntGoal(h){
+ if(activeHuntGoal!=='all'&&activeHuntGoal!==huntGoal(h))activeHuntGoal='all';
+}
+function renderActiveHuntList(active,renderHunt){
+ if(!active.length)return '<p class="muted">No active hunts. Start a new one or reopen a completed hunt.</p>';
+ const counts=Object.fromEntries(Object.keys(huntGoals).map(goal=>[goal,active.filter(h=>huntGoal(h)===goal).length]));
+ const selected=activeHuntGoal,empty=!counts[selected]&&selected!=='all';
+ const filter='<div class="hunt-order"><label for="activeHuntGoalFilter">Show active goals</label><select id="activeHuntGoalFilter" onchange="setActiveHuntGoal(this.value)">'+
+  ['all',...Object.keys(huntGoals)].map(goal=>'<option value="'+goal+'"'+(goal===selected?' selected':'')+'>'+(goal==='all'?'All goals ('+active.length+')':huntGoals[goal]+' ('+counts[goal]+')')+'</option>').join('')+'</select></div>';
+ return filter+'<div id="activeHuntRows">'+active.map(h=>{
+  const goal=huntGoal(h);
+  return '<div class="active-hunt-row" data-active-hunt-goal="'+goal+'"'+(selected!=='all'&&selected!==goal?' hidden':'')+'>'+renderHunt(h,false)+'</div>';
+ }).join('')+'</div><p id="activeHuntGoalEmpty" class="muted" role="status"'+(empty?'':' hidden')+'>No active hunts for this goal. Choose another goal or show all.</p>';
+}
+function setActiveHuntGoal(goal){
+ if(tab!=='Hunts'||(goal!=='all'&&!Object.hasOwn(huntGoals,goal))||goal===activeHuntGoal)return;
+ const rows=[...document.querySelectorAll('#activeHuntRows [data-active-hunt-goal]')];
+ const empty=document.getElementById('activeHuntGoalEmpty');
+ activeHuntGoal=goal;
+ let shown=0;
+ for(const row of rows){
+  const visible=goal==='all'||row.dataset.activeHuntGoal===goal;
+  row.hidden=!visible;
+  if(visible)shown++;
+ }
+ if(empty)empty.hidden=shown!==0;
+}
 function setCompletedHuntGoal(goal){
  if(tab!=='Hunts'||(goal!=='all'&&!Object.hasOwn(huntGoals,goal))||goal===completedHuntGoal)return;
  completedHuntGoal=goal;render();
@@ -1808,6 +1836,7 @@ function setHuntCompleted(id,completed){
   reportCollectionSaveError(e,'Could not save your hunt. Nothing was changed; check storage and export a backup.');
   return false;
  }
+ if(!completed)revealActiveHuntGoal(h);
  render();
  if(tab==='Hunts')focusHuntHeading(completed?'completedHuntsSummary':huntHeadingId(id));
  return true;
@@ -1879,7 +1908,8 @@ function editHunt(id){
   data.hunts=existing?before.map(item=>item===h?obj:item):[...before,obj];
   try{writeCollection()}
   catch(error){data.hunts=before;reportCollectionSaveError(error,'Could not save the hunt. Your previous hunt is unchanged.');return}
-  document.getElementById('modal').close();render();
+  document.getElementById('modal').close();revealActiveHuntGoal(obj);render();
+ if(tab==='Hunts')focusHuntHeading(huntHeadingId(obj.id));
  };
 }
 function deletePokemon(id){let p=data.pokemon.find(x=>x.id===id);if(!p)return;if(collectionCanWrite()&&confirm('Delete '+p.name+' from your collection? This cannot be undone.')){data.pokemon=data.pokemon.filter(x=>x.id!==id);save()}}
