@@ -116,6 +116,19 @@ for(const file of ['index.html','beta/index.html']){
   assert.match(render(),/No completed hundo hunts yet/);
   vm.runInContext("completedHuntGoal='all'",context);
   delete h.goal;
+  vm.runInContext("completedHuntResultFilter='reached'",context);
+  output=render();
+  assert.match(output,/Show completed results.*value="reached" selected/);
+  assert.match(output,/Shadow Tornadus.*Kyurem/);
+  assert.doesNotMatch(output,/<h3>No raids<\/h3>/);
+  assert.match(summary(),/>71<.*>7<.*>9\.9%</);
+  vm.runInContext("completedHuntResultFilter='notLogged'",context);
+  output=render();
+  assert.doesNotMatch(output,/Shadow Tornadus|Kyurem/);
+  assert.match(output,/<h3>No raids<\/h3>/);
+  assert.match(summary(),/>71<.*>7<.*>9\.9%</);
+  vm.runInContext("completedHuntResultFilter='all'",context);
+
  }
  h.completedAt=null;
  output=render();
@@ -233,6 +246,12 @@ assert.equal(ctx.completedHuntResult({...hits,history:[hits.history[1],hits.hist
 assert.equal(ctx.completedHuntResult({...hits,history:[{outcome:'normal'},...hits.history.slice(1)]}).firstHit,null,'Invalid timestamps make the log incomplete');
 assert.match(ctx.completedHuntHistory({goal:'hundo',normal:2}),/Closed without a logged hundo/);
 assert.match(ctx.completedHuntHistory({goal:'shundo'}),/No encounters logged/);
+assert.equal(ctx.completedHuntResultMatches({goal:'hundo',shundo:1},'reached'),true);
+assert.equal(ctx.completedHuntResultMatches({goal:'shiny',shundo:1},'reached'),true);
+assert.equal(ctx.completedHuntResultMatches({goal:'shundo',hundo:1,shiny:1},'reached'),false);
+assert.equal(ctx.completedHuntResultMatches({goal:'hundo',shiny:1},'notLogged'),true);
+assert.equal(ctx.completedHuntResultMatches({goal:'shundo'},'notLogged'),true);
+
 assert.deepEqual(hits,preserve,'History is read-only');
 const longHistory={normal:9,shiny:1,history:Array.from({length:10},(_,i)=>({outcome:i===0?'shiny':'normal',time:new Date(Date.parse(historyTime)+i*1000).toISOString()}))};
 assert.equal(ctx.completedHuntResult(longHistory).recent.length,8);

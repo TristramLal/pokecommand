@@ -1322,9 +1322,11 @@ if(tab==='Hunts'){
    '<div class="row hunt-log">'+[['+1 Normal','normal'],['+1 Shiny','shiny'],['+1 Hundo','hundo'],['+1 Shundo','shundo']].map(([name,outcome])=>huntTallyButton(name,outcome,"addRaid("+id+",'"+outcome+"',this)",outcome===goal?'':'secondary')).join(' ')+'</div><small>Log just one result per encounter.</small><div class="row">'+huntTallyButton('Undo','undo','undoRaid('+id+',this)','secondary')+' '+btn('Edit','editHunt('+id+')','secondary')+' '+btn('✓ Complete hunt','completeHunt('+id+')','secondary')+'</div>';
   return card(esc(h.name),'<p class="muted">'+label+' hunt'+(h.suggestedEncounter?' · '+esc(String(h.suggestedEncounter).slice(0,80)):'')+'</p>'+huntStats(huntTotals([h]),goal)+(done?completedHuntHistory(h):activeHuntHistory(h,openLogs.has(String(h.id))))+actions+renderOriginalHuntSuggestion(h.originalSuggestion),done?'':'active-hunt',done?'':huntHeadingId(h.id));
  };
- const historyGoal=completedHuntGoal,shownHistory=completed.filter(h=>historyGoal==='all'||huntGoal(h)===historyGoal);
+ const historyGoal=completedHuntGoal,shownHistory=completed.filter(h=>(historyGoal==='all'||huntGoal(h)===historyGoal)&&completedHuntResultMatches(h,completedHuntResultFilter));
  const completedFilter='<div class="hunt-order"><label for="completedHuntGoalFilter">Show completed goals</label><select id="completedHuntGoalFilter" onchange="setCompletedHuntGoal(this.value)">'+
-  ['all',...Object.keys(huntGoals)].map(goal=>'<option value="'+goal+'"'+(goal===historyGoal?' selected':'')+'>'+(goal==='all'?'All goals':huntGoals[goal])+'</option>').join('')+'</select></div>';
+  ['all',...Object.keys(huntGoals)].map(goal=>'<option value="'+goal+'"'+(goal===historyGoal?' selected':'')+'>'+(goal==='all'?'All goals':huntGoals[goal])+'</option>').join('')+'</select></div>'+
+  '<div class="hunt-order"><label for="completedHuntResultFilter">Show completed results</label><select id="completedHuntResultFilter" onchange="setCompletedHuntResultFilter(this.value)">'+
+  Object.entries(completedHuntResultLabels).map(([value,label])=>'<option value="'+value+'"'+(value===completedHuntResultFilter?' selected':'')+'>'+label+'</option>').join('')+'</select></div>';
  const summaries=Object.keys(huntGoals).filter(goal=>historyGoal==='all'||goal===historyGoal).map(goal=>[goal,completed.filter(h=>huntGoal(h)===goal)]).filter(([,hunts])=>hunts.length)
   .map(([goal,hunts])=>card('Lifetime '+huntGoals[goal].toLowerCase()+' hunt totals','<p class="muted">Completed hunts only. Observed rate comes from your logged encounters, not the estimated odds.</p>'+huntStats(huntTotals(hunts),goal))).join('');
  out='<h2>Hunts</h2><div class="row">'+btn('+ New hunt','editHunt()')+btn('Browse suggestions','jumpToSuggestedHunts()','secondary')+'</div><p id="huntSuggestionStatus" class="muted" aria-live="polite"></p><h3 id="activeHuntsHeading" tabindex="-1">Active hunts</h3>'+renderActiveHuntList(active,renderHunt)+
@@ -1754,7 +1756,8 @@ function beginSuggestedHunt(option,beforeRender){
 function huntCompleted(h){return Boolean(h&&typeof h.completedAt==='string'&&Number.isFinite(Date.parse(h.completedAt)))}
 function huntHeadingId(id){return 'active-hunt-'+String(id)}
 const huntGoals=Object.freeze({shiny:'Shiny',hundo:'Hundo',shundo:'Shundo'});
-let completedHuntGoal='all',activeHuntGoal='all',activeHuntQuery='',completedHuntQuery='';
+const completedHuntResultLabels=Object.freeze({all:'All results',reached:'Goal reached',notLogged:'Goal not logged'});
+let completedHuntGoal='all',activeHuntGoal='all',activeHuntQuery='',completedHuntQuery='',completedHuntResultFilter='all';
 function activeHuntNameMatches(name,query){
  const norm=value=>String(value??'').normalize('NFKD').replace(/\p{Diacritic}/gu,'').toLowerCase()
   .replace(/['’‘]/g,'').replace(/[^a-z0-9♀♂]+/g,' ').trim()
@@ -1820,6 +1823,7 @@ function clearActiveHuntSearch(){
  field.value='';field.focus({preventScroll:true});setActiveHuntSearch('');
 }
 function completedHuntFilterMessage(shown,goal){
+ if(completedHuntResultFilter!=='all')return shown?shown+' matching completed hunt'+(shown===1?'':'s'):'No completed hunts match these filters.';
  if(completedHuntQuery.trim())return shown?shown+' matching completed hunt'+(shown===1?'':'s'):'No completed hunts match this name and goal.';
  return shown?'':goal==='all'?'No completed hunts yet.':'No completed '+huntGoals[goal].toLowerCase()+' hunts yet.';
 }
@@ -1859,8 +1863,15 @@ function clearCompletedHuntSearch(){
 }
 function setCompletedHuntGoal(goal){
  if(tab!=='Hunts'||(goal!=='all'&&!Object.hasOwn(huntGoals,goal))||goal===completedHuntGoal)return;
- completedHuntGoal=goal;render();
- const select=document.getElementById('completedHuntGoalFilter');
+ completedHuntGoal=goal;restoreCompletedHuntFilter('completedHuntGoalFilter');
+}
+function setCompletedHuntResultFilter(filter){
+ if(tab!=='Hunts'||!Object.hasOwn(completedHuntResultLabels,filter)||filter===completedHuntResultFilter)return;
+ completedHuntResultFilter=filter;restoreCompletedHuntFilter('completedHuntResultFilter');
+}
+function restoreCompletedHuntFilter(id){
+ render();
+ const select=document.getElementById(id);
  const history=select?.closest('details');
  if(history){history.open=true;select.focus({preventScroll:true});}
 }
@@ -1904,9 +1915,17 @@ function activeHuntHistory(h,open=false){
  return '<details class="hunt-history" data-hunt-log="'+esc(String(h.id))+'"'+(open?' open':'')+
   '><summary>Recent encounters</summary><p class="muted">Latest logged results. Undo removes the most recent entry.</p><ul>'+rows+'</ul></details>';
 }
+function huntGoalHits(totals,goal){
+ return goal==='hundo'?totals.hundos:goal==='shundo'?totals.shundos:totals.shinies;
+}
+function completedHuntResultMatches(h,filter){
+ if(filter==='all')return true;
+ const reached=huntGoalHits(huntTotals([h]),huntGoal(h))>0;
+ return filter==='reached'?reached:filter==='notLogged'&&!reached;
+}
 function completedHuntResult(h){
  const goal=huntGoal(h),totals=huntTotals([h]);
- const hits=goal==='hundo'?totals.hundos:goal==='shundo'?totals.shundos:totals.shinies;
+ const hits=huntGoalHits(totals,goal);
  const log=Array.isArray(h.history)?h.history:[];
  const logCounts={normal:0,shiny:0,hundo:0,shundo:0};
  const exactCounts=huntCountKeys.every(k=>h[k]==null||(Number.isSafeInteger(Number(h[k]))&&Number(h[k])>=0));
