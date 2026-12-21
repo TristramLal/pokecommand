@@ -54,7 +54,7 @@ test('running-only filter includes just precise windows and leaves planner data 
  assert.equal(running({...sample,end:null},now),false);
  assert.equal(running(sample,Infinity),false);
  assert.ok(src.includes('rotations=raidRunningOnly?[]:RaidSchedule.rotations'));
- assert.ok(src.includes('filter(r=>filterShiny(r)&&filterTime(r)).map(matchedLineup)'));
+ assert.ok(src.includes('filter(r=>filterShiny(r)&&filterTime(r)&&filterTier(r)).map(matchedLineup)'));
  assert.ok(src.includes("root.querySelector('#raidRunningOnly')?.focus({preventScroll:true})"));
 });
 
@@ -70,4 +70,18 @@ test('raid feed status distinguishes saved listings, official-only and unavailab
  assert.match(status({snapshot:saved,now}),/updated 21 Dec, 3:40 pm AEST/);
  assert.match(status({now,hasAnnouncements:true}),/official announcements while/);
  assert.match(src,/No matches in the available listings[.] The community feed could not be refreshed[.]/);
+});
+
+test('raid tier filtering uses only listed tiers, not category or names',()=>{
+ const matches=scope.raidScheduleTierMatches;
+ assert.equal(matches({tier:'5'},'5'),true);
+ assert.equal(matches({tier:5},'5'),true);
+ assert.equal(matches({name:'5★ boss',tier:''},'5'),false);
+ assert.equal(matches({kind:'Mega'},'4'),false);
+ assert.equal(matches({tier:'5'},'3'),false);
+ assert.equal(matches({tier:'5'},'5★'),false);
+ assert.equal(matches({tier:'7'},'7'),false);
+ assert.equal(matches({kind:'Max'},''),true);
+ assert.match(src,/id="raidScheduleTier" aria-describedby="raidScheduleTierHint"/);
+ assert.ok(src.includes('.filter(filterTier).map(matchedRotation)'));
 });

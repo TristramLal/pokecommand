@@ -118,6 +118,7 @@ body[data-region="kalos"]{--region-a:#6195f0;--region-b:#f08dad;--region-c:#3349
 .raid-lineup-summary{display:inline-grid;gap:1px;vertical-align:top;max-width:calc(100% - 18px)}
 .raid-lineup-summary .raid-small{margin:0}.raid-lineup-summary .pill{justify-self:start}
 .raid-filter-actions{display:flex;gap:5px;flex-wrap:wrap;margin:4px 0 7px}
+.raid-tier-filter{display:flex;align-items:center;gap:8px;margin:6px 0}.raid-tier-filter label{margin:0}.raid-tier-filter select{width:auto;min-width:110px;min-height:38px;font-size:16px}
 .raid-empty{padding:10px;border:1px dashed #647b99;border-radius:9px;color:#d0deef;font-size:.84rem}
 .raid-plan-card{margin:8px 0;padding:9px 10px;border:1px solid #547091;border-radius:11px;background:#1d3954}
 .raid-plan-card h4{margin:0 0 4px;font-size:1rem}
@@ -2283,7 +2284,9 @@ function raidControlKey(node){
  if(node.tagName==='A')return 'link:'+node.closest('[data-raid-disclosure]')?.dataset.raidDisclosure+':'+node.getAttribute('href');
  return node.tagName+':'+JSON.stringify(node.dataset);
 }
-let raidScheduleQuery='',raidRunningOnly=false;
+let raidScheduleQuery='',raidRunningOnly=false,raidScheduleTier='';
+const raidScheduleTiers=['1','2','3','4','5','6'];
+function raidScheduleTierMatches(row,tier){return !tier||(raidScheduleTiers.includes(tier)&&String(row?.tier??'')===tier)}
 function raidScheduleBossMatches(name,query){
  const norm=value=>String(value??'').normalize('NFKD').replace(/\p{Diacritic}/gu,'').toLowerCase().replace(/[^a-z0-9]+/g,' ').trim();
  const words=norm(query).split(' ').filter(Boolean);
@@ -2331,15 +2334,16 @@ function renderRaidSchedule(){
  if(!root)return;
  const now=Date.now(),filterShiny=r=>!raidShinyOnly||RaidSchedule.hasShiny(r);
  const filterTime=r=>!raidRunningOnly||raidWindowRunning(r,now);
+ const filterTier=r=>raidScheduleTierMatches(r,raidScheduleTier);
  syncRaidBossPicker(now);
  const rawQuery=raidScheduleQuery.trim(),queryActive=!!rawQuery;
  const search=name=>raidScheduleBossMatches(name,rawQuery);
  const matchedMembers=row=>({...row,names:row.names.filter(search)});
  const matchedLineup=row=>({...matchedMembers(row),featured:featuredRaidDay(row)});
  const matchedRotation=row=>({...row,names:row.names.filter(n=>search(n)&&(!raidShinyOnly||RaidSchedule.rotationMemberShiny(row,n)))});
- const rows=RaidSchedule.visible(raidScheduleCache,now,raidScheduleFilter).filter(r=>filterShiny(r)&&filterTime(r)&&search(r.name)),
-  rotations=raidRunningOnly?[]:RaidSchedule.rotations(now,raidScheduleFilter,raidScheduleCache).map(matchedRotation).filter(r=>r.names.length),
-  lineups=RaidSchedule.eventLineups(now,raidScheduleFilter).filter(r=>filterShiny(r)&&filterTime(r)).map(matchedLineup).filter(r=>r.names.length);
+ const rows=RaidSchedule.visible(raidScheduleCache,now,raidScheduleFilter).filter(r=>filterShiny(r)&&filterTime(r)&&filterTier(r)&&search(r.name)),
+  rotations=raidRunningOnly?[]:RaidSchedule.rotations(now,raidScheduleFilter,raidScheduleCache).filter(filterTier).map(matchedRotation).filter(r=>r.names.length),
+  lineups=RaidSchedule.eventLineups(now,raidScheduleFilter).filter(r=>filterShiny(r)&&filterTime(r)&&filterTier(r)).map(matchedLineup).filter(r=>r.names.length);
  const clear=document.getElementById('raidClearBossSearch'),searchStatus=document.getElementById('raidBossSearchStatus');
  if(clear)clear.hidden=!raidScheduleQuery;
  if(searchStatus){
@@ -2347,7 +2351,7 @@ function renderRaidSchedule(){
   if(searchStatus.textContent!==result)searchStatus.textContent=result;
  }
  const expanded=new Set([...root.querySelectorAll('details[open][data-raid-disclosure]')].map(node=>node.dataset.raidDisclosure));
- const groupSearchKey=JSON.stringify([raidScheduleQuery,raidScheduleFilter,raidShinyOnly,raidRunningOnly,lineups.map(r=>r.id),rotations.map(r=>r.id)]);
+ const groupSearchKey=JSON.stringify([raidScheduleQuery,raidScheduleFilter,raidShinyOnly,raidRunningOnly,raidScheduleTier,lineups.map(r=>r.id),rotations.map(r=>r.id)]);
  if(queryActive&&root.raidLastQuery!==groupSearchKey){
   lineups.forEach(r=>expanded.add('lineup:'+r.id));
   rotations.forEach(r=>expanded.add('rotation:'+r.id));
@@ -2358,13 +2362,16 @@ function renderRaidSchedule(){
   snapshot:raidScheduleCache,now,hasAnnouncements:announcements,hasSavedListings:rows.length>0||rotations.some(r=>r.group)});
  const closing=r=>raidWindowClosing(r,now);
  const closingBadge=r=>closing(r)?' <span class="pill" data-raid-window-closing>Listed window ends within 1 hour</span>':'';
- const viewKey=JSON.stringify([status,raidScheduleFilter,raidShinyOnly,raidRunningOnly,raidScheduleQuery,rows,rotations,lineups,
+ const viewKey=JSON.stringify([status,raidScheduleFilter,raidShinyOnly,raidRunningOnly,raidScheduleTier,raidScheduleQuery,rows,rotations,lineups,
   rows.map(r=>[r.start<=now,closing(r)]),lineups.map(r=>[r.start<=now,closing(r)])]);
  if(root.raidViewKey===viewKey)return;
  root.raidViewKey=viewKey;
  const focused=root.contains(document.activeElement)?raidControlKey(document.activeElement):'';
- const filterLabel=(raidScheduleFilter||'All battle types')+(raidShinyOnly?' · Shiny possible':'')+(raidRunningOnly?' · Running windows':'');
+ const filterLabel=(raidScheduleFilter||'All battle types')+(raidShinyOnly?' · Shiny possible':'')+(raidRunningOnly?' · Running windows':'')+(raidScheduleTier?' · '+raidScheduleTier+'★':'');
  const searchControls='<div class="raid-schedule-filters" role="group" aria-label="Battle type">'+['All',...RaidSchedule.kinds].map(k=>'<button type="button" class="secondary" data-raid-filter="'+k+'" aria-pressed="'+(k===(raidScheduleFilter||'All'))+'">'+k+'</button>').join('')+'</div>'+
+  '<div class="raid-tier-filter"><label for="raidScheduleTier">Raid tier</label><select id="raidScheduleTier" aria-describedby="raidScheduleTierHint"><option value="">All tiers</option>'+
+   raidScheduleTiers.map(tier=>'<option value="'+tier+'"'+(raidScheduleTier===tier?' selected':'')+'>'+tier+'★</option>').join('')+'</select></div>'+
+   '<p class="raid-small" id="raidScheduleTierHint"'+(raidScheduleTier?'':' hidden')+'>Listings without a confirmed tier are hidden.</p>'+
   '<div class="raid-filter-actions"><button type="button" id="raidShinyOnly" class="secondary" aria-pressed="'+raidShinyOnly+'">Shiny possible only</button> <button type="button" id="raidRunningOnly" class="secondary" aria-pressed="'+raidRunningOnly+'">Running windows only</button> <button type="button" id="raidScheduleRefresh" class="secondary" '+(raidScheduleBusy?'aria-disabled="true"':'')+'>Refresh schedule</button></div>'+
   '<p class="raid-small">Community feed: <a href="https://leekduck.com/events/" target="_blank" rel="noopener">Leek Duck</a>. The schedule lists announced windows, not gyms with live raids.</p>'+(raidRunningOnly?'<p class="raid-small">Upcoming windows and rotations without exact daily times are hidden.</p>':'');
  root.innerHTML='<div class="raid-schedule-at-a-glance"><p class="raid-small">Brisbane time (AEST) · Check Nearby for local raids.</p><p class="raid-small" role="status">'+esc(status)+'</p></div>'+
@@ -2427,11 +2434,16 @@ function renderRaidSchedule(){
    (raidScheduleQuery.trim()?'No matches in the available listings. The community feed could not be refreshed.':
     'No available listings match these filters. Try refreshing or use Build Team.'):
    raidScheduleQuery.trim()?'No bosses match this search and your current filters. Clear the search or change the filters.':
+   raidScheduleTier?'No '+raidScheduleTier+'★ listings match these filters. Choose All tiers to include unconfirmed tiers.':
    raidRunningOnly?'No timed raid windows are running in this view. Turn off Running windows only to show upcoming raids and rotations.':
    raidShinyOnly?'No confirmed shiny opportunities in this view. Turn off the filter to see unverified listings.':
    'No listed bosses for this view. You can still use Build Team.';
   root.append(p);
  }
+ root.querySelector('#raidScheduleTier').onchange=e=>{
+  raidScheduleTier=raidScheduleTiers.includes(e.currentTarget.value)?e.currentTarget.value:'';
+  renderRaidSchedule();root.querySelector('#raidScheduleTier')?.focus({preventScroll:true});
+ };
  root.querySelector('#raidScheduleRefresh').onclick=()=>refreshRaidSchedule(true);
  root.querySelector('#raidRunningOnly').onclick=()=>{
   raidRunningOnly=!raidRunningOnly;renderRaidSchedule();root.querySelector('#raidRunningOnly')?.focus({preventScroll:true});
@@ -2445,21 +2457,21 @@ function renderRaidSchedule(){
   root.querySelector('[data-raid-filter="'+filter+'"]')?.focus({preventScroll:true});
  });
  root.querySelectorAll('[data-plan-raid]').forEach(b=>b.onclick=()=>{
-  const raid=RaidSchedule.visible(raidScheduleCache,Date.now(),raidScheduleFilter).find(r=>r.id===b.dataset.planRaid&&filterShiny(r)&&(!raidRunningOnly||raidWindowRunning(r,Date.now())));
+  const raid=RaidSchedule.visible(raidScheduleCache,Date.now(),raidScheduleFilter).find(r=>r.id===b.dataset.planRaid&&filterShiny(r)&&filterTier(r)&&(!raidRunningOnly||raidWindowRunning(r,Date.now())));
   if(raid)openScheduledRaid(raid,true,b);else renderRaidSchedule();
  });
  root.querySelectorAll('[data-lineup-boss]').forEach(b=>b.onclick=()=>{
-  const lineup=RaidSchedule.eventLineups(Date.now(),raidScheduleFilter).find(r=>r.id===b.dataset.lineupId&&filterShiny(r)&&(!raidRunningOnly||raidWindowRunning(r,Date.now())));
+  const lineup=RaidSchedule.eventLineups(Date.now(),raidScheduleFilter).find(r=>r.id===b.dataset.lineupId&&filterShiny(r)&&filterTier(r)&&(!raidRunningOnly||raidWindowRunning(r,Date.now())));
   if(lineup?.names.includes(b.dataset.lineupBoss))openScheduledRaid({...lineup,name:b.dataset.lineupBoss,shiny:lineup.shiny,shinyUnavailable:lineup.shinyUnavailable,featuredAttack:lineup.featuredAttack},true,b);
   else renderRaidSchedule();
  });
  root.querySelectorAll('[data-rotation-boss]').forEach(b=>b.onclick=()=>{
-  const rotation=RaidSchedule.rotations(Date.now(),raidScheduleFilter,raidScheduleCache).find(r=>r.id===b.dataset.rotationId);
+  const rotation=RaidSchedule.rotations(Date.now(),raidScheduleFilter,raidScheduleCache).find(r=>r.id===b.dataset.rotationId&&filterTier(r));
   if(rotation?.names.includes(b.dataset.rotationBoss))openScheduledRaid({...rotation,name:b.dataset.rotationBoss,rotation:true,shiny:RaidSchedule.rotationMemberShiny(rotation,b.dataset.rotationBoss)},true,b);
   else renderRaidSchedule();
  });
  if(focused){
-  const replacement=[...root.querySelectorAll('button,summary,a')].find(node=>raidControlKey(node)===focused);
+  const replacement=[...root.querySelectorAll('button,summary,a,select')].find(node=>raidControlKey(node)===focused);
   (replacement||root.querySelector('[data-raid-disclosure="filters"] summary'))?.focus({preventScroll:true});
  }
 }
