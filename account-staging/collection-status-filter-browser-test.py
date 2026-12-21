@@ -67,11 +67,6 @@ try:
                         return route.continue_()
                     return route.abort()
 
-                context.add_init_script("""localStorage.setItem('pokecommand-species-types-v1',
-                    JSON.stringify({fetchedAt: Date.now(), records: [
-                        {name:'Eevee',form:'Normal',types:['Normal']},
-                        {name:'Charmander',form:'Normal',types:['Fire']}
-                    ]}));""")
                 context.route("**/*", route_request)
                 page = context.new_page()
                 page.bring_to_front()
@@ -80,6 +75,12 @@ try:
                 page.locator("html[data-stage-open]").wait_for(state="attached")
                 page.get_by_role("button", name="Pokémon", exact=True).tap(timeout=45000)
                 expect(page.locator("#pokeList")).to_contain_text("0 of 0 Pokémon")
+                # Give the fixture offline type references after the signed-in shell opens.
+                page.evaluate("""typeDB={fetchedAt: Date.now(), records: [
+                    {name:'Eevee',form:'Normal',types:['Normal']},
+                    {name:'Charmander',form:'Normal',types:['Fire']}
+                ]}""")
+                assert page.evaluate("resolvedPokemonTypes({name:'Charmander'}).types[0]") == "Fire"
                 add(page, "Eevee", "Purified; No Dynamax | Not Shadow", cp="300", iv="14")
                 add(page, "Charmander", "Shadow; Dynamax", cp="500", iv="15")
                 page.locator(".filter-panel summary").tap(timeout=45000)
