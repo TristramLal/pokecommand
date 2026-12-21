@@ -125,7 +125,7 @@ try:
                 expect(charmander).to_have_count(0)
                 high.fill("500")
                 expect(charmander).to_be_visible()
-                page.get_by_label("IVs", exact=True).select_option("45")
+                page.locator("#pokeIV").select_option("45")
                 expect(charmander).to_be_visible()
                 type_filter.select_option("")
                 expect(eevee).to_have_count(0)
