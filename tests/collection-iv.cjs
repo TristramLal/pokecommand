@@ -56,14 +56,14 @@ console.log('Stable and beta collection tile form and IV labels passed');
 for(const file of ['index.html','beta/index.html']){
  const html=fs.readFileSync(path.join(__dirname,'..',file),'utf8');
  const make=()=>{
-  const controls=Object.fromEntries(['#search','#pokeSort','#pokeType','#pokeFlag','#pokeIV','#pokeMinCP','#pokeMaxCP'].map(id=>[id,{value:''}]));
+  const controls=Object.fromEntries(['#search','#pokeSort','#pokeType','#pokeFlag','#pokeIV','#pokeMinCP','#pokeMaxCP','#clearCollectionSearch'].map(id=>[id,{value:'',focus(){this.focused=true}}]));
   const panel={open:false,isConnected:true,addEventListener(name,fn){assert.equal(name,'toggle');this.toggle=fn;}};
   const root={querySelector:id=>id==='.filter-panel'?panel:controls[id]};
   return {root,panel,controls};
  };
  let {root,panel,controls}=make();
  const filtered=[];
- const state=vm.createContext({document:{querySelector:id=>root.querySelector(id)},filterPokemon:(q)=>filtered.push(q)});
+ const state=vm.createContext({document:{querySelector:id=>root.querySelector(id),getElementById:id=>root.querySelector('#'+id)},filterPokemon:(q)=>filtered.push(q)});
  vm.runInContext(html.slice(html.indexOf('const collectionFilterDefaults='),html.indexOf('function collectionFormLabel(')),state);
  state.mountCollectionFilters(root);
  assert.equal(controls['#search'].value,'');
@@ -95,7 +95,16 @@ for(const file of ['index.html','beta/index.html']){
  assert.equal(panel.open,true,'An unmounted filter disclosure must not overwrite the current state');
  state.setCollectionQuery('x'.repeat(130));
  assert.equal(filtered.at(-1).length,120);
- state.setCollectionQuery('');
+ if(file==='index.html'){
+  state.setPokeFilter('flag','Purified');state.setPokeFilter('sort','cpHigh');
+  assert.equal(controls['#clearCollectionSearch'].hidden,false);
+  state.clearCollectionSearch();
+  assert.equal(controls['#search'].focused,true);
+  assert.equal(controls['#clearCollectionSearch'].hidden,true);
+  state.paintCollectionFilters(root);
+  assert.equal(controls['#pokeFlag'].value,'Purified');
+  assert.equal(controls['#pokeSort'].value,'cpHigh');
+ }else state.setCollectionQuery('');
  assert.equal(filtered.at(-1),'');
 }
 console.log('Collection search and visible settings survive rerendering; Clear filters keeps search text');
@@ -121,6 +130,13 @@ console.log('Collection search and visible settings survive rerendering; Clear f
  }
  assert.equal(ctx.matchCollectionStatus({...good,hp:14},'Shiny'),true);
  assert.equal(ctx.matchCollectionStatus(good,'Dynamax'),true);
+ assert.equal(ctx.matchCollectionStatus({flags:'No Dynamax'},'Dynamax'),false);
+ assert.equal(ctx.matchCollectionStatus({flags:'Not Shadow; Purified'},'Shadow'),false);
+ assert.equal(ctx.matchCollectionStatus({flags:'Not Shadow; Purified'},'Purified'),true);
+ assert.equal(ctx.matchCollectionStatus({flags:'Not Legendary, Mythical'},'Legendary'),false);
+ assert.equal(ctx.matchCollectionStatus({flags:'Not Legendary, Mythical'},'Mythical'),true);
+ assert.equal(ctx.matchCollectionStatus({flags:'Gigantamax'},'Dynamax'),false);
+
  assert.equal(ctx.matchCollectionStatus(good,''),true);
  assert.match(html,/<option>Shiny<\/option><option>Shundo<\/option>/);
  assert.match(html,/if\(!matchCollectionStatus\(p,f.flag\)\)return false/);
