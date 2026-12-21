@@ -1279,10 +1279,13 @@ if(tab==='Hunts'){
    '<div class="row hunt-log">'+[['+1 Normal','normal'],['+1 Shiny','shiny'],['+1 Hundo','hundo'],['+1 Shundo','shundo']].map(([name,outcome])=>huntTallyButton(name,outcome,"addRaid("+id+",'"+outcome+"',this)",outcome===goal?'':'secondary')).join(' ')+'</div><small>Log just one result per encounter.</small><div class="row">'+huntTallyButton('Undo','undo','undoRaid('+id+',this)','secondary')+' '+btn('Edit','editHunt('+id+')','secondary')+' '+btn('✓ Complete hunt','completeHunt('+id+')','secondary')+'</div>';
   return card(esc(h.name),'<p class="muted">'+label+' hunt'+(h.suggestedEncounter?' · '+esc(String(h.suggestedEncounter).slice(0,80)):'')+'</p>'+huntStats(huntTotals([h]),goal)+(done?completedHuntHistory(h):'')+actions+renderOriginalHuntSuggestion(h.originalSuggestion),done?'':'active-hunt',done?'':huntHeadingId(h.id));
  };
- const summaries=Object.keys(huntGoals).map(goal=>[goal,completed.filter(h=>huntGoal(h)===goal)]).filter(([,hunts])=>hunts.length)
+ const historyGoal=completedHuntGoal,shownHistory=completed.filter(h=>historyGoal==='all'||huntGoal(h)===historyGoal);
+ const completedFilter='<div class="hunt-order"><label for="completedHuntGoalFilter">Show completed goals</label><select id="completedHuntGoalFilter" onchange="setCompletedHuntGoal(this.value)">'+
+  ['all',...Object.keys(huntGoals)].map(goal=>'<option value="'+goal+'"'+(goal===historyGoal?' selected':'')+'>'+(goal==='all'?'All goals':huntGoals[goal])+'</option>').join('')+'</select></div>';
+ const summaries=Object.keys(huntGoals).filter(goal=>historyGoal==='all'||goal===historyGoal).map(goal=>[goal,completed.filter(h=>huntGoal(h)===goal)]).filter(([,hunts])=>hunts.length)
   .map(([goal,hunts])=>card('Lifetime '+huntGoals[goal].toLowerCase()+' hunt totals','<p class="muted">Completed hunts only. Observed rate comes from your logged encounters, not the estimated odds.</p>'+huntStats(huntTotals(hunts),goal))).join('');
  out='<h2>Hunts</h2><div class="row">'+btn('+ New hunt','editHunt()')+btn('Browse suggestions','jumpToSuggestedHunts()','secondary')+'</div><p id="huntSuggestionStatus" class="muted" aria-live="polite"></p><h3 id="activeHuntsHeading" tabindex="-1">Active hunts</h3>'+(active.length?active.map(h=>renderHunt(h,false)).join(''):'<p class="muted">No active hunts. Start a new one or reopen a completed hunt.</p>')+
- '<section class="card" id="huntSuggestions"></section><details class="card hunt-completed"><summary id="completedHuntsSummary"><strong>Completed hunts ('+completed.length+')</strong></summary>'+(completed.length?completed.map(h=>renderHunt(h,true)).join('')+summaries:'<p class="muted">Completed hunts will appear here with their results.</p>')+'</details>';
+ '<section class="card" id="huntSuggestions"></section><details class="card hunt-completed"><summary id="completedHuntsSummary"><strong>Completed hunts ('+completed.length+')</strong></summary>'+(completed.length?completedFilter+(shownHistory.length?shownHistory.map(h=>renderHunt(h,true)).join('')+summaries:'<p class="muted">No completed '+huntGoals[historyGoal].toLowerCase()+' hunts yet.</p>'):'<p class="muted">Completed hunts will appear here with their results.</p>')+'</details>';
 }
 if(tab==='Pokémon'){
  const view=document.getElementById('view');
@@ -1697,6 +1700,14 @@ function beginSuggestedHunt(option,beforeRender){
 function huntCompleted(h){return Boolean(h&&typeof h.completedAt==='string'&&Number.isFinite(Date.parse(h.completedAt)))}
 function huntHeadingId(id){return 'active-hunt-'+String(id)}
 const huntGoals=Object.freeze({shiny:'Shiny',hundo:'Hundo',shundo:'Shundo'});
+let completedHuntGoal='all';
+function setCompletedHuntGoal(goal){
+ if(tab!=='Hunts'||(goal!=='all'&&!Object.hasOwn(huntGoals,goal))||goal===completedHuntGoal)return;
+ completedHuntGoal=goal;render();
+ const select=document.getElementById('completedHuntGoalFilter');
+ const history=select?.closest('details');
+ if(history){history.open=true;select.focus({preventScroll:true});}
+}
 const huntCountKeys=['normal','shiny','hundo','shundo'];
 function huntGoal(h){return Object.hasOwn(huntGoals,h?.goal)?h.goal:'shiny'}
 function huntCount(value){const n=Number(value);return Number.isSafeInteger(n)&&n>=0?n:0}

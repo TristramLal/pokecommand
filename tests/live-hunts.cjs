@@ -104,6 +104,19 @@ for(const file of ['index.html','beta/index.html']){
  assert.match(output,/<h3>No raids<\/h3>[^]*?>—<\/b>/);
  assert.ok(output.indexOf('Shadow Tornadus')<output.indexOf('Kyurem'));
  assert.deepEqual(data,input,'Rendering does not change stored records or order');
+ if(file==='index.html'){
+  h.goal='shundo';
+  vm.runInContext("completedHuntGoal='shundo'",context);
+  output=render();
+  assert.match(output,/Completed hunts \(3\)/);
+  assert.match(output,/Show completed goals.*value="shundo" selected/);
+  assert.match(output,/Shadow Tornadus/);
+  assert.doesNotMatch(output,/Kyurem|No raids|Lifetime shiny hunt totals/);
+  vm.runInContext("completedHuntGoal='hundo'",context);
+  assert.match(render(),/No completed hundo hunts yet/);
+  vm.runInContext("completedHuntGoal='all'",context);
+  delete h.goal;
+ }
  h.completedAt=null;
  output=render();
  assert.match(summary(),/>10<.*>1<.*>10\.0%</);
