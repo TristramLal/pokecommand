@@ -1,10 +1,10 @@
 // Close buttons and the browser's Escape action ask before discarding scan work.
-function bulkAskBeforeClosing(root){
+function bulkAskBeforeClosing(root,trigger){
  const dialog=root?.closest('dialog');
  if(!dialog?.open||!bulkState.rows.length)return false;
  const existing=dialog.querySelector('[data-bulk-close-review]');
  if(existing){existing.querySelector('[data-bulk-continue-review]')?.focus();return true;}
- const rows=bulkState.rows,prior=document.activeElement;
+ const rows=bulkState.rows,prior=trigger||document.activeElement;
  const panel=document.createElement('div');
  panel.dataset.bulkCloseReview='';panel.className='notice';
  panel.setAttribute('role','group');

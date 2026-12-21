@@ -454,11 +454,12 @@ for(const choose of ['bulkChoose','bulkChooseImages']){
 }
 // Closing a populated review explicitly avoids losing an edited screenshot or video batch.
 const bulkCloseReview=await read('account-staging/bulk-close-review.js');
+assets['/bulk-import.js']=assets['/bulk-import.js'].replaceAll('onclick="bulkStop()"','onclick="bulkStop(this)"');
 assets['/bulk-import.js']=replaceOnce(assets['/bulk-import.js'],'function bulkStop(){',
  ()=>bulkCloseReview+`
-function bulkStop(){
+function bulkStop(trigger){
  const root=document.getElementById('bulkResults');
- if(${accountBulkDraft}&&bulkAskBeforeClosing(root))return;
+ if(${accountBulkDraft}&&bulkAskBeforeClosing(root,trigger))return;
  bulkCloseGuide();
 }
 function bulkCloseGuide(){`);
