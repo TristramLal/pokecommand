@@ -4,6 +4,7 @@ from urllib.request import urlopen
 from urllib.error import HTTPError
 from playwright.sync_api import sync_playwright,expect
 import os,time,subprocess
+from datetime import datetime
 base='http://127.0.0.1:8794'
 server=subprocess.Popen(['node',str(Path(__file__).with_name('browser-server.mjs'))],
  env={**os.environ,'PC_ACCOUNT_BETA_FIXTURE':'1','PC_OWNER_PANEL_FIXTURE':'1','PC_APP_UPDATE_REDIRECT_FIXTURE':'1'})
@@ -23,7 +24,8 @@ try:
    ctx.add_cookies([{'name':'fixture','value':'A','url':base}])
    ctx.route('**/*',lambda r:r.continue_() if r.request.url.startswith(base+'/') else r.abort())
    page=ctx.new_page()
-   page.clock.set_fixed_time(1797213600000)  # Weekday fixture; avoid real weekend alerts.
+   page.bring_to_front()
+   page.clock.set_fixed_time(datetime.fromisoformat('2026-12-21T18:03:00+10:00'))
    opened=page.goto(base+'/?collection=1')
    assert opened.status==200
    touch=page.locator('link[rel=apple-touch-icon]')
@@ -39,6 +41,10 @@ try:
    assert anonymous.request.get(base+'/account.webmanifest').status==403
    anonymous.close()
    marked=page.locator('meta[name=pc-account-build-id]').get_attribute('content')
+   badge=page.locator('#appVersionBadge')
+   expect(badge).to_have_text(f'Build {marked[:8]}')
+   expect(badge).to_be_visible()
+   assert page.evaluate('document.documentElement.scrollWidth<=innerWidth')
    endpoint=ctx.request.get(base+'/account-app-build')
    assert endpoint.json()=={'build':marked} and endpoint.headers['cache-control']=='private, no-store'
    seen=[]
@@ -57,6 +63,7 @@ try:
    command.click()
    expect(apply).to_be_visible()
    expect(section.get_by_role('status')).to_have_text(f'An app update is available. Account build {marked[:8]} → dddddddd.')
+   expect(badge).to_have_text(f'Build {marked[:8]}')  # An offered build is not the installed build.
    # A sign-in redirect or bad build response must clear a previously offered update.
    # Simulate the response in the fixture only; do not contact the real sign-in page.
    update_url=base+'/account-app-build'
@@ -96,6 +103,7 @@ try:
     apply.click()
    assert refresh.value.ok and page.url==base+'/?collection=1'
    expect(page.get_by_role('button',name='Account',exact=True)).to_be_visible()
+   expect(badge).to_have_text(f'Build {marked[:8]}')
    assert all(method=='GET' for method in seen),seen
   browser.close()
 finally:server.terminate();server.wait(timeout=5)

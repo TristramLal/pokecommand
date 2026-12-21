@@ -13,9 +13,11 @@ export function accountAppUpdateRoute(request,build,script){
 export function addAccountAppUpdate(shell,build){
  if(!okId(build))throw new TypeError('Invalid account app build fingerprint');
  const settings="function settings(){modal('Settings & backups',";
- if(shell.split(settings).length!==2||shell.split('</head>').length!==2||shell.split('</body>').length!==2)
+ const badge=/<span id="appVersionBadge">Version \d+\.\d+\.\d+<\/span>/;
+ if(!badge.test(shell)||shell.split(settings).length!==2||shell.split('</head>').length!==2||shell.split('</body>').length!==2)
   throw new Error('Where the account update control belongs has changed');
  return shell.replace('</head>','<meta name="pc-account-build-id" content="'+build+'"></head>')
+  .replace(badge,'<span id="appVersionBadge">Build '+build.slice(0,8)+'</span>')
   .replace(settings,settings+"accountAppUpdateControls()+")
   .replace('</body>',htmlAssets+'</body>');
 }

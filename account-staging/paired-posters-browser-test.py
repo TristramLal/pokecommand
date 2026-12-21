@@ -107,6 +107,8 @@ with TemporaryDirectory() as temporary:
                 build = hint.json()['build']
                 assert build != old_owner_build
                 expect(page.locator('meta[name="pc-account-build-id"]')).to_have_attribute('content',build)
+                if os.environ.get('PC_EXPECT_HEADER_BUILD')=='1':
+                    expect(page.locator('#appVersionBadge')).to_have_text(f'Build {build[:8]}')
                 builds.append(build)
             assert assets[0] == assets[1] and builds[0] == builds[1]
             print('Verified shared app build:', builds[0])
