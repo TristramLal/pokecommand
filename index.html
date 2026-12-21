@@ -90,6 +90,10 @@ body[data-region="kalos"]{--region-a:#6195f0;--region-b:#f08dad;--region-c:#3349
 .event-link-text-accessible{position:absolute;width:1px;height:1px;padding:0;margin:-1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
 /* Raids: one next action per card; detail and choice stay accessible. */
 .raid-workspace-title{margin-bottom:9px}
+.raid-boss-search{display:grid;grid-template-columns:minmax(0,1fr) auto;column-gap:6px;align-items:end;margin-bottom:7px}
+.raid-boss-search label{min-width:0;margin:0}.raid-boss-search input{width:100%;min-width:0;font-size:16px}
+#raidClearBossSearch{min-height:44px;font-size:.77rem;padding:6px 8px}#raidClearBossSearch[hidden]{display:none}
+#raidBossSearchStatus{margin:0 0 6px}#raidBossSearchStatus:empty{margin:0}
 .raid-schedule-at-a-glance{display:flex;gap:4px 10px;justify-content:space-between;flex-wrap:wrap;margin:0 0 8px}
 .raid-small{font-size:.77rem;line-height:1.37;color:#c1cee1;margin:3px 0;overflow-wrap:anywhere}
 .raid-compact-section{margin:13px 0 11px}
@@ -2223,6 +2227,18 @@ function raidScheduleBossMatches(name,query){
  const boss=norm(name);
  return words.every(word=>boss.includes(word));
 }
+function raidScheduleMatchSummary(active,names){
+ if(!active)return '';
+ const count=new Set(names.map(name=>name.trim().toLowerCase())).size;
+ return count===1?'1 matching boss':count+' matching bosses';
+}
+function clearRaidScheduleQuery(){
+ const field=document.getElementById('raidBossSearch');
+ if(!field)return;
+ field.value='';
+ field.focus({preventScroll:true});
+ setRaidScheduleQuery('');
+}
 function setRaidScheduleQuery(value){
  raidScheduleQuery=String(value??'').slice(0,80);
  renderRaidSchedule();
@@ -2232,18 +2248,27 @@ function renderRaidSchedule(){
  if(!root)return;
  const now=Date.now(),filterShiny=r=>!raidShinyOnly||RaidSchedule.hasShiny(r);
  syncRaidBossPicker(now);
- const search=name=>raidScheduleBossMatches(name,raidScheduleQuery);
+ const rawQuery=raidScheduleQuery.trim(),queryActive=!!rawQuery;
+ const search=name=>raidScheduleBossMatches(name,rawQuery);
  const matchedMembers=row=>({...row,names:row.names.filter(search)});
+ const matchedLineup=row=>({...matchedMembers(row),featured:featuredRaidDay(row)});
+ const matchedRotation=row=>({...row,names:row.names.filter(n=>search(n)&&(!raidShinyOnly||RaidSchedule.rotationMemberShiny(row,n)))});
  const rows=RaidSchedule.visible(raidScheduleCache,now,raidScheduleFilter).filter(r=>filterShiny(r)&&search(r.name)),
-  rotations=RaidSchedule.rotations(now,raidScheduleFilter,raidScheduleCache).map(matchedMembers)
-   .filter(r=>r.names.length&&(!raidShinyOnly||r.names.some(n=>RaidSchedule.rotationMemberShiny(r,n)))),
-  lineups=RaidSchedule.eventLineups(now,raidScheduleFilter).filter(filterShiny).map(matchedMembers).filter(r=>r.names.length);
+  rotations=RaidSchedule.rotations(now,raidScheduleFilter,raidScheduleCache).map(matchedRotation).filter(r=>r.names.length),
+  lineups=RaidSchedule.eventLineups(now,raidScheduleFilter).filter(filterShiny).map(matchedLineup).filter(r=>r.names.length);
+ const clear=document.getElementById('raidClearBossSearch'),searchStatus=document.getElementById('raidBossSearchStatus');
+ if(clear)clear.hidden=!raidScheduleQuery;
+ if(searchStatus){
+  const result=raidScheduleMatchSummary(queryActive,[...rows.map(r=>r.name),...rotations.flatMap(r=>r.names),...lineups.flatMap(r=>r.names)]);
+  if(searchStatus.textContent!==result)searchStatus.textContent=result;
+ }
  const expanded=new Set([...root.querySelectorAll('details[open][data-raid-disclosure]')].map(node=>node.dataset.raidDisclosure));
- if(root.raidLastQuery!==raidScheduleQuery&&raidScheduleQuery.trim()){
+ const groupSearchKey=JSON.stringify([raidScheduleQuery,raidScheduleFilter,raidShinyOnly,lineups.map(r=>r.id),rotations.map(r=>r.id)]);
+ if(queryActive&&root.raidLastQuery!==groupSearchKey){
   lineups.forEach(r=>expanded.add('lineup:'+r.id));
   rotations.forEach(r=>expanded.add('rotation:'+r.id));
  }
- root.raidLastQuery=raidScheduleQuery;
+ root.raidLastQuery=groupSearchKey;
  const fresh=raidScheduleCache&&Number.isFinite(raidScheduleCache.checked)&&now-raidScheduleCache.checked<86400000&&raidScheduleCache.checked<=now+60000;
  const status=raidScheduleBusy?'Checking schedule…':raidScheduleError?(fresh?'Refresh failed. Showing recent cached schedule.':'Schedule unavailable. Manual planners still work.'):fresh?'Updated '+raidScheduleDate.format(raidScheduleCache.checked)+' AEST.':'No recent feed update.';
  const viewKey=JSON.stringify([status,raidScheduleFilter,raidShinyOnly,raidScheduleQuery,rows,rotations,lineups,rows.map(r=>r.start<=now),lineups.map(r=>r.start<=now)]);
@@ -2256,7 +2281,7 @@ function renderRaidSchedule(){
   '<p class="raid-small">Community feed: <a href="https://leekduck.com/events/" target="_blank" rel="noopener">Leek Duck</a>. The schedule lists announced windows, not gyms with live raids.</p>';
  root.innerHTML='<div class="raid-schedule-at-a-glance"><p class="raid-small">Brisbane time (AEST) · Check Nearby for local raids.</p><p class="raid-small" role="status">'+esc(status)+'</p></div>'+
   raidDisclosure('filters','<strong>Filters &amp; refresh</strong><span class="raid-muted-tag">'+esc(filterLabel)+'</span>',searchControls,expanded);
- const featuredLineups=lineups.filter(featuredRaidDay);
+ const featuredLineups=lineups.filter(r=>r.featured);
  if(featuredLineups.length){
   const section=document.createElement('section');section.className='raid-compact-section';
   section.innerHTML='<h4>Featured raids</h4><div class="raid-slots">'+featuredLineups.map(r=>{
@@ -2284,7 +2309,7 @@ function renderRaidSchedule(){
    (more.length?raidDisclosure('more:'+key,'Show '+more.length+' more', '<div class="raid-slots">'+more.map(slot).join('')+'</div>',expanded):'');
   root.append(section);
  }
- const moreLineups=lineups.filter(r=>!featuredRaidDay(r));
+ const moreLineups=lineups.filter(r=>!r.featured);
  if(moreLineups.length){
   const section=document.createElement('section');
   section.className='raid-compact-section';
@@ -2302,7 +2327,7 @@ function renderRaidSchedule(){
   section.className='raid-compact-section';
   section.innerHTML='<h4>Announced rotations</h4>'+rotations.map(r=>{
    const summary='<span class="raid-lineup-summary"><strong>'+esc(r.title)+' · '+esc(r.tier)+'★</strong><span class="raid-small">'+esc(raidRotationDate.format(r.start)+' to '+raidRotationDate.format(r.end-1))+'</span>'+raidShinyBadge(r)+'</span>';
-   const buttons=r.names.filter(n=>!raidShinyOnly||RaidSchedule.rotationMemberShiny(r,n)).map(n=>'<button type="button" class="secondary" data-rotation-boss="'+esc(n)+'" data-rotation-id="'+esc(r.id)+'">'+esc(n)+'</button>'+raidInfographic(r,n,true)).join('');
+   const buttons=r.names.map(n=>'<button type="button" class="secondary" data-rotation-boss="'+esc(n)+'" data-rotation-id="'+esc(r.id)+'">'+esc(n)+'</button>'+raidInfographic(r,n,true)).join('');
    return raidDisclosure('rotation:'+r.id,summary,'<p class="raid-small">Daily boss times are not listed. This does not mean all bosses are available together.</p><p class="raid-small"><a href="'+esc(r.url)+'" target="_blank" rel="noopener">'+(r.group?'Rotation source':'Official announcement')+'</a></p><div class="raid-schedule-filters" aria-label="Plan against a raid boss">'+buttons+'</div>',expanded,' data-raid-rotation="'+esc(r.id)+'"');
   }).join('');
   root.append(section);
@@ -2366,7 +2391,7 @@ function raidWorkspace(){
  const back='<button type="button" class="secondary raid-back-to-schedule" onclick="returnToRaidSchedule()">← Back to raid schedule</button>';
  const buttons=Object.entries(raidViews).map(([key,label])=>'<button type="button" class="secondary" data-raid-view="'+key+'" aria-controls="raidView-'+key+'" onclick="showRaidView(this.dataset.raidView)">'+label+'</button>').join('');
  return '<h2 class="raid-workspace-title">Raids</h2><div class="raid-view-tabs" role="group" aria-label="Raid views">'+buttons+'</div>'+
-  '<div data-raid-panel id="raidView-schedule">'+card('Raid schedule','<label>Find a scheduled boss<input type="search" maxlength="80" autocomplete="off" value="'+esc(raidScheduleQuery)+'" oninput="setRaidScheduleQuery(this.value)"></label><div id="raidSchedule"></div>')+ '</div>'+
+  '<div data-raid-panel id="raidView-schedule">'+card('Raid schedule','<div class="raid-boss-search"><label>Find a scheduled boss<input type="search" maxlength="80" id="raidBossSearch" autocomplete="off" value="'+esc(raidScheduleQuery)+'" oninput="setRaidScheduleQuery(this.value)"></label><button id="raidClearBossSearch" class="secondary" type="button" onclick="clearRaidScheduleQuery()"'+(raidScheduleQuery?'':' hidden')+'>Clear search</button></div><p class="raid-small" id="raidBossSearchStatus" role="status" aria-atomic="true"></p><div id="raidSchedule"></div>')+ '</div>'+
   '<div data-raid-panel id="raidView-build" hidden><div class="row raid-mode-tabs" role="group" aria-label="Battle type">'+
   ['standard','max'].map(key=>'<button class="secondary" type="button" data-raid-mode="'+key+'" aria-controls="raidMode-'+key+'" onclick="showRaidView(&quot;build&quot;,this.dataset.raidMode)">'+(key==='standard'?'Standard':'Max Battle')+'</button>').join('')+'</div>'+
   '<div data-raid-panel id="raidMode-standard">'+card('Standard raid planner',back+'<div data-trainer-raid-note>'+trainerRaidNote()+'</div><label>Choose boss<select id="boss" onchange="selectRaidBoss()" aria-describedby="raidPickerHelp"></select></label><small id="raidPickerHelp">Presets work offline and are not current bosses.</small><div id="scheduledRaidPlanner"></div><div id="team"></div><details class="raid-team-tools"><summary>Manage saved teams</summary><div class="row"><button id="editRaidParty" type="button" class="secondary">Build or edit default team</button><button id="newRaidLineup" type="button" class="secondary">New named lineup</button></div></details>','','standardPlannerHeading')+ '</div>'+
