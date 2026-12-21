@@ -2302,6 +2302,19 @@ function raidWindowRunning(row,now){
 function raidWindowClosing(row,now){
  return raidWindowRunning(row,now)&&row.end-now<=3600000;
 }
+function raidScheduleStatus({busy,error,snapshot,now,hasAnnouncements,hasSavedListings}){
+ if(busy)return 'Checking community raid listings…';
+ const checked=snapshot?.checked;
+ const fresh=Array.isArray(snapshot?.rows)&&Number.isFinite(checked)&&Number.isFinite(now)&&
+  checked<=now+60000&&now-checked<86400000;
+ if(error){
+  if(fresh&&hasSavedListings)return 'Refresh failed. Showing recent saved community listings.';
+  return hasAnnouncements?'Community listings unavailable. Showing official announcements only.':
+   'Community listings unavailable. Manual planning still works.';
+ }
+ if(fresh)return 'Community listings updated '+raidScheduleDate.format(checked)+' AEST.';
+ return hasAnnouncements?'Showing official announcements while community listings update.':'No recent community feed update.';
+}
 function clearRaidScheduleQuery(){
  const field=document.getElementById('raidBossSearch');
  if(!field)return;
@@ -2340,8 +2353,9 @@ function renderRaidSchedule(){
   rotations.forEach(r=>expanded.add('rotation:'+r.id));
  }
  root.raidLastQuery=groupSearchKey;
- const fresh=raidScheduleCache&&Number.isFinite(raidScheduleCache.checked)&&now-raidScheduleCache.checked<86400000&&raidScheduleCache.checked<=now+60000;
- const status=raidScheduleBusy?'Checking schedule…':raidScheduleError?(fresh?'Refresh failed. Showing recent cached schedule.':'Schedule unavailable. Manual planners still work.'):fresh?'Updated '+raidScheduleDate.format(raidScheduleCache.checked)+' AEST.':'No recent feed update.';
+ const announcements=lineups.length>0||rotations.some(r=>!r.group);
+ const status=raidScheduleStatus({busy:raidScheduleBusy,error:raidScheduleError,
+  snapshot:raidScheduleCache,now,hasAnnouncements:announcements,hasSavedListings:rows.length>0||rotations.some(r=>r.group)});
  const closing=r=>raidWindowClosing(r,now);
  const closingBadge=r=>closing(r)?' <span class="pill" data-raid-window-closing>Listed window ends within 1 hour</span>':'';
  const viewKey=JSON.stringify([status,raidScheduleFilter,raidShinyOnly,raidRunningOnly,raidScheduleQuery,rows,rotations,lineups,
@@ -2409,7 +2423,13 @@ function renderRaidSchedule(){
  if(!rows.length&&!rotations.length&&!lineups.length){
   const p=document.createElement('p');
   p.className='raid-empty';
-  p.textContent=raidScheduleQuery.trim()?'No bosses match this search and your current filters. Clear the search or change the filters.':raidRunningOnly?'No timed raid windows are running in this view. Turn off Running windows only to show upcoming raids and rotations.':raidShinyOnly?'No confirmed shiny opportunities in this view. Turn off the filter to see unverified listings.':'No listed bosses for this view. You can still use Build Team.';
+  p.textContent=raidScheduleBusy?'Still checking the community feed.':raidScheduleError?
+   (raidScheduleQuery.trim()?'No matches in the available listings. The community feed could not be refreshed.':
+    'No available listings match these filters. Try refreshing or use Build Team.'):
+   raidScheduleQuery.trim()?'No bosses match this search and your current filters. Clear the search or change the filters.':
+   raidRunningOnly?'No timed raid windows are running in this view. Turn off Running windows only to show upcoming raids and rotations.':
+   raidShinyOnly?'No confirmed shiny opportunities in this view. Turn off the filter to see unverified listings.':
+   'No listed bosses for this view. You can still use Build Team.';
   root.append(p);
  }
  root.querySelector('#raidScheduleRefresh').onclick=()=>refreshRaidSchedule(true);

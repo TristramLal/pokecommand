@@ -3,7 +3,7 @@ const {readFileSync}=require('node:fs');
 const vm=require('node:vm');
 const assert=require('node:assert/strict');
 const src=readFileSync('index.html','utf8');
-const scope=vm.createContext({renderRaidSchedule:()=>{}});
+const scope=vm.createContext({renderRaidSchedule:()=>{},raidScheduleDate:{format:()=>'21 Dec, 3:40 pm'}});
 const a=src.indexOf("let raidScheduleQuery="),b=src.indexOf("function renderRaidSchedule(){",a);
 assert.ok(a>=0&&b>a);
 vm.runInContext(src.slice(a,b),scope);
@@ -56,4 +56,18 @@ test('running-only filter includes just precise windows and leaves planner data 
  assert.ok(src.includes('rotations=raidRunningOnly?[]:RaidSchedule.rotations'));
  assert.ok(src.includes('filter(r=>filterShiny(r)&&filterTime(r)).map(matchedLineup)'));
  assert.ok(src.includes("root.querySelector('#raidRunningOnly')?.focus({preventScroll:true})"));
+});
+
+test('raid feed status distinguishes saved listings, official-only and unavailable results',()=>{
+ const status=scope.raidScheduleStatus,now=Date.parse('2026-12-21T05:42:00Z'),day=86400000;
+ const saved={checked:now-1000,rows:[]};
+ assert.match(status({busy:true,error:true,snapshot:saved,now,hasAnnouncements:true}),/^Checking/);
+ assert.match(status({error:true,snapshot:saved,now,hasAnnouncements:true,hasSavedListings:true}),/recent saved community/);
+ assert.match(status({error:true,snapshot:saved,now,hasAnnouncements:true,hasSavedListings:false}),/official announcements only/);
+ assert.match(status({error:true,snapshot:{checked:now-day,rows:[]},now,hasAnnouncements:true}),/official announcements only/);
+ assert.match(status({error:true,snapshot:{checked:now+60001,rows:[]},now}),/Manual planning/);
+ assert.match(status({error:true,snapshot:{checked:now,rows:null},now,hasAnnouncements:true}),/official announcements only/);
+ assert.match(status({snapshot:saved,now}),/updated 21 Dec, 3:40 pm AEST/);
+ assert.match(status({now,hasAnnouncements:true}),/official announcements while/);
+ assert.match(src,/No matches in the available listings[.] The community feed could not be refreshed[.]/);
 });
