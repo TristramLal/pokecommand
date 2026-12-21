@@ -104,3 +104,22 @@ test('reset schedule filters clears all four filters but preserves search text',
  assert.equal(reset.raidScheduleQuery,'Lugia');
  assert.match(src,/id="raidResetFilters">Reset schedule filters/);
 });
+
+test('reconnect retries a failed open schedule without disturbing the planner',()=>{
+ const calls=[], page={hidden:false};
+ const ctx=vm.createContext({document:{...page,getElementById:id=>id==='raidSchedule'?{}:null},
+  tab:'Raids',raidView:'schedule',raidScheduleError:true,renderRaidSchedule:()=>calls.push('render'),
+  refreshRaidSchedule:force=>calls.push(force)});
+ const a=src.indexOf('function resumeRaidSchedule(){');
+ const b=src.indexOf("window.addEventListener('online',resumeRaidSchedule)",a);
+ assert.ok(a>=0&&b>a);
+ vm.runInContext(src.slice(a,b),ctx);
+ ctx.resumeRaidSchedule();
+ assert.deepEqual(calls,['render',true]);
+ ctx.raidView='build';ctx.resumeRaidSchedule();
+ ctx.raidView='schedule';ctx.document.hidden=true;ctx.resumeRaidSchedule();
+ ctx.document.hidden=false;ctx.tab='Hunts';ctx.resumeRaidSchedule();
+ assert.deepEqual(calls,['render',true]);
+ ctx.tab='Raids';ctx.raidScheduleError=false;ctx.resumeRaidSchedule();
+ assert.deepEqual(calls,['render',true,'render',false]);
+});
