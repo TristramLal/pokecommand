@@ -49,3 +49,14 @@ test('startup failure tells the player how to retry the selected recording',asyn
  assert.equal(await start(),worker);
  assert.equal(starts,2);
 });
+
+test('startup failure for screenshots retains the batch and names the correct retry button',async()=>{
+ const start=load((_lang,_mode,opts)=>{
+  opts.logger({status:'initializing api'});
+  opts.errorHandler(new Error('private source detail'));
+  return new Promise(()=>{});
+ });
+ await assert.rejects(start('screenshots'),{
+  message:'The scanner could not start its text reader (starting text recognition). Nothing was imported. Keep these screenshots selected and tap Analyse screenshots to try again.'
+ });
+});

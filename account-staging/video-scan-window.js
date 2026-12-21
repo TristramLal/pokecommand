@@ -12,5 +12,6 @@ function bulkVideoScanWindow(duration){
 function bulkVideoScanCompletion(count,window,stoppedAtCandidateLimit){
  if(stoppedAtCandidateLimit)return 'Scan stopped after '+count+
   ' possible Pokémon. Split the recording to scan the rest. Select and correct entries before importing.';
+ if(count===0)return 'Scan finished. No Pokémon were recognised or imported.'+window.finishedNote;
  return 'Scan finished: '+count+' possible Pokémon. Select and correct entries before importing.'+window.finishedNote;
 }

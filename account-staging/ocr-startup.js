@@ -1,6 +1,7 @@
 // Injected into the private bulk scanner only. The recording stays in the tab.
-function bulkAccountOcrReady(){
+function bulkAccountOcrReady(mode='video'){
  if(bulkWorkerPromise)return bulkWorkerPromise;
+ const retry=mode==='screenshots'?'Keep these screenshots selected and tap Analyse screenshots':'Keep this recording selected and tap Analyse video';
  const options={workerPath:'/account-ocr/worker.min.js',corePath:'/account-ocr',langPath:'/account-ocr',workerBlobURL:false,cacheMethod:'none'};
  let ready;
  ready=new Promise((resolve,reject)=>{
@@ -14,7 +15,7 @@ function bulkAccountOcrReady(){
   const logger=progress=>{
    if(!settled&&Object.hasOwn(stages,progress?.status))phase=stages[progress.status];
   };
-  const failure=timedOut=>finish(null,new Error('The scanner could not start its text reader ('+phase+(timedOut?'; timed out':'')+'). Nothing was imported. Keep this recording selected and tap Analyse video to try again.'));
+  const failure=timedOut=>finish(null,new Error('The scanner could not start its text reader ('+phase+(timedOut?'; timed out':'')+'). Nothing was imported. '+retry+' to try again.'));
   const timer=setTimeout(()=>failure(true),25000);
   function finish(worker,error){
    if(settled){

@@ -30,3 +30,12 @@ test('early candidate cutoff takes precedence over the six-minute note',()=>{
  assert.match(context.bulkVideoScanCompletion(100,long,false),/Only the first 6 minutes were scanned/);
  assert.match(context.bulkVideoScanCompletion(100,windowFor(3),false),/^Scan finished: 100 possible Pokémon/);
 });
+
+test('a video with no results does not ask to select entries and retains the sampled window',()=>{
+ const short=context.bulkVideoScanCompletion(0,windowFor(6),false);
+ const long=context.bulkVideoScanCompletion(0,windowFor(361),false);
+ assert.equal(short,'Scan finished. No Pokémon were recognised or imported.');
+ assert.match(long,/Only the first 6 minutes were scanned/);
+ assert.doesNotMatch(short+long,/Select and correct entries/);
+ assert.match(context.bulkVideoScanCompletion(1,windowFor(6),false),/Select and correct/);
+});

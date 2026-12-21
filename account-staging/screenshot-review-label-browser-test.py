@@ -37,9 +37,10 @@ try:
             assert page.goto(base+'/?collection=1').status==200
             page.locator('html[data-stage-open]').wait_for(state='attached')
             before=page.evaluate('()=>[data.pokemon.length,stagePhotos.size,stageRevision]')
-            awaitable='''async()=>{
+            awaitable='''async(testFailure)=>{
               bulkGuide();
               bulkLoadOCR=async()=>{};
+              const realStartup=bulkAccountOcrReady;
               bulkAccountOcrReady=async()=>{};
               bulkEnsureReferences=async()=>{};
               bulkAutoReport=async()=>{};
@@ -55,9 +56,35 @@ try:
                 new File(['not a PNG'],'local-unreadable.png',{type:'image/png'}),
                 new File([png],'local-three.png',{type:'image/png'})
               ]});
+              let blocked=null;
+              if(testFailure){
+                const files=bulkState.imageFiles;
+                window.Tesseract={createWorker:async(_lang,_mode,options)=>{
+                  options.logger({status:'initializing api'});
+                  options.errorHandler(new Error('internal test detail'));
+                  return new Promise(()=>{});
+                }};
+                bulkAccountOcrReady=realStartup;
+                await bulkAnalyseImages();
+                blocked={
+                  status:document.getElementById('bulkVideoStatus').textContent,
+                  button:document.getElementById('bulkAnalyseImages').disabled,
+                  sameFiles:bulkState.imageFiles===files,
+                  rows:bulkState.rows.length,
+                  attempts:bulkState.logs.filter(e=>e.stage==='image-error').length
+                };
+                bulkAccountOcrReady=async()=>{};
+              }
               await bulkAnalyseImages();
+              return blocked;
             }'''
-            page.evaluate(awaitable)
+            check_startup=os.environ.get('PC_VERIFY_SCREENSHOT_STARTUP')=='1'
+            blocked=page.evaluate(awaitable,check_startup)
+            if check_startup:
+                assert blocked['sameFiles'] and not blocked['button'] and blocked['rows']==0,blocked
+                assert blocked['attempts']==1,blocked
+                assert 'tap Analyse screenshots to try again' in blocked['status'],blocked
+                assert 'Nothing was imported' in blocked['status'] and 'internal test detail' not in blocked['status'],blocked
             results=page.locator('#bulkResults')
             expect(results.locator('h3')).to_have_text('Review 2 candidates')
             expect(results.locator('.bulk-row small')).to_have_text(['Screenshot 1 of 3','Screenshot 3 of 3'])

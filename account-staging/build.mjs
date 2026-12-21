@@ -829,6 +829,11 @@ assets['/bulk-import.js']=replaceOnce(assets['/bulk-import.js'],'let bulkWorkerP
   ()=> 'let bulkWorkerPromise=null;\n'+accountOcrStartup);
 assets['/bulk-import.js']=replaceOnce(assets['/bulk-import.js'],"bulkStatus('Loading OCR engine…');await bulkLoadOCR();",
   "bulkStatus('Loading OCR engine…');await bulkLoadOCR();\n  if(!state.cancel){bulkStatus('Preparing the text reader…');await bulkAccountOcrReady();}");
+// Start the reader once before reviewing a screenshot batch. A startup
+// failure is not evidence that any individual screenshot is unreadable.
+assets['/bulk-import.js']=replaceOnce(assets['/bulk-import.js'],
+ " try{\n  await bulkLoadOCR();\n  if(state.cancel)return;\n  await bulkEnsureReferences();",
+ " try{\n  bulkStatus('Loading OCR engine…');await bulkLoadOCR();\n  if(state.cancel)return;\n  bulkStatus('Preparing the text reader…');await bulkAccountOcrReady('screenshots');\n  if(state.cancel)return;\n  await bulkEnsureReferences();");
 assets['/bulk-import.js']=replaceOnce(assets['/bulk-import.js'],
  " bulkBindGuideDialog(d,d.querySelector('#bulkResults'));",
  " addAccountReaderCheck(d);bulkBindGuideDialog(d,d.querySelector('#bulkResults'));");
