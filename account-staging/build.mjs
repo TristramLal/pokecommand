@@ -52,6 +52,20 @@ function collectionFormLabel(p){`);
 replace(":'<p class=\"muted\">No Pokémon match your filters.</p>');list.querySelectorAll",
  ":emptyAccountCollection(data.pokemon.length,term,f));list.querySelectorAll");
 replace('</style>',`.collection-clear-empty{min-height:44px;margin:0 0 .6rem}</style>`);
+// Recover active Hunt matches without clearing the Pokémon name or changing a hunt.
+replace("function activeHuntFilterMessage(shown){", `function showAllActiveHuntGoals(){
+ const selector=document.getElementById('activeHuntGoalFilter');
+ if(!selector||tab!=='Hunts')return;
+ selector.value='all';setActiveHuntGoal('all');
+ selector.focus({preventScroll:true});
+}
+function activeHuntFilterMessage(shown){`);
+replace("+'>'+message+'</p><div id=\"activeHuntRows\">'+rows+'</div>';",
+ "+'>'+message+'</p><button id=\"activeHuntClearEmptyGoal\" class=\"secondary hunt-empty-goal\" type=\"button\" onclick=\"showAllActiveHuntGoals()\"'+(shown||selected==='all'?' hidden':'')+'>Show all active goals</button><div id=\"activeHuntRows\">'+rows+'</div>';");
+replace(" if(clear)clear.hidden=!activeHuntQuery;", ` if(clear)clear.hidden=!activeHuntQuery;
+ const showAll=document.getElementById('activeHuntClearEmptyGoal');
+ if(showAll)showAll.hidden=Boolean(shown)||activeHuntGoal==='all';`);
+replace('</style>',`.hunt-empty-goal{min-height:44px;margin:0 0 .6rem}.hunt-empty-goal[hidden]{display:none}</style>`);
 // Rolycoly's standard GO form: bundled Dex base stats (#837), not research CP.
 assets['/raid-schedule.js']=replaceOnce(assets['/raid-schedule.js'], ' const catchReference={',
  ' const catchReference={\n  Rolycoly:{stats:[73,91,102],weather:[\"Partly Cloudy\"]},');
