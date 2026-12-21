@@ -30,6 +30,10 @@ function replaceOnce(source,pattern,sub){
 }
 let shell=await read('index.html');
 const replace=(pattern,sub)=>{shell=replaceOnce(shell,pattern,sub)};
+// During a retry, show what is actually available instead of repeating a stale error.
+replace("if(eventFeedPending)return 'Refreshing…';", "if(eventFeedPending)return eventFeed?'Refreshing · showing saved events':'Checking for events…';");
+replace("const error=!eventFeed&&eventFeedError?", "const error=!eventFeedPending&&!eventFeed&&eventFeedError?");
+replace(". Try again when online.</p>", ". Use Refresh events to try again.</p>");
 // A redraw in Hunts keeps the trainer's explicitly opened history visible.
 replace(" const renderHunt=(h,done)=>{", ` const historyOpen=Boolean(document.querySelector('#view details.hunt-completed[open]'));
  const openCompletedLogs=new Set(Array.from(document.querySelectorAll('#view details.hunt-completed details[open][data-completed-hunt-log]'),d=>d.dataset.completedHuntLog));

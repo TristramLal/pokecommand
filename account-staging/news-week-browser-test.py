@@ -52,6 +52,7 @@ try:
         browser = engine.launch(executable_path=os.environ["PC_WEBKIT" if webkit else "PC_CHROMIUM"])
         for identity, timezone in (("A", "America/Los_Angeles"), ("B", "Pacific/Kiritimati")):
             writes = []
+            feed_mode = "initial-failure"
             with browser.new_context(viewport={"width": 320, "height": 800}, is_mobile=True,
                                      has_touch=True, timezone_id=timezone) as context:
                 context.add_cookies([{"name": "fixture", "value": identity, "url": origin}])
@@ -62,6 +63,11 @@ try:
                     if route.request.url.startswith(origin + "/"):
                         return route.continue_()
                     if route.request.url.split("?")[0] == feed_url:
+                        if feed_mode.endswith("failure"):
+                            return route.fulfill(status=503, headers={"access-control-allow-origin": "*"})
+                        if feed_mode == "invalid":
+                            return route.fulfill(json={"fixtures": [{"title": "Untimed"}]},
+                                                 headers={"access-control-allow-origin": "*"})
                         return route.fulfill(json=fixture, headers={"access-control-allow-origin": "*"})
                     return route.abort()
 
@@ -77,7 +83,31 @@ try:
                 ongoing = live.get_by_text("Local ongoing fixture", exact=True)
                 sunday = live.get_by_text("Sunday scope fixture", exact=True)
                 next_monday = live.get_by_text("Next Monday fixture", exact=True)
+                refresh = live.get_by_role("button", name="Refresh events")
+                failure = live.get_by_text("Could not load events: HTTP 503. Use Refresh events to try again.")
+                expect(failure).to_be_visible()
+                expect(next_monday).to_have_count(0)
+                feed_mode = "healthy"
+                refresh.tap(timeout=45000)
                 expect(next_monday).to_be_visible()
+                expect(failure).to_have_count(0)
+                search_recovery = page.get_by_role("searchbox", name="Search events or Pokémon")
+                search_recovery.fill("Local ongoing fixture")
+                feed_mode = "cached-failure"
+                refresh.tap(timeout=45000)
+                expect(live.get_by_text("Feed unavailable · showing cached results", exact=False)).to_be_visible()
+                expect(ongoing).to_be_visible()
+                expect(failure).to_have_count(0)
+                feed_mode = "invalid"
+                refresh.tap(timeout=45000)
+                expect(live.get_by_text("Feed unavailable · showing cached results", exact=False)).to_be_visible()
+                expect(ongoing).to_be_visible()
+                feed_mode = "healthy"
+                refresh.tap(timeout=45000)
+                expect(live.get_by_text("Community event feed · Local times", exact=False)).to_be_visible()
+                expect(search_recovery).to_have_value("Local ongoing fixture")
+                expect(ongoing).to_be_visible()
+                search_recovery.fill("")
                 timing.select_option("ending")
                 expect(live.get_by_text("Running events and reward claims", exact=False)).to_be_visible()
                 expect(live.get_by_text("Soonest ending fixture", exact=True)).to_be_visible()
