@@ -1292,11 +1292,12 @@ function pokemonSectionNav(){
 function render(){let regions={Today:['kanto','Kanto'],Raids:['johto','Johto'],Pokémon:['hoenn','Hoenn'],Hunts:['sinnoh','Sinnoh'],Community:['unova','Unova'],News:['kalos','Kalos']};let region=regions[tab]||regions.Today;document.body.dataset.region=region[0];showWeekendHighlight();if(tab==='Today'||tab==='News'||weekendBounds(Date.now())||weekendBounds(Date.now(),true))queueMicrotask(()=>{renderLiveEvents();refreshLiveEvents()});try{sessionStorage.setItem(TAB_KEY,tab)}catch(e){}document.getElementById('headerRegion').textContent=region[1].toUpperCase();renderNav();let out='';if(tab==='Today'){const trainer=readTrainerProfile();out='<section id="todayEvent"><h2>Events</h2><p class="muted">Loading event feed…</p></section><section id="liveEvents" hidden></section>'+card('Welcome back, '+esc(trainer.name||'Trainer')+' ✨','<p>Manage your raids, collection and shiny hunts in one place.</p><div class="row"><button type="button" class="secondary" onclick="openTrainerProfile()">Trainer profile</button>'+(trainer.level===null?'':'<span class="pill">Trainer level '+trainer.level+'</span>')+'</div><div class="stats"><div class="stat"><b>'+data.pokemon.length+'</b><small>Pokémon</small></div><div class="stat"><b>'+data.hunts.filter(h=>!huntCompleted(h)).length+'</b><small>Active hunts</small></div><div class="stat"><b>'+data.hunts.filter(h=>huntCompleted(h)).length+'</b><small>Achievements</small></div><div class="stat"><b>'+huntTotals(data.hunts).raids+'</b><small>Encounters logged</small></div></div>','hero')+'<p><a href="https://pokemongo.com/en/news" target="_blank" rel="noopener">Official Pokémon GO news</a> · <a href="https://pokemongohub.net/" target="_blank" rel="noopener">GO Hub</a></p>'}
 if(tab==='Hunts'){
  const active=data.hunts.filter(h=>!huntCompleted(h)),completed=data.hunts.filter(h=>huntCompleted(h)).sort((a,b)=>new Date(b.completedAt)-new Date(a.completedAt));
+ const openLogs=new Set(typeof document==='undefined'?[]:Array.from(document.querySelectorAll('#activeHuntRows details[open][data-hunt-log]'),d=>d.dataset.huntLog));
  const renderHunt=(h,done)=>{
   const id=esc(JSON.stringify(String(h.id))),goal=huntGoal(h),label=huntGoals[goal];
   const actions=done?'<p class="muted">Completed '+esc(new Date(h.completedAt).toLocaleDateString('en-AU',{day:'numeric',month:'short',year:'numeric'}))+'</p>'+btn('Reopen hunt','reopenHunt('+id+')','secondary'):
    '<div class="row hunt-log">'+[['+1 Normal','normal'],['+1 Shiny','shiny'],['+1 Hundo','hundo'],['+1 Shundo','shundo']].map(([name,outcome])=>huntTallyButton(name,outcome,"addRaid("+id+",'"+outcome+"',this)",outcome===goal?'':'secondary')).join(' ')+'</div><small>Log just one result per encounter.</small><div class="row">'+huntTallyButton('Undo','undo','undoRaid('+id+',this)','secondary')+' '+btn('Edit','editHunt('+id+')','secondary')+' '+btn('✓ Complete hunt','completeHunt('+id+')','secondary')+'</div>';
-  return card(esc(h.name),'<p class="muted">'+label+' hunt'+(h.suggestedEncounter?' · '+esc(String(h.suggestedEncounter).slice(0,80)):'')+'</p>'+huntStats(huntTotals([h]),goal)+(done?completedHuntHistory(h):'')+actions+renderOriginalHuntSuggestion(h.originalSuggestion),done?'':'active-hunt',done?'':huntHeadingId(h.id));
+  return card(esc(h.name),'<p class="muted">'+label+' hunt'+(h.suggestedEncounter?' · '+esc(String(h.suggestedEncounter).slice(0,80)):'')+'</p>'+huntStats(huntTotals([h]),goal)+(done?completedHuntHistory(h):activeHuntHistory(h,openLogs.has(String(h.id))))+actions+renderOriginalHuntSuggestion(h.originalSuggestion),done?'':'active-hunt',done?'':huntHeadingId(h.id));
  };
  const historyGoal=completedHuntGoal,shownHistory=completed.filter(h=>historyGoal==='all'||huntGoal(h)===historyGoal);
  const completedFilter='<div class="hunt-order"><label for="completedHuntGoalFilter">Show completed goals</label><select id="completedHuntGoalFilter" onchange="setCompletedHuntGoal(this.value)">'+
@@ -1786,6 +1787,25 @@ function huntStats(totals,goal='shiny'){
  const rate=!raids?'—':!hits?'0.0%':percent<.001?'&lt;0.001%':percent.toFixed(percent<.1?3:1)+'%';
  return '<div class="stats hunt-stats"><div class="stat"><b>'+raids+'</b><small>Encounters</small></div><div class="stat"><b>'+hits+'</b><small>'+label+'</small></div><div class="stat"><b>'+rate+'</b><small>Observed rate</small></div></div>';
 }
+const huntOutcomeLabels=Object.freeze({normal:'Normal',shiny:'Shiny',hundo:'Hundo',shundo:'Shundo'});
+function loggedHuntOutcome(entry){
+ return huntCountKeys.includes(entry?.outcome)?entry.outcome:
+  entry?.outcome==null&&typeof entry?.shiny==='boolean'?(entry.shiny?'shiny':'normal'):'';
+}
+function loggedHuntTime(entry){return typeof entry?.time==='string'?Date.parse(entry.time):NaN}
+function huntLogDate(time){
+ return Number.isFinite(time)?new Date(time).toLocaleString('en-AU',{day:'numeric',month:'short',hour:'numeric',minute:'2-digit'}):'';
+}
+function activeHuntHistory(h,open=false){
+ const log=(Array.isArray(h.history)?h.history:[]).slice(-8).reverse();
+ const rows=log.map(entry=>{
+  const label=huntOutcomeLabels[loggedHuntOutcome(entry)],stamp=huntLogDate(loggedHuntTime(entry));
+  return label?'<li>'+label+(stamp?' · '+esc(stamp):'')+'</li>':'';
+ }).filter(Boolean).join('');
+ if(!rows)return '';
+ return '<details class="hunt-history" data-hunt-log="'+esc(String(h.id))+'"'+(open?' open':'')+
+  '><summary>Recent encounters</summary><p class="muted">Latest logged results. Undo removes the most recent entry.</p><ul>'+rows+'</ul></details>';
+}
 function completedHuntResult(h){
  const goal=huntGoal(h),totals=huntTotals([h]);
  const hits=goal==='hundo'?totals.hundos:goal==='shundo'?totals.shundos:totals.shinies;
@@ -1796,9 +1816,7 @@ function completedHuntResult(h){
  let isComplete=exactCounts&&Number.isSafeInteger(totals.raids)&&totals.raids===log.length,lastTime=-Infinity,firstHit=null;
  const recent=[];
  log.forEach((entry,index)=>{
-  const outcome=huntCountKeys.includes(entry?.outcome)?entry.outcome:
-   entry?.outcome==null&&typeof entry?.shiny==='boolean'?(entry.shiny?'shiny':'normal'):'';
-  const time=typeof entry?.time==='string'?Date.parse(entry.time):NaN;
+  const outcome=loggedHuntOutcome(entry),time=loggedHuntTime(entry);
   if(!outcome||!Number.isFinite(time)||time<lastTime)isComplete=false;
   if(Number.isFinite(time))lastTime=time;
   if(!outcome)return;
@@ -1811,14 +1829,14 @@ function completedHuntResult(h){
 }
 function completedHuntHistory(h){
  const {goal,hits,attempts,firstHit,recent,isComplete}=completedHuntResult(h);
- const label=huntGoals[goal],outcomeLabel={normal:'Normal',shiny:'Shiny',hundo:'Hundo',shundo:'Shundo'};
+ const label=huntGoals[goal];
  const count=value=>value.toLocaleString('en-AU');
  const date=time=>Number.isFinite(time)?new Date(time).toLocaleString('en-AU',{day:'numeric',month:'short',year:'numeric',hour:'numeric',minute:'2-digit'}):'';
  const status=!attempts?'No encounters logged.':
   !hits?'Closed without a logged '+label.toLowerCase()+'.':
   firstHit?label+' first logged on encounter '+count(firstHit.index)+' of '+count(attempts)+'.':
    label+' logged; the exact encounter number isn’t available.';
- const rows=[...recent].reverse().map(row=>'<li>'+(isComplete?'#'+count(row.index)+' · ':'')+outcomeLabel[row.outcome]+(date(row.time)?' · '+esc(date(row.time)):'')+'</li>').join('');
+ const rows=[...recent].reverse().map(row=>'<li>'+(isComplete?'#'+count(row.index)+' · ':'')+huntOutcomeLabels[row.outcome]+(date(row.time)?' · '+esc(date(row.time)):'')+'</li>').join('');
  return '<div class="hunt-history"><p><strong>'+esc(status)+'</strong></p>'+
   (rows?'<details><summary>Recent encounters</summary>'+(isComplete?'':'<p class="muted">Only entries still in the log are shown.</p>')+'<ul>'+rows+'</ul></details>':'')+'</div>';
 }
