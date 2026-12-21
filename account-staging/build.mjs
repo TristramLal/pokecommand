@@ -30,6 +30,10 @@ function replaceOnce(source,pattern,sub){
 }
 let shell=await read('index.html');
 const replace=(pattern,sub)=>{shell=replaceOnce(shell,pattern,sub)};
+// Skip costly type lookups on collection rows the other filters already rejected.
+const collectionFilterWork=await read('account-staging/collection-filter-work.js');
+replace('function filterPokemon(q){',()=>collectionFilterWork+'\nfunction filterPokemon(q){');
+replace("p=>{let n=dexNumber(p),types=resolvedPokemonTypes(p).types,iv=pokeIVTotal(p),cp=Number(p.cp)||0;if(!matchesCollectionSearch(p,n,term))return false;if(f.type&&!types.some(t=>t.toLowerCase()===f.type.toLowerCase()))return false;if(!matchCollectionStatus(p,f.flag))return false;if(f.minIV&&(iv===null||iv<Number(f.minIV)))return false;if(f.minCP&&cp<Number(f.minCP))return false;if(f.maxCP&&cp>Number(f.maxCP))return false;return true}", "p=>accountCollectionFilterMatch(p,f,term)");
 // Rolycoly's standard GO form: bundled Dex base stats (#837), not research CP.
 assets['/raid-schedule.js']=replaceOnce(assets['/raid-schedule.js'], ' const catchReference={',
  ' const catchReference={\n  Rolycoly:{stats:[73,91,102],weather:[\"Partly Cloudy\"]},');

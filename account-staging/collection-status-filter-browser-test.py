@@ -17,7 +17,7 @@ server = subprocess.Popen(["node", "account-staging/browser-server.mjs"], env={
 })
 
 
-def add(page, name, flags="", *, form="", nickname="", dex=""):
+def add(page, name, flags="", *, form="", nickname="", dex="", cp="", iv=""):
     page.get_by_role("button", name="+ Add Pokémon", exact=True).tap(timeout=45000)
     dialog = page.locator("#modal")
     dialog.locator('[name="name"]').fill(name)
@@ -29,6 +29,11 @@ def add(page, name, flags="", *, form="", nickname="", dex=""):
         dialog.locator('[name="dexNumber"]').fill(dex)
     if nickname:
         dialog.locator('[name="nickname"]').fill(nickname)
+    if cp:
+        dialog.locator('[name="cp"]').fill(cp)
+    if iv:
+        for stat in ("atk", "def", "hp"):
+            dialog.locator(f'[name="{stat}"]').fill(iv)
     dialog.get_by_role("button", name="Save", exact=True).tap(timeout=45000)
     expect(dialog).to_be_hidden()
 
@@ -62,6 +67,11 @@ try:
                         return route.continue_()
                     return route.abort()
 
+                context.add_init_script("""localStorage.setItem('pokecommand-species-types-v1',
+                    JSON.stringify({fetchedAt: Date.now(), records: [
+                        {name:'Eevee',form:'Normal',types:['Normal']},
+                        {name:'Charmander',form:'Normal',types:['Fire']}
+                    ]}));""")
                 context.route("**/*", route_request)
                 page = context.new_page()
                 page.bring_to_front()
@@ -70,8 +80,8 @@ try:
                 page.locator("html[data-stage-open]").wait_for(state="attached")
                 page.get_by_role("button", name="Pokémon", exact=True).tap(timeout=45000)
                 expect(page.locator("#pokeList")).to_contain_text("0 of 0 Pokémon")
-                add(page, "Eevee", "Purified; No Dynamax | Not Shadow")
-                add(page, "Charmander", "Shadow; Dynamax")
+                add(page, "Eevee", "Purified; No Dynamax | Not Shadow", cp="300", iv="14")
+                add(page, "Charmander", "Shadow; Dynamax", cp="500", iv="15")
                 page.locator(".filter-panel summary").tap(timeout=45000)
 
                 status = page.get_by_label("Special status")
@@ -100,6 +110,27 @@ try:
                     expect(charmander).to_be_visible()
                     expect(eevee).to_have_count(0)
                 status.select_option("")
+                type_filter = page.get_by_label("Pokémon type")
+                type_filter.select_option("Fire")
+                expect(charmander).to_be_visible()
+                expect(eevee).to_have_count(0)
+                low = page.get_by_label("Minimum CP")
+                high = page.get_by_label("Maximum CP")
+                low.fill("501")
+                expect(charmander).to_have_count(0)
+                low.fill("500")
+                expect(charmander).to_be_visible()
+                high.fill("499")
+                expect(charmander).to_have_count(0)
+                high.fill("500")
+                expect(charmander).to_be_visible()
+                page.get_by_label("IVs", exact=True).select_option("45")
+                expect(charmander).to_be_visible()
+                type_filter.select_option("")
+                expect(eevee).to_have_count(0)
+                page.get_by_role("button", name="Clear filters", exact=True).tap(timeout=45000)
+                expect(eevee).to_be_visible()
+                expect(charmander).to_be_visible()
                 add(page, "Flabébé", nickname="Flower keeper")
                 add(page, "Nidoran♀", nickname="Nidoran male", dex="29")
                 add(page, "Nidoran♂", nickname="Nidoran female", dex="32")
