@@ -30,6 +30,16 @@ function replaceOnce(source,pattern,sub){
 }
 let shell=await read('index.html');
 const replace=(pattern,sub)=>{shell=replaceOnce(shell,pattern,sub)};
+// A redraw in Hunts keeps the trainer's explicitly opened history visible.
+replace(" const renderHunt=(h,done)=>{", ` const historyOpen=Boolean(document.querySelector('#view details.hunt-completed[open]'));
+ const openCompletedLogs=new Set(Array.from(document.querySelectorAll('#view details.hunt-completed details[open][data-completed-hunt-log]'),d=>d.dataset.completedHuntLog));
+ const renderHunt=(h,done)=>{`);
+replace("done?completedHuntHistory(h):activeHuntHistory", "done?completedHuntHistory(h,openCompletedLogs.has(String(h.id))):activeHuntHistory");
+replace('<details class="card hunt-completed"><summary', `<details class="card hunt-completed"'+(historyOpen?' open':'')+'><summary`);
+replace('function completedHuntHistory(h){','function completedHuntHistory(h,open=false){');
+replace(
+ `(rows?'<details><summary>Recent encounters</summary>'`,
+ `(rows?'<details data-completed-hunt-log="'+esc(String(h.id))+'"'+(open?' open':'')+'><summary>Recent encounters</summary>'`);
 // Match same-goal active hunts without collapsing Nidoran or named forms.
 const huntSuggestionIdentity=await read('account-staging/hunt-suggestion-identity.js');
 replace('function huntSuggestionActive(hunts,option){',()=>huntSuggestionIdentity+'\nfunction huntSuggestionActive(hunts,option){');
