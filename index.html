@@ -817,9 +817,20 @@ function paintEventRegion(node,html){
  if(restoreLink)Array.from(node.querySelectorAll?.('.event-link')||[]).find(a=>a.getAttribute('href')===href&&a.getAttribute('aria-label')===label)?.focus({preventScroll:true});
 }
 const newsEventGroups=Object.freeze({all:'All event types',raids:'Raids & Max Battles',research:'Research & GO Passes',community:'Community & Spotlight',other:'Other events'});
- const newsEventWindows=Object.freeze({all:'Now & upcoming',active:'Happening now',upcoming:'Coming up'});
+ const newsEventWindows=Object.freeze({all:'Now & upcoming',active:'Happening now',upcoming:'Coming up',weekend:'This weekend (AEST)'});
  let newsEventQuery='',newsEventGroup='all',newsEventWindow='all';
- function newsMatchesWindow(event,now,window){
+ function brisbaneNewsWeekend(now){
+  if(!Number.isFinite(now))return null;
+  const day=86400000,offset=36000000,local=new Date(now+offset),weekday=local.getUTCDay();
+  const midnight=Date.UTC(local.getUTCFullYear(),local.getUTCMonth(),local.getUTCDate())-offset;
+  const sat=midnight+(weekday===0?-1:6-weekday)*day;
+  return {start:sat,end:sat+2*day};
+ }
+ function newsMatchesWeekend(start,end,now,range){
+  return !!range&&Number.isFinite(start)&&Number.isFinite(end)&&start<end&&end>now&&start<range.end&&end>range.start;
+ }
+ function newsMatchesWindow(event,now,window,weekend){
+  if(window==='weekend')return newsMatchesWeekend(event.start,event.end,now,weekend);
   return window==='all'||(window==='active'?event.start<=now&&event.end>now:now<event.start);
  }
  function newsEventNorm(value){return String(value??'').normalize('NFKD').replace(/\p{Diacritic}/gu,'').toLowerCase().replace(/[^a-z0-9]+/g,' ').trim()}
@@ -859,6 +870,7 @@ const newsEventGroups=Object.freeze({all:'All event types',raids:'Raids & Max Ba
   return januaryDateNotices.filter(e=>{
    const first=day(e.startDay),last=day(e.endDay+1),title=newsEventNorm(e.title);
    if(now>=(window==='upcoming'?first:last)||!newsMatches(e,terms,group))return false;
+   if(window==='weekend'&&!newsMatchesWeekend(first,last,now,brisbaneNewsWeekend(now)))return false;
    return !scheduled.some(row=>Number.isFinite(row.start)&&Number.isFinite(row.end)&&row.start>=first&&row.start<last&&row.end>row.start&&
     (row.start-day(1))%86400000!==0&&newsEventNorm(row.title)===title);
   });
@@ -1163,13 +1175,14 @@ function renderLiveEvents(){
  if(!dashboard&&tab!=='News')return;
  const terms=dashboard?[]:newsEventNorm(newsEventQuery).split(' ').filter(Boolean),group=dashboard?'all':newsEventGroup;
  const window=dashboard?'all':newsEventWindow,filtering=terms.length>0||group!=='all'||window!=='all';
- const verified=featuredRaidEvents(now),official=verified.filter(e=>newsMatches(e,terms,group)&&newsMatchesWindow(e,now,window)).map(e=>({
+ const weekend=window==='weekend'?brisbaneNewsWeekend(now):null;
+ const verified=featuredRaidEvents(now),official=verified.filter(e=>newsMatches(e,terms,group)&&newsMatchesWindow(e,now,window,weekend)).map(e=>({
   ...e,companionOpen:!!(terms.length&&e.companion&&!newsMatches({...e,pokemon:[]},terms,group))
  }));
  const featuredTitles=new Set(verified.map(e=>e.feedTitle.toLowerCase()));
  const items=[...(Array.isArray(eventFeed?.events)?eventFeed.events.filter(e=>!verifiedPlayFeedKind(e)&&!cloneRaidUmbrella(e)).map(holidayGiftResearchCard):[]),...verifiedPlayEvents(eventFeed,now),newsCloneBonusOnly(now)]
   .filter(e=>e&&typeof e.title==='string'&&Number.isFinite(new Date(e.end).getTime())&&e.end>now&&Number.isFinite(new Date(e.start).getTime())&&e.start<e.end&&(!dashboard||(!e.newsOnly&&isDashboardEvent(e))))
-  .filter(e=>!featuredTitles.has(e.title.trim().toLowerCase())&&newsMatches(e,terms,group)&&newsMatchesWindow(e,now,window))
+  .filter(e=>!featuredTitles.has(e.title.trim().toLowerCase())&&newsMatches(e,terms,group)&&newsMatchesWindow(e,now,window,weekend))
   .sort((a,b)=>(a.start<=now?0:1)-(b.start<=now?0:1)||a.start-b.start);
  const officialCards=official.length?'<section class="event-section"><h2 class="event-heading">Featured raids</h2><div class="event-stack">'+official.map(e=>renderEventTile(e,true)).join('')+'</div></section>':'';
  const status=eventFeedStatus(now);
@@ -1190,12 +1203,14 @@ function renderLiveEvents(){
   node.hidden=false;
   const active=items.filter(e=>e.start<=now),upcoming=items.filter(e=>e.start>now);
   const dateNotices=januaryDateNoticeRows(now,terms,group,window,items);
-  const claimRows=verifiedRewardClaimRows(now).filter(e=>newsMatches(e,terms,group)&&newsMatchesWindow(e,now,window));
+  const claimRows=verifiedRewardClaimRows(now).filter(e=>newsMatches(e,terms,group)&&newsMatchesWindow(e,now,window,weekend));
   const matches=items.length+official.length+dateNotices.length+claimRows.length;
   const age=eventFeedAge(now),feedback=eventSearchFeedback(matches,filtering,eventFeedPending,!!eventFeed,age===null||age>=eventFeedFreshMs,!!eventFeedError);
   const count=feedback.count?'<p class="news-result-count" role="status">'+esc(feedback.count)+'</p>':'';
   const empty=feedback.empty?'<p class="event-empty">'+esc(feedback.empty)+'</p>':'';
-  paintEventRegion(node,count+officialCards+error+section('Claim rewards',claimRows)+section('Happening now',active)+section('Coming up',upcoming)+renderJanuaryDateNotices(dateNotices)+empty+notice);
+  const weekendDates=weekend?new Intl.DateTimeFormat('en-AU',{timeZone:'Australia/Brisbane',weekday:'short',day:'numeric',month:'short'}):null;
+  const weekendNote=weekendDates?'<p class="event-meta">Weekend in Brisbane: '+esc(weekendDates.format(weekend.start)+' to '+weekendDates.format(weekend.end-1))+' (AEST).</p>':'';
+  paintEventRegion(node,weekendNote+count+officialCards+error+section('Claim rewards',claimRows)+section('Happening now',active)+section('Coming up',upcoming)+renderJanuaryDateNotices(dateNotices)+empty+notice);
  }
 }
 async function refreshLiveEvents(force=false){

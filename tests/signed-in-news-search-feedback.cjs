@@ -21,3 +21,21 @@ test('News distinguishes a failed first load and saved results from a current se
  assert.equal(feedback(0,false,false,true,false,false).empty,'No current or upcoming events in the feed.');
  assert.match(src,/feedback=eventSearchFeedback\(matches,filtering,eventFeedPending/);
 });
+
+test('Brisbane weekend uses Saturday to Monday exclusive and stays put on Sunday',()=>{
+ const first=src.indexOf(' function brisbaneNewsWeekend('),last=src.indexOf(' function newsEventNorm(',first);
+ const f=vm.runInNewContext(src.slice(first,last)+'\n({brisbaneNewsWeekend,newsMatchesWeekend,newsMatchesWindow})');
+ const now=Date.parse('2026-12-21T06:12:00Z'),start=Date.parse('2026-12-25T14:00:00Z'),end=Date.parse('2026-12-27T14:00:00Z');
+ for(const t of [now,start-1,start,end-1])assert.deepEqual({...f.brisbaneNewsWeekend(t)},{start,end});
+ assert.deepEqual({...f.brisbaneNewsWeekend(end)},{start:start+7*86400000,end:end+7*86400000});
+ const range=f.brisbaneNewsWeekend(now);
+ assert.equal(f.newsMatchesWeekend(start-1000,start,now,range),false);
+ assert.equal(f.newsMatchesWeekend(end,end+1000,now,range),false);
+ assert.equal(f.newsMatchesWeekend(start-1000,start+1,now,range),true);
+ assert.equal(f.newsMatchesWeekend(start,start+1,start+1,range),false);
+ assert.equal(f.newsMatchesWindow({start,end},now,'weekend',range),true);
+ assert.equal(f.newsMatchesWindow({start:now-100,end:now+100},now,'weekend',range),false);
+ assert.equal(f.newsMatchesWindow({start:now-100,end:now+100},now,'active',null),true);
+ assert.equal(f.newsMatchesWindow({start,end},now,'upcoming',null),true);
+ assert.equal(f.newsMatchesWeekend(NaN,end,now,range),false);
+});
