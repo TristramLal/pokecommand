@@ -8,3 +8,9 @@ function bulkVideoScanWindow(duration){
   finishedNote:clipped?' Only the first 6 minutes were scanned. Split the recording to scan the rest.':''
  };
 }
+
+function bulkVideoScanCompletion(count,window,stoppedAtCandidateLimit){
+ if(stoppedAtCandidateLimit)return 'Scan stopped after '+count+
+  ' possible Pokémon. Split the recording to scan the rest. Select and correct entries before importing.';
+ return 'Scan finished: '+count+' possible Pokémon. Select and correct entries before importing.'+window.finishedNote;
+}

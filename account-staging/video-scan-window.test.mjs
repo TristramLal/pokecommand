@@ -22,3 +22,11 @@ test('long recordings retain the cutoff during progress and after completion',()
   assert.match(message.finishedNote,/Split the recording/);
  }
 });
+
+test('early candidate cutoff takes precedence over the six-minute note',()=>{
+ const long=windowFor(480);
+ assert.equal(context.bulkVideoScanCompletion(100,long,true),
+  'Scan stopped after 100 possible Pokémon. Split the recording to scan the rest. Select and correct entries before importing.');
+ assert.match(context.bulkVideoScanCompletion(100,long,false),/Only the first 6 minutes were scanned/);
+ assert.match(context.bulkVideoScanCompletion(100,windowFor(3),false),/^Scan finished: 100 possible Pokémon/);
+});

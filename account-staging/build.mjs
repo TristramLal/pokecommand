@@ -658,7 +658,7 @@ assets['/bulk-import.js']=replaceOnce(assets['/bulk-import.js'],
  const partial=${accountBulkDraft}?bulkPartialVideoReview(state,button):null;`);
 assets['/bulk-import.js']=replaceOnce(assets['/bulk-import.js'],
  'if(state.rows.length>=100)break',
- 'partial?.ready();if(state.rows.length>=100)break');
+ 'partial?.ready();if(state.rows.length>=100){stoppedAtCandidateLimit=i+1<count;break}');
 assets['/bulk-import.js']=replaceOnce(assets['/bulk-import.js'],
  'bulkCleanupVideo(video,url,state);',
  'bulkCleanupVideo(video,url,state);partial?.finish();');
@@ -671,10 +671,13 @@ assets['/bulk-import.js']=replaceOnce(assets['/bulk-import.js'],
  ()=>videoScanWindow+'\nasync function bulkAnalyse(restart=null){');
 assets['/bulk-import.js']=replaceOnce(assets['/bulk-import.js'],
  "  if(video.duration>360)bulkStatus('Long recording: scanning the first six minutes. Split longer recordings.');",
- "  const scanWindow=bulkVideoScanWindow(video.duration);");
+ "  const scanWindow=bulkVideoScanWindow(video.duration);\n  let sampledFrames=0,stoppedAtCandidateLimit=false;");
 assets['/bulk-import.js']=replaceOnce(assets['/bulk-import.js'],
- "state.rows.length+' possible Pokémon. Select and correct entries before importing.');",
- "state.rows.length+' possible Pokémon. Select and correct entries before importing.'+scanWindow.finishedNote);");
+ "   if(t<0)continue;\n   let pixels;",
+ "   if(t<0)continue;\n   sampledFrames++;\n   let pixels;");
+assets['/bulk-import.js']=replaceOnce(assets['/bulk-import.js'],
+ "bulkLog('scan-finished',{frames:count,candidates:state.rows.length});bulkStatus('Scan finished: '+state.rows.length+' possible Pokémon. Select and correct entries before importing.');",
+ "bulkLog('scan-finished',{frames:sampledFrames,candidates:state.rows.length,stoppedAtCandidateLimit});bulkStatus(bulkVideoScanCompletion(state.rows.length,scanWindow,stoppedAtCandidateLimit));");
 // Explain where a video scan is spending time, without changing OCR or cancellation.
 assets['/bulk-import.js']=replaceOnce(assets['/bulk-import.js'],
  "   bulkStatus('Checking video '+Math.round(t)+'s / '+Math.round(Math.min(video.duration,360))+'s · '+state.rows.length+' recognised · '+ocrAttempts+' OCR checks');",
@@ -720,7 +723,7 @@ assets['/bulk-import.js']=replaceOnce(assets['/bulk-import.js'],
  "state.rows.push(row);exactFrameCache=exactFrame?{frame:exactFrame,row}:null;bulkLog('candidate-kept'");
 assets['/bulk-import.js']=replaceOnce(assets['/bulk-import.js'],
  "'scan-summary',{samples:count,ocrAttempts,skippedMotion,candidates:",
- "'scan-summary',{samples:count,ocrAttempts,skippedMotion,exactFrameReuses,candidates:");
+ "'scan-summary',{samples:sampledFrames,ocrAttempts,skippedMotion,exactFrameReuses,stoppedAtCandidateLimit,candidates:");
 // Offline name references are already shipped in the app's Pokédex. Keep
 // recognition available when the separate stats API cannot be reached.
 const localOcrNames=[...new Set(JSON.parse(assets['/pokedex-data.json']).species.map(row=>row.name))];

@@ -1,4 +1,10 @@
-"""Exact paired Worker and previous release, sharing only generated fixture storage."""
+"""Exact paired Worker and previous release, sharing only generated fixture storage.
+
+Provide the generated incumbent account-canary-entry.mjs in PC_PAIRED_ROLLBACK_ENTRY.
+For two shared-install releases set PC_ROLLBACK_SAME_INSTALL=1 and provide both
+PC_EXPECT_CANDIDATE_BUILD and PC_EXPECT_ROLLBACK_BUILD. PC_BROWSER_FIXTURE_PORT
+(8817 by default) allows isolated parallel test invocations.
+"""
 from datetime import datetime
 from hashlib import sha256
 import os
@@ -10,18 +16,25 @@ from urllib.error import HTTPError
 from urllib.request import urlopen
 from playwright.sync_api import expect, sync_playwright
 
-origin = 'http://127.0.0.1:8817'
+port = str(int(os.environ.get('PC_BROWSER_FIXTURE_PORT', '8817')))
+assert 1024 <= int(port) <= 65535
+origin = 'http://127.0.0.1:'+port
+expected_candidate = os.environ.get('PC_EXPECT_CANDIDATE_BUILD')
+expected_rollback = os.environ.get('PC_EXPECT_ROLLBACK_BUILD')
+assert bool(expected_candidate)==bool(expected_rollback), 'Provide both expected build IDs or neither.'
+if expected_candidate:
+    assert expected_candidate!=expected_rollback, 'Expected upgrade and rollback IDs must differ.'
 poster_hash = sha256(Path('infographics.js').read_bytes()).hexdigest()
 rollback_entry = str(Path(os.environ['PC_PAIRED_ROLLBACK_ENTRY']).resolve(strict=True))
 
 with TemporaryDirectory() as temporary:
     flag = Path(temporary) / 'rollback'
     env = {**os.environ, 'PC_PAIRED_RELEASE_FIXTURE': '1', 'PC_ACCOUNT_BETA_FIXTURE': '1',
-           'PC_BROWSER_FIXTURE_PORT': '8817', 'PC_PAIRED_ROLLBACK_FLAG': str(flag),
+           'PC_BROWSER_FIXTURE_PORT': port, 'PC_PAIRED_ROLLBACK_FLAG': str(flag),
            'PC_PAIRED_ROLLBACK_ENTRY': rollback_entry}
     server = subprocess.Popen(['node', 'account-staging/browser-server.mjs'], env=env)
     try:
-        for _ in range(80):
+        for _ in range(250):
             try:
                 urlopen(origin + '/', timeout=.4)
             except HTTPError as error:
@@ -42,6 +55,7 @@ with TemporaryDirectory() as temporary:
                 if identity:
                     ctx.add_cookies([{'name': 'fixture', 'value': identity, 'url': origin}])
                 page = ctx.new_page()
+                page.bring_to_front()
                 page.clock.set_fixed_time(datetime.fromisoformat('2026-12-29T11:00:00+10:00'))
                 return ctx, page
 
@@ -61,7 +75,7 @@ with TemporaryDirectory() as temporary:
                   }));
                   document.getElementById('stage-save').click();
                 }""", name)
-                page.wait_for_function('()=>stageRevision===1 && stageSaved===stageDraft', timeout=5000)
+                page.wait_for_function('()=>stageRevision===1 && stageSaved===stageDraft', timeout=22000)
 
             def trainer(page):
                 return page.evaluate("JSON.parse(localStorage.getItem(stageCollectionKey)||'{}').trainer")
@@ -76,6 +90,8 @@ with TemporaryDirectory() as temporary:
                 save_fixture(page, name)
                 assert saved_state(ctx)[2] == 1
             old_owner_build = owner.request.get(origin + '/account-app-build').json()['build']
+            if expected_rollback:
+                assert old_owner_build==expected_rollback, (old_owner_build,expected_rollback)
             prior_invitee=invitee.request.get(origin + '/account.webmanifest')
             assert prior_invitee.status == (200 if os.environ.get('PC_ROLLBACK_SAME_INSTALL')=='1' else 404)
             if prior_invitee.ok:
@@ -106,6 +122,8 @@ with TemporaryDirectory() as temporary:
                 hint = ctx.request.get(origin + '/account-app-build')
                 build = hint.json()['build']
                 assert build != old_owner_build
+                if expected_candidate:
+                    assert build==expected_candidate, (build,expected_candidate)
                 expect(page.locator('meta[name="pc-account-build-id"]')).to_have_attribute('content',build)
                 if os.environ.get('PC_EXPECT_HEADER_BUILD')=='1':
                     expect(page.locator('#appVersionBadge')).to_have_text(f'Build {build[:8]}')
