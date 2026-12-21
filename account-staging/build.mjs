@@ -359,6 +359,18 @@ assets['/bulk-import.js']=replaceOnce(assets['/bulk-import.js'],
  "+' Review their details in your collection.');",
  "+("+accountBulkDraft+"?' Tap Save to account and wait for confirmation. Closing this tab first will lose these imports.':' Review their details in your collection.'));");
 
+// Report which accepted screenshots produced no review result.
+const screenshotFailures=await read('account-staging/screenshot-failure-summary.js');
+assets['/bulk-import.js']=replaceOnce(assets['/bulk-import.js'],
+ 'async function bulkAnalyseImages(){',
+ ()=>screenshotFailures+'\nasync function bulkAnalyseImages(){');
+assets['/bulk-import.js']=replaceOnce(assets['/bulk-import.js'],
+ ' let failures=0;',' let failures=0;const failedScreenshots=[];');
+assets['/bulk-import.js']=replaceOnce(assets['/bulk-import.js'],
+ '    failures++;','    failures++;failedScreenshots.push(i+1);');
+assets['/bulk-import.js']=replaceOnce(assets['/bulk-import.js'],
+ "if(failures)bulkStatus('Finished with '+failures+' unreadable screenshot(s). Review '+state.rows.length+' results; no Pokémon have been imported.');",
+ "if(failures)bulkStatus(bulkScreenshotFailureSummary(failedScreenshots,state.rows.length));");
 // Screenshot indexes refer to the accepted batch, not video seconds.
 assets['/bulk-import.js']=replaceOnce(assets['/bulk-import.js'],
  'hp:bars.hp,time:i,blob:file,raw,include:false',

@@ -61,13 +61,21 @@ try:
             results=page.locator('#bulkResults')
             expect(results.locator('h3')).to_have_text('Review 2 candidates')
             expect(results.locator('.bulk-row small')).to_have_text(['Screenshot 1 of 3','Screenshot 3 of 3'])
-            expect(page.locator('#bulkVideoStatus')).to_contain_text('1 unreadable screenshot')
+            expect(page.locator('#bulkVideoStatus')).to_have_text(
+                'No result for screenshot 2. Review 2 results. No Pokémon were imported.')
             expect(results.get_by_text('Screenshot 2 of 3',exact=True)).to_have_count(0)
             assert not any(results.locator('input[data-bulk-include]').all()[i].is_checked() for i in (0,1))
             results.get_by_role('button',name='View screenshot',exact=True).last.press('Enter',timeout=30000)
             photo=results.get_by_role('img',name='Pokémon appraisal screenshot',exact=True)
             expect(photo).to_be_visible()
             page.wait_for_function("()=>document.querySelector('.bulk-frame')?.naturalWidth===240")
+            page.evaluate('''async()=>{
+              bulkChooseImages({files:[new File(['bad image'],'invalid.png',{type:'image/png'})]});
+              await bulkAnalyseImages();
+            }''')
+            expect(results.locator('.bulk-row')).to_have_count(0)
+            expect(page.locator('#bulkVideoStatus')).to_have_text(
+                'No result for screenshot 1. Try clearer screenshots. No Pokémon were imported.')
             page.evaluate('''()=>{
               bulkState.imageFiles=[];
               bulkState.rows=[{name:'Eevee',cp:'452',time:12.5,observations:2}];
