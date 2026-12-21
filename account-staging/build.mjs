@@ -158,6 +158,12 @@ replace('function completedHuntHistory(h){','function completedHuntHistory(h,ope
 replace(
  `(rows?'<details><summary>Recent encounters</summary>'`,
  `(rows?'<details data-completed-hunt-log="'+esc(String(h.id))+'"'+(open?' open':'')+'><summary>Recent encounters</summary>'`);
+// Reuse the raid catch table's verified weather on hundo suggestions.
+const huntCatchWeather=await read('account-staging/hunt-catch-weather.js');
+replace('function paintHuntSuggestions(){',()=>huntCatchWeather+'\nfunction paintHuntSuggestions(){');
+replace(`  const cp=option.goal==='hundo'&&option.cp?.normal?'<p class="muted">Hundo CP: '+option.cp.normal+' · '+option.cp.boosted+' weather boosted</p>':'';`,
+ `  const catchCP=huntSuggestionCatchCP(option);
+  const cp=catchCP?'<p class="muted" data-hunt-catch-cp>'+esc(catchCP)+'</p>':'';`);
 // Match same-goal active hunts without collapsing Nidoran or named forms.
 const huntSuggestionIdentity=await read('account-staging/hunt-suggestion-identity.js');
 replace('function huntSuggestionActive(hunts,option){',()=>huntSuggestionIdentity+'\nfunction huntSuggestionActive(hunts,option){');
