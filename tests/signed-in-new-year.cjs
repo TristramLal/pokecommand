@@ -45,3 +45,18 @@ test('only the known New Year 2027 feed row is deduplicated',()=>{
  assert.equal(f('Celebrate the start of 2027','https://pokemongo.com/en/news/new-years-2027'),'new-year');
  assert.equal(f('New Year’s 2026','https://pokemongo.com/news/new-years-2026'),'');
 });
+
+test('Lucky Trade candidate search uses the global cutoff and stays scoped to New Year News',()=>{
+ const row=now=>scope.verifiedPlayEvents(null,Date.parse(now)).find(e=>e.id===id);
+ const before=row('2026-12-29T17:59:59.999Z'),after=row('2026-12-29T18:00:00Z');
+ assert.equal(before.luckyTradeStarted,false);
+ assert.equal(after.luckyTradeStarted,true);
+ const early=scope.renderEventTile(before,false,true),active=scope.renderEventTile(after,false,true);
+ assert.match(early,/rule starts 30 Dec at 4:00 am AEST/);
+ assert.match(active,/rule is in effect/);
+ assert.match(early,/does not confirm trade eligibility or your remaining limit/);
+ assert.match(early,/<textarea readonly rows="1">year2021<\/textarea>/);
+ assert.doesNotMatch(scope.renderEventTile(after),/data-new-year-go-search/);
+ assert.equal(scope.newsMatches(after,['year2021'],'all'),true);
+ assert.equal(row('2027-01-04T10:00:00Z'),undefined);
+});

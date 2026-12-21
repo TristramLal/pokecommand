@@ -436,6 +436,7 @@ function eventSafeDetail(value){
  }
  const winterHolidayEventId='winter-holiday-2026';
  const newYearEventId='new-years-2027';
+ const newYearLuckyStart=Date.parse('2026-12-29T18:00:00Z');
  const goneFishingEventId='gone-fishing-2027';
  const alolaGlobalTitle='Pokémon GO Tour: Alola – Global';
  const verifiedPlayWindows=Object.freeze([
@@ -482,7 +483,7 @@ function eventSafeDetail(value){
    infographicBonuses:summerSplashStages.map(stage=>stage.name+': '+stage.date+' at 10:00 am AEST.'),
    note:'Free Timed Research across Australia, including Queensland. Finish and claim rewards by 8:00 pm AEST on Sun 31 Jan. The Australian in-person scavenger hunt is separate and in Melbourne.'},
   {id:newYearEventId,title:'New Year’s 2027',feedKind:'new-year',previewDays:21,
-   category:'Event',weekendFeature:false,pokemon:['Abra','Aipom','Popplio'],searchTags:['Pikachu','Jigglypuff','Hoothoot','Galarian Mr. Mime','Gardevoir','Mamoswine','Riolu','Toxel','Lucky trades'],
+   category:'Event',weekendFeature:false,pokemon:['Abra','Aipom','Popplio'],searchTags:['Pikachu','Jigglypuff','Hoothoot','Galarian Mr. Mime','Gardevoir','Mamoswine','Riolu','Toxel','Lucky trades','year2021'],
    start:Date.parse('2026-12-29T10:00:00+10:00'),end:Date.parse('2027-01-04T20:00:00+10:00'),
    url:'https://www.pokemongo.com/news/new-years-2027',
    guideTitle:'Research paths, raids and Eggs',
@@ -560,7 +561,8 @@ function eventSafeDetail(value){
  function verifiedPlayEvents(feed,now=Date.now()){
   const kinds=new Set((Array.isArray(feed?.events)?feed.events:[]).map(verifiedPlayFeedKind));
   const global=verifiedPlayWindows.filter(e=>e.end>now&&(!e.activeOnly||e.start<=now)&&(kinds.has(e.feedKind||(e.planKind==='hatch'?'hatch':'alola'))||e.start-now<=(e.previewDays||7)*86400000))
-   .map(e=>({...e,note:e.id===summerSplashEventId?summerSplashResearchNote(e,now):e.note,timeZone:'Australia/Brisbane',timeLabel:'AEST',planKind:e.planKind||'',infoOnly:e.planKind!=='hatch'}));
+   .map(e=>({...e,note:e.id===summerSplashEventId?summerSplashResearchNote(e,now):e.note,
+    luckyTradeStarted:e.id===newYearEventId&&now>=newYearLuckyStart,timeZone:'Australia/Brisbane',timeLabel:'AEST',planKind:e.planKind||'',infoOnly:e.planKind!=='hatch'}));
   const regional=regionalInteleonEvent(now);
   return regional?[...global,regional]:global;
  }
@@ -737,7 +739,33 @@ function eventSafeDetail(value){
   return infographicButton({kind:'event',title:e.title,category:e.category,when,claimOnly:e.claimOnly,note:e.note,pokemon:e.pokemon,
    bonuses:e.infographicBonuses,related:e.companion?[e.companion.windows,e.companion.tiers,e.companion.shiny]:[],url});
  }
- function renderEventTile(e,highlight=false){
+ function newYearGoSearch(event){
+  if(event.id!==newYearEventId||event.claimOnly)return '';
+  const phase=event.luckyTradeStarted?'The new age rule is in effect.':'The new age rule starts 30 Dec at 4:00 am AEST.';
+  return '<div data-new-year-go-search><p class="event-feature-note">'+phase+
+   ' Find Pokémon from 2021 in GO. This search does not confirm trade eligibility or your remaining limit.</p>'+
+   '<button type="button" class="secondary" onclick="copyNewYearGoSearch(this)">Copy GO search for 2021 Pokémon</button>'+
+   '<p class="raid-small" data-new-year-copy-status role="status"></p>'+
+   '<div hidden data-new-year-copy-fallback><label>Pokémon GO search string<textarea readonly rows="1">year2021</textarea></label></div></div>';
+ }
+ async function copyNewYearGoSearch(button){
+  const root=button?.closest('[data-new-year-go-search]'),status=root?.querySelector('[data-new-year-copy-status]');
+  const field=root?.querySelector('textarea'),fallback=root?.querySelector('[data-new-year-copy-fallback]');
+  if(!status||!field||!fallback||button.disabled)return;
+  button.disabled=true;
+  try{
+   await navigator.clipboard.writeText('year2021');
+   if(!root.isConnected)return;
+   fallback.hidden=true;
+   status.textContent='Copied. Paste into the Pokémon GO search bar.';
+  }catch{
+   if(!root.isConnected)return;
+   fallback.hidden=false;
+   status.textContent='Select and copy the search string below.';
+   field.focus();field.select();
+  }finally{button.disabled=false;}
+ }
+ function renderEventTile(e,highlight=false,includeNewsTools=false){
  const art=eventArtwork(e.category,e.title),official=Boolean(e.timeZone&&(featuredRaidDayIds.has(e.id)||e.id===cloneMorningFeatureId||e.id===cloneEveningFeatureId||verifiedPlayIds.has(e.id)));
  const url=official?e.url:eventSafeDetail(e.url);
  const link=url?'<a class="event-link" href="'+esc(url)+'" target="_blank" rel="noopener noreferrer" aria-label="Details: '+esc(e.title)+'"><span class="event-link-text">'+(official?'Official details':'Details')+'</span><svg class="event-link-arrow" width="13" height="13" viewBox="0 0 16 16" aria-hidden="true" focusable="false"><path d="M4 12 12 4M6.5 4H12v5.5" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></svg></a>':'';
@@ -751,6 +779,7 @@ function eventSafeDetail(value){
   (e.guideTitle&&Array.isArray(e.infographicBonuses)&&e.infographicBonuses.length?
    '<details class="event-companion" data-event-disclosure="'+esc(e.id+':guide')+'"><summary>'+esc(e.guideTitle)+'</summary><ul>'+
    e.infographicBonuses.map(line=>'<li>'+esc(line)+'</li>').join('')+'</ul></details>':'')+
+  (includeNewsTools?newYearGoSearch(e):'')+
   (e.companion?'<details class="event-companion" data-event-disclosure="'+esc(e.id)+'"'+(e.companionOpen?' open':'')+'><summary>Other Clone raids</summary><p>'+esc(e.companion.windows)+'</p><p>'+esc(e.companion.tiers)+'</p><p>'+esc(e.companion.shiny)+'</p></details>':'')+'</div>'+
   (official?'':link)+'</article>';
 }
@@ -1127,8 +1156,8 @@ function renderLiveEvents(){
  const status=eventFeedStatus(now);
  const notice='<div class="event-feed-foot"><small role="status">Community event feed · '+esc(status)+eventFeedCredit(now)+'</small><button type="button" class="secondary" id="refreshEventCards" onclick="refreshLiveEvents(true)"'+(eventFeedPending?' aria-disabled="true"':'')+'>Refresh events</button></div>';
  const error=!eventFeed&&eventFeedError?'<p class="event-empty" role="status">Could not load events: '+esc(eventFeedError)+'. Try again when online.</p>':'';
- const section=(heading,rows)=>rows.length?'<section class="event-section"><h2 class="event-heading">'+heading+' <span class="event-heading-count">'+rows.length+'</span></h2><div class="event-stack">'+rows.slice(0,24).map(e=>renderEventTile(e)).join('')+'</div>'+
-  (rows.length>24?'<details class="card" data-event-disclosure="more:'+esc(heading)+'"><summary>Show '+(rows.length-24)+' more '+(rows.length===25?'event':'events')+'</summary><div class="event-stack">'+rows.slice(24).map(e=>renderEventTile(e)).join('')+'</div></details>':'')+'</section>':'';
+ const section=(heading,rows)=>rows.length?'<section class="event-section"><h2 class="event-heading">'+heading+' <span class="event-heading-count">'+rows.length+'</span></h2><div class="event-stack">'+rows.slice(0,24).map(e=>renderEventTile(e,false,!dashboard)).join('')+'</div>'+
+  (rows.length>24?'<details class="card" data-event-disclosure="more:'+esc(heading)+'"><summary>Show '+(rows.length-24)+' more '+(rows.length===25?'event':'events')+'</summary><div class="event-stack">'+rows.slice(24).map(e=>renderEventTile(e,false,!dashboard)).join('')+'</div></details>':'')+'</section>':'';
  const node=document.getElementById('liveEvents');
  if(!node)return;
  if(dashboard){
