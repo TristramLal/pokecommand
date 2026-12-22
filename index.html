@@ -147,6 +147,7 @@ body[data-region="kalos"]{--region-a:#6195f0;--region-b:#f08dad;--region-c:#3349
 .event-feature-actions .event-feature-plan,.event-feature-actions .event-link{min-width:0;min-height:44px;max-width:100%;width:auto;overflow-wrap:anywhere;white-space:normal}
 .event-feature-actions .event-link{flex-direction:row;gap:.35em;padding:5px 7px}
 .event-feature-actions .event-link-arrow{flex:none}
+.event-calendar-button{display:block;margin:.45rem 0;min-height:44px;max-width:100%;white-space:normal}
 .event-companion{margin:7px 0 0;padding:0 2px;color:#dbe7fd;font-size:.8rem;line-height:1.4}
 .event-companion summary{cursor:pointer;padding:8px 2px;font-weight:650}
 .event-companion p{margin:3px 0 7px;overflow-wrap:anywhere}
@@ -634,7 +635,14 @@ function eventSafeDetail(value){
    ![event.start,event.end,now].every(t=>Number.isFinite(t)&&Math.abs(t)<=8640000000000000)||event.start>=event.end||now>=event.end)return '';
   const source=huntSuggestionLink(event.url);
   if(!source||!/^https:\/\/(?:www\.)?pokemongo\.com\//.test(source))return '';
-  const stamp=t=>new Date(t).toISOString().replace(/[-:]/g,'').replace(/\.\d{3}Z$/,'Z');
+  const facts=['PokéCommand planned window for Queensland (AEST).',event.note,'Official event: '+source].filter(Boolean).join('\n');
+  return eventCalendarIcs({uid:event.id+'-brisbane',title:event.title+(hatch?'':' raid'),start:event.start,end:event.end,description:facts,source},now);
+ }
+ function eventCalendarStamp(t){
+  return new Date(t).toISOString().replace(/[-:]/g,'').replace(/\.\d{3}Z$/,'Z');
+ }
+ function eventCalendarIcs(event,now){
+  const stamp=eventCalendarStamp;
   const text=value=>String(value).replace(/\\/g,'\\\\').replace(/\r\n|\r|\n/g,'\\n').replace(/;/g,'\\;').replace(/,/g,'\\,');
   // RFC 5545 content lines fold at 75 UTF-8 octets, never inside a character.
   const bytes=new TextEncoder();
@@ -647,10 +655,59 @@ function eventSafeDetail(value){
    }
    return output;
   };
-  const facts=['PokéCommand planned window for Queensland (AEST).',event.note,'Official event: '+source].filter(Boolean).join('\n');
   return ['BEGIN:VCALENDAR','VERSION:2.0','PRODID:-//PokéCommand//Event Plan//EN','CALSCALE:GREGORIAN','BEGIN:VEVENT',
-   'UID:'+event.id+'-brisbane@tristramlal.github.io','DTSTAMP:'+stamp(now),'DTSTART:'+stamp(event.start),'DTEND:'+stamp(event.end),
-   'SUMMARY:'+text(event.title+(hatch?'':' raid')),'DESCRIPTION:'+text(facts),'URL:'+source,'END:VEVENT','END:VCALENDAR'].map(fold).join('\r\n')+'\r\n';
+   'UID:'+event.uid+'@tristramlal.github.io','DTSTAMP:'+stamp(now),'DTSTART:'+stamp(event.start),'DTEND:'+stamp(event.end),
+   'SUMMARY:'+text(event.title),'DESCRIPTION:'+text(event.description),'URL:'+event.source,'END:VEVENT','END:VCALENDAR'].map(fold).join('\r\n')+'\r\n';
+ }
+ function eventCalendarRecord(event,now=Date.now()){
+  if(!event||event.approximate||event.dateOnly||event.allDay||event.claimOnly||typeof event.title!=='string'||
+    !event.title.trim()||event.timeZone!=='Australia/Brisbane'||
+    ![event.start,event.end,now].every(t=>Number.isFinite(t)&&Math.abs(t)<=8640000000000000)||
+    event.start>=event.end||now>=event.end)return null;
+  let source;
+  try{
+   const u=new URL(event.source||event.url);
+   if(u.protocol!=='https:'||u.username||u.password||u.port||
+     !['pokemongo.com','www.pokemongo.com','leekduck.com','www.leekduck.com','leekduck.com.au','www.leekduck.com.au'].includes(u.hostname)||
+     !/^\/(?:en\/)?(?:news|events)\/[^/]+/.test(u.pathname))return null;
+   u.search='';u.hash='';source=u.href;
+  }catch{return null}
+  const verified=/^(?:www\.)?pokemongo\.com$/.test(new URL(source).hostname);
+  // Community midnight-to-midnight schedules may be placeholders, not verified hours.
+  if(!verified&&[event.start,event.end].every(t=>(t+36000000)%86400000===0))return null;
+  const title=event.title.trim().slice(0,180),note=typeof event.note==='string'?event.note.trim().slice(0,1000):'';
+  const id=typeof event.id==='string'&&/^[a-z0-9-]{1,96}$/.test(event.id)?event.id:'';
+  const uid=(id||encodeURIComponent(new URL(source).pathname.toLowerCase()).slice(0,130)+'-'+event.start)+'-brisbane';
+  return {title,start:event.start,end:event.end,timeZone:event.timeZone,id,uid,source,note,
+   description:['Pokémon GO event times shown for Queensland (AEST).',note,(verified?'Official event: ':'Community event listing: ')+source].filter(Boolean).join('\n')};
+ }
+ function eventCalendarGoogle(event){
+  const url=new URL('https://calendar.google.com/calendar/r/eventedit');
+  url.searchParams.set('action','TEMPLATE');
+  url.searchParams.set('text',event.title);
+  url.searchParams.set('dates',eventCalendarStamp(event.start)+'/'+eventCalendarStamp(event.end));
+  url.searchParams.set('stz',event.timeZone);url.searchParams.set('etz',event.timeZone);
+  url.searchParams.set('details',event.description);
+  return url.href;
+ }
+ function eventCalendarButton(event){
+  if(!eventCalendarRecord(event))return '';
+  const data=JSON.stringify({title:event.title,start:event.start,end:event.end,timeZone:event.timeZone,id:event.id,url:event.url,note:event.note});
+  return '<button type="button" class="secondary event-calendar-button" onclick="openEventCalendar(this)" data-event-calendar="'+esc(data)+'" aria-label="'+esc('Add to calendar: '+event.title)+'">Add to calendar</button>';
+ }
+ function openEventCalendar(button){
+  let event;
+  try{event=eventCalendarRecord(JSON.parse(button.dataset.eventCalendar))}catch{}
+  if(!event){button.disabled=true;button.textContent='Calendar not available';return}
+  const now=Date.now(),file=eventCalendarIcs(event,now);
+  const fileUrl=URL.createObjectURL(new Blob([file],{type:'text/calendar;charset=utf-8'}));
+  try{
+   modal('Add to calendar','<section class="event-plan-block"><h3>'+esc(event.title)+'</h3><p>'+eventRange(event.start,event.end,event.timeZone)+' AEST</p>'+
+    '<div class="event-feature-actions"><a class="event-link" data-calendar-download href="'+esc(fileUrl)+'" download="pokecommand-event.ics">Download .ics calendar file</a>'+
+    '<a class="event-link" href="'+esc(eventCalendarGoogle(event))+'" target="_blank" rel="noopener noreferrer">Open Google Calendar</a></div>'+
+    '<p class="muted">Open the file in a compatible calendar, or review and save the event in Google Calendar. Nothing is added automatically.</p></section>');
+   document.getElementById('modal').addEventListener('close',()=>URL.revokeObjectURL(fileUrl),{once:true});
+  }catch(e){URL.revokeObjectURL(fileUrl);throw e}
  }
  function eventPlanHunt(event){
   if(!event||event.kind!=='Standard')return null;
@@ -793,7 +850,7 @@ function eventSafeDetail(value){
  const actions=official?'<div class="event-feature-actions">'+(e.infoOnly?'':'<button type="button" class="secondary event-feature-plan" data-event-plan-key="'+esc(e.id)+'" onclick="openEventPlan('+esc(JSON.stringify(e.id))+')">Plan this event</button>')+link+'</div>':'';
  return '<article class="event-tile'+(highlight?' event-highlight':'')+(official?' event-official':'')+'" data-event-art="'+art.kind+'" data-event-card-key="'+esc(eventCardKey(e))+'"><div class="event-art" aria-hidden="true">'+art.svg+'</div>'+
   '<div><p class="event-meta">'+esc(e.category||'Pokémon GO event')+'</p><h3 class="event-title">'+esc(e.title)+'</h3><p class="event-when">'+when+'</p>'+
-  (e.note?'<p class="event-feature-note">'+esc(e.note)+'</p>':'')+actions+eventInfographic(e,url)+
+  (e.note?'<p class="event-feature-note">'+esc(e.note)+'</p>':'')+actions+eventInfographic(e,url)+eventCalendarButton(e)+
   (e.guideTitle&&Array.isArray(e.infographicBonuses)&&e.infographicBonuses.length?
    '<details class="event-companion" data-event-disclosure="'+esc(e.id+':guide')+'"><summary>'+esc(e.guideTitle)+'</summary><ul>'+
    e.infographicBonuses.map(line=>'<li>'+esc(line)+'</li>').join('')+'</ul></details>':'')+

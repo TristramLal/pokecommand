@@ -11,6 +11,7 @@ function load(start,end){
  vm.runInContext(src.slice(i,j),scope);
 }
 load(' const chinglingEventId=',' function openVerifiedHatchPlan(');
+load(' function eventCalendarStamp(', ' function eventPlanHunt(');
 load(' function infographicButton(', 'function paintEventRegion(');
 load(' function newsEventNorm(', ' // A date in the official monthly graphic');
 const at=v=>Date.parse(v+'+10:00');
