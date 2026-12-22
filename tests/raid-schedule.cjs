@@ -92,7 +92,7 @@ assert.equal(zam.guard,3);
 assert.equal(makeProfile({name:'Zacian',form:'Hero of Many Battles',charged:'Behemoth Blade'}),null);
 assert.equal(makeProfile({name:'Zacian',form:'Crowned Shield'}),null);
 assert.equal(makeProfile({name:'Zacian (Crowned Sword)',form:'Hero of Many Battles'}),null);
-assert.equal(makeProfile({name:'Eternatus',maxAttack:3}).type,null);
+assert.equal(makeProfile({name:'Eternatus',maxAttack:3}).type,'Dragon');
 assert.equal(makeProfile({name:'Eternatus',form:'Eternamax'}),null);
 assert.equal(makeProfile({name:'Rattata',flags:'No Dynamax',maxAttack:3}),null);
 assert.equal(makeProfile({name:'Hitmontop',flags:'Dynamax',maxSpirit:-1},'unknown').spirit,null);
@@ -175,7 +175,7 @@ for(const [name,normal,boosted] of [
 assert.deepEqual(schedule.catchCP('Mega Slowbro','Mega'),{normal:1454,boosted:1817,weather:['Rainy','Windy'],encounter:'Slowbro'});
 assert.deepEqual(schedule.catchCP('Mega Gengar','Mega'),{normal:1644,boosted:2055,weather:['Fog','Cloudy'],encounter:'Gengar'});
 for(const [name,kind] of [['Mega Gengar','Standard'],['Mega Slowbro','Shadow'],['Gengar','Mega'],
- ['Mega Charizard X','Mega'],['Regidrago','Max'],['Shadow Origin Forme Dialga','Shadow'],['Mega Latias','Mega']]){
+ ['Mega Charizard X','Mega'],['Regidrago','Max'],['Shadow Origin Forme Dialga','Shadow'],['Mega Blastoise','Mega']]){
  assert.equal(schedule.catchCP(name,kind),null,'Unverified encounter rules or forms show no CP');
 }
 console.log('Timed and date-only raid plans use verified catch forms, including reverted Mega encounters');

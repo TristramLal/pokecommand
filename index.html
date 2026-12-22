@@ -209,6 +209,16 @@ body[data-weekend-variant=clone],#weekendHighlight[data-weekend-variant=clone],#
 
 .backup-password-dialog{max-width:440px}.backup-password-dialog fieldset{margin:9px 0 0;border:1px solid #5d6586;border-radius:10px;padding:8px 10px}.backup-password-dialog .backup-plain-choice{display:flex;align-items:center;gap:8px;line-height:1.3;min-height:44px}.backup-password-dialog input[type=checkbox]{width:20px;height:20px;margin:0;flex:none;accent-color:#a58aef}.backup-password-dialog .row{position:static;padding-bottom:8px}.backup-password-status{min-height:1.15em;color:#ffdda9}.backup-password-dialog button:disabled{opacity:.45}
 .pc-infographic{display:inline-flex;align-items:center;gap:.45rem;flex-wrap:wrap;margin:.38rem 0}.pc-infographic button{min-height:44px;font-size:.86rem}.pc-infographic [role=status]:empty{display:none}.pc-infographic [role=status]{font-size:.78rem;color:#cad8fb}
+ .raid-lookahead-filters{display:grid;gap:.35rem;margin:.7rem 0}
+ .raid-lookahead-filters [role=group]{display:flex;flex-wrap:wrap;gap:.35rem}
+ .raid-lookahead-filters button,.raid-lookahead-actions button,#maxWeaknessChips button{min-height:44px}
+ .raid-lookahead-filters [aria-pressed=true]{outline:2px solid currentColor;outline-offset:-2px;font-weight:700}
+ .raid-lookahead-callouts{display:grid;gap:.45rem;margin:.7rem 0}
+ .raid-lookahead-callouts>div,.raid-lookahead-row{border-inline-start:3px solid #60a5fa;padding:.5rem .65rem;overflow-wrap:anywhere}
+ .raid-lookahead-callouts>div[data-resource=max],.raid-lookahead-row[data-resource=max]{border-inline-start-color:#c084fc}
+ .raid-lookahead-row{margin:.5rem 0}
+ .raid-lookahead-row h4,.raid-lookahead-row p{margin:.25rem 0}
+ .raid-lookahead-actions,#maxWeaknessChips{display:flex;gap:.35rem;flex-wrap:wrap}
 </style><link rel="stylesheet" href="./pokedex.css?v=2"><script defer src="./pokedex.js?v=3"></script><script defer src="./infographics.js?v=6"></script></head><body><header><div><small><span id="headerRegion">KANTO</span><span class="header-tagline"> · YOUR TRAINER HQ</span></small><h1><span class="brand-mark" aria-hidden="true">◈ </span>PokéCommand</h1><span id="appVersionBadge">Version 0.13.118</span></div><div class="header-actions"><button class="secondary" onclick="safeAppUpdate(this)">↻ Update</button><button class="secondary" onclick="settings()">⚙ Settings</button></div></header><aside id="weekendHighlight" aria-label="Weekend event highlight" hidden></aside><dialog id="weekendEventPopup" aria-labelledby="weekendPopupHeading"></dialog><p id="weekendPreferenceStatus" class="weekend-pref-status" role="status"></p><div id="startupRecovery" style="display:none;max-width:650px;margin:12px auto;padding:16px;background:#342d35;border-left:3px solid #e3ba61;border-radius:10px"><strong>PokéCommand could not start.</strong><p>Your saved Pokémon and hunts have not been erased. Use the independent Update button above to load the latest version.</p><button onclick="safeAppUpdate(this)">Retry update safely</button></div><script>
 window.safeAppUpdate=async function(btn){
  const badge=document.getElementById('appVersionBadge');
@@ -254,7 +264,7 @@ window.safeAppUpdate=async function(btn){
 };
 window.addEventListener('error',function(e){let box=document.getElementById('startupRecovery');if(box&&(!document.getElementById('nav')?.children.length)){box.style.display='block'}});
 window.addEventListener('load',function(){setTimeout(function(){if(!document.getElementById('nav')?.children.length){let box=document.getElementById('startupRecovery');if(box)box.style.display='block'}},800)});
-</script><p id="collectionSaveWarning" class="notice" role="status" hidden></p><main id="view"></main><nav id="nav" aria-label="Main navigation"></nav><dialog id="modal"></dialog><script src="./cloud-backup-core.js?v=1"></script><script src="./cloud-backup-ui.js?v=3"></script><script src="./raid-schedule.js?v=1361"></script><script src="./collection-backup.js?v=9"></script><script src="./raid-parties.js?v=8"></script><script src="./raid-movesets.js?v=7"></script><script src="./pokemon-art-index.js?v=1"></script><script src="./pokemon-artwork.js?v=2"></script><script>
+</script><p id="collectionSaveWarning" class="notice" role="status" hidden></p><main id="view"></main><nav id="nav" aria-label="Main navigation"></nav><dialog id="modal"></dialog><script src="./cloud-backup-core.js?v=1"></script><script src="./cloud-backup-ui.js?v=3"></script><script src="./raid-schedule.js?v=1362"></script><script src="./collection-backup.js?v=9"></script><script src="./raid-parties.js?v=8"></script><script src="./raid-movesets.js?v=7"></script><script src="./pokemon-art-index.js?v=1"></script><script src="./pokemon-artwork.js?v=2"></script><script>
 const KEY='pokecommand:data:v1';const defaults=()=>({version:1,trainer:'Trainer',hunts:[{id:'tornadus',name:'Shadow Tornadus',normal:8,shiny:1,history:[]}],pokemon:[{id:'e',name:'Eternatus',nickname:'Futurebottlecap',cp:1852,fast:'Poison Jab',charged:'Dynamax Cannon',flags:'Legendary',candy:189,xl:114,maxAttack:1},{id:'h',name:'Hitmontop',cp:1216,fast:'Counter',charged:'Gyro Ball',flags:'Dynamax',maxAttack:1},{id:'z',name:'Zacian (Crowned Sword)',nickname:'Zack',cp:5485,atk:15,hp:15,flags:'Shiny, Legendary'}],community:[]});let data,loadedCollection=null,collectionReadable=false,collectionStale=false;
 try{
  loadedCollection=localStorage.getItem(KEY);
@@ -2545,9 +2555,61 @@ function setRaidScheduleQuery(value){
  raidScheduleQuery=String(value??'').slice(0,80);
  renderRaidSchedule();
 }
+let lookaheadView={week:0,goal:'shiny',resource:'all'};
+function renderRaidLookahead(now=Date.now()){
+ const root=document.getElementById('raidLookahead');if(!root)return;
+ const rows=RaidSchedule.lookahead(raidScheduleCache,now,lookaheadView);
+ const owned=r=>data.pokemon.some(p=>RaidSchedule.lookaheadOwned(r,p,lookaheadView.goal));
+ const listed=rows.map(r=>({...r,owned:owned(r)}));
+ const status=raidScheduleStatus({busy:raidScheduleBusy,error:raidScheduleError,snapshot:raidScheduleCache,now,hasAnnouncements:rows.length>0,hasSavedListings:rows.length>0}).replace('official announcements only','reviewed fallback listings').replace('official announcements while','reviewed fallback listings while');
+ const key=JSON.stringify([lookaheadView,status,listed]);if(root.dataset.renderKey===key)return;
+ root.dataset.renderKey=key;
+ const from=now+lookaheadView.week*7*86400000,to=from+7*86400000-1;
+ const labels={raid:'Raid Passes',max:'Max Particles'};
+ const resource=r=>r.kind==='Max'?'max':'raid';
+ const reason=r=>r.boosted?'Boosted shiny chance':r.special?'Limited battle session':r.kind==='Max'?'Useful Max Battle target':r.tier==='5'?'Five-star target':'Featured rotation';
+ const group=(key,label,options)=>'<div role="group" aria-label="'+label+'">'+options.map(([value,name])=>'<button type="button" class="secondary" data-look-filter="'+key+'" data-look-value="'+value+'" aria-pressed="'+(String(lookaheadView[key])===String(value))+'">'+name+'</button>').join('')+'</div>';
+ root.innerHTML='<p class="muted">Decide what to raid and what to save. Unknown shiny rates are not guessed.</p>'+
+  '<div class="raid-lookahead-filters">'+group('week','Lookahead dates',[[0,'Next 7 days'],[1,'Following 7 days']])+group('goal','Hunt goal',[['shiny','Shiny'],['hundo','Hundo']])+group('resource','Battle resources',[['all','All battles'],['raid','Raid Passes'],['max','Max Particles']])+'</div>'+
+  '<p class="raid-small">'+raidRotationDate.format(from)+' to '+raidRotationDate.format(to)+' AEST</p>'+
+  '<div class="raid-lookahead-callouts">'+Object.entries(labels).filter(([kind])=>lookaheadView.resource==='all'||lookaheadView.resource===kind).map(([kind,label])=>{
+   const first=listed.find(r=>resource(r)===kind&&!r.owned);
+   return '<div data-resource="'+kind+'"><strong>'+label+'</strong><p class="raid-small">'+(first?esc(first.name+' · '+reason(first)):'No matching new target in reviewed listings.')+'</p></div>';
+  }).join('')+'</div>'+
+  (listed.length?listed.map((r,i)=>{
+   const session=r.session&&eventCalendarButton({...r.session,timeZone:'Australia/Brisbane'});
+   const cp=r.cp?(r.cp.boosted?r.cp.normal+' normal · '+r.cp.boosted+' weather-boosted':r.cp.normal+' catch CP'):'Hundo CP not verified';
+   return '<article class="raid-lookahead-row" data-resource="'+resource(r)+'"><h4>'+esc(r.name)+'</h4>'+
+    '<p class="raid-small">'+esc(r.kind+(r.tier?' · '+r.tier+'★':'')+' · '+(r.boosted?'Boosted shiny chance':r.shiny?'Shiny possible':'Shiny not confirmed'))+'</p>'+
+    '<p class="raid-small">'+esc(raidCompactWindow(r.start,r.end))+' AEST</p>'+
+    (r.rotation?'<p class="raid-small">'+(r.community?'Community-reported rotation. ':'')+(r.kind==='Max'?'Check Power Spots.':'Check Nearby for local availability.')+'</p>':'')+
+    (lookaheadView.goal==='hundo'?'<p class="raid-small">'+esc(cp)+'</p>':'')+
+    (r.owned?'<p class="raid-small"><strong>'+ (lookaheadView.goal==='hundo'?'Hundo':'Shiny')+' already in My Pokémon</strong></p>':'')+
+    (r.session?'<p class="raid-small">'+esc(r.session.title+' · '+raidCompactWindow(r.session.start,r.session.end))+' AEST</p>':'')+
+    '<div class="raid-lookahead-actions"><button class="secondary" type="button" data-look-plan="'+i+'">Plan battle</button>'+(session||'')+
+    '<a href="'+esc(r.url)+'" target="_blank" rel="noopener noreferrer">Source</a></div></article>';
+  }).join(''):'<p class="muted">No qualifying announcements for these filters yet.</p>')+
+  '<p class="raid-small" role="status">'+esc(status)+'</p><button id="refreshRaidLookahead" class="secondary" type="button"'+(raidScheduleBusy?' disabled':'')+'>Refresh lookahead</button>';
+ root.querySelectorAll('[data-look-filter]').forEach(b=>b.onclick=()=>{
+  const {lookFilter:k,lookValue:v}=b.dataset;lookaheadView={...lookaheadView,[k]:k==='week'?Number(v):v};
+  renderRaidLookahead();root.querySelector('[data-look-filter="'+k+'"][data-look-value="'+v+'"]')?.focus({preventScroll:true});
+ });
+ root.querySelectorAll('[data-look-plan]').forEach(b=>b.onclick=()=>{
+  const row=listed[Number(b.dataset.lookPlan)];
+  const current=RaidSchedule.lookahead(raidScheduleCache,Date.now(),lookaheadView).find(r=>r.key===row.key);
+  if(current){raidLookaheadOrigin=current.key;openScheduledRaid(current,true,b)}else renderRaidLookahead();
+ });
+ root.querySelector('#refreshRaidLookahead').onclick=()=>refreshRaidSchedule(true);
+}
+function showMaxLookahead(){
+ lookaheadView={...lookaheadView,resource:'max',goal:'hundo'};
+ showRaidView('schedule');renderRaidLookahead();
+ const h=document.getElementById('raidLookaheadHeading');h?.focus({preventScroll:true});h?.scrollIntoView({block:'start'});
+}
 function renderRaidSchedule(){
  const root=document.getElementById('raidSchedule');
  if(!root)return;
+ renderRaidLookahead();
  const now=Date.now(),filterShiny=r=>!raidShinyOnly||RaidSchedule.hasShiny(r);
  const filterTime=r=>!raidRunningOnly||raidWindowRunning(r,now);
  const filterTier=r=>raidScheduleTierMatches(r,raidScheduleTier);
@@ -2714,16 +2776,16 @@ function refreshRaidSchedule(force=false){
  return raidScheduleBusy;
 }
 const raidViews={schedule:'Schedule',build:'Build Team',saved:'Saved Teams'};
-let raidView='schedule',raidMode='standard',raidScheduleOrigin='';
+let raidView='schedule',raidMode='standard',raidScheduleOrigin='',raidLookaheadOrigin='';
 function raidWorkspace(){
  const back='<button type="button" class="secondary raid-back-to-schedule" onclick="returnToRaidSchedule()">← Back to raid schedule</button>';
  const buttons=Object.entries(raidViews).map(([key,label])=>'<button type="button" class="secondary" data-raid-view="'+key+'" aria-controls="raidView-'+key+'" onclick="showRaidView(this.dataset.raidView)">'+label+'</button>').join('');
  return '<h2 class="raid-workspace-title">Raids</h2><div class="raid-view-tabs" role="group" aria-label="Raid views">'+buttons+'</div>'+
-  '<div data-raid-panel id="raidView-schedule">'+card('Raid schedule','<div class="raid-boss-search"><label>Find a scheduled boss<input type="search" maxlength="80" id="raidBossSearch" autocomplete="off" value="'+esc(raidScheduleQuery)+'" oninput="setRaidScheduleQuery(this.value)"></label><button id="raidClearBossSearch" class="secondary" type="button" onclick="clearRaidScheduleQuery()"'+(raidScheduleQuery?'':' hidden')+'>Clear search</button></div><p class="raid-small" id="raidBossSearchStatus" role="status" aria-atomic="true"></p><div id="raidSchedule"></div>')+ '</div>'+
+  '<div data-raid-panel id="raidView-schedule">'+card('Raid &amp; Max Battle Lookahead','<div id="raidLookahead"></div>','','raidLookaheadHeading')+card('Raid schedule','<button type="button" class="secondary" onclick="showRaidView(&quot;build&quot;,&quot;max&quot;);document.getElementById(&quot;maxPlannerHeading&quot;)?.focus()">Open Max Battle planner</button><div class="raid-boss-search"><label>Find a scheduled boss<input type="search" maxlength="80" id="raidBossSearch" autocomplete="off" value="'+esc(raidScheduleQuery)+'" oninput="setRaidScheduleQuery(this.value)"></label><button id="raidClearBossSearch" class="secondary" type="button" onclick="clearRaidScheduleQuery()"'+(raidScheduleQuery?'':' hidden')+'>Clear search</button></div><p class="raid-small" id="raidBossSearchStatus" role="status" aria-atomic="true"></p><div id="raidSchedule"></div>')+ '</div>'+
   '<div data-raid-panel id="raidView-build" hidden><div class="row raid-mode-tabs" role="group" aria-label="Battle type">'+
   ['standard','max'].map(key=>'<button class="secondary" type="button" data-raid-mode="'+key+'" aria-controls="raidMode-'+key+'" onclick="showRaidView(&quot;build&quot;,this.dataset.raidMode)">'+(key==='standard'?'Standard':'Max Battle')+'</button>').join('')+'</div>'+
   '<div data-raid-panel id="raidMode-standard">'+card('Standard raid planner',back+'<div data-trainer-raid-note>'+trainerRaidNote()+'</div><label>Choose boss<select id="boss" onchange="selectRaidBoss()" aria-describedby="raidPickerHelp"></select></label><small id="raidPickerHelp">Presets work offline and are not current bosses.</small><div id="scheduledRaidPlanner"></div><div id="team"></div><details class="raid-team-tools"><summary>Manage saved teams</summary><div class="row"><button id="editRaidParty" type="button" class="secondary">Build or edit default team</button><button id="newRaidLineup" type="button" class="secondary">New named lineup</button></div></details>','','standardPlannerHeading')+ '</div>'+
-  '<div data-raid-panel id="raidMode-max" hidden>'+card('Max Battle planner',back+'<div data-trainer-raid-note>'+trainerRaidNote()+'</div><p class="muted">Plan with your Max-capable Pokémon. Enter the boss’s weaknesses for attack matches.</p><label>Boss name (optional)<input id="maxBossName" placeholder="e.g. current Max Battle boss" oninput="storeMaxPlan();maxReadiness()"></label><label>Boss weaknesses (comma-separated types)<input id="maxWeaknesses" placeholder="e.g. Fighting, Ground" oninput="storeMaxPlan();maxReadiness()"></label><div id="maxTeam"></div>','','maxPlannerHeading')+ '</div></div>'+
+  '<div data-raid-panel id="raidMode-max" hidden>'+card('Max Battle planner',back+'<div data-trainer-raid-note>'+trainerRaidNote()+'</div><button type="button" class="secondary" onclick="showMaxLookahead()">See upcoming Max Battles</button><details id="maxBossSetup" open><summary>Boss &amp; weaknesses</summary><label>Boss name (optional)<input id="maxBossName" placeholder="e.g. current Max Battle boss" oninput="storeMaxPlan();maxReadiness()"></label><label>Boss weaknesses (comma-separated types)<input id="maxWeaknesses" placeholder="e.g. Fighting, Ground" oninput="storeMaxPlan();maxReadiness()"></label><label>Add a weakness<select id="maxWeaknessPicker" onchange="addMaxWeakness(this.value)"><option value="">Choose type</option></select></label><div id="maxWeaknessChips"></div></details><div id="maxTeam"></div>','','maxPlannerHeading')+ '</div></div>'+
   '<div data-raid-panel id="raidView-saved" hidden>'+card('Saved raid teams','<div id="savedRaidParties"></div>')+ '</div>';
 }
 function showRaidView(view,mode=raidMode){
@@ -2744,9 +2806,12 @@ function returnToRaidSchedule(){
  const key=raidScheduleOrigin;
  raidScheduleOrigin='';
  showRaidView('schedule');
+ const lookRoot=document.getElementById('raidLookahead'),lookKey=raidLookaheadOrigin;raidLookaheadOrigin='';
+ const lookIndex=lookKey?RaidSchedule.lookahead(raidScheduleCache,Date.now(),lookaheadView).findIndex(r=>r.key===lookKey):-1;
+ const lookOriginal=lookIndex>=0?lookRoot?.querySelector('[data-look-plan="'+lookIndex+'"]'):null;
  const root=document.getElementById('raidSchedule');
- const original=key&&[...(root?.querySelectorAll('[data-plan-raid],[data-lineup-boss],[data-rotation-boss]')||[])]
-  .find(button=>raidControlKey(button)===key);
+ const original=lookOriginal||(key&&[...(root?.querySelectorAll('[data-plan-raid],[data-lineup-boss],[data-rotation-boss]')||[])]
+  .find(button=>raidControlKey(button)===key));
  // A refreshed schedule may have rebuilt or folded the same raid.
  if(original){
   let disclosure=original.closest('details[data-raid-disclosure]');
@@ -2762,6 +2827,7 @@ function openScheduledRaid(raid,moveFocus=true,origin){
  if(raid.kind==='Max'){
   maxPlan={name:raid.name,weaknesses:RaidSchedule.weak(raid.name).join(', ')};
   maxRole='all';showRaidView('build','max');restoreMaxPlan();maxReadiness();
+  const setup=document.getElementById('maxBossSetup');if(setup)setup.open=!maxPlan.weaknesses;
   const heading=document.getElementById('maxPlannerHeading');
   if(heading){heading.tabIndex=-1;heading.focus({preventScroll:true});heading.scrollIntoView({block:'center'})}
   return;
@@ -2776,6 +2842,12 @@ function openScheduledRaid(raid,moveFocus=true,origin){
 function restoreMaxPlan(){
  const boss=document.getElementById('maxBossName'),weak=document.getElementById('maxWeaknesses');
  if(boss&&weak){boss.value=maxPlan.name;weak.value=maxPlan.weaknesses}
+}
+function addMaxWeakness(type){
+ const input=document.getElementById('maxWeaknesses');if(!input||!POKEMON_TYPES.includes(type))return;
+ const parts=input.value.split(',').map(t=>t.trim()).filter(Boolean);
+ if(!parts.some(t=>t.toLowerCase()===type.toLowerCase()))input.value=[...parts,type].join(', ');
+ storeMaxPlan();maxReadiness();document.getElementById('maxWeaknessPicker')?.focus({preventScroll:true});
 }
 function storeMaxPlan(){maxPlan={name:document.getElementById('maxBossName').value,weaknesses:document.getElementById('maxWeaknesses').value}}
 function makeRaidPlan(raid){
@@ -3094,6 +3166,16 @@ function maxReadiness(){
  const raw=(document.getElementById('maxWeaknesses')?.value||'').split(',').map(x=>x.trim()).filter(Boolean);
  const valid=POKEMON_TYPES.filter(t=>raw.some(x=>t.toLowerCase()===x.toLowerCase()));
  const invalid=raw.filter(x=>!valid.some(t=>t.toLowerCase()===x.toLowerCase()));
+ const picker=document.getElementById('maxWeaknessPicker'),chips=document.getElementById('maxWeaknessChips');
+ if(picker)picker.innerHTML='<option value="">Choose type</option>'+POKEMON_TYPES.map(t=>'<option'+(valid.includes(t)?' disabled':'')+'>'+esc(t)+'</option>').join('');
+ if(chips){
+  chips.innerHTML=valid.map(t=>'<button type="button" class="secondary" data-max-weak="'+esc(t)+'" aria-label="Remove '+esc(t)+'">'+esc(t)+' ×</button>').join('');
+  chips.querySelectorAll('button').forEach(b=>b.onclick=()=>{
+   const input=document.getElementById('maxWeaknesses');
+   input.value=raw.filter(t=>t.toLowerCase()!==b.dataset.maxWeak.toLowerCase()).join(', ');
+   storeMaxPlan();maxReadiness();document.getElementById('maxWeaknessPicker')?.focus({preventScroll:true});
+  });
+ }
  const entries=data.pokemon.flatMap(p=>{
   const max=RaidSchedule.maxProfile(p,moveType(p,'fast'),valid);
   return max?[{p,max}]:[];
@@ -3101,6 +3183,7 @@ function maxReadiness(){
  if(!entries.length){root.innerHTML='<p>No Max-capable entries found. Add the Dynamax or Gigantamax flag, or record the Pokémon’s eligible form, in your collection.</p>';return}
  const roles={all:'All',attack:'Attack',guard:'Guard',spirit:'Spirit'};
  const rows=RaidSchedule.maxRoleRows(entries,maxRole,valid.length>0);
+ const picks=RaidSchedule.maxQuickPicks(entries,valid.length>0);
  const label=(name,level)=>name+(level?' Lv '+level:' level not recorded');
  const description={
   all:'Browse Max-capable Pokémon in your collection. Unknown types are not counted as matches.',
@@ -3110,12 +3193,16 @@ function maxReadiness(){
  };
  root.innerHTML=(invalid.length?'<p class="notice">Unrecognised types: '+invalid.map(esc).join(', ')+'. Use standard Pokémon type names.</p>':'')+
   (valid.length?'<p>Entered weaknesses: <b>'+valid.map(esc).join(', ')+'</b></p>':'')+
-  '<div class="raid-schedule-filters" aria-label="Max Battle role">'+Object.entries(roles).map(([key,title])=>'<button type="button" class="secondary" data-max-role="'+key+'" aria-pressed="'+(key===maxRole)+'">'+title+'</button>').join('')+'</div>'+
+  '<p class="raid-small">'+entries.filter(e=>e.max.match).length+' weakness matches · '+entries.filter(e=>!e.max.type).length+' unknown attack types</p>'+
+  (picks.length?'<section><h4>Quick role picks</h4><ul>'+picks.map(({role,p,max})=>'<li><strong>'+roles[role]+'</strong>: '+esc(p.nickname||p.name)+' · Lv '+max[role]+'</li>').join('')+'</ul><p class="raid-small">Uses recorded moves. Does not save a team.</p></section>':'')+
+  '<div class="raid-schedule-filters" role="group" aria-label="Max Battle role">'+Object.entries(roles).map(([key,title])=>'<button type="button" class="secondary" data-max-role="'+key+'" aria-pressed="'+(key===maxRole)+'">'+title+' ('+RaidSchedule.maxRoleRows(entries,key,valid.length>0).length+')</button>').join('')+'</div>'+
   '<p class="muted">'+description[maxRole]+'</p>'+
   (rows.length?rows.map(({p,max},i)=>{
    const attack=label(max.attackName,max.attack)+' · '+(max.type||'Type unknown');
+   const lead=maxRole==='guard'?label('Max Guard',max.guard):maxRole==='spirit'?label('Max Spirit',max.spirit):'';
    const matchup=max.type&&valid.length?(max.match?' · Weakness match':' · No entered weakness match'):'';
-   return '<article class="raid-slot"><div class="raid-slot-top"><div><p class="raid-slot-kind">'+esc(max.mode)+'</p><h5>'+esc(p.nickname||p.name)+'</h5><p class="raid-small">CP '+esc(p.cp||'?')+' · '+esc(attack+matchup)+'</p></div></div>'+
+   return '<article class="raid-slot"><div class="raid-slot-top"><div><p class="raid-slot-kind">'+esc(max.mode)+'</p><h5>'+esc(p.nickname||p.name)+'</h5><p class="raid-small">CP '+esc(p.cp||'?')+' · '+esc(lead||attack+matchup)+'</p></div></div>'+
+    (lead?'<p class="raid-small">'+esc(attack+matchup)+'</p>':'')+
     '<details class="raid-saved-more"><summary>Guard, Spirit &amp; edit</summary><p class="raid-small">'+esc(label('Max Guard',max.guard)+' · '+label('Max Spirit',max.spirit))+'</p>'+
     (max.note?'<p class="raid-small">'+esc(max.note)+(max.reference?' · <a href="'+esc(max.reference)+'" target="_blank" rel="noopener">Move reference</a>':'')+'</p>':'')+
     '<button type="button" class="secondary raid-slot-action" data-max-edit="'+i+'">Edit Max moves</button></details></article>';

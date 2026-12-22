@@ -60,7 +60,7 @@ test('install caches the official weekend poster and event script for a cold off
  const w=worker(()=>Promise.reject(Error('offline')));
  const installed=await w.install();
  assert.ok(installed.includes('./index.html'));
- assert.ok(installed.includes('./raid-schedule.js?v=1361'),'The official event must not depend on the community feed offline');
+ assert.ok(installed.includes('./raid-schedule.js?v=1362'),'The official event must not depend on the community feed offline');
  assert.ok(installed.includes('./weekend-clone.svg?v=1'),'Poster must be precached with the shell');
  const response=await w.request('weekend-clone.svg?v=1');
  assert.equal(response.headers.get('content-type'),'image/svg+xml');

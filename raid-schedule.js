@@ -23,7 +23,17 @@ const RaidSchedule=(()=>{
   'Charjabug (Holiday)':['Fire','Rock'],
   'Clodsire (Holiday)':['Water','Ice','Ground','Psychic'],
   'Tornadus (Therian)':['Electric','Ice','Rock'],'Thundurus (Therian)':['Ice','Rock'],
-  'Landorus (Therian)':['Ice','Water']
+  'Landorus (Therian)':['Ice','Water'],
+  'Mega Glalie':['Fire','Fighting','Rock','Steel'],'Mega Falinks':['Flying','Psychic','Fairy'],
+  'Mega Latios':['Bug','Ghost','Ice','Dragon','Dark','Fairy'],'Mega Latias':['Bug','Ghost','Ice','Dragon','Dark','Fairy'],
+  'Mega Froslass':['Fire','Rock','Ghost','Dark','Steel'],'Shadow Palkia':['Dragon','Fairy'],
+  'Gigantamax Inteleon':['Electric','Grass'],'Dynamax Chansey':['Fighting'],'Dynamax Beldum':['Fire','Ground','Ghost','Dark'],
+  'Dynamax Electabuzz':['Ground'],'Dynamax Magmar':['Water','Ground','Rock'],
+  'Dynamax Hitmonlee':['Flying','Psychic','Fairy'],'Dynamax Hitmonchan':['Flying','Psychic','Fairy'],
+  'Dynamax Hitmontop':['Flying','Psychic','Fairy'],'Dynamax Sableye':['Fairy'],
+  'Dynamax Cryogonal':['Fire','Fighting','Rock','Steel'],'Dynamax Passimian':['Flying','Psychic','Fairy'],
+  'Dynamax Drampa':['Ice','Fighting','Dragon','Fairy'],'Dynamax Falinks':['Flying','Psychic','Fairy'],
+  'Shadow Onix':['Water','Grass','Ice','Fighting','Ground','Steel'],'Shadow Lapras':['Electric','Grass','Fighting','Rock'],'Shadow Stantler':['Fighting']
  };
  function time(value,local){
   if(typeof value!=='string')return NaN;
@@ -176,6 +186,73 @@ const RaidSchedule=(()=>{
   return officialTimedLineups.filter(r=>r.end>now&&r.start<now+14*day&&(!filter||r.kind===filter))
    .map(r=>({...r,names:[...r.names]}));
  }
+ // Reviewed exact-form fallbacks. Community pools are not a promise of local availability.
+ const ld='https://leekduck.com/events/';
+ const go='https://pokemongo.com/news/';
+ const winterSource='https://nintendowire.com/guides/pokemon-go/season-of-daydream-destinations/winter-holiday/';
+ const windowRow=(name,kind,tier,start,end,url,extra={})=>({id:[kind,name,start].join('|'),name,kind,tier,start:time(start,true),end:time(end,true),url,...extra});
+ const reviewedLookahead=[
+  windowRow('Lugia','Standard','5','2026-12-23T06:00','2026-12-29T22:00',ld+'lugia-in-5-star-raid-battles-december-2026/',{shiny:true,priority:2}),
+  windowRow('Mega Glalie','Mega','','2026-12-23T06:00','2026-12-29T22:00',ld+'mega-glalie-in-mega-raids-december-2026/',{shiny:true}),
+  windowRow('Shadow Dialga','Shadow','5','2026-12-02T06:00','2027-01-05T22:00',shadowDialgaRotation,{shiny:true,rotation:true,priority:2}),
+  ...['Tornadus','Thundurus','Landorus'].map(n=>windowRow(n+' (Therian)','Standard','5','2026-12-30T06:00','2027-01-05T22:00',ld+'tornadus-thundurus-landorus-therian-formes-in-5-star-raid-battles-december-2026/',{shiny:true,rotation:true,priority:2})),
+  windowRow('Mega Falinks','Mega','','2026-12-30T06:00','2027-01-05T22:00',ld+'mega-falinks-in-mega-raids-december-2026/',{shiny:true}),
+  windowRow('Mega Latios','Mega','','2027-01-06T06:00','2027-01-12T22:00',ld+'mega-latios-in-mega-raids-january-2027/',{shiny:true,priority:2}),
+  windowRow('Mega Latias','Mega','','2027-01-13T06:00','2027-01-19T22:00',ld+'mega-latias-in-mega-raids-january-2027/',{shiny:true,priority:2}),
+  windowRow('Mega Froslass','Mega','','2027-01-09T14:00','2027-01-09T17:00',go+'froslass-super-mega-raid-day-2027',{shiny:true,boosted:true,priority:4,special:true}),
+  windowRow('Shadow Palkia','Shadow','5','2027-01-06T06:00','2027-02-02T22:00',ld+'shadow-palkia-in-shadow-raids-january-2027/',{rotation:true,priority:2}),
+  windowRow('Gigantamax Inteleon','Max','6','2027-01-17T14:00','2027-01-17T17:00',ld+'gigantamax-inteleon-max-battle-day-makeup/',{shiny:true,priority:4,special:true,maxCP:1693}),
+  ...['Onix','Lapras','Stantler'].map(n=>windowRow('Shadow '+n,'Shadow','3','2026-12-22T10:00','2026-12-28T20:00',winterSource,{rotation:true,community:true})),
+  ...['Electabuzz','Magmar','Hitmonlee','Hitmonchan','Chansey','Hitmontop','Sableye','Beldum','Cryogonal','Deino','Passimian','Drampa','Falinks'].map(n=>windowRow('Dynamax '+n,'Max','3','2026-12-22T10:00','2026-12-28T20:00',winterSource,{rotation:true,community:true,shiny:true,priority:['Chansey','Beldum'].includes(n)?2:0}))
+ ];
+ const lookaheadHours={
+  Lugia:['2026-12-23T18:00','2026-12-23T19:00',ld+'raidhour20261223/'],
+  'Mega Latios':['2027-01-06T18:00','2027-01-06T19:00',ld+'raidhour20270106/'],
+  'Mega Latias':['2027-01-13T18:00','2027-01-13T19:00',ld+'raidhour20270113/']
+ };
+ function lookaheadSession(row,now){
+  if(row.special&&row.end>now)return {title:row.name+(row.kind==='Max'?' Max Battle Day':' Super Mega Raid Day'),start:row.start,end:row.end,url:row.url};
+  if(!Object.hasOwn(lookaheadHours,row.name))return null;
+  const [a,b,url]=lookaheadHours[row.name],start=time(a,true),end=time(b,true);
+  return end>now&&row.start<=start&&row.end>=end?{title:row.name+' Raid Hour',start,end,url}:null;
+ }
+ function lookahead(snapshot,now,{week=0,goal='shiny',resource='all'}={}){
+  if(!Number.isFinite(now)||![0,1].includes(week)||!['shiny','hundo'].includes(goal)||!['all','raid','max'].includes(resource))return [];
+  const from=now+week*7*day,to=from+7*day;
+  const published=[
+   ...eventLineups(now,'').flatMap(r=>r.names.map(n=>({...r,name:n}))),
+   ...visible(snapshot,now,'').map(r=>({...r,shiny:hasShiny(r),rotation:r.kind==='Shadow'})),
+   ...rotations(now,'',snapshot).flatMap(r=>r.names.map(n=>({...r,name:n,shiny:rotationMemberShiny(r,n),rotation:true})))
+  ];
+  const matching=r=>(r.kind==='Mega'||Number(r.tier)>=3)&&r.start<to&&r.end>from&&
+   (resource==='all'||(r.kind==='Max')===(resource==='max'));
+  const rows=new Map();
+  for(const r of [...reviewedLookahead,...published].filter(matching)){
+   const key=[r.kind,r.name,r.special?'event':'rotation'].join('|'),old=rows.get(key);
+   if(!old)rows.set(key,{...r,key});
+  }
+  return [...rows.values()].filter(r=>goal==='hundo'||r.shiny===true).map(r=>({
+   ...r,session:lookaheadSession(r,now),cp:r.maxCP?{normal:r.maxCP}:catchCP(r.name,r.kind)
+  })).sort((a,b)=>(b.priority||0)-(a.priority||0)||Number(b.start<=from)-Number(a.start<=from)||a.start-b.start||a.name.localeCompare(b.name));
+ }
+ function lookaheadOwned(row,p,goal){
+  const flags=new Set(String(p.flags??'').toLowerCase().split(/[\s,;|/]+/));
+  const neat=s=>String(s??'').trim().toLowerCase().replace(/[()]/g,' ').replace(/\s+/g,' ').trim();
+  const actual=neat(p.name),form=neat(p.form),normal=!form||form==='normal';
+  let exact=false;
+  const target=neat(row.cp?.encounter||row.name);
+  if(row.kind==='Mega'&&!row.cp?.encounter)return false;
+  if(row.kind==='Shadow')exact=flags.has('shadow')&&!flags.has('purified')&&actual===target.replace(/^shadow /,'')&&normal;
+  else if(row.kind==='Max'){
+   const mode=target.startsWith('gigantamax ')?'gigantamax':'dynamax';
+   const species=target.replace(/^(?:gigantamax|dynamax) /,'');
+   exact=!flags.has('shadow')&&!flags.has('purified')&&((actual===species&&form===mode)||(actual===species&&normal&&flags.has(mode)&&!(mode==='dynamax'&&flags.has('gigantamax')))||(actual===target&&normal));
+  }else{
+   exact=!['shadow','purified','dynamax','gigantamax'].some(f=>flags.has(f))&&
+    ((actual===target&&normal)||(form&&actual+' '+form===target));
+  }
+  return exact&&(goal==='shiny'?flags.has('shiny'):['atk','def','hp'].every(k=>String(p[k])==='15'));
+ }
  const plannerKey=raid=>JSON.stringify([raid.kind,raid.name.toLowerCase()]);
  function plannerChoices(snapshot,now){
   const timed=visible(snapshot,now,'').filter(r=>r.kind!=='Max');
@@ -198,6 +275,10 @@ const RaidSchedule=(()=>{
  // Exact GO forms only. Base stats and level multipliers verified against
  // Game Master snapshot 8e227be44f288d34463e23bf04e9b564d3c16f79.
  const catchReference={
+  Lugia:{stats:[193,310,235],weather:['Windy']},
+  Glalie:{stats:[162,162,190],weather:['Snow']},
+  Falinks:{stats:[193,170,163],weather:['Cloudy']},
+  Froslass:{stats:[171,150,172],weather:['Snow','Fog']},
   Raichu:{stats:[193,151,155],weather:['Rainy']},
   Garchomp:{stats:[261,193,239],weather:['Sunny/Clear','Windy']},
   Rillaboom:{stats:[239,168,225],weather:['Sunny/Clear']},
@@ -218,7 +299,7 @@ const RaidSchedule=(()=>{
  };
  // Mega Raid bosses revert to their regular form before the catch. Only
  // verified boss-to-encounter mappings are used; never strip Mega generically.
- const megaEncounters={'Mega Slowbro':'Slowbro','Mega Gengar':'Gengar'};
+ const megaEncounters={'Mega Slowbro':'Slowbro','Mega Gengar':'Gengar','Mega Glalie':'Glalie','Mega Falinks':'Falinks','Mega Froslass':'Froslass','Mega Latios':'Latios','Mega Latias':'Latias'};
  // Standard Shadow Dialga only, not Origin Forme or GO Rocket encounters.
  const shadowCatchReference={
   'Shadow Dialga':{stats:[275,211,205],weather:['Snow','Windy'],floor:6,
@@ -304,16 +385,17 @@ const RaidSchedule=(()=>{
   const verifiedGmax=Object.keys(signatures).find(species=>exact(species,'gigantamax')||
    (flags.has('gigantamax')&&name===species&&(!form||form==='normal')));
   let mode='',type=null,attackName='Max Attack',note='',reference='';
+  if(name==='eternamax eternatus'||name==='eternatus eternamax'||(name==='eternatus'&&form==='eternamax'))return null;
   if(exact('zacian','crowned sword')){mode='Crowned Sword';type='Steel';attackName='Behemoth Blade'}
   else if(exact('zamazenta','crowned shield')){mode='Crowned Shield';type='Steel';attackName='Behemoth Bash'}
-  else if(name==='eternatus'&&(!form||form==='normal')){mode='Eternatus';note='Special Max Attack type not verified'}
+  else if(name==='eternatus'&&(!form||form==='normal')){mode='Eternatus';type='Dragon';attackName='Dynamax Cannon';reference='https://db.pokemongohub.net/move/482'}
   else if(verifiedGmax){
    const signature=signatures[verifiedGmax];
    mode='Gigantamax';attackName=signature.name;type=signature.type;reference=signature.url;
    note='Signature G-Max Move, independent of the Fast Attack';
   }
   else if(flags.has('gigantamax')){mode='Gigantamax';attackName='G-Max Attack';note='Signature type not verified; Fast Attack type is not assumed'}
-  else if(flags.has('dynamax')){mode='Dynamax';type=normalizeType(fastType);note=type?'Based on the recorded Fast Attack':'Fast Attack type not recorded'}
+  else if(flags.has('dynamax')){mode='Dynamax';const hidden=/^hidden power\b/i.test(String(p.fast??'').trim());type=hidden?'Normal':normalizeType(fastType);if(hidden)attackName='Max Strike';note=hidden?'Hidden Power uses Normal Max Strike':type?'Based on the recorded Fast Attack':'Fast Attack type not recorded'}
   else return null;
   const level=value=>{const n=Number(value);return Number.isSafeInteger(n)&&n>0?n:null};
   const match=type!==null&&weaknesses.some(t=>normalizeType(t)===type);
@@ -328,6 +410,17 @@ const RaidSchedule=(()=>{
   if(role==='guard'||role==='spirit')return entries.filter(e=>e.max[role]!==null).sort((a,b)=>b.max[role]-a.max[role]||b.max.cp-a.max.cp);
   return [...entries].sort((a,b)=>Number(b.max.match)-Number(a.max.match)||Number(!!b.max.type)-Number(!!a.max.type)||b.max.cp-a.max.cp);
  }
- return {kinds,normalize,visible,hasShiny,rotations,rotationMemberShiny,eventLineups,plannerKey,plannerChoices,catchCP,weak,time,doubleWeak,goWeaknessSearch,counterProfile,compareCounters,maxProfile,maxRoleRows};
+ function maxQuickPicks(entries,hasWeaknesses){
+  const roles=['attack','guard','spirit'];
+  const options=roles.map(role=>maxRoleRows(entries,role,hasWeaknesses).filter(e=>e.max[role]!==null).slice(0,3));
+  let best=[],count=-1,rank=Infinity;
+  const walk=(i,selected,used,cost)=>{
+   if(i===roles.length){if(selected.length>count||(selected.length===count&&cost<rank)){best=selected;count=selected.length;rank=cost}return}
+   options[i].forEach((e,j)=>{if(!used.includes(e.p.id))walk(i+1,[...selected,{role:roles[i],...e}],[...used,e.p.id],cost+j)});
+   walk(i+1,selected,used,cost);
+  };
+  walk(0,[],[],0);return best;
+ }
+ return {lookahead,lookaheadOwned,maxQuickPicks,kinds,normalize,visible,hasShiny,rotations,rotationMemberShiny,eventLineups,plannerKey,plannerChoices,catchCP,weak,time,doubleWeak,goWeaknessSearch,counterProfile,compareCounters,maxProfile,maxRoleRows};
 })();
 if(typeof module!=='undefined')module.exports=RaidSchedule;
