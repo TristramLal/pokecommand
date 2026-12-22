@@ -45,3 +45,22 @@ test('quick role selection prefers three distinct entries and respects known Max
  assert.equal(entries[2].max.type,'Normal');
  assert.deepEqual(raid.maxQuickPicks(entries,true).map(x=>[x.role,x.p.id]),[['attack','b'],['guard','a'],['spirit','c']]);
 });
+test('retains separate announced windows for the same boss without duplicating overlapping reports',()=>{
+ const entry=(start,end,path)=>({category:'Raid Battles',title:'Darkrai in 5-star Raid Battles',
+  article_url:'https://leekduck.com/events/'+path+'/',start_time:start,end_time:end,is_local_time:true,
+  details:{raids:[{name:'Darkrai',shiny_available:true}],shiny:[{name:'Darkrai'}]}});
+ const rows=raid.normalize({'Raid Battles':[
+  entry('2026-12-24T10:00','2026-12-24T12:00','fixture-one'),
+  entry('2026-12-24T10:30','2026-12-24T12:00','fixture-overlap'),
+  entry('2026-12-28T10:00','2026-12-28T12:00','fixture-return')
+ ]});
+ const matches=raid.lookahead({checked:now,rows},now).filter(r=>r.name==='Darkrai');
+ assert.deepEqual(matches.map(r=>new Date(r.start).toISOString()),['2026-12-24T00:00:00.000Z','2026-12-28T00:00:00.000Z']);
+ assert.equal(new Set(matches.map(r=>r.key)).size,2);
+});
+test('does not advertise a session before the selected lookahead week',()=>{
+ const early=Date.parse('2026-12-16T21:00:00+10:00');
+ const next=raid.lookahead(null,early,{week:1}).find(r=>r.name==='Lugia');
+ assert.ok(next);
+ assert.equal(next.session,null);
+});

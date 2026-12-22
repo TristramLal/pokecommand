@@ -226,14 +226,20 @@ const RaidSchedule=(()=>{
   ];
   const matching=r=>(r.kind==='Mega'||Number(r.tier)>=3)&&r.start<to&&r.end>from&&
    (resource==='all'||(r.kind==='Max')===(resource==='max'));
-  const rows=new Map();
+  const groups=new Map();
   for(const r of [...reviewedLookahead,...published].filter(matching)){
-   const key=[r.kind,r.name,r.special?'event':'rotation'].join('|'),old=rows.get(key);
-   if(!old)rows.set(key,{...r,key});
+   const group=[r.kind,r.name,r.special?'event':'rotation'].join('|'),rows=groups.get(group)||[];
+   // Reviewed sources win overlapping reports; a separately scheduled return
+   // is a separate card, even when both windows fall in the same week.
+   if(rows.some(old=>old.start<r.end&&r.start<old.end))continue;
+   rows.push({...r,key:[group,r.start,r.end].join('|')});
+   groups.set(group,rows);
   }
-  return [...rows.values()].filter(r=>goal==='hundo'||r.shiny===true).map(r=>({
-   ...r,session:lookaheadSession(r,now),cp:r.maxCP?{normal:r.maxCP}:catchCP(r.name,r.kind)
-  })).sort((a,b)=>(b.priority||0)-(a.priority||0)||Number(b.start<=from)-Number(a.start<=from)||a.start-b.start||a.name.localeCompare(b.name));
+  return [...groups.values()].flat().filter(r=>goal==='hundo'||r.shiny===true).map(r=>{
+   const session=lookaheadSession(r,now);
+   return {...r,session:session&&session.start<to&&session.end>from?session:null,
+    cp:r.maxCP?{normal:r.maxCP}:catchCP(r.name,r.kind)};
+  }).sort((a,b)=>(b.priority||0)-(a.priority||0)||Number(b.start<=from)-Number(a.start<=from)||a.start-b.start||a.name.localeCompare(b.name));
  }
  function lookaheadOwned(row,p,goal){
   const flags=new Set(String(p.flags??'').toLowerCase().split(/[\s,;|/]+/));
