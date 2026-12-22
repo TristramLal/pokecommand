@@ -168,6 +168,22 @@ replace(" const section=(heading,rows)=>rows.length?", ` const sectionLimit=term
 replace("rows.slice(0,24).map(e=>renderEventTile(e,false,!dashboard))",
  "rows.slice(0,sectionLimit).map(e=>renderEventTile(e,false,!dashboard))");
 replace("(rows.length>24?","(rows.length>sectionLimit?");
+// Give saved lineup search an explicit, accessible way back to the full list.
+replace(
+ '<label>Find a saved lineup<input type="search" placeholder="Boss, raid type, lineup or Pokémon"></label><p class="muted" role="status"></p>',
+ '<div class="raid-boss-search"><label>Find a saved lineup<input type="search" placeholder="Boss, raid type, lineup or Pokémon"></label><button type="button" class="secondary" aria-label="Clear saved lineup search" data-raid-lineup-clear hidden>Clear search</button></div><p class="muted" role="status"></p>');
+replace("  const search=root.querySelector('input[type=search]'),summary=root.querySelector(':scope > [role=status]');",
+ `  const search=root.querySelector('input[type=search]'),summary=root.querySelector(':scope > [role=status]');
+  const clear=root.querySelector('[data-raid-lineup-clear]');`);
+replace("   more.hidden=matches.length<=limit;",
+ `   if(clear)clear.hidden=!search.value;
+   more.hidden=matches.length<=limit;`);
+replace("  if(search){search.value=query;search.oninput=()=>{limit=pageSize;render()}}",
+ `  if(search){
+   search.value=query;
+   search.oninput=()=>{limit=pageSize;render()};
+   clear.onclick=()=>{search.value='';limit=pageSize;render();search.focus({preventScroll:true})};
+  }`);
 // Keep browsing compact, but do not count search matches hidden behind Show more.
 replace("const visible=list.slice(0,5),more=list.slice(5);",
  "const visible=queryActive?list:list.slice(0,5),more=queryActive?[]:list.slice(5);");
@@ -237,6 +253,20 @@ replace('function completedHuntHistory(h){','function completedHuntHistory(h,ope
 replace(
  `(rows?'<details><summary>Recent encounters</summary>'`,
  `(rows?'<details data-completed-hunt-log="'+esc(String(h.id))+'"'+(open?' open':'')+'><summary>Recent encounters</summary>'`);
+// Reset the completed-hunt dropdowns without clearing the typed search.
+replace('function completedHuntFilterMessage(shown,goal){', `function clearCompletedHuntFilters(){
+ if(tab!=='Hunts'||(completedHuntGoal==='all'&&completedHuntResultFilter==='all'))return;
+ completedHuntGoal='all';completedHuntResultFilter='all';
+ restoreCompletedHuntFilter('completedHuntGoalFilter');
+}
+function completedHuntFilterMessage(shown,goal){`);
+replace(`+'</p><div id="completedHuntRows">'+rows+'</div>';`, `+'</p>'+
+  '<button id="completedHuntClearFilters" class="secondary" type="button" onclick="clearCompletedHuntFilters()"'+(shown||(goal==='all'&&completedHuntResultFilter==='all')?' hidden':'')+'>Clear completed hunt filters</button><div id="completedHuntRows">'+rows+'</div>';`);
+replace(` if(clear)clear.hidden=!completedHuntQuery;
+ if(status){`, ` if(clear)clear.hidden=!completedHuntQuery;
+ const reset=document.getElementById('completedHuntClearFilters');
+ if(reset)reset.hidden=shown>0||(completedHuntGoal==='all'&&completedHuntResultFilter==='all');
+ if(status){`);
 // Reuse the raid catch table's verified weather on hundo suggestions.
 const huntCatchWeather=await read('account-staging/hunt-catch-weather.js');
 replace('function paintHuntSuggestions(){',()=>huntCatchWeather+'\nfunction paintHuntSuggestions(){');

@@ -75,6 +75,8 @@ for(const file of ['index.html','beta/index.html','sw.js'])assert.match(fs.readF
 console.log('Pokédex coverage, exact forms, separate special moves, release uncertainty, matchup multipliers, CP and search passed');
 
 assert.equal(GO.search(dex,'Shiny Pikachu')[0].p.n,25);
+// Official Winter Holiday shiny debut: https://pokemongo.com/news/winter-holiday-2026
+assert.deepEqual(GO.search(dex,'Shiny Rolycoly').map(row=>[row.p.n,row.form.id]),[[837,'normal']]);
 assert.ok(GO.search(dex,'','Electric','',false,true).every(x=>x.p.shiny));
 assert.equal(GO.search(dex,'Bulbasaur','','Shadow')[0].variants,'Shadow');
 assert.equal(GO.search(dex,'Bulbasaur','','Purified')[0].variants,'Purified');
