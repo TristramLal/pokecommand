@@ -43,10 +43,10 @@ test('reports invalid saves without erasing a prior lineup and tolerates corrupt
 test('stable and beta keep separate keys and cache the shared party module',()=>{
  for(const file of ['index.html','beta/index.html']){
   const source=fs.readFileSync(path.join(__dirname,'..',file),'utf8');
-  assert.match(source,/raid-parties\.js\?v=8/);
+  assert.match(source,file.startsWith('beta')?/raid-parties\.js\?v=8/:/raid-parties\.js\?v=9/);
   assert.ok(source.includes(file.startsWith('beta')?beta:prefix));
  }
- assert.match(fs.readFileSync(path.join(__dirname,'../sw.js'),'utf8'),/raid-parties\.js\?v=8/);
+ assert.match(fs.readFileSync(path.join(__dirname,'../sw.js'),'utf8'),/raid-parties\.js\?v=9/);
 });
 
 test('formats the exact boss and raid type, order, forms and missing members without private record fields',()=>{

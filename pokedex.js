@@ -473,5 +473,5 @@
    if(holder===attempt&&attempt.isConnected)attempt.replaceChildren(paragraph('Couldn’t load the Pokédex. Check your connection and try again.','dex-empty'),button('Retry',()=>{mount(attempt,options)}))
   });
  }
- root.GoPokedex={mount};
+ root.GoPokedex={mount,load};
 })(globalThis);

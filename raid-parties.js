@@ -150,7 +150,116 @@
   if(team.some(p=>!p))return {text:'',reason:'Open this lineup and replace missing Pokémon before copying a search.'};
   return goCounterSearch(team,resolveDex);
  }
- const api={partySize,maxLineupName,normalizeLineupName,target,keyFor,ownedById,save,list,remove,searchLineups,moveMember,lineupText,recommendRaidLineup,goCounterSearch,savedGoSearch};
+ // Ordinary raid profiles only. Special bosses can use different HP/phase rules.
+ // Calibration: https://db.pokemongohub.net/methodology (Raid boss stats).
+ const soloTiers={1:[600,180,.5974],3:[3600,180,.73],5:[15000,300,.79]};
+ const soloPresets={'Cresselia':5,'Darkrai':5};
+ const soloKey=s=>String(s??'').normalize('NFKD').replace(/\p{Diacritic}/gu,'').toLowerCase().replace(/[^a-z0-9]+/g,'');
+ function soloProfile(plan){
+  if(!plan||plan.kind!=='Standard'||/elite|super mega|shadow|primal|ex raid|clone|exception/i.test([plan.title,plan.name,plan.url].join(' ')))return null;
+  const tier=plan.manual?soloPresets[plan.name]:plan.tier;
+  return Object.hasOwn(soloTiers,tier)?soloTiers[tier]:null;
+ }
+ function soloForm(ref,row){
+  const name=String(row.name??'').trim();
+  const match=name.match(/^(.+?)\s*\(([^()]+)\)$/);
+  const named=soloKey(match?.[2]),raw=soloKey(row.form);
+  const aliases=v=>v==='crowned'?(soloKey(match?.[1]||name)==='zacian'?'crownedsword':soloKey(match?.[1]||name)==='zamazenta'?'crownedshield':v):v;
+  const explicit=['shiny','shadow','purified','normal','standard','base','default','fused','fusion'].includes(raw)?'':aliases(raw);
+  const species=ref.species.find(s=>soloKey(s.name)===soloKey(match?.[1]||name));
+  if(!species)return null;
+  const find=v=>species.forms.find(f=>[soloKey(f.id),soloKey(f.l)].includes(v));
+  const implied=['shiny','shadow','purified','normal','standard'].includes(named)?'':aliases(named);
+  if(explicit&&implied&&find(explicit)!==find(implied))return null;
+  if(['fused','fusion'].includes(raw)&&!implied)return null;
+  const form=explicit||implied?find(explicit||implied):species.forms.find(f=>f.id===species.base);
+  const base=form?.inherit?species.forms.find(f=>f.id===form.inherit):form;
+  if(!form||!base?.b||!base?.t?.length||form.s==='boss')return null;
+  return {stats:form.b||base.b,types:form.t||base.t,pool:form.m||base.m};
+ }
+ function soloMove(ref,name,kind){
+  if(!soloKey(name)||soloKey(name)==='hiddenpower')return null;
+  const move=ref.moves[kind+':'+name]||Object.entries(ref.moves).find(([k])=>k.startsWith(kind+':')&&soloKey(k.slice(kind.length+1))===soloKey(name))?.[1];
+  if(!Array.isArray(move?.r)||!ref.typeTable[move.t])return null;
+  const [power,energy,ms]=move.r;
+  if(!Number.isFinite(power)||power<0||!Number.isInteger(energy)||!Number.isFinite(ms)||ms<100||
+     (kind==='fast'?(energy<=0||energy>100):(energy>=0||energy< -100)))return null;
+  return {type:move.t,power,energy,seconds:ms/1000};
+ }
+ function soloAttacker(ref,row){
+  const form=soloForm(ref,row),fast=soloMove(ref,row.fast,'fast'),charged=soloMove(ref,row.charged,'charged');
+  const cp=Number(row.cp);
+  if(!form||!fast||!charged||!Number.isInteger(cp)||cp<=10)return null;
+  const flags=String(row.flags??'').split(/[,;|]/).map(soloKey);
+  const variants=[...flags,soloKey(row.form),soloKey(String(row.name??'').match(/\(([^()]+)\)$/)?.[1])];
+  const shadow=variants.includes('shadow');
+  if(shadow&&variants.includes('purified'))return null;
+  let approximateIV=false;
+  const [a,d,h]=form.stats.map((v,i)=>{
+   const val=String(row[['atk','def','hp'][i]]??'').trim(),n=Number(val);
+   if(!val||!Number.isInteger(n)||n<0||n>15){approximateIV=true;return v+7}
+   return v+n;
+  });
+  // Invert the CP formula rather than guessing the Pokémon's level. Half a
+  // CP accounts for integer display rounding. No Trainer level is used.
+  const mult=Math.sqrt((cp+.5)*10/(a*Math.sqrt(d*h)));
+  if(!Number.isFinite(mult)||mult<.09||mult>.88)return null;
+  return {types:form.types,attack:a*mult*(shadow?1.2:1),defence:d*mult/(shadow?1.2:1),hp:Math.floor(h*mult),fast,charged,approximateIV};
+ }
+ function soloHit(ref,attacker,target,move){
+  const effect=target.types.reduce((v,type)=>v*(ref.typeTable[move.type]?.[type]??1),1);
+  return Math.floor(.5*move.power*attacker.attack/target.defence*effect*(attacker.types.includes(move.type)?1.2:1))+1;
+ }
+ function soloCycle(ref,attacker,target,idle=0){
+  const fast=attacker.fast,charged=attacker.charged,fastHit=soloHit(ref,attacker,target,fast),chargeHit=soloHit(ref,attacker,target,charged);
+  const states=new Map();let energy=0,damage=0,seconds=0;
+  while(!states.has(energy)){
+   states.set(energy,[damage,seconds]);
+   if(energy>=-charged.energy){energy+=charged.energy;seconds+=charged.seconds+idle;damage+=chargeHit}
+   else{energy=Math.min(100,energy+fast.energy);seconds+=fast.seconds+idle;damage+=fastHit}
+  }
+  const [oldDamage,oldSeconds]=states.get(energy);
+  return (damage-oldDamage)/(seconds-oldSeconds);
+ }
+ function soloWindow(ref,party,boss,seconds,limit){
+  let time=seconds-2,damage=0;
+  for(let i=0;time>0&&damage<limit;i=(i+1)%party.length){
+   const p=party[i],survival=p.hp/soloCycle(ref,boss,p,2),active=Math.min(time,survival);
+   let energy=0,clock=0;
+   const fastHit=soloHit(ref,p,boss,p.fast),chargeHit=soloHit(ref,p,boss,p.charged);
+   // Each new Pokémon starts empty. Ignore energy from taking damage;
+   // a move that cannot finish before the faint or buzzer contributes zero.
+   while(damage<limit){
+    const charged=energy>=-p.charged.energy,m=charged?p.charged:p.fast;
+    if(clock+m.seconds>active)break;
+    clock+=m.seconds;energy=Math.min(100,energy+m.energy);
+    damage+=charged?chargeHit:fastHit;
+   }
+   time-=active+(i===party.length-1?15:1);
+  }
+  return Math.min(100,100*damage/limit);
+ }
+ function soloRaidEstimate(ref,plan,lineup){
+  const tier=soloProfile(plan);
+  if(!tier)return {status:'unsupported'};
+  if(!lineup?.length)return {status:'empty'};
+  if(!Array.isArray(ref?.species)||!ref?.moves||!ref?.typeTable)return {status:'reference'};
+  const form=soloForm(ref,{name:plan.name});
+  if(!form?.pool)return {status:'boss'};
+  const fast=(form.pool[0]||[]).map(m=>soloMove(ref,m,'fast')).filter(Boolean);
+  const charged=(form.pool[1]||[]).map(m=>soloMove(ref,m,'charged')).filter(Boolean);
+  if(!fast.length||!charged.length)return {status:'boss'};
+  const entries=lineup.map(p=>[p,soloAttacker(ref,p)]);
+  const missing=entries.filter(([,model])=>!model).map(([p])=>p);
+  if(missing.length)return {status:'team',missing};
+  const party=entries.map(([,model])=>model),[hp,seconds,bossMultiplier]=tier;
+  const [baseAttack,baseDefence]=form.stats;
+  const boss={types:form.types,attack:(baseAttack+15)*bossMultiplier,defence:(baseDefence+15)*bossMultiplier};
+  const results=fast.flatMap(f=>charged.map(c=>soloWindow(ref,party,{...boss,fast:f,charged:c},seconds,hp)));
+  return {status:'ready',low:Math.min(...results),high:Math.max(...results),hp,seconds,
+   approximateIV:party.some(p=>p.approximateIV),size:party.length};
+ }
+ const api={partySize,maxLineupName,normalizeLineupName,target,keyFor,ownedById,save,list,remove,searchLineups,moveMember,lineupText,recommendRaidLineup,goCounterSearch,savedGoSearch,soloRaidEstimate};
  if(typeof module==='object'&&module.exports)module.exports=api;
  else root.RaidParties=api;
 })(globalThis);

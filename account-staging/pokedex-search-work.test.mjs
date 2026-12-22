@@ -8,9 +8,9 @@ const original=readFileSync(new URL('../pokedex.js',import.meta.url),'utf8');
 const actual=ASSETS['/pokedex.js'];
 const catalogue=JSON.parse(ASSETS['/pokedex-data.json']);
 const f1=' function dataOf(species,form){';
-const f2='root.GoPokedex={mount};';
+const f2=/root\.GoPokedex=\{mount(?:,load)?\};/;
 function fixture(source){
- assert.ok(source.includes(f1)&&source.includes(f2));
+ assert.ok(source.includes(f1)&&f2.test(source));
  const context=vm.createContext({lookups:0,URL,
   document:{currentScript:{src:'https://fixture.invalid/pokedex.js'}}});
  vm.runInContext(source.replace(f1,f1+'lookups++;').replace(f2,'root.GoPokedex={search};'),context);

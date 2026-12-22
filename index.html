@@ -237,7 +237,7 @@ body[data-weekend-variant=clone],#weekendHighlight[data-weekend-variant=clone],#
  .raid-lookahead-footer{display:flex;gap:.4rem;flex-wrap:wrap;align-items:center;justify-content:space-between;margin-top:.7rem}
  .raid-lookahead-footer p{margin:0}
  .raid-lookahead-footer button{min-height:44px;font-size:.78rem;margin:0}
-</style><link rel="stylesheet" href="./pokedex.css?v=2"><script defer src="./pokedex.js?v=3"></script><script defer src="./infographics.js?v=6"></script></head><body><header><div><small><span id="headerRegion">KANTO</span><span class="header-tagline"> · YOUR TRAINER HQ</span></small><h1><span class="brand-mark" aria-hidden="true">◈ </span>PokéCommand</h1><span id="appVersionBadge">Version 0.13.118</span></div><div class="header-actions"><button class="secondary" onclick="safeAppUpdate(this)">↻ Update</button><button class="secondary" onclick="settings()">⚙ Settings</button></div></header><aside id="weekendHighlight" aria-label="Weekend event highlight" hidden></aside><dialog id="weekendEventPopup" aria-labelledby="weekendPopupHeading"></dialog><p id="weekendPreferenceStatus" class="weekend-pref-status" role="status"></p><div id="startupRecovery" style="display:none;max-width:650px;margin:12px auto;padding:16px;background:#342d35;border-left:3px solid #e3ba61;border-radius:10px"><strong>PokéCommand could not start.</strong><p>Your saved Pokémon and hunts have not been erased. Use the independent Update button above to load the latest version.</p><button onclick="safeAppUpdate(this)">Retry update safely</button></div><script>
+</style><link rel="stylesheet" href="./pokedex.css?v=2"><script defer src="./pokedex.js?v=4"></script><script defer src="./infographics.js?v=6"></script></head><body><header><div><small><span id="headerRegion">KANTO</span><span class="header-tagline"> · YOUR TRAINER HQ</span></small><h1><span class="brand-mark" aria-hidden="true">◈ </span>PokéCommand</h1><span id="appVersionBadge">Version 0.13.118</span></div><div class="header-actions"><button class="secondary" onclick="safeAppUpdate(this)">↻ Update</button><button class="secondary" onclick="settings()">⚙ Settings</button></div></header><aside id="weekendHighlight" aria-label="Weekend event highlight" hidden></aside><dialog id="weekendEventPopup" aria-labelledby="weekendPopupHeading"></dialog><p id="weekendPreferenceStatus" class="weekend-pref-status" role="status"></p><div id="startupRecovery" style="display:none;max-width:650px;margin:12px auto;padding:16px;background:#342d35;border-left:3px solid #e3ba61;border-radius:10px"><strong>PokéCommand could not start.</strong><p>Your saved Pokémon and hunts have not been erased. Use the independent Update button above to load the latest version.</p><button onclick="safeAppUpdate(this)">Retry update safely</button></div><script>
 window.safeAppUpdate=async function(btn){
  const badge=document.getElementById('appVersionBadge');
  const current=document.querySelector('meta[name="pokecommand-build"]')?.content||'unknown';
@@ -282,7 +282,7 @@ window.safeAppUpdate=async function(btn){
 };
 window.addEventListener('error',function(e){let box=document.getElementById('startupRecovery');if(box&&(!document.getElementById('nav')?.children.length)){box.style.display='block'}});
 window.addEventListener('load',function(){setTimeout(function(){if(!document.getElementById('nav')?.children.length){let box=document.getElementById('startupRecovery');if(box)box.style.display='block'}},800)});
-</script><p id="collectionSaveWarning" class="notice" role="status" hidden></p><main id="view"></main><nav id="nav" aria-label="Main navigation"></nav><dialog id="modal"></dialog><script src="./cloud-backup-core.js?v=1"></script><script src="./cloud-backup-ui.js?v=3"></script><script src="./raid-schedule.js?v=1362"></script><script src="./collection-backup.js?v=9"></script><script src="./raid-parties.js?v=8"></script><script src="./raid-movesets.js?v=7"></script><script src="./pokemon-art-index.js?v=1"></script><script src="./pokemon-artwork.js?v=2"></script><script>
+</script><p id="collectionSaveWarning" class="notice" role="status" hidden></p><main id="view"></main><nav id="nav" aria-label="Main navigation"></nav><dialog id="modal"></dialog><script src="./cloud-backup-core.js?v=1"></script><script src="./cloud-backup-ui.js?v=3"></script><script src="./raid-schedule.js?v=1362"></script><script src="./collection-backup.js?v=9"></script><script src="./raid-parties.js?v=9"></script><script src="./raid-movesets.js?v=7"></script><script src="./pokemon-art-index.js?v=1"></script><script src="./pokemon-artwork.js?v=2"></script><script>
 const KEY='pokecommand:data:v1';const defaults=()=>({version:1,trainer:'Trainer',hunts:[{id:'tornadus',name:'Shadow Tornadus',normal:8,shiny:1,history:[]}],pokemon:[{id:'e',name:'Eternatus',nickname:'Futurebottlecap',cp:1852,fast:'Poison Jab',charged:'Dynamax Cannon',flags:'Legendary',candy:189,xl:114,maxAttack:1},{id:'h',name:'Hitmontop',cp:1216,fast:'Counter',charged:'Gyro Ball',flags:'Dynamax',maxAttack:1},{id:'z',name:'Zacian (Crowned Sword)',nickname:'Zack',cp:5485,atk:15,hp:15,flags:'Shiny, Legendary'}],community:[]});let data,loadedCollection=null,collectionReadable=false,collectionStale=false;
 try{
  loadedCollection=localStorage.getItem(KEY);
@@ -3128,9 +3128,58 @@ function raidCoverageReadinessHTML(check){
   next?.kind==='search'?'<p class="raid-small">Use Find more in GO to look for a Pokémon with a matching attack.</p>':'';
  return '<div class="raid-readiness" aria-label="Raid team readiness"><p><strong>'+esc(parts.join(' · '))+'</strong></p>'+hint+'</div>';
 }
+function mountSoloRaidEstimate(node,plan,members){
+ if(!node||!members.length)return;
+ const status=node.querySelector('[data-solo-result]'),retry=node.querySelector('[data-solo-retry]');
+ const format=x=>x===100?'100%':x>0&&x<1?'<1%':Math.min(99,Math.floor(x))+'%';
+ let observer;
+ async function calculate(){
+  observer?.disconnect();retry.hidden=true;
+  if(typeof RaidParties.soloRaidEstimate!=='function'||typeof globalThis.GoPokedex?.load!=='function'){
+   status.textContent='Refresh the app to load the raid estimator.';return
+  }
+  const preliminary=RaidParties.soloRaidEstimate(null,plan,members);
+  if(preliminary.status==='unsupported'){
+   status.textContent='No solo estimate for this raid type or unconfirmed tier yet.';return
+  }
+  status.textContent='Calculating with this team…';
+  try{
+   const result=RaidParties.soloRaidEstimate(await GoPokedex.load(),plan,members);
+   if(!node.isConnected)return;
+   if(result.status==='team'){
+    const names=result.missing.map(p=>p.nickname||p.name);
+    status.textContent='Check the form, CP and both attacks for '+names.join(', ')+'.';
+    return;
+   }
+   if(result.status!=='ready'){status.textContent='Not enough battle data for this boss.';return}
+   const range=result.low===result.high||format(result.low)===format(result.high)?format(result.low):format(result.low)+'–'+format(result.high);
+   status.textContent=range+' of '+plan.name+'’s HP';
+   const hint=node.querySelector('[data-solo-hint]');
+   hint.hidden=false;
+   hint.textContent=(result.low===100?'The model finishes solo against each listed boss moveset. ':
+    result.high===100?'The model finishes solo against some listed boss movesets. ':
+    'The model falls short of a solo clear. ')+
+    'Varies with the boss’s moves. Neutral weather; no dodging or group boosts. Includes faints and 15 seconds to revive and rejoin with the same team.'+
+    (result.approximateIV?' Uses estimated IVs for incomplete records.':'');
+  }catch{
+   if(!node.isConnected)return;
+   status.textContent='Battle data couldn’t load.';retry.hidden=false;
+  }
+ }
+ retry.onclick=calculate;
+ if(typeof IntersectionObserver==='function'){
+  observer=new IntersectionObserver(entries=>{
+   if(!node.isConnected){observer.disconnect();return}
+   if(entries.some(entry=>entry.isIntersecting))calculate();
+  });
+  observer.observe(node);
+  return observer;
+ }else calculate();
+}
 function team(){
  const b=document.getElementById('boss');if(!b)return;
- const {weak,doubles,matches}=raidCandidates(),root=document.getElementById('team');
+ const {entry,weak,doubles,matches}=raidCandidates(),root=document.getElementById('team');
+ root.raidSoloObserver?.disconnect();
  if(plannedRaid&&!weak.length){root.innerHTML='<p class="muted">Add confirmed weaknesses above to see your counter shortlist.</p>';return}
  const groups=['Counters','Needs move info','No type match'];
  const lineup=RaidParties.recommendRaidLineup(matches,weak,doubles);
@@ -3153,6 +3202,7 @@ function team(){
   '<div id="topRaidSearchFallback" hidden><label>Pokémon GO search string<textarea rows="3" readonly></textarea></label></div>';
  const rows=(list,ranked)=>list.map((p,i)=>'<div class="raid-row" role="button" tabindex="0" data-raid-id="'+esc(p.id)+'"><div class="raid-avatar">'+pokemonPhotoTile(p,false)+'</div><div class="raid-summary"><strong>'+(ranked?(i+1)+'. ':'')+esc(p.nickname||p.name)+'</strong><div class="raid-meta">CP '+esc(p.cp||'?')+' · '+esc([p.atk,p.def,p.hp].every(v=>v!==undefined&&v!=='')?[p.atk,p.def,p.hp].join('/')+' IV':'IV not recorded')+'</div><div class="raid-moves"><span>'+esc(p.fast||'Fast move unknown')+'</span><span>'+esc(p.charged||'Charged move unknown')+'</span></div><small>'+esc(raidStatus(p))+'</small></div><span class="raid-arrow">›</span></div>').join('');
  root.innerHTML='<p class="raid-builder-weak">Boss weaknesses: <b>'+weak.map(esc).join(', ')+'</b>'+(doubles.length?' · Double weakness: <b>'+doubles.map(esc).join(', ')+'</b>':'')+'</p><h4>Suggested raid team'+(lineup.length?' ('+lineup.length+'/6)':'')+'</h4>'+
+ (lineup.length?'<section class="raid-readiness" aria-label="Solo raid estimate"><p><strong>Estimated solo damage</strong></p><p role="status" data-solo-result>Waiting to calculate…</p><p class="raid-small" data-solo-hint hidden></p><button type="button" class="secondary" data-solo-retry hidden>Retry estimate</button></section>':'')+
  raidCoverageReadinessHTML(readiness)+lineupPreview+'<div class="raid-search-actions">'+goControls+possibleControls+'</div>'+
  (go?.broad?'<p class="raid-small">Check forms and duplicates after pasting in GO.</p>':'')+
  (matches.length?'<details class="raid-all-counters"><summary>See all collection candidates</summary><p class="raid-small">Ranked by type and move coverage, not damage or survival. “Find more in GO” searches matching attacks across your entire GO inventory.</p>'+groups.map((group,i)=>{
@@ -3168,6 +3218,7 @@ function team(){
    catch{field.value=text;fallback.hidden=false;status.textContent='Select and copy the search string below.';field.focus();field.select()}
   };
  }
+ root.raidSoloObserver=mountSoloRaidEstimate(root.querySelector('[aria-label="Solo raid estimate"]'),plannedRaid||{name:entry[0],kind:'Standard',manual:true},lineup.map(x=>x.p));
  const edit=root.querySelector('[data-raid-readiness-edit]');
  if(edit)edit.onclick=()=>editPokemon(edit.dataset.raidReadinessEdit);
  bindSearchCopy('copyTopRaidSearch','topRaidSearch',go?.text);

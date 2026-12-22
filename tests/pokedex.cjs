@@ -71,7 +71,7 @@ assert.ok(GO.search(dex,'Charizard','','Max battle').some(r=>r.form.id==='gigant
 assert.ok(GO.search(dex,'Pikachu','','Costume').length>20);
 assert.equal(GO.cp([277,220,200],dex.cp['40']),4099);
 assert.deepEqual(f(818,'gigantamax').g,['G-Max Hydrosnipe','Water']);
-for(const file of ['index.html','beta/index.html','sw.js'])assert.match(fs.readFileSync(require('node:path').join(__dirname,'..',file),'utf8'),/pokedex\.js\?v=3/);
+for(const file of ['index.html','beta/index.html','sw.js'])assert.match(fs.readFileSync(require('node:path').join(__dirname,'..',file),'utf8'),file.startsWith('beta')?/pokedex\.js\?v=3/:/pokedex\.js\?v=4/);
 console.log('Pokédex coverage, exact forms, separate special moves, release uncertainty, matchup multipliers, CP and search passed');
 
 assert.equal(GO.search(dex,'Shiny Pikachu')[0].p.n,25);
