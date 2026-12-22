@@ -113,6 +113,18 @@ test('searches lineups by exact display labels and member information, not priva
  assert.deepEqual(parties.searchLineups(list,live,'   '),list);
 });
 
+test('lineup searches forgive Latin accents and curly apostrophes without altering saved labels',()=>{
+ const boss=parties.target('Zekrom','Standard');
+ const lineup={boss,lineupName:'Café',members:[{id:'a',name:'Flabébé'},{id:'b',name:'Farfetch’d'}]};
+ const other={boss,lineupName:'Other',members:[{id:'c',name:'Pikachu'}]};
+ const list=[lineup,other],lookup=parties.ownedById([{id:'a',name:'Flabébé',nickname:'Poké'}]);
+ const before=structuredClone(list);
+ for(const query of ['cafe flabebe','CAFÉ poke',"farfetch'd",'farfetch‘d'])
+  assert.deepEqual(parties.searchLineups(list,lookup,query),[lineup],query);
+ assert.deepEqual(parties.searchLineups(list,lookup,'cafe pikachu'),[]);
+ assert.deepEqual(list,before);
+});
+
 test('GO search represents only the first six distinct confirmed counters and pairs species with its own CP',()=>{
  const target=(id,dex,cp,group='Counters')=>({id,dex,cp,nickname:'Do not copy me & !25',counter:{group}});
  const rows=[target('unknown',29,27,'Needs move info'),target('id-1',25,100),target('id-1',25,999),

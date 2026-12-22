@@ -50,9 +50,10 @@ try:
                 clear = panel.get_by_role('button', name='Clear saved lineup search')
                 expect(clear).to_have_count(0)
                 page.evaluate("""()=>{
-                    const fixture=[{id:'member',name:'Pikachu'}];
+                    const fixture=[{id:'member',name:'Farfetch’d'}];
                     for(const name of ['Heatran','Dialga','Palkia','Zekrom','Kyogre','Groudon'])
-                      RaidParties.save(localStorage,PARTIES_KEY,RaidParties.target(name,'Standard'),['member'],fixture);
+                      RaidParties.save(localStorage,PARTIES_KEY,RaidParties.target(name,'Standard'),
+                        ['member'],fixture,name==='Kyogre'?'Café':undefined);
                     renderRaidParties();
                 }""")
                 before = page.evaluate('JSON.stringify([data,stageDraft,stageSaved,stageRevision])')
@@ -62,7 +63,7 @@ try:
                 expect(status).to_have_text('Showing 4 of 6 lineups.')
                 panel.get_by_role('button', name='Show more lineups').tap(timeout=30000)
                 expect(status).to_have_text('Showing 6 of 6 lineups.')
-                search.fill('Kyogre')
+                search.fill("cafe farfetch'd")
                 expect(panel.locator('.raid-saved-card')).to_have_count(1)
                 expect(panel.locator('.raid-saved-card')).to_contain_text('Kyogre')
                 search.fill('Missing lineup')

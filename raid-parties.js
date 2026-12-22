@@ -61,7 +61,9 @@
  }
  function remove(storage,prefix,boss,lineupName){storage.removeItem(keyFor(prefix,target(boss.name,boss.kind),lineupName))}
  function searchLineups(parties,owned,query){
-  const searchable=value=>clean(value).normalize('NFC').toLowerCase();
+  // Keyboard-friendly matching without changing the displayed or saved names.
+  const searchable=value=>clean(value).normalize('NFD').replace(/(\p{Script=Latin})\p{M}+/gu,'$1')
+   .normalize('NFC').replace(/[‘’]/gu,"'").toLowerCase();
   const terms=searchable(query).split(/\s+/u).filter(Boolean);
   if(!terms.length)return parties;
   return parties.filter(party=>{
