@@ -156,3 +156,33 @@ test('form choices use only the named species, combine caches and deduplicate re
  assert.equal(formSubject('Black Kyurem (White)').conflict,true);
  assert.equal(formSubject('Zamazenta (Crowned)').implied,'crowned shield');
 });
+
+test('Tyranitar includes the officially added Dragon Breath in stale standard and Mega records',()=>{
+ const dex=require('../pokedex-data.json');
+ const {referenceMoves}=require('../raid-movesets.js');
+ const t=dex.species.find(p=>p.n===248);
+ const base=t.forms.find(f=>f.id==='normal');
+ const pool=base.m;
+ const source={name:'Tyranitar',form:'Normal',fast:['Bite','Iron Tail'],charged:pool[1],eliteFast:['Smack Down'],eliteCharged:[]};
+ const tab=slot=>Object.fromEntries(Object.entries(dex.moves).filter(([key,row])=>key.startsWith(slot+':')&&row.r).map(([key,row])=>[key.split(':')[1].toLowerCase(),{type:row.t,power:row.r[0],energy:row.r[1],duration:row.r[2]}]));
+ const metrics={fast:tab('fast'),charged:tab('charged')};
+ const before=structuredClone(source);
+ for(const form of ['Normal','Mega']){
+  const row={...source,form};
+  const fixed=referenceMoves(row);
+  assert.deepEqual(fixed.fast,['Bite','Iron Tail','Dragon Breath']);
+  assert.deepEqual(fixed.eliteFast,['Smack Down']);
+  const result=evaluate({pokemon:{name:'Tyranitar',form,fast:'Dragon Breath',charged:'Brutal Swing'},species:[row],types:['Rock','Dark'],stats:metrics});
+  assert.equal(result.status,'ready');
+  assert.ok(result.selected.percent>0);
+  assert.equal(result.selected.limited,false);
+ }
+ assert.deepEqual(source,before);
+ assert.deepEqual(referenceMoves({...source,fast:[...source.fast,'Dragon Breath']}).fast,['Bite','Iron Tail','Dragon Breath']);
+ assert.deepEqual(referenceMoves({...source,eliteFast:['Dragon Breath']}).fast,source.fast);
+ assert.deepEqual(referenceMoves({...source,name:'Larvitar'}).fast,source.fast);
+ assert.deepEqual(referenceMoves({...source,form:'Unknown'}).fast,source.fast);
+ assert.deepEqual(pool[0],['Bite','Iron Tail','Dragon Breath']);
+ assert.deepEqual(pool[2],['Smack Down']);
+ assert.equal(t.forms.find(f=>f.id==='mega').inherit,'normal');
+});

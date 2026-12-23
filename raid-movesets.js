@@ -120,6 +120,14 @@
      ![...moves.charged,...moves.eliteCharged].some(move=>key(move)==='gigaton hammer')){
    moves.eliteCharged.push('Gigaton Hammer');
   }
+  // Precious Paths added Dragon Breath as a regular Tyranitar fast attack.
+  // https://pokemongo.com/news/go-battle-league-precious-paths
+  // Mega Tyranitar uses its base moves; repair stale caches without
+  // duplicating or overriding an existing upstream classification.
+  if(key(record.name)==='tyranitar'&&['','normal','standard','mega','mega tyranitar'].includes(key(record.form))&&
+     ![...moves.fast,...moves.eliteFast].some(move=>key(move)==='dragon breath')){
+   moves.fast.push('Dragon Breath');
+  }
   // These moves are attached to specific forms, not the regular
   // pool. Remove any upstream duplicate or cross-form entry.
   for(const field of ['charged','eliteCharged'])moves[field]=moves[field].filter(name=>!signatureNames.has(moveKey(name)));
