@@ -2,7 +2,7 @@
 (function(root){
  'use strict';
  const key=value=>String(value??'').normalize('NFC').toLowerCase().replace(/[^a-z0-9♀♂]+/g,' ').trim();
- const moveKey=value=>String(value??'').normalize('NFC').toLowerCase().replace(/[^a-z0-9+]+/g,' ').trim().replace(/ +(?=\+)/g,'');
+ const moveKey=value=>String(value??'').normalize('NFC').toLowerCase().replace(/[^a-z0-9+]+/g,' ').trim().replace(/ +(?=\+)/g,'').replace(/^superpower$/,'super power');
  // The official form announcements verify eligibility; the pinned PvE
  // Game Master (V0404/405/466/467/469/470) supplies fallback battle stats.
  // https://pokemongo.com/news/fusion-adventure-effects-necrozma
@@ -108,6 +108,92 @@
   const selected=pairs.find(p=>moveKey(p.fast)===moveKey(pokemon.fast)&&moveKey(p.charged)===moveKey(pokemon.charged));
   return {status:'ready',choices:selection.choices,record,fast,charged,pairs,benchmark,selected};
  }
+ // Official Daydream Destinations availability (December 2026).
+ // https://pokemongo.com/news/go-battle-league-daydream-destinations
+ // Only availability is supplemented; PvE metrics and upstream labels stay unchanged.
+ const daydreamMoves=[
+  ["eelektrik",["","normal","standard"],"charged","Lunge"],
+  ["eelektross",["","normal","standard"],"charged","Lunge"],
+  ["flaaffy",["","normal","standard"],"fast","Thunder Shock"],
+  ["eelektrik",["","normal","standard"],"fast","Volt Switch"],
+  ["boltund",["","normal","standard"],"fast","Volt Switch"],
+  ["electabuzz",["","normal","standard","dynamax"],"charged","Wild Charge"],
+  ["golem",["alola","alolan"],"charged","Brick Break"],
+  ["beartic",["","normal","standard"],"charged","Brick Break"],
+  ["electabuzz",["","normal","standard","dynamax"],"charged","Cross Chop"],
+  ["garganacl",["","normal","standard"],"charged","Dynamic Punch"],
+  ["electabuzz",["","normal","standard","dynamax"],"fast","Karate Chop"],
+  ["sudowoodo",["","normal","standard"],"fast","Low Kick"],
+  ["carracosta",["","normal","standard"],"fast","Low Kick"],
+  ["staraptor",["","normal","standard"],"charged","Blaze Kick"],
+  ["drampa",["","normal","standard","dynamax"],"charged","Heat Wave"],
+  ["boltund",["","normal","standard"],"charged","Dig"],
+  ["graveler",["alola","alolan"],"charged","Earth Power"],
+  ["regice",["","normal","standard","dynamax"],"charged","Ice Beam"],
+  ["starmie",["","normal","standard"],"charged","Triple Axel"],
+  ["flamigo",["","normal","standard"],"charged","Triple Axel"],
+  ["litleo",["","normal","standard"],"charged","Swift"],
+  ["pyroar",["","normal","standard","male"],"charged","Swift"],
+  ["pyroar",["female"],"charged","Swift"],
+  ["eelektross",["","normal","standard"],"charged","Psychic Fangs"],
+  ["tyrunt",["","normal","standard"],"charged","Psychic Fangs"],
+  ["boltund",["","normal","standard"],"charged","Psychic Fangs"],
+  ["regirock",["","normal","standard","dynamax"],"charged","Meteor Beam"],
+  ["graveler",["alola","alolan"],"charged","Rock Slide"],
+  ["golem",["alola","alolan"],"charged","Rock Slide"],
+  ["armaldo",["","normal","standard"],"charged","Rock Slide"],
+  ["carracosta",["","normal","standard"],"charged","Rock Slide"],
+  ["eelektrik",["","normal","standard"],"charged","Aqua Tail"],
+  ["hariyama",["","normal","standard"],"charged","Chilling Water"],
+  ["abomasnow",["","normal","standard","mega","mega abomasnow"],"charged","Chilling Water"],
+  ["avalugg",["","normal","standard"],"charged","Chilling Water"],
+  ["palossand",["","normal","standard"],"charged","Chilling Water"],
+  ["omastar",["","normal","standard","dynamax"],"charged","Scald"],
+  ["wartortle",["","normal","standard","dynamax"],"fast","Waterfall"],
+ ];
+ // Official Precious Paths availability (December 2025).
+ // https://pokemongo.com/news/go-battle-league-precious-paths
+ // Only availability is supplemented; PvE metrics and upstream labels stay unchanged.
+ const preciousMoves=[
+  ["ursaluna",["","normal","standard"],"fast","Smack Down"],
+  ["ursaluna",["","normal","standard"],"charged","Play Rough"],
+  ["gogoat",["","normal","standard"],"charged","Rock Slide"],
+  ["dhelmise",["","normal","standard"],"charged","Brutal Swing"],
+  ["tentacruel",["","normal","standard"],"charged","Payback"],
+  ["houndstone",["","normal","standard"],"charged","Play Rough"],
+  ["doublade",["","normal","standard"],"fast","Shadow Claw"],
+  ["doublade",["","normal","standard"],"charged","Sacred Sword"],
+  ["ludicolo",["","normal","standard"],"fast","Astonish"],
+  ["samurott",["hisuian","hisui"],"charged","Sacred Sword"],
+  ["kartana",["","normal","standard"],"charged","Sacred Sword"],
+  ["kartana",["","normal","standard"],"fast","Fury Cutter"],
+  ["blaziken",["","normal","standard","mega","mega blaziken"],"charged","Aura Sphere"],
+  ["blaziken",["","normal","standard","mega","mega blaziken"],"fast","Ember"],
+  ["regidrago",["","normal","standard","dynamax"],"charged","Vice Grip"],
+  ["milotic",["","normal","standard","dynamax"],"charged","Aqua Tail"],
+  ["lumineon",["","normal","standard"],"charged","Aqua Tail"],
+  ["suicune",["","normal","standard","dynamax"],"fast","Water Gun"],
+  ["hydreigon",["","normal","standard","dynamax"],"charged","Fly"],
+  ["glalie",["","normal","standard","mega","mega glalie"],"fast","Powder Snow"],
+  ["kyogre",["","normal","standard","primal","primal kyogre"],"charged","Avalanche"],
+  ["cetitan",["","normal","standard"],"charged","Icicle Spear"],
+  ["aerodactyl",["","normal","standard","mega","mega aerodactyl"],"fast","Dragon Breath"],
+  ["lucario",["","normal","standard","mega","mega lucario"],"charged","Meteor Mash"],
+  ["dachsbun",["","normal","standard"],"fast","Fire Fang"],
+  ["ludicolo",["","normal","standard"],"charged","Weather Ball Water"],
+  ["bronzong",["","normal","standard"],"charged","Weather Ball Water"],
+  ["lunatone",["","normal","standard"],"charged","Weather Ball Ice"],
+  ["solrock",["","normal","standard"],"charged","Weather Ball Fire"],
+  ["cetitan",["","normal","standard"],"charged","Super Power"],
+  ["dudunsparce",["two","two segment","two segment form"],"fast","Dragon Tail"],
+  ["dudunsparce",["two","two segment","two segment form"],"charged","Body Slam"],
+  ["dudunsparce",["three","three segment","three segment form"],"fast","Dragon Tail"],
+  ["dudunsparce",["three","three segment","three segment form"],"charged","Body Slam"],
+  ["gourgeist",["average","average size"],"fast","Incinerate"],
+  ["gourgeist",["large","large size"],"fast","Incinerate"],
+  ["gourgeist",["small","small size"],"fast","Incinerate"],
+  ["gourgeist",["super","super size"],"fast","Incinerate"],
+ ];
  // Narrow, verified supplement for source lag; never reclassify a move that
  // the current species reference explicitly lists as regular.
  // Source: https://pokemongo.com/news/communityday-april-2026-tinkatink
@@ -128,13 +214,23 @@
      ![...moves.fast,...moves.eliteFast].some(move=>key(move)==='dragon breath')){
    moves.fast.push('Dragon Breath');
   }
+  for(const [species,forms,slot,move] of daydreamMoves){
+   if(key(record.name)!==species||!forms.includes(key(record.form)))continue;
+   const legacy=slot==='fast'?'eliteFast':'eliteCharged';
+   if(![...moves[slot],...moves[legacy]].some(v=>key(v)===key(move)))moves[slot].push(move);
+  }
+  for(const [species,forms,slot,move] of preciousMoves){
+   if(key(record.name)!==species||!forms.includes(key(record.form)))continue;
+   const legacy=slot==='fast'?'eliteFast':'eliteCharged';
+   if(![...moves[slot],...moves[legacy]].some(v=>moveKey(v)===moveKey(move)))moves[slot].push(move);
+  }
   // These moves are attached to specific forms, not the regular
   // pool. Remove any upstream duplicate or cross-form entry.
   for(const field of ['charged','eliteCharged'])moves[field]=moves[field].filter(name=>!signatureNames.has(moveKey(name)));
   return {...record,...moves,signature:formSignature(record)};
  }
  function moveRecord(record,stats,kind,name){
-  const lookup=stats[kind]?.[name.trim().toLowerCase()];
+  const lookup=stats[kind]?.[name.trim().toLowerCase()]||(kind==='charged'&&moveKey(name)==='super power'?(stats.charged?.['super power']||stats.charged?.superpower):null);
   // PoGoAPI gives the base, +, and ++ records the same name. Old caches
   // retain the last row. Repair only the known Apex fingerprints; use a
   // fresh canonical base row unchanged. See V0335/V0358 and V0360–V0363
@@ -181,7 +277,8 @@
    if(kind==='charged'&&move==='gigaton hammer')return 'Steel';
    const signature=kind==='charged'?signatures.find(f=>moveKey(f.move)===move):null;
    if(signature)return signature.metric.type;
-   const type=typeName(stats?.[kind]?.[name]?.type)||typeName(fallback?.[name]);
+   const alias=kind==='charged'&&move==='super power'?'super power':name;
+   const type=typeName(stats?.[kind]?.[name]?.type)||typeName(stats?.[kind]?.[alias]?.type)||typeName(fallback?.[name])||typeName(fallback?.[alias]);
    if(type)return type;
   }
   // Hidden Power has no single type. Only reuse a recorded type for

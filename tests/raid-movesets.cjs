@@ -186,3 +186,80 @@ test('Tyranitar includes the officially added Dragon Breath in stale standard an
  assert.deepEqual(pool[2],['Smack Down']);
  assert.equal(t.forms.find(f=>f.id==='mega').inherit,'normal');
 });
+
+// Official Daydream Destinations: https://pokemongo.com/news/go-battle-league-daydream-destinations
+test('Daydream availability is included in exact Pokédex forms and stale reference options',()=>{
+ const dex=require('../pokedex-data.json'),{referenceMoves}=require('../raid-movesets.js');
+ const rows=[["Eelektrik","normal","charged","Lunge"],["Eelektross","normal","charged","Lunge"],["Flaaffy","normal","fast","Thunder Shock"],["Eelektrik","normal","fast","Volt Switch"],["Boltund","normal","fast","Volt Switch"],["Electabuzz","normal","charged","Wild Charge"],["Golem","alola","charged","Brick Break"],["Beartic","normal","charged","Brick Break"],["Electabuzz","normal","charged","Cross Chop"],["Garganacl","normal","charged","Dynamic Punch"],["Electabuzz","normal","fast","Karate Chop"],["Sudowoodo","normal","fast","Low Kick"],["Carracosta","normal","fast","Low Kick"],["Staraptor","normal","charged","Blaze Kick"],["Drampa","normal","charged","Heat Wave"],["Boltund","normal","charged","Dig"],["Graveler","alola","charged","Earth Power"],["Regice","normal","charged","Ice Beam"],["Starmie","normal","charged","Triple Axel"],["Flamigo","normal","charged","Triple Axel"],["Litleo","normal","charged","Swift"],["Pyroar","normal","charged","Swift"],["Pyroar","female","charged","Swift"],["Eelektross","normal","charged","Psychic Fangs"],["Tyrunt","normal","charged","Psychic Fangs"],["Boltund","normal","charged","Psychic Fangs"],["Regirock","normal","charged","Meteor Beam"],["Graveler","alola","charged","Rock Slide"],["Golem","alola","charged","Rock Slide"],["Armaldo","normal","charged","Rock Slide"],["Carracosta","normal","charged","Rock Slide"],["Eelektrik","normal","charged","Aqua Tail"],["Hariyama","normal","charged","Chilling Water"],["Abomasnow","normal","charged","Chilling Water"],["Avalugg","normal","charged","Chilling Water"],["Palossand","normal","charged","Chilling Water"],["Omastar","normal","charged","Scald"],["Wartortle","normal","fast","Waterfall"]];
+ for(const [name,form,slot,move] of rows){
+  const species=dex.species.find(v=>v.name===name),entry=species.forms.find(v=>v.id===form);
+  const n=slot==='fast'?0:1,legacy=n?'eliteCharged':'eliteFast';
+  assert.ok(entry.m[n].includes(move),name+' '+form+' '+move);
+  assert.ok(dex.moves[slot+':'+move].r.length===3);
+  const stale={name,form:form==='alola'?'Alola':form==='female'?'Female':'Normal',fast:[],charged:[],eliteFast:[],eliteCharged:[]};
+  assert.ok(referenceMoves(stale)[slot].includes(move),name+' '+move);
+  assert.deepEqual(stale[slot],[]);
+  const already={...stale,[slot]:[move]},elite={...stale,[legacy]:[move]};
+  assert.equal(referenceMoves(already)[slot].filter(v=>v===move).length,1);
+  assert.ok(!referenceMoves(elite)[slot].includes(move));
+  assert.ok(!referenceMoves({...stale,form:'Unknown'})[slot].includes(move));
+  if(form==='alola'){
+   assert.ok(!referenceMoves({...stale,form:'Normal'})[slot].includes(move));
+   assert.ok(!species.forms.find(v=>v.id==='normal').m[n].includes(move)||move==='Rock Slide');
+  }
+ }
+ assert.ok(!referenceMoves({name:'Avalugg',form:'Hisuian',fast:[],charged:[]}).charged.includes('Chilling Water'));
+ assert.ok(referenceMoves({name:'Electabuzz',form:'Dynamax',fast:[],charged:[]}).charged.includes('Wild Charge'));
+ assert.ok(referenceMoves({name:'Abomasnow',form:'Mega',fast:[],charged:[]}).charged.includes('Chilling Water'));
+});
+
+// Official Precious Paths: https://pokemongo.com/news/go-battle-league-precious-paths
+test('Precious Paths availability is included in exact Pokédex forms and stale reference options',()=>{
+ const dex=require('../pokedex-data.json'),{referenceMoves}=require('../raid-movesets.js');
+ const rows=[["Ursaluna","normal","fast","Smack Down"],["Ursaluna","normal","charged","Play Rough"],["Gogoat","normal","charged","Rock Slide"],["Dhelmise","normal","charged","Brutal Swing"],["Tentacruel","normal","charged","Payback"],["Houndstone","normal","charged","Play Rough"],["Doublade","normal","fast","Shadow Claw"],["Doublade","normal","charged","Sacred Sword"],["Ludicolo","normal","fast","Astonish"],["Samurott","hisuian","charged","Sacred Sword"],["Kartana","normal","charged","Sacred Sword"],["Kartana","normal","fast","Fury Cutter"],["Blaziken","normal","charged","Aura Sphere"],["Blaziken","normal","fast","Ember"],["Regidrago","normal","charged","Vice Grip"],["Milotic","normal","charged","Aqua Tail"],["Lumineon","normal","charged","Aqua Tail"],["Suicune","normal","fast","Water Gun"],["Hydreigon","normal","charged","Fly"],["Glalie","normal","fast","Powder Snow"],["Kyogre","normal","charged","Avalanche"],["Cetitan","normal","charged","Icicle Spear"],["Aerodactyl","normal","fast","Dragon Breath"],["Lucario","normal","charged","Meteor Mash"],["Dachsbun","normal","fast","Fire Fang"],["Ludicolo","normal","charged","Weather Ball Water"],["Bronzong","normal","charged","Weather Ball Water"],["Lunatone","normal","charged","Weather Ball Ice"],["Solrock","normal","charged","Weather Ball Fire"],["Cetitan","normal","charged","Super Power"],["Dudunsparce","two","fast","Dragon Tail"],["Dudunsparce","two","charged","Body Slam"],["Dudunsparce","three","fast","Dragon Tail"],["Dudunsparce","three","charged","Body Slam"],["Gourgeist","average","fast","Incinerate"],["Gourgeist","large","fast","Incinerate"],["Gourgeist","small","fast","Incinerate"],["Gourgeist","super","fast","Incinerate"]];
+ for(const [name,form,slot,move] of rows){
+  const species=dex.species.find(v=>v.name===name),entry=species.forms.find(v=>v.id===form);
+  const n=slot==='fast'?0:1,legacy=n?'eliteCharged':'eliteFast';
+  assert.ok(entry.m[n].includes(move),name+' '+form+' '+move);
+  assert.ok(dex.moves[slot+':'+move].r.length===3);
+  const stale={name,form:form==='normal'?'Normal':form,fast:[],charged:[],eliteFast:[],eliteCharged:[]};
+  assert.ok(referenceMoves(stale)[slot].includes(move),name+' '+move);
+  assert.deepEqual(stale[slot],[]);
+  const already={...stale,[slot]:[move]},elite={...stale,[legacy]:[move]};
+  assert.equal(referenceMoves(already)[slot].filter(v=>v===move).length,1);
+  assert.ok(!referenceMoves(elite)[slot].includes(move));
+  assert.ok(!referenceMoves({...stale,form:'Unknown'})[slot].includes(move));
+  if(form==='hisuian'){
+   assert.ok(!referenceMoves({...stale,form:'Normal'})[slot].includes(move));
+   assert.ok(!species.forms.find(v=>v.id==='normal').m[n].includes(move));
+  }
+ }
+ assert.ok(referenceMoves({name:'Kyogre',form:'Primal',fast:[],charged:[]}).charged.includes('Avalanche'));
+ assert.ok(referenceMoves({name:'Aerodactyl',form:'Mega',fast:[],charged:[]}).fast.includes('Dragon Breath'));
+});
+
+test('typed Weather Ball and Super Power retain their exact public reference names',()=>{
+ const {referenceMoves,attackTyping,moveKey}=require('../raid-movesets.js');
+ const rows=[['Ludicolo','Weather Ball Water','Water'],['Bronzong','Weather Ball Water','Water'],['Lunatone','Weather Ball Ice','Ice'],['Solrock','Weather Ball Fire','Fire'],['Cetitan','Super Power','Fighting']];
+ for(const [name,move,type] of rows){
+  const record={name,form:'Normal',fast:['Test Fast'],charged:['Test Charged'],eliteFast:[],eliteCharged:[]};
+  const dex=require('../pokedex-data.json');
+  const variables={fast:{...stats.fast},charged:{...stats.charged}};
+  for(const [key,v] of Object.entries(dex.moves))if(v.r){
+   const [kind,...parts]=key.split(':');variables[kind]??={};
+   variables[kind][parts.join(':').toLowerCase()]={type:v.t,power:v.r[0],energy:v.r[1],duration:v.r[2]};
+  }
+  const selected=evaluate({pokemon:{name,fast:'Test Fast',charged:move},species:[record],types:['Steel'],stats:variables});
+  assert.equal(selected.status,'ready');
+  assert.equal(selected.selected.charged,move);
+  if(move.startsWith('Weather Ball')){
+   assert.ok(!selected.pairs.some(p=>p.charged==='Weather Ball'));
+   assert.equal(evaluate({pokemon:{name,fast:'Test Fast',charged:'Weather Ball'},species:[record],types:['Steel'],stats:variables}).selected,undefined);
+  } else {
+   assert.equal(moveKey('Superpower'),moveKey('Super Power'));
+   assert.equal(attackTyping({name,charged:'Superpower'},null,'charged',variables),type);
+   assert.equal(evaluate({pokemon:{name,fast:'Test Fast',charged:'Superpower'},species:[record],types:['Steel'],stats:variables}).selected.charged,'Super Power');
+   assert.equal(referenceMoves({...record,charged:['Superpower']}).charged.length,2);
+  }
+ }
+});
