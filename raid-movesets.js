@@ -112,6 +112,7 @@
  // https://pokemongo.com/news/go-battle-league-daydream-destinations
  // Only availability is supplemented; PvE metrics and upstream labels stay unchanged.
  const daydreamMoves=[
+  ["clefable",["","normal","standard"],"charged","Mystical Fire"],
   ["eelektrik",["","normal","standard"],"charged","Lunge"],
   ["eelektross",["","normal","standard"],"charged","Lunge"],
   ["flaaffy",["","normal","standard"],"fast","Thunder Shock"],
@@ -229,6 +230,16 @@
   for(const field of ['charged','eliteCharged'])moves[field]=moves[field].filter(name=>!signatureNames.has(moveKey(name)));
   return {...record,...moves,signature:formSignature(record)};
  }
+ // Exact base move records V0382, V0397 and V0401–V0403 in the pinned Game Master.
+ // https://github.com/alexelgt/game_masters/blob/29cf966e30440e45c5565684dd4a2af1fa3a4dd2/GAME_MASTER.json
+ // The PoGoAPI reference can omit these rows. A fresh explicit metric wins.
+ const missingRaidMetrics={
+  'fast:sand attack':{type:'Ground',power:4,energy:7,duration:500},
+  'fast:metal sound':{type:'Steel',power:4,energy:6,duration:500},
+  'fast:psywave':{type:'Psychic',power:4,energy:7,duration:500},
+  'charged:wildbolt storm':{type:'Electric',power:150,energy:-100,duration:2500},
+  'charged:mystical fire':{type:'Fire',power:60,energy:-33,duration:2000}
+ };
  function moveRecord(record,stats,kind,name){
   const lookup=stats[kind]?.[name.trim().toLowerCase()]||(kind==='charged'&&moveKey(name)==='super power'?(stats.charged?.['super power']||stats.charged?.superpower):null);
   // PoGoAPI gives the base, +, and ++ records the same name. Old caches
@@ -241,6 +252,8 @@
    if(id==='sacred fire'&&lookup.type==='Fire'&&lookup.duration===2500&&[135,155].includes(lookup.power))return {...lookup,power:120};
   }
   if(lookup)return lookup;
+  const missing=missingRaidMetrics[kind+':'+moveKey(name)];
+  if(missing)return missing;
   const signature=kind==='charged'?formSignature(record):null;
   if(signature&&moveKey(name)===moveKey(signature.move))return signature.metric;
   if(kind==='charged'&&key(record.name)==='tinkaton'&&key(name)==='gigaton hammer'){
@@ -275,10 +288,11 @@
    if(kind==='charged'&&move==='aura wheel electric')return 'Electric';
    if(kind==='charged'&&move==='aura wheel dark')return 'Dark';
    if(kind==='charged'&&move==='gigaton hammer')return 'Steel';
+   if(kind==='charged'&&move==='mystical fire')return 'Fire';
    const signature=kind==='charged'?signatures.find(f=>moveKey(f.move)===move):null;
    if(signature)return signature.metric.type;
    const alias=kind==='charged'&&move==='super power'?'super power':name;
-   const type=typeName(stats?.[kind]?.[name]?.type)||typeName(stats?.[kind]?.[alias]?.type)||typeName(fallback?.[name])||typeName(fallback?.[alias]);
+   const type=typeName(stats?.[kind]?.[name]?.type)||typeName(stats?.[kind]?.[alias]?.type)||typeName(fallback?.[name])||typeName(fallback?.[alias])||typeName(missingRaidMetrics[kind+':'+move]?.type);
    if(type)return type;
   }
   // Hidden Power has no single type. Only reuse a recorded type for
