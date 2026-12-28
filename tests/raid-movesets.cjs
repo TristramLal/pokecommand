@@ -263,3 +263,74 @@ test('typed Weather Ball and Super Power retain their exact public reference nam
   }
  }
 });
+
+test('restores exact raid metrics omitted by source and current Therian trainer power independently',()=>{
+ const dex=require('../pokedex-data.json'),{attackTyping}=require('../raid-movesets.js');
+ const samples=[
+  ['Sandshrew','Normal','fast','Sand Attack','Ground',4,7,500],
+  ['Magnemite','Normal','fast','Metal Sound','Steel',4,6,500],
+  ['Starmie','Normal','fast','Psywave','Psychic',4,7,500],
+  ['Thundurus','Therian','charged','Wildbolt Storm','Electric',150,-100,2500],
+ ];
+ for(const [name,form,slot,move,type,power,energy,duration] of samples){
+  assert.deepEqual(dex.moves[slot+':'+move].r,[power,energy,duration]);
+  const row={name,form,fast:slot==='fast'?[move]:['Test Fast'],charged:slot==='charged'?[]:['Test Charged'],eliteFast:[],eliteCharged:slot==='charged'?[move]:[]};
+  const pokemon={name,form,fast:row.fast[0],charged:slot==='charged'?move:'Test Charged'};
+  const empty={fast:slot==='fast'?{}:{'test fast':fast},charged:slot==='charged'?{}:{'test charged':charged}};
+  if(slot==='charged')row.charged=['Test Charged'],empty.charged['test charged']=charged;
+  for(const kind of ['fast','charged'])for(const other of require('../raid-movesets.js').referenceMoves(row)[kind]){
+   if(other===move&&kind===slot)continue;
+   empty[kind][other.toLowerCase()]??=kind==='fast'?fast:charged;
+  }
+  const value=evaluate({pokemon,species:[row],types:[type],stats:empty});
+  assert.equal(value.status,'ready');assert.ok(value.selected);
+  assert.equal(attackTyping(pokemon,null,slot,empty),type);
+  const metric={type,power,energy,duration};
+  const expected=slot==='fast'?cyclePowerPerSecond(metric,charged,[type]):cyclePowerPerSecond(fast,metric,[type]);
+  assert.equal(value.selected.dps,expected);
+  assert.equal(evaluate({pokemon:{...pokemon,[slot]:move+'+'},species:[row],types:[type],stats:empty}).selected,undefined);
+  const newer={...metric,power:power+1};
+  const updated={...empty,[slot]:{...empty[slot],[move.toLowerCase()]:newer}};
+  const fresh=evaluate({pokemon,species:[row],types:[type],stats:updated});
+  assert.equal(fresh.selected.dps,slot==='fast'?cyclePowerPerSecond(newer,charged,[type]):cyclePowerPerSecond(fast,newer,[type]));
+ }
+ // Official Daydream Destinations announced 70 Trainer Battle power, not a raid change.
+ for(const name of ['Wildbolt Storm','Bleakwind Storm','Sandsear Storm']){
+  const move=dex.moves['charged:'+name];
+  assert.deepEqual(move.r,[150,-100,2500]);assert.deepEqual(move.p.slice(0,3),[70,-45,1]);
+  assert.equal(move.p[3].target_attack_stat_stage_change,-1);
+ }
+});
+
+test('ordinary Mystical Fire is available for Clefable with separate raid and PvP stats',()=>{
+ const dex=require('../pokedex-data.json'),{referenceMoves,attackTyping}=require('../raid-movesets.js');
+ const record={name:'Clefable',form:'Normal',fast:['Test Fast'],charged:['Test Charged'],eliteFast:[],eliteCharged:[]};
+ const move=dex.moves['charged:Mystical Fire'];
+ assert.deepEqual(move.r,[60,-33,2000]);
+ assert.deepEqual(move.p,[60,-45,1,{activation_chance:1,target_attack_stat_stage_change:-1}]);
+ assert.ok(dex.species.find(s=>s.name==='Clefable').forms.find(f=>f.id==='normal').m[1].includes('Mystical Fire'));
+ assert.deepEqual(referenceMoves(record).charged,['Test Charged','Mystical Fire']);
+ assert.ok(!referenceMoves({...record,form:'Unknown'}).charged.includes('Mystical Fire'));
+ assert.ok(!referenceMoves({...record,eliteCharged:['Mystical Fire']}).charged.includes('Mystical Fire'));
+ const selection=evaluate({pokemon:{name:'Clefable',fast:'Test Fast',charged:'Mystical Fire'},species:[record],types:['Fairy'],stats});
+ assert.equal(selection.status,'ready');
+ assert.equal(selection.selected.charged,'Mystical Fire');
+ assert.deepEqual(selection.charged.find(m=>m.name==='Mystical Fire').metric,{type:'Fire',power:60,energy:-33,duration:2000});
+ assert.equal(attackTyping({name:'Clefable',charged:'Mystical Fire'},null,'charged',{}),'Fire');
+ assert.equal(attackTyping({name:'Clefable',charged:'Mystical Fire+'},null,'charged',{}),'');
+ assert.equal(evaluate({pokemon:{name:'Clefable',fast:'Test Fast',charged:'Mystical Fire+'},species:[record],types:['Fairy'],stats}).selected,undefined);
+ const fresh={...stats,charged:{...stats.charged,'mystical fire':{type:'Fire',power:65,energy:-33,duration:2000}}};
+ assert.equal(evaluate({pokemon:{name:'Clefable',fast:'Test Fast',charged:'Mystical Fire'},species:[record],types:['Fairy'],stats:fresh}).charged.find(m=>m.name==='Mystical Fire').metric.power,65);
+});
+
+test('every listed ordinary or Elite move has a raid metric, except explicitly variable records',()=>{
+ const dex=require('../pokedex-data.json');
+ for(const species of dex.species)for(const form of species.forms)for(const [index,list] of (form.m??[]).entries()){
+  if(!Array.isArray(list))continue;
+  const kind=index%2?'charged':'fast';
+  for(const move of list){
+   const record=dex.moves[kind+':'+move];
+   assert.ok(record&&(record.ambiguous||record.r?.length===3),species.name+' '+form.id+' '+kind+':'+move);
+  }
+ }
+});
