@@ -1,0 +1,74 @@
+name: Raid and move integration mobile validation
+on:
+  push:
+    branches: [raid-move-mobile-validation-dec29]
+permissions:
+  contents: read
+jobs:
+  mobile:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      matrix:
+        browser: [chromium, webkit]
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Build exact production-format fixtures
+        shell: bash
+        run: |
+          set -euo pipefail
+          # The only difference from the tested integration tree is this CI file.
+          git update-index --force-remove .github/workflows/raid-move-mobile-validation.yml
+          test "$(git write-tree)" = e00bcd8e4a0580c0cca859b22544332be14a550a
+          git reset -- .github/workflows/raid-move-mobile-validation.yml
+          git fetch --no-tags --depth=1 origin 21fc164c92d4ec5dbdac38652606c425a6093741
+          test "$(git rev-parse FETCH_HEAD^{tree})" = b61f3054bc95d2a54ce3ea7257997e883854dc14
+          git worktree add --detach "$RUNNER_TEMP/pc-rollback" FETCH_HEAD
+          (cd "$RUNNER_TEMP/pc-rollback" && node account-staging/build-account-canary.mjs)
+          node account-staging/build-account-canary.mjs
+          node --input-type=module -e "import {ACCOUNT_APP_BUILD_ID as id} from './account-staging/bundle.mjs'; if(id !== '2492ff7c37e273bda296dc09afac9ff9') throw Error('candidate build mismatch: '+id)"
+          (cd "$RUNNER_TEMP/pc-rollback" && node --input-type=module -e "import {ACCOUNT_APP_BUILD_ID as id} from './account-staging/bundle.mjs'; if(id !== 'cfeda2e8687245c811499314e0ba1566') throw Error('rollback build mismatch: '+id)")
+          node --test tests/*.cjs account-staging/*.test.mjs account-staging/*.test.cjs
+      - name: Install the selected test browser
+        run: |
+          python -m pip install playwright==1.62.0
+          python -m playwright install --with-deps ${{ matrix.browser }}
+      - name: Test separate synthetic accounts and exact rollback
+        shell: bash
+        env:
+          PC_TEST_ENGINE: ${{ matrix.browser }}
+          PC_EXPECT_CANDIDATE_BUILD: 2492ff7c37e273bda296dc09afac9ff9
+          PC_EXPECT_ROLLBACK_BUILD: cfeda2e8687245c811499314e0ba1566
+          PC_ROLLBACK_SAME_INSTALL: '1'
+          PC_EXPECT_HEADER_BUILD: '1'
+        run: |
+          set -euo pipefail
+          export PC_PAIRED_ROLLBACK_ENTRY="$RUNNER_TEMP/pc-rollback/account-staging/account-canary-entry.mjs"
+          binary=$(python - <<'PY'
+          from playwright.sync_api import sync_playwright
+          import os
+          with sync_playwright() as p:
+              print(getattr(p, os.environ['PC_TEST_ENGINE']).executable_path)
+          PY
+          )
+          export PC_BROWSER_BINARY="$binary" PC_SOLO_BINARY="$binary"
+          if [ "$PC_TEST_ENGINE" = webkit ]; then
+            export PC_CARD_WEBKIT=1 PC_SOLO_WEBKIT=1 PC_WEBKIT="$binary"
+          else
+            export PC_CHROMIUM="$binary"
+          fi
+          python account-staging/clefable-moves-browser-test.py
+          python tests/saved-solo-estimate-browser.py
+          python account-staging/raid-lookahead-browser-test.py
+          python account-staging/event-calendar-browser-test.py
+          python account-staging/alola-calendar-browser-test.py
+          python account-staging/paired-posters-browser-test.py
