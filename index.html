@@ -505,7 +505,7 @@ function eventSafeDetail(value){
    feedKind:'charcadet',previewDays:45,category:'Community Day',pokemon:['Charcadet'],
    start:Date.parse('2027-01-16T14:00:00+10:00'),end:Date.parse('2027-01-16T17:00:00+10:00'),
    url:'https://www.pokemongo.com/news/communityday-january-2027-charcadet',
-   note:'3× catch Stardust and 2× catch Candy during the event. By 9:00 pm AEST, evolve for Armor Cannon (Armarouge) or Bitter Blade (Ceruledge). With Charcadet as buddy, defeat 3 Psychic types for Armarouge or 3 Ghost types for Ceruledge.'},
+   note:'3× catch Stardust and 2× catch Candy during the event. By 9:00 pm AEST, evolve for Armor Cannon (Armarouge) or Bitter Blade (Ceruledge). With Charcadet as buddy, defeat 3 Psychic types for Armarouge or 3 Ghost types for Ceruledge. After 5:00 pm, regular Lures can still attract Charcadet until 9:00 pm AEST, with boosted Shiny odds and a chance at a Special Background.'},
   {id:winterHolidayEventId,title:'Winter Holiday',feedKind:'winter-holiday',previewDays:21,
    category:'Event',weekendFeature:false,pokemon:['Shiny Rolycoly','Mega Glalie','Vanillite','Cryogonal','Tangela wearing holiday attire','Tangrowth wearing holiday attire','Paldean Wooper wearing holiday attire','Clodsire wearing holiday attire'],
    start:Date.parse('2026-12-22T10:00:00+10:00'),end:Date.parse('2026-12-28T20:00:00+10:00'),
@@ -692,22 +692,31 @@ function eventSafeDetail(value){
     !event.title.trim()||event.timeZone!=='Australia/Brisbane'||
     ![event.start,event.end,now].every(t=>Number.isFinite(t)&&Math.abs(t)<=8640000000000000)||
     event.start>=event.end||now>=event.end)return null;
+  const id=typeof event.id==='string'&&/^[a-z0-9-]{1,96}$/.test(event.id)?event.id:'';
   let source;
   try{
    const u=new URL(event.source||event.url);
+   const isGlobalTourDay=/^alola-global-2027-day-[12]$/.test(id)&&
+    ['pokemongo.com','www.pokemongo.com'].includes(u.hostname)&&/^\/(?:en\/)?gotour\/global\/?$/.test(u.pathname);
    if(u.protocol!=='https:'||u.username||u.password||u.port||
      !['pokemongo.com','www.pokemongo.com','leekduck.com','www.leekduck.com','leekduck.com.au','www.leekduck.com.au'].includes(u.hostname)||
-     !/^\/(?:en\/)?(?:news|events)\/[^/]+/.test(u.pathname))return null;
+     !(/^\/(?:en\/)?(?:news|events)\/[^/]+/.test(u.pathname)||isGlobalTourDay))return null;
    u.search='';u.hash='';source=u.href;
   }catch{return null}
   const verified=/^(?:www\.)?pokemongo\.com$/.test(new URL(source).hostname);
   // Community midnight-to-midnight schedules may be placeholders, not verified hours.
   if(!verified&&[event.start,event.end].every(t=>(t+36000000)%86400000===0))return null;
   const title=event.title.trim().slice(0,180),note=typeof event.note==='string'?event.note.trim().slice(0,1000):'';
-  const id=typeof event.id==='string'&&/^[a-z0-9-]{1,96}$/.test(event.id)?event.id:'';
   const uid=(id||encodeURIComponent(new URL(source).pathname.toLowerCase()).slice(0,130)+'-'+event.start)+'-brisbane';
   return {title,start:event.start,end:event.end,timeZone:event.timeZone,id,uid,source,note,
    description:['Pokémon GO event times shown for Queensland (AEST).',note,(verified?'Official event: ':'Community event listing: ')+source].filter(Boolean).join('\n')};
+ }
+ function eventCalendarFileName(event){
+  const slug=event.title.normalize('NFKD').replace(/[\u0300-\u036f]/g,'').toLowerCase()
+   .replace(/[^a-z0-9]+/g,'-').slice(0,64).replace(/^-+|-+$/g,'')||event.id||'event';
+  const parts=Object.fromEntries(new Intl.DateTimeFormat('en-AU',{timeZone:event.timeZone,
+   year:'numeric',month:'2-digit',day:'2-digit'}).formatToParts(event.start).map(({type,value})=>[type,value]));
+  return 'pokecommand-'+slug+'-'+parts.year+'-'+parts.month+'-'+parts.day+'.ics';
  }
  function eventCalendarGoogle(event){
   const url=new URL('https://calendar.google.com/calendar/r/eventedit');
@@ -731,7 +740,7 @@ function eventSafeDetail(value){
   const fileUrl=URL.createObjectURL(new Blob([file],{type:'text/calendar;charset=utf-8'}));
   try{
    modal('Add to calendar','<section class="event-plan-block"><h3>'+esc(event.title)+'</h3><p>'+eventRange(event.start,event.end,event.timeZone)+' AEST</p>'+
-    '<div class="event-feature-actions"><a class="event-link" data-calendar-download href="'+esc(fileUrl)+'" download="pokecommand-event.ics">Download .ics calendar file</a>'+
+    '<div class="event-feature-actions"><a class="event-link" data-calendar-download href="'+esc(fileUrl)+'" download="'+esc(eventCalendarFileName(event))+'">Download .ics calendar file</a>'+
     '<a class="event-link" href="'+esc(eventCalendarGoogle(event))+'" target="_blank" rel="noopener noreferrer">Open Google Calendar</a></div>'+
     '<p class="muted">Open the file in a compatible calendar, or review and save the event in Google Calendar. Nothing is added automatically.</p></section>');
    document.getElementById('modal').addEventListener('close',()=>URL.revokeObjectURL(fileUrl),{once:true});
@@ -2918,6 +2927,13 @@ function paintScheduledPlanner(){
 }
 
 const PARTIES_KEY='pokecommand:raid-party:v1:';
+function savedSoloRaidPlan(boss,now=Date.now()){
+ const exact=row=>row?.kind===boss.kind&&RaidSchedule.plannerKey(row)===RaidSchedule.plannerKey(boss);
+ if(exact(plannedRaid)&&!plannedRaid.manual&&plannedRaid.end>now)return plannedRaid;
+ const listing=RaidSchedule.plannerChoices(raidScheduleCache,now).flatMap(group=>group.raids).find(exact);
+ return listing?makeRaidPlan(listing):{name:boss.name,kind:boss.kind,manual:true};
+}
+
 function currentRaidPartyBoss(){
  const name=plannedRaid?.name||selectedRaidBoss;
  const kind=plannedRaid?.kind||(/^Shadow\s/i.test(name)?'Shadow':/^Mega\s/i.test(name)?'Mega':'Standard');
@@ -3012,13 +3028,20 @@ function openRaidPartyEditor(boss,lineupName,{creatingNamed=false,duplicating=fa
    (rows.length?'<label>Find a Pokémon<input id="raidPartySearch" type="search" placeholder="Name, form or nickname"></label><div class="party-options">'+rows.map(p=>
     '<label class="party-option"><input type="checkbox" name="member" value="'+esc(p.id)+'"'+(selected.has(p.id)?' checked':'')+'><span>'+esc(p.name)+(p.nickname?' · '+esc(p.nickname):'')+(p.cp?' · '+esc(p.cp)+' CP':'')+'</span></label>').join('')+'</div>':'<p>No Pokémon available to add.</p>')+
    '<details class="party-order-editor"><summary>Reorder selected Pokémon</summary><ol class="party-order" id="raidPartyOrder"></ol></details>'+
+   (boss.kind==='Standard'?'<button id="raidPartySolo" class="secondary" type="button">Estimate solo damage</button><div id="raidPartySoloResult"></div>':'')+
    '<p id="raidPartyStatus" role="status"></p><div class="row"><button id="raidPartySave" type="submit">Save team</button>'+
    (saved&&!creatingNamed?'<button id="raidPartyRemove" type="button" class="secondary">Remove saved team</button>':'')+
    '<button id="raidPartyClose" type="button" class="secondary">Close</button></div></form>';
   const form=d.querySelector('form'),status=d.querySelector('#raidPartyStatus'),submit=d.querySelector('#raidPartySave');
   const checks=[...form.querySelectorAll('[name=member]')],message=()=>selected.size+' of '+RaidParties.partySize+' selected';
   const order=d.querySelector('#raidPartyOrder');
+  const estimate=d.querySelector('#raidPartySolo'),estimateResult=d.querySelector('#raidPartySoloResult');
+  if(estimate)estimate.onclick=()=>{
+   estimateResult.innerHTML=soloRaidEstimateHTML();
+   mountSoloRaidEstimate(estimateResult.firstElementChild,savedSoloRaidPlan(boss),[...selected].map(id=>owned.get(id)),{lazy:false});
+  };
   function update(){
+   if(estimate){estimate.disabled=!selected.size;estimateResult.textContent='';}
    checks.forEach(box=>{box.disabled=!box.checked&&selected.size>=RaidParties.partySize});
    submit.disabled=!selected.size;status.textContent=message();
    order.closest('details').hidden=!selected.size;
@@ -3128,7 +3151,8 @@ function raidCoverageReadinessHTML(check){
   next?.kind==='search'?'<p class="raid-small">Use Find more in GO to look for a Pokémon with a matching attack.</p>':'';
  return '<div class="raid-readiness" aria-label="Raid team readiness"><p><strong>'+esc(parts.join(' · '))+'</strong></p>'+hint+'</div>';
 }
-function mountSoloRaidEstimate(node,plan,members){
+function soloRaidEstimateHTML(){return '<section class="raid-readiness" aria-label="Solo raid estimate"><p><strong>Estimated solo damage</strong></p><p role="status" data-solo-result>Waiting to calculate…</p><p class="raid-small" data-solo-hint hidden></p><button type="button" class="secondary" data-solo-retry hidden>Retry estimate</button></section>'}
+function mountSoloRaidEstimate(node,plan,members,{lazy=true}={}){
  if(!node||!members.length)return;
  const status=node.querySelector('[data-solo-result]'),retry=node.querySelector('[data-solo-retry]');
  const format=x=>x===100?'100%':x>0&&x<1?'<1%':Math.min(99,Math.floor(x))+'%';
@@ -3167,7 +3191,7 @@ function mountSoloRaidEstimate(node,plan,members){
   }
  }
  retry.onclick=calculate;
- if(typeof IntersectionObserver==='function'){
+ if(lazy&&typeof IntersectionObserver==='function'){
   observer=new IntersectionObserver(entries=>{
    if(!node.isConnected){observer.disconnect();return}
    if(entries.some(entry=>entry.isIntersecting))calculate();
@@ -3202,7 +3226,7 @@ function team(){
   '<div id="topRaidSearchFallback" hidden><label>Pokémon GO search string<textarea rows="3" readonly></textarea></label></div>';
  const rows=(list,ranked)=>list.map((p,i)=>'<div class="raid-row" role="button" tabindex="0" data-raid-id="'+esc(p.id)+'"><div class="raid-avatar">'+pokemonPhotoTile(p,false)+'</div><div class="raid-summary"><strong>'+(ranked?(i+1)+'. ':'')+esc(p.nickname||p.name)+'</strong><div class="raid-meta">CP '+esc(p.cp||'?')+' · '+esc([p.atk,p.def,p.hp].every(v=>v!==undefined&&v!=='')?[p.atk,p.def,p.hp].join('/')+' IV':'IV not recorded')+'</div><div class="raid-moves"><span>'+esc(p.fast||'Fast move unknown')+'</span><span>'+esc(p.charged||'Charged move unknown')+'</span></div><small>'+esc(raidStatus(p))+'</small></div><span class="raid-arrow">›</span></div>').join('');
  root.innerHTML='<p class="raid-builder-weak">Boss weaknesses: <b>'+weak.map(esc).join(', ')+'</b>'+(doubles.length?' · Double weakness: <b>'+doubles.map(esc).join(', ')+'</b>':'')+'</p><h4>Suggested raid team'+(lineup.length?' ('+lineup.length+'/6)':'')+'</h4>'+
- (lineup.length?'<section class="raid-readiness" aria-label="Solo raid estimate"><p><strong>Estimated solo damage</strong></p><p role="status" data-solo-result>Waiting to calculate…</p><p class="raid-small" data-solo-hint hidden></p><button type="button" class="secondary" data-solo-retry hidden>Retry estimate</button></section>':'')+
+ (lineup.length?soloRaidEstimateHTML():'')+
  raidCoverageReadinessHTML(readiness)+lineupPreview+'<div class="raid-search-actions">'+goControls+possibleControls+'</div>'+
  (go?.broad?'<p class="raid-small">Check forms and duplicates after pasting in GO.</p>':'')+
  (matches.length?'<details class="raid-all-counters"><summary>See all collection candidates</summary><p class="raid-small">Ranked by type and move coverage, not damage or survival. “Find more in GO” searches matching attacks across your entire GO inventory.</p>'+groups.map((group,i)=>{

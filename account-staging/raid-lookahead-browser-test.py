@@ -2,6 +2,7 @@
 from datetime import datetime
 from urllib.error import HTTPError
 from urllib.request import urlopen
+from urllib.parse import parse_qs, urlsplit
 from playwright.sync_api import expect, sync_playwright
 import os
 import subprocess
@@ -62,6 +63,21 @@ try:
             expect(page.locator('#maxWeaknesses')).to_have_value('Fighting')
             page.get_by_role('button', name='Back to raid schedule', exact=False).click()
             expect(chansey.get_by_role('button', name='Plan battle', exact=True)).to_be_focused()
+            look.get_by_role('button', name='Raid Passes', exact=True).click()
+            look.get_by_role('button', name='Following 7 days', exact=True).click()
+            calendar_links = []
+            for boss in ('Tornadus', 'Thundurus', 'Landorus'):
+                card = look.locator('article').filter(has=page.get_by_role('heading',name=f'{boss} (Therian)',exact=True))
+                expect(card.get_by_text('Therian trio Raid Hour', exact=False)).to_be_visible()
+                card.get_by_role('button',name='Add to calendar: Therian trio Raid Hour',exact=True).click()
+                dialog=page.get_by_role('dialog')
+                expect(dialog).to_contain_text('AEST')
+                link=dialog.get_by_role('link',name='Open Google Calendar',exact=True).get_attribute('href')
+                params=parse_qs(urlsplit(link).query)
+                assert params['dates']==['20261230T080000Z/20261230T090000Z'] and params['stz']==['Australia/Brisbane']
+                calendar_links.append(link)
+                dialog.get_by_role('button',name='Close',exact=True).click()
+            assert len(set(calendar_links))==1
             assert page.evaluate('document.documentElement.scrollWidth <= innerWidth')
             assert ctx.request.get(origin + '/saved-revision', headers=rev_headers).json() == saved
             ctx.close()

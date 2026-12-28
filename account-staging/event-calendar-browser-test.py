@@ -70,10 +70,21 @@ try:
                 with page.expect_download(timeout=15000) as pending:
                     download_link.tap(timeout=15000)
                 download = pending.value
-                assert download.suggested_filename == 'pokecommand-event.ics'
+                assert download.suggested_filename == 'pokecommand-winter-holiday-2026-12-22.ics', download.suggested_filename
                 contents = Path(download.path()).read_bytes().decode().replace('\r\n ', '')
                 assert 'SUMMARY:Winter Holiday\r\n' in contents
                 assert 'DTSTART:20261222T000000Z\r\nDTEND:20261228T100000Z' in contents
+                dialog.get_by_role('button', name='Close', exact=True).tap(timeout=15000)
+                expect(dialog).to_be_hidden()
+                charcadet = page.get_by_role('button', name='Add to calendar: Charcadet Community Day', exact=True)
+                charcadet.tap(timeout=15000)
+                with page.expect_download(timeout=15000) as charcadet_download:
+                    dialog.get_by_role('link', name='Download .ics calendar file', exact=True).tap(timeout=15000)
+                charcadet_file = charcadet_download.value
+                assert charcadet_file.suggested_filename == 'pokecommand-charcadet-community-day-2027-01-16.ics'
+                cc_text = Path(charcadet_file.path()).read_bytes().decode().replace('\r\n ', '')
+                assert 'DTSTART:20270116T040000Z\r\nDTEND:20270116T070000Z' in cc_text
+                assert 'regular Lures' in cc_text and '9:00 pm AEST' in cc_text
                 dialog.get_by_role('button', name='Close', exact=True).tap(timeout=15000)
                 expect(dialog).to_be_hidden()
                 assert page.evaluate('JSON.stringify([data,stageDraft,stageSaved,stageRevision,stagePhotos.size])') == before

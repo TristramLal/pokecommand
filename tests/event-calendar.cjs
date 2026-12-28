@@ -37,3 +37,38 @@ test('escapes feed text and folds calendar lines without splitting Unicode code 
  assert.ok(ics.replace(/\r\n /g,'').includes('\\nBEGIN:VEVENT\\;A\\,B'));
  assert.ok(ics.replace(/\r\n /g,'').includes('A\\\\B\\nDTSTART:0000'));
 });
+
+test('calendar downloads use distinct event names and the Brisbane start date',()=>{
+ const e=context.eventCalendarRecord({...event,title:'Pokémon: Raid / Day',start:d('2027-01-16T00:30:00+10:00')},now);
+ assert.equal(context.eventCalendarFileName(e),'pokecommand-pokemon-raid-day-2027-01-16.ics');
+ assert.equal(context.eventCalendarFileName(context.eventCalendarRecord(event,now)),'pokecommand-charcadet-community-day-2027-01-16.ics');
+});
+
+test('exports the two official global Tour days separately, never an in-person listing',()=>{
+ const out=[];
+ for(const day of [27,28]){
+  const rec=context.eventCalendarRecord({id:'alola-global-2027-day-'+(day-26),title:'Pokémon GO Tour: Alola – Global',
+   start:d('2027-02-'+day+'T10:00:00+10:00'),end:d('2027-02-'+day+'T18:00:00+10:00'),
+   timeZone:'Australia/Brisbane',url:'https://pokemongo.com/en/gotour/global'},now);
+  assert.ok(rec);
+  out.push(rec.uid);
+  assert.equal(new URL(context.eventCalendarGoogle(rec)).searchParams.get('dates'),'202702'+day+'T000000Z/202702'+day+'T080000Z');
+ }
+ assert.notEqual(...out);
+ for(const url of ['https://pokemongo.com/en/gotour/los-angeles','https://leekduck.com/en/gotour/global','https://pokemongo.com/en/gotour/global/other']){
+  assert.equal(context.eventCalendarRecord({...event,id:'alola-global-2027-day-1',url},now),null,url);
+ }
+ assert.equal(context.eventCalendarRecord({...event,url:'https://pokemongo.com/en/gotour/global'},now),null);
+});
+
+test('keeps Charcadet bonus lure hours separate from the main calendar window',()=>{
+ const events=vm.createContext({URL,newsEventNorm:s=>String(s??'').toLowerCase()});
+ vm.runInContext(source.slice(source.indexOf('const chinglingEventId='),source.indexOf(' function openVerifiedHatchPlan(')),events);
+ const char=events.verifiedPlayEvents(null,d('2027-01-10T06:00:00+10:00')).find(e=>e.id===event.id);
+ assert.equal(char.start,event.start);
+ assert.equal(char.end,event.end);
+ assert.match(char.note,/After 5:00 pm, regular Lures.*9:00 pm AEST.*boosted Shiny odds.*Special Background/);
+ const calendar=new URL(context.eventCalendarGoogle(context.eventCalendarRecord(char,now)));
+ assert.equal(calendar.searchParams.get('dates'),'20270116T040000Z/20270116T070000Z');
+ assert.match(calendar.searchParams.get('details'),/regular Lures.*9:00 pm AEST/);
+});

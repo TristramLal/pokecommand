@@ -205,6 +205,10 @@ const RaidSchedule=(()=>{
   ...['Onix','Lapras','Stantler'].map(n=>windowRow('Shadow '+n,'Shadow','3','2026-12-22T10:00','2026-12-28T20:00',winterSource,{rotation:true,community:true})),
   ...['Electabuzz','Magmar','Hitmonlee','Hitmonchan','Chansey','Hitmontop','Sableye','Beldum','Cryogonal','Deino','Passimian','Drampa','Falinks'].map(n=>windowRow('Dynamax '+n,'Max','3','2026-12-22T10:00','2026-12-28T20:00',winterSource,{rotation:true,community:true,shiny:true,priority:['Chansey','Beldum'].includes(n)?2:0}))
  ];
+ const therianRaidHourNames=['Tornadus (Therian)','Thundurus (Therian)','Landorus (Therian)'];
+ const therianRaidHour={title:'Therian trio Raid Hour',
+  start:time('2026-12-30T18:00',true),end:time('2026-12-30T19:00',true),
+  url:ld+'raidhour20261230/',note:'Features Therian Forme Tornadus, Thundurus and Landorus.'};
  const lookaheadHours={
   Lugia:['2026-12-23T18:00','2026-12-23T19:00',ld+'raidhour20261223/'],
   'Mega Latios':['2027-01-06T18:00','2027-01-06T19:00',ld+'raidhour20270106/'],
@@ -212,6 +216,8 @@ const RaidSchedule=(()=>{
  };
  function lookaheadSession(row,now){
   if(row.special&&row.end>now)return {title:row.name+(row.kind==='Max'?' Max Battle Day':' Super Mega Raid Day'),start:row.start,end:row.end,url:row.url};
+  if(row.kind==='Standard'&&therianRaidHourNames.includes(row.name)&&
+     therianRaidHour.end>now&&row.start<=therianRaidHour.start&&row.end>=therianRaidHour.end)return {...therianRaidHour};
   if(!Object.hasOwn(lookaheadHours,row.name))return null;
   const [a,b,url]=lookaheadHours[row.name],start=time(a,true),end=time(b,true);
   return end>now&&row.start<=start&&row.end>=end?{title:row.name+' Raid Hour',start,end,url}:null;

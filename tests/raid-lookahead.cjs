@@ -64,3 +64,15 @@ test('does not advertise a session before the selected lookahead week',()=>{
  assert.ok(next);
  assert.equal(next.session,null);
 });
+test('attaches one shared December 30 Raid Hour to the three exact Therian bosses',()=>{
+ const start=Date.parse('2026-12-30T18:00:00+10:00'),end=Date.parse('2026-12-30T19:00:00+10:00');
+ const before=raid.lookahead(null,now,{week:1,resource:'raid'});
+ const trio=before.filter(r=>r.kind==='Standard'&&/^(Tornadus|Thundurus|Landorus) \(Therian\)$/.test(r.name));
+ assert.equal(trio.length,3);
+ assert.deepEqual(trio.map(r=>r.session),Array(3).fill({
+  title:'Therian trio Raid Hour',start,end,url:'https://leekduck.com/events/raidhour20261230/',
+  note:'Features Therian Forme Tornadus, Thundurus and Landorus.'
+ }));
+ assert.equal(before.find(r=>r.name==='Shadow Dialga').session,null);
+ assert.equal(raid.lookahead(null,end,{resource:'raid'}).find(r=>r.name==='Landorus (Therian)').session,null);
+});
