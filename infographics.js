@@ -57,15 +57,17 @@
   const parts=[],sources=[data.url];
   if(data.when)parts.push(label(data.rotation?'Announced dates':'Announced window',data.when));
   else parts.push(label('Schedule','Reference only. No current raid window attached.'));
-  const available=data.shinyUnavailable===true?'Not available in this event':data.shiny===true?'Possible in this listing':'Not confirmed for this listing';
+  const available=data.shinyUnavailable===true?'Not available in this event':data.shinyBoosted===true?'Boosted shiny chance · exact rate unconfirmed':data.shiny===true?'Possible in this listing':'Not confirmed for this listing';
   parts.push(label('Shiny availability',available));
-  const ordinary=data.shiny===true&&!data.shinyUnavailable&&kind==='Standard'&&String(data.tier)==='5'&&
+  const ordinary=data.shiny===true&&!data.shinyUnavailable&&!data.shinyBoosted&&!data.community&&kind==='Standard'&&String(data.tier)==='5'&&
    regularLegendary.has(data.title)&&!/(?:raid day|raid-day|special|weekend|tour|fest|safari|shadow|mega|max)/i.test([data.eventTitle,data.url].join(' '));
   if(ordinary){parts.push(label('Estimated shiny odds','About 1 in 20 · historical community benchmark for regular Legendary raids, not a current measurement for this boss.'));sources.push(shinySource);}
   else parts.push(label('Estimated shiny odds',data.shinyUnavailable===true?'Not applicable to this event':'No verified rate for this boss and encounter.'));
   const exact=kind==='Standard'&&String(data.tier)==='5'&&Object.hasOwn(posterCatchCP,data.title)?posterCatchCP[data.title]:null;
   const cp=data.cp||exact,floor=Number(cp?.floor);
   if(exact&&cp===exact)sources.push(exact.source);
+  const maxCatch=kind==='Max'&&cp?.level===20&&Number.isInteger(cp.normal)&&typeof cp.source==='string';
+  const conditionalHundo=maxCatch&&floor===10?216:null;
   let hundo=null;
   if(kind==='Shadow'&&cp?.source&&Number.isInteger(floor)&&floor>=0&&floor<15){
    parts.push(label('Hundo odds','1 in '+((16-floor)**3).toLocaleString('en-AU')+' ('+(100/(16-floor)**3).toFixed(2)+'%) · '+[floor,floor,floor].join('/')+' IV floor; assumes evenly distributed independent IVs.'));
@@ -75,8 +77,14 @@
    parts.push(label('Hundo odds','1 in 216 (0.46%) with the standard 10/10/10 raid catch floor. Event exceptions may differ. Assumes evenly distributed independent IVs.'));
    hundo=216;
    sources.push(hundoSource);
+  }else if(conditionalHundo){
+   parts.push(label('Hundo odds','1 in 216 (0.46%) if the usual 10/10/10 Max IV floor applies. Event-specific odds are not confirmed.'));
   }else parts.push(label('Hundo odds','No verified IV floor for this listing.'));
-  if(Number.isInteger(cp?.normal)&&Number.isInteger(cp?.boosted)){
+  if(maxCatch){
+   parts.push(label('100% IV catch CP',cp.normal.toLocaleString('en-AU')+' (level 20 Max Battle)'+
+    (Number.isInteger(cp.minimum)?' · Typical range: '+cp.minimum.toLocaleString('en-AU')+'–'+cp.normal.toLocaleString('en-AU'):'')+' · Level 25 weather-boosted catch CP is not applicable.'));
+   sources.push(cp.source);
+  }else if(Number.isInteger(cp?.normal)&&Number.isInteger(cp?.boosted)){
    parts.push(label('100% IV catch CP',cp.normal.toLocaleString('en-AU')+' normal (L20) · '+cp.boosted.toLocaleString('en-AU')+' weather-boosted (L25)'+
     (cp.encounter?' · Catches as '+cp.encounter:'')+(list(cp.weather,4).length?'\nBoosted weather: '+cp.weather.join(' or '):'')));
   }else parts.push(label('100% IV catch CP','Not verified for this exact form and encounter.'));
@@ -84,9 +92,13 @@
   if(weaker.length)parts.push(label('Weak to',weaker.join(' · ')+(double.length?'\nDouble weakness: '+double.join(' · '):'')));
   if(data.featuredAttack)parts.push(label('Featured attack on catch',data.featuredAttack));
   if(data.rotation)parts.push(label('Local availability','Dates are a rotation, not a daily boss schedule. Check Nearby in Pokémon GO.'));
+  if(data.community===true)parts.push(label('Community listing','Timing and eligibility are community-reported. Check official updates and local availability.'));
+  const tox=kind==='Max'&&data.title==='Gigantamax Toxtricity';
+  const shinyArt=data.shiny===true&&!data.shinyUnavailable;
+  if(tox)parts.push(label('Form reference',shinyArt?'Normal artwork uses Amped G-Max; shiny artwork uses Low Key G-Max. Either form may appear after battle; art does not predict the encounter.':'Artwork uses Amped G-Max as a reference. Either Amped or Low Key may appear after battle.'));
   return {kind:'raid',title:data.title,eyebrow:kind+tier,parts,sources,weaknesses:weaker,doubleWeak:double,
-   artwork:[{name:data.title},...(data.shiny===true&&!data.shinyUnavailable?[{name:data.title,shiny:true}]:[])],
-   stats:{ordinary,available,hundo,floor:hundo===216?10:hundo?floor:null,cp,kind,unavailable:data.shinyUnavailable===true}};
+   artwork:[{name:tox?'Toxtricity (Amped Gmax)':data.title},...(shinyArt?[{name:tox?'Toxtricity (Low Key Gmax)':data.title,shiny:true}]:[])],
+   stats:{ordinary,available,hundo,conditionalHundo,floor:hundo===216||conditionalHundo?10:hundo?floor:null,cp,kind,maxCatch,unavailable:data.shinyUnavailable===true}};
  }
  function slug(value){return clip(value,110).toLowerCase().normalize('NFKD').replace(/\p{Diacritic}/gu,'').replace(/[^a-z0-9]+/g,'-').replace(/^-+|-+$/g,'')||'guide'}
  function lines(ctx,value,maxWidth){
@@ -133,10 +145,10 @@
   return [
    ['✦','SHINY RATE',s.ordinary?'~1 in 20':s.unavailable?'Unavailable':'Not verified',
     s.ordinary?'Historical community estimate · ~5%':s.available],
-   ['★','HUNDO RATE',s.hundo?'1 in '+number(s.hundo):'Not verified',
-    s.hundo?(100/s.hundo).toFixed(2)+'% · '+Array(3).fill(s.floor).join('/')+' IV floor':'IV floor unknown for this listing'],
-   ['◎','NORMAL HUNDO CP',cpOk?number(cp.normal):'Not verified',cpOk?'Level 20 catch':'Exact encounter CP not available'],
-   ['◈','BOOSTED HUNDO CP',cpOk?number(cp.boosted):'Not verified',cpOk?'Level 25 · '+(list(cp.weather,4).join(' / ')||'weather boost'):'Exact encounter CP not available']
+   ['★','HUNDO RATE',s.hundo?'1 in '+number(s.hundo):s.conditionalHundo?'~1 in '+number(s.conditionalHundo):'Not verified',
+    s.hundo?(100/s.hundo).toFixed(2)+'% · '+Array(3).fill(s.floor).join('/')+' IV floor':s.conditionalHundo?'If usual 10/10/10 Max floor applies':'IV floor unknown for this listing'],
+   ['◎',s.maxCatch?'MAX HUNDO CP':'NORMAL HUNDO CP',cpOk||s.maxCatch?number(cp.normal):'Not verified',cpOk||s.maxCatch?'Level 20 catch':'Exact encounter CP not available'],
+   ['◈',s.maxCatch?'WEATHER-BOOSTED CATCH':'BOOSTED HUNDO CP',s.maxCatch?'N/A':cpOk?number(cp.boosted):'Not verified',s.maxCatch?'Max catches at level 20':cpOk?'Level 25 · '+(list(cp.weather,4).join(' / ')||'weather boost'):'Exact encounter CP not available']
   ];
  }
  function drawingPlan(ctx,model,pictures){

@@ -35,6 +35,10 @@ const RaidSchedule=(()=>{
   'Mega Froslass':['Fire','Rock','Ghost','Dark','Steel'],'Mega Mawile':['Fire','Ground'],'Shadow Palkia':['Dragon','Fairy'],
   'Gigantamax Inteleon':['Electric','Grass'],'Gigantamax Toxtricity':['Ground','Psychic'],'Dynamax Chansey':['Fighting'],'Dynamax Beldum':['Fire','Ground','Ghost','Dark'],
   'Dynamax Electabuzz':['Ground'],'Dynamax Magmar':['Water','Ground','Rock'],
+  'Dynamax Roggenrola':['Fighting','Grass','Ground','Steel','Water'],
+  'Dynamax Slowpoke':['Bug','Dark','Electric','Ghost','Grass'],
+  'Dynamax Mareanie':['Electric','Ground','Psychic'],
+  'Dynamax Trapinch':['Grass','Ice','Water'],
   'Dynamax Hitmonlee':['Flying','Psychic','Fairy'],'Dynamax Hitmonchan':['Flying','Psychic','Fairy'],
   'Dynamax Hitmontop':['Flying','Psychic','Fairy'],'Dynamax Sableye':['Fairy'],
   'Dynamax Cryogonal':['Fire','Fighting','Rock','Steel'],'Dynamax Passimian':['Flying','Psychic','Fairy'],
@@ -90,6 +94,17 @@ const RaidSchedule=(()=>{
   const expected=titleNames.map(n=>name(therian?n+' (Therian)':n));
   return expected.every(n=>n&&names.includes(n))?expected:[];
  }
+ // Exact dated Max Monday pages show a shiny icon which the structured feed omits.
+ const reviewedMaxMondays={
+  'Dynamax Roggenrola':'2027-01-04','Dynamax Slowpoke':'2027-01-11',
+  'Dynamax Mareanie':'2027-01-18','Dynamax Trapinch':'2027-01-25'
+ };
+ function reviewedMaxMonday(category,event,boss,url,start,end){
+  if(category!=='Max Mondays'||event.is_local_time!==true||!Object.hasOwn(reviewedMaxMondays,boss))return false;
+  const date=reviewedMaxMondays[boss];
+  return event.title===boss+' during Max Monday'&&url==='https://leekduck.com/events/max-mondays-'+date+'/'&&
+   start===time(date+'T06:00',true)&&end===time(date+'T21:00',true);
+ }
  function normalize(raw){
   if(!raw||typeof raw!=='object'||Array.isArray(raw))throw Error('Invalid raid event feed');
   if(!['Raid Battles','Max Battles','Max Mondays'].some(key=>Array.isArray(raw[key])))throw Error('Raid schedule categories missing');
@@ -133,7 +148,7 @@ const RaidSchedule=(()=>{
     const toxtricity=category==='Max Battles'&&event.title==='Gigantamax Toxtricity Max Battle Day'&&
      [toxtricityCommunityURL,toxtricityCommunityAlias].includes(url)&&
      start===time('2027-01-23T14:00',true)&&end===time('2027-01-23T17:00',true);
-    const shiny=toxtricity||((kind==='Standard'||kind==='Mega')&&feedConfirmsShiny(event.details,featured));
+    const shiny=toxtricity||reviewedMaxMonday(category,event,featured,url,start,end)||((kind==='Standard'||kind==='Mega')&&feedConfirmsShiny(event.details,featured));
     // If duplicate sources disagree, suppress the unconfirmed timed badge.
     const previous=rows.get(id);
     if(toxtricity){
@@ -154,8 +169,14 @@ const RaidSchedule=(()=>{
    r.end>now&&r.start<r.end&&r.start<now+14*day&&(!filter||r.kind===filter);
  }
  function visible(snapshot,now,filter){
-  return freshRows(snapshot,now).filter(r=>inWindow(r,now,filter)&&!r.group&&name(r.name)&&source(r.url)&&!duplicatesOfficialLineup(r))
-   .sort((a,b)=>Number(b.start<=now)-Number(a.start<=now)||a.start-b.start||a.name.localeCompare(b.name));
+  const fresh=freshRows(snapshot,now);
+  const rows=fresh.filter(r=>inWindow(r,now,filter)&&!r.group&&name(r.name)&&source(r.url)&&!duplicatesOfficialLineup(r));
+  const current=[...rows,...rotations(now,filter,snapshot)].filter(r=>r.start<=now);
+  const fallback=reviewedLookahead.filter(r=>r.scheduleFallback&&inWindow(r,now,filter)&&r.start<=now&&
+   !current.some(f=>f.kind===r.kind&&f.end>r.start&&f.start<r.end&&
+     (f.group===true?f.names.includes(r.name):f.name===r.name)))
+   .map(r=>({...r,reviewedFallback:true}));
+  return [...rows,...fallback].sort((a,b)=>Number(b.start<=now)-Number(a.start<=now)||a.start-b.start||a.name.localeCompare(b.name));
  }
  // Date-only announcements are separate from the live feed's timed windows.
  // Only the organizer's announced range is displayed, never a daily assignment.
@@ -260,8 +281,8 @@ const RaidSchedule=(()=>{
   windowRow('Lugia','Standard','5','2026-12-23T06:00','2026-12-29T22:00',ld+'lugia-in-5-star-raid-battles-december-2026/',{hundoFloor:10,shiny:true,priority:2}),
   windowRow('Mega Glalie','Mega','','2026-12-23T06:00','2026-12-29T22:00',ld+'mega-glalie-in-mega-raids-december-2026/',{hundoFloor:10,shiny:true}),
   windowRow('Shadow Dialga','Shadow','5','2026-12-02T06:00','2027-01-05T22:00',shadowDialgaRotation,{shiny:true,rotation:true,priority:2,hundoFloor:6}),
-  ...['Tornadus','Thundurus','Landorus'].map(n=>windowRow(n+' (Therian)','Standard','5','2026-12-30T06:00','2027-01-05T22:00',ld+'tornadus-thundurus-landorus-therian-formes-in-5-star-raid-battles-december-2026/',{shiny:true,rotation:true,priority:2,hundoFloor:10})),
-  windowRow('Mega Falinks','Mega','','2026-12-30T06:00','2027-01-05T22:00',ld+'mega-falinks-in-mega-raids-december-2026/',{hundoFloor:10,shiny:true}),
+  ...['Tornadus','Thundurus','Landorus'].map(n=>windowRow(n+' (Therian)','Standard','5','2026-12-30T06:00','2027-01-05T22:00',ld+'tornadus-thundurus-landorus-therian-formes-in-5-star-raid-battles-december-2026/',{shiny:true,rotation:true,priority:2,hundoFloor:10,scheduleFallback:true})),
+  windowRow('Mega Falinks','Mega','','2026-12-30T06:00','2027-01-05T22:00',ld+'mega-falinks-in-mega-raids-december-2026/',{hundoFloor:10,shiny:true,scheduleFallback:true}),
   windowRow('Mega Latios','Mega','','2027-01-06T06:00','2027-01-12T22:00',ld+'mega-latios-in-mega-raids-january-2027/',{hundoFloor:10,shiny:true,priority:2}),
   windowRow('Mega Latias','Mega','','2027-01-13T06:00','2027-01-19T22:00',ld+'mega-latias-in-mega-raids-january-2027/',{hundoFloor:10,shiny:true,priority:2}),
   // Official January graphics confirm these five Shiny-eligible rotations.
@@ -271,7 +292,7 @@ const RaidSchedule=(()=>{
   windowRow('Mega Mawile','Mega','','2027-01-20T06:00','2027-01-26T22:00',ld+'mega-mawile-in-mega-raids-january-2027/',{hundoFloor:10,shiny:true,rotation:true}),
   windowRow('Mega Froslass','Mega','','2027-01-09T14:00','2027-01-09T17:00',go+'froslass-super-mega-raid-day-2027',{shiny:true,boosted:true,priority:4,special:true,battleMode:'super-mega'}),
   windowRow('Shadow Palkia','Shadow','5',shadowPalkiaStart,shadowPalkiaEnd,shadowPalkiaRotation,{rotation:true,priority:2,shiny:true,hundoFloor:6}),
-  windowRow('Gigantamax Inteleon','Max','6','2027-01-17T14:00','2027-01-17T17:00',ld+'gigantamax-inteleon-max-battle-day-makeup/',{shiny:true,priority:4,special:true,maxCP:1693,battleMode:'max-makeup'}),
+  windowRow('Gigantamax Inteleon','Max','6','2027-01-17T14:00','2027-01-17T17:00',ld+'gigantamax-inteleon-max-battle-day-makeup/',{shiny:true,priority:4,special:true,battleMode:'max-makeup'}),
   ...shadowDecemberNames.map(n=>windowRow(n,'Shadow','3',shadowDecemberStart,shadowDecemberEnd,shadowDecemberSource,{rotation:true,community:true,shiny:true})),
   ...['Electabuzz','Magmar','Hitmonlee','Hitmonchan','Chansey','Hitmontop','Sableye','Beldum','Cryogonal','Deino','Passimian','Drampa','Falinks'].map(n=>windowRow('Dynamax '+n,'Max','3','2026-12-22T10:00','2026-12-28T20:00',winterSource,{rotation:true,community:true,shiny:true,priority:['Chansey','Beldum'].includes(n)?2:0}))
  ];
@@ -325,23 +346,61 @@ const RaidSchedule=(()=>{
   return [...groups.values()].flat().filter(r=>goal==='hundo'||r.shiny===true).map(r=>{
    const session=lookaheadSession(r,now);
    return {...r,session:session&&session.start<to&&session.end>from?session:null,
-    cp:r.maxCP?{normal:r.maxCP}:r.kind==='Max'?lookaheadMaxCP(r.name,r.kind):catchCP(r.name,r.kind)};
+    cp:r.kind==='Max'?lookaheadMaxCP(r.name,r.kind):catchCP(r.name,r.kind)};
   }).sort((a,b)=>(b.priority||0)-(a.priority||0)||Number(b.start<=from)-Number(a.start<=from)||a.start-b.start||a.name.localeCompare(b.name));
  }
  // Reusable exact Level 20 Max catch reference, separate from rotation dates.
  const maxCatchReference={
+  // January Max Monday reference: typical L20 CP, conditional encounter floor only.
+  'Dynamax Roggenrola':{normal:688,level:20,floor:10,source:'https://db.pokemongohub.net/pokemon/524-Dynamax'},
+  'Dynamax Slowpoke':{normal:700,level:20,floor:10,source:'https://www.dittobase.com/pokemon-go/pokedex/slowpoke-dynamax/cp-iv-chart'},
+  'Dynamax Mareanie':{normal:555,level:20,floor:10,source:'https://snacknap.com/events/1661/dynamax-mareanie-in-max-battles-january-2027'},
+  'Dynamax Trapinch':{normal:728,level:20,floor:10,source:'https://db.pokemongohub.net/pokemon/328-Dynamax'},
   'Dynamax Beldum':{normal:558,level:20,source:'https://db.pokemongohub.net/pokemon/374-Dynamax/iv-chart'},
   'Dynamax Chansey':{normal:717,level:20,source:'https://db.pokemongohub.net/pokemon/113-Dynamax/iv-chart'},
-  'Gigantamax Toxtricity':{normal:1486,level:20,source:'https://db.pokemongohub.net/pokemon/849-Gigantamax'}
+  'Gigantamax Toxtricity':{normal:1486,level:20,source:'https://db.pokemongohub.net/pokemon/849-Gigantamax'},
+  'Gigantamax Inteleon':{normal:1693,minimum:1614,level:20,floor:10,source:'https://db.pokemongohub.net/pokemon/818-Gigantamax'}
  };
  function lookaheadMaxCP(name,kind){
   return kind==='Max'&&Object.hasOwn(maxCatchReference,name)?{...maxCatchReference[name]}:null;
+ }
+ function maxMondayGuide(event){
+  if(!event||event.weekendLocal!==true||event.timeZone!=='Australia/Brisbane'||event.claimOnly)return null;
+  const boss=String(event.title).replace(/ during Max Monday$/,'');
+  if(!reviewedMaxMonday(event.category,{title:event.title,is_local_time:true},boss,event.url,event.start,event.end))return null;
+  const cp=lookaheadMaxCP(boss,'Max');
+  if(!cp)return null;
+  return {pokemon:boss,bullets:[
+   'Additional Power Spots are active and refresh more frequently.',
+   'Shiny possible; exact shiny rate is unconfirmed.',
+   '100% IV CP: '+cp.normal.toLocaleString('en-AU')+' at the usual level 20 Max catch. No weather-boosted catch CP.',
+   'Weak to: '+weak(boss).join(', ')+'.',
+   'Hundo odds: 1 in 216 if the usual 10/10/10 IV floor applies. Event-specific odds are unconfirmed.'
+  ]};
  }
  function lookaheadEntryHint(row){
   if(row.battleMode==='super-mega'&&row.kind==='Mega')return 'Remote Raid Pass + Link Charges (Item Bag → Link Holder). In person: free pass first if held. Team shield raid.';
   if(row.battleMode==='max-community-day'&&row.kind==='Max')return 'Amped or Low Key form revealed after the battle. Max Particles locally; remote joins, where eligible, also need a Remote Raid Pass.';
   if(row.battleMode==='max-makeup'&&row.kind==='Max')return (row.regionalLocal?'Local event: 2–5 pm. ':'')+'Max Particles locally; remote joins, where eligible, also need a Remote Raid Pass.';
   return '';
+ }
+ function lookaheadEventBonuses(row){
+  if(row.kind==='Mega'&&row.battleMode==='super-mega'&&row.name==='Mega Froslass')return {
+   source:'https://pokemongo.com/news/froslass-super-mega-raid-day-2027',
+   bullets:[
+    'Spin Gym Photo Discs for up to 6 free Raid Passes, or up to 14 total with the event ticket.',
+    'Free timed research offers a Premium Battle Pass and Houndoom. Claim rewards before the event ends.',
+    'Remote raid limit: 20 from 9 Jan, 10 am to 10 Jan, 2 pm AEST.',
+    'Froslass caught in the event starts with Mega Level 1 unlocked. Reach Max Mega Level first and use Froslass Mega Energy to reach Super Max.'
+   ]};
+  if(row.kind!=='Max'||row.battleMode!=='max-makeup'||row.name!=='Gigantamax Inteleon')return null;
+  return {source:'https://pokemongo.com/news/gmax-inteleon-returns',
+   bullets:[
+    'During the event: 8× Max Particles from Power Spots; collection limit 1,600.',
+    'Midnight–5 pm local time: double exploration particles at quarter distance. Claim available Nearby particles first.',
+    'Up to 3 Special Trades that day.',
+    'Typical level 20 Max catch: 1,614–1,693 CP, with a 10/10/10 IV floor. Makeup-specific IV odds are not confirmed.'
+   ]};
  }
  // Explicit reviewed encounter floors only; no inference from CP or shiny boosts.
  function lookaheadHundoOdds(row){
@@ -359,12 +418,19 @@ const RaidSchedule=(()=>{
   }
   return eligible[0]||null;
  }
+ function lookaheadShinyBenchmark(row){
+  if(!row||row.kind!=='Standard'||String(row.tier)!=='5'||row.shiny!==true||row.special||row.boosted||row.community||row.shinyUnavailable)return null;
+  if(!reviewedLookahead.some(r=>r.kind==='Standard'&&r.tier==='5'&&r.name===row.name&&r.start===row.start&&r.end===row.end&&r.url===row.url&&r.shiny&&!r.special&&!r.boosted&&!r.community))return null;
+  return {denominator:20,source:'https://www.reddit.com/r/TheSilphRoad/comments/btum0y/cresselia_shiny_rate/'};
+ }
  function lookaheadReason(row,goal){
   if(row.battleMode==='max-community-day'||(row.kind==='Shadow'&&row.community&&shadowDecemberNames.includes(row.name)))return goal==='hundo'?'Community-listed · hundo odds unverified':'Community-listed · shiny possible';
   if(goal==='hundo'){
+   if(row.kind==='Max'&&row.name==='Gigantamax Inteleon'&&row.battleMode==='max-makeup'&&row.cp?.floor===10&&row.cp?.source===maxCatchReference['Gigantamax Inteleon'].source)return '1 in 216 if usual Max IV floor applies';
    const odds=lookaheadHundoOdds(row);
    return odds?'1 in '+odds.denominator.toLocaleString('en-AU')+' per encounter · usual IV floor':'Featured target · hundo odds unverified';
   }
+  if(lookaheadShinyBenchmark(row))return '~1 in 20 · historical Legendary benchmark';
   return row.boosted?'Boosted shiny chance':row.special?'Limited battle session':row.kind==='Max'?'Useful Max Battle target':row.tier==='5'?'Five-star target':'Featured rotation';
  }
  function toxtricityGmaxForm(p,flags){
@@ -625,6 +691,6 @@ const RaidSchedule=(()=>{
   };
   walk(0,[],[],0);return best;
  }
- return {lookahead,lookaheadOwned,lookaheadFormProgress,lookaheadHundoOdds,lookaheadSuggestion,lookaheadReason,lookaheadMaxCP,lookaheadEntryHint,maxQuickPicks,kinds,normalize,visible,hasShiny,rotations,rotationMemberShiny,eventLineups,plannerKey,plannerChoices,catchCP,weak,time,doubleWeak,goWeaknessSearch,counterProfile,compareCounters,maxProfile,maxRoleRows};
+ return {lookahead,lookaheadOwned,lookaheadFormProgress,lookaheadHundoOdds,lookaheadSuggestion,lookaheadReason,lookaheadMaxCP,maxMondayGuide,lookaheadEntryHint,lookaheadEventBonuses,lookaheadShinyBenchmark,maxQuickPicks,kinds,normalize,visible,hasShiny,rotations,rotationMemberShiny,eventLineups,plannerKey,plannerChoices,catchCP,weak,time,doubleWeak,goWeaknessSearch,counterProfile,compareCounters,maxProfile,maxRoleRows};
 })();
 if(typeof module!=='undefined')module.exports=RaidSchedule;

@@ -22,7 +22,7 @@ test('distinguishes expiring exact sessions from boss availability',()=>{
 test('future Max catch CP has no raid weather boost and exact Shadow Palkia is eligible',()=>{
  const future=Date.parse('2027-01-07T08:00:00+10:00');
  const max=raid.lookahead(null,future,{week:1,resource:'max',goal:'hundo'});
- assert.deepEqual(max.find(r=>r.name==='Gigantamax Inteleon').cp,{normal:1693});
+ assert.deepEqual(max.find(r=>r.name==='Gigantamax Inteleon').cp,{normal:1693,minimum:1614,level:20,floor:10,source:'https://db.pokemongohub.net/pokemon/818-Gigantamax'});
  assert.equal(raid.lookahead(null,future,{goal:'shiny'}).some(r=>r.name==='Shadow Palkia'),true);
  assert.equal(raid.lookahead(null,future,{goal:'hundo'}).some(r=>r.name==='Shadow Palkia'),true);
 });
@@ -143,7 +143,7 @@ test('rendered Hundo lookahead shows odds-based suggestion, retains owned rows a
  const env={RaidSchedule:raid,document:{getElementById:()=>root},lookaheadView:{week:0,goal:'hundo',resource:'all'},data:{pokemon:[]},
   raidScheduleCache:null,raidScheduleBusy:false,raidScheduleError:null,raidScheduleStatus:()=>'',raidRotationDate:{format:()=>''},
   raidCompactWindow:()=>'',eventCalendarButton:()=>'',esc:String,regionalInteleonEvent:()=>null};
- const run=vm.createContext(env);vm.runInContext(source,run);
+ const run=vm.createContext(Object.assign(env,{raidInfographic:row=>'<button>Download infographic: '+row.name+'</button>'}));vm.runInContext(source,run);
  const clock=Date.parse('2026-12-24T19:48:00+10:00');
  run.renderRaidLookahead(clock);
  assert.match(root.innerHTML,/<strong>Raid Passes<\/strong><p>Lugia<\/p><small[^>]*>1 in 216 per encounter/);
@@ -249,7 +249,7 @@ test('rendered community Toxtricity marks unconfirmed timing and suppresses cale
  const clock=Date.parse('2027-01-17T04:00:00Z');
  const event={category:'Max Battles',title:'Gigantamax Toxtricity Max Battle Day',article_url:'https://leekduck.com/events/gigantamax-toxtricity-max-battle-day-2027/',start_time:'2027-01-23T14:00:00',end_time:'2027-01-23T17:00:00',is_local_time:true};
  const env={RaidSchedule:raid,document:{getElementById:()=>root},lookaheadView:{week:0,goal:'hundo',resource:'max'},data:{pokemon:[]},raidScheduleCache:{checked:clock,rows:raid.normalize({'Max Battles':[event]})},raidScheduleBusy:false,raidScheduleError:null,raidScheduleStatus:()=>'',raidRotationDate:{format:()=>''},raidCompactWindow:()=>'',eventCalendarButton:()=>'<button>Save event calendar</button>',esc:String,regionalInteleonEvent:()=>null};
- const run=vm.createContext(env);vm.runInContext(source,run);run.renderRaidLookahead(clock);
+ const run=vm.createContext(Object.assign(env,{raidInfographic:row=>'<button>Download infographic: '+row.name+'</button>'}));vm.runInContext(source,run);run.renderRaidLookahead(clock);
  assert.match(root.innerHTML,/<h4>Gigantamax Toxtricity<\/h4>/);assert.match(root.innerHTML,/6★/);assert.match(root.innerHTML,/1486 catch CP · Level 20/);
  assert.match(root.innerHTML,/Community-listed timing and tier; awaiting official confirmation/);assert.match(root.innerHTML,/Community listing/);
  assert.doesNotMatch(root.innerHTML,/Save event calendar/);
@@ -273,7 +273,7 @@ test('Toxtricity Plan battle prefills both weaknesses and identifies double-weak
  const fields=Object.fromEntries(['raidLookahead','maxTeam','maxWeaknesses','maxBossName','maxWeaknessPicker','maxWeaknessChips','maxBossSetup','maxPlannerHeading'].map(k=>[k,make()]));
  fields.raidLookahead.querySelectorAll=selector=>{
   if(selector!=='[data-look-plan]')return [];
-  return Array.from(fields.raidLookahead.innerHTML.matchAll(/data-look-plan="(\d+)"/g),m=>{
+  return Array.from(fields.raidLookahead.innerHTML.matchAll(/data-look-plan="([^"]+)"/g),m=>{
    const b={dataset:{lookPlan:m[1]}};buttons.push(b);return b;
   });
  };
@@ -281,13 +281,13 @@ test('Toxtricity Plan battle prefills both weaknesses and identifies double-weak
  const env={RaidSchedule:raid,Date:DateMock,document:{getElementById:id=>fields[id]},lookaheadView:{week:0,goal:'hundo',resource:'max'},data:{pokemon:fixtures},
   raidScheduleCache:{checked:clock,rows},raidScheduleBusy:false,raidScheduleError:null,raidScheduleStatus:()=>'',raidRotationDate:{format:()=>''},raidCompactWindow:()=>'',eventCalendarButton:()=>'',esc:String,regionalInteleonEvent:()=>null,
   raidControlKey:()=>'',showRaidView:(...args)=>stages.push(args),maxPlan:{},POKEMON_TYPES:['Electric','Grass','Ground','Psychic'],moveType:p=>p.fast==='Mud Shot'?'Ground':p.fast==='Poison Jab'?'Poison':'Psychic'};
- const run=vm.createContext(env);
+ const run=vm.createContext(Object.assign(env,{raidInfographic:row=>'<button>Download infographic: '+row.name+'</button>'}));
  vm.runInContext(extract('function raidLookaheadRows(','function showMaxLookahead('),run);
  vm.runInContext(extract('function openScheduledRaid(','function makeRaidPlan('),run);
  vm.runInContext(extract("let maxRole='all';\nfunction maxReadiness(", 'function editMeetup('),run);
  run.renderRaidLookahead(clock);
  const index=run.raidLookaheadRows(clock).findIndex(r=>r.name==='Gigantamax Toxtricity');
- assert.ok(index>=0);buttons.find(b=>Number(b.dataset.lookPlan)===index).onclick();
+ assert.ok(index>=0);buttons.find(b=>b.dataset.lookPlan===run.raidLookaheadRows()[index].key).onclick();
  assert.deepEqual(stages.at(-1),['build','max']);
  assert.equal(fields.maxBossName.value,'Gigantamax Toxtricity');assert.equal(fields.maxWeaknesses.value,'Ground, Psychic');
  assert.equal(fields.maxBossSetup.open,false);
@@ -349,7 +349,7 @@ test('rendered community Shadow targets show date-only window, correct CP and lo
  const root={dataset:{},querySelectorAll:()=>[],querySelector:()=>({})};
  const clock=Date.parse('2026-12-28T10:00:00Z');
  const env={RaidSchedule:raid,document:{getElementById:()=>root},lookaheadView:{week:0,goal:'hundo',resource:'raid'},data:{pokemon:[]},raidScheduleCache:null,raidScheduleBusy:false,raidScheduleError:null,raidScheduleStatus:()=>'',raidRotationDate:new Intl.DateTimeFormat('en-AU',{timeZone:'Australia/Brisbane',day:'numeric',month:'short'}),raidCompactWindow:()=> 'timed window',eventCalendarButton:()=>'<button>Save event calendar</button>',esc:String,regionalInteleonEvent:()=>null};
- const run=vm.createContext(env);vm.runInContext(source,run);run.renderRaidLookahead(clock);
+ const run=vm.createContext(Object.assign(env,{raidInfographic:row=>'<button>Download infographic: '+row.name+'</button>'}));vm.runInContext(source,run);run.renderRaidLookahead(clock);
  for(const [name,normal,boosted] of [['Shadow Onix',629,787],['Shadow Lapras',1509,1886],['Shadow Stantler',1236,1546]]){
   const card=root.innerHTML.split('<article').find(s=>s.includes('<h4>'+name+'</h4>'));assert.ok(card);
   assert.match(card,/Shadow · 3★/);assert.match(card,/2 Dec – 5 Jan \(approx\.\) AEST/);
@@ -441,7 +441,7 @@ test('one Toxtricity Lookahead card displays goal-specific form progress without
  const low={name:'Toxtricity',form:'Low Key Form',flags:'Gigantamax',atk:15,def:15,hp:15};
  const unknown={name:'Gigantamax Toxtricity',flags:'Shiny'};
  const env={RaidSchedule:raid,document:{getElementById:()=>root},lookaheadView:{week:0,goal:'shiny',resource:'max'},data:{pokemon:[amped,low,unknown]},raidScheduleCache:{checked:clock,rows:raid.normalize({'Max Battles':[event]})},raidScheduleBusy:false,raidScheduleError:null,raidScheduleStatus:()=>'',raidRotationDate:{format:()=>''},raidCompactWindow:()=>'',eventCalendarButton:()=>'<button>Save event calendar</button>',esc:String,regionalInteleonEvent:()=>null};
- const run=vm.createContext(env);vm.runInContext(source,run);run.renderRaidLookahead(clock);
+ const run=vm.createContext(Object.assign(env,{raidInfographic:row=>'<button>Download infographic: '+row.name+'</button>'}));vm.runInContext(source,run);run.renderRaidLookahead(clock);
  assert.equal((root.innerHTML.match(/<h4>Gigantamax Toxtricity<\/h4>/g)||[]).length,1);
  assert.match(root.innerHTML,/Shiny recorded: Amped</);
  assert.match(root.innerHTML,/Shiny Gigantamax recorded · form not recorded/);
@@ -480,7 +480,7 @@ test('Mega Mawile Lookahead card shows the catch CP and goal-specific ownership 
  const root={dataset:{},querySelectorAll:()=>[],querySelector:()=>({})};
  const clock=Date.parse('2027-01-13T10:01:00+10:00');
  const env={RaidSchedule:raid,document:{getElementById:()=>root},lookaheadView:{week:1,goal:'shiny',resource:'raid'},data:{pokemon:[{name:'Mawile',form:'Standard',flags:'Shiny',atk:15,def:15,hp:14}]},raidScheduleCache:null,raidScheduleBusy:false,raidScheduleError:null,raidScheduleStatus:()=>'',raidRotationDate:{format:()=>''},raidCompactWindow:()=>'',eventCalendarButton:()=>'<button>Save event calendar</button>',esc:String,regionalInteleonEvent:()=>null};
- const run=vm.createContext(env);vm.runInContext(source,run);run.renderRaidLookahead(clock);
+ const run=vm.createContext(Object.assign(env,{raidInfographic:row=>'<button>Download infographic: '+row.name+'</button>'}));vm.runInContext(source,run);run.renderRaidLookahead(clock);
  const card=()=>root.innerHTML.slice(root.innerHTML.indexOf('<h4>Mega Mawile</h4>')).split('</article>')[0];
  assert.match(card(),/Shiny already in My Pokémon/);
  assert.doesNotMatch(card(),/Raid Hour|Save event calendar/);
@@ -523,7 +523,7 @@ test('Shadow Palkia card exposes correct CP and exact ownership without a calend
  const root={dataset:{},querySelectorAll:()=>[],querySelector:()=>({})};
  const clock=Date.parse('2026-12-30T10:01:00+10:00');
  const env={RaidSchedule:raid,document:{getElementById:()=>root},lookaheadView:{week:1,goal:'shiny',resource:'raid'},data:{pokemon:[{name:'Palkia',flags:'Shiny',atk:15,def:15,hp:15}]},raidScheduleCache:null,raidScheduleBusy:false,raidScheduleError:null,raidScheduleStatus:()=>'',raidRotationDate:new Intl.DateTimeFormat('en-AU',{timeZone:'Australia/Brisbane',day:'numeric',month:'short'}),raidCompactWindow:()=>'',eventCalendarButton:()=>'<button>Save event calendar</button>',esc:String,regionalInteleonEvent:()=>null};
- const run=vm.createContext(env);vm.runInContext(source,run);run.renderRaidLookahead(clock);
+ const run=vm.createContext(Object.assign(env,{raidInfographic:row=>'<button>Download infographic: '+row.name+'</button>'}));vm.runInContext(source,run);run.renderRaidLookahead(clock);
  const card=()=>root.innerHTML.slice(root.innerHTML.indexOf('<h4>Shadow Palkia</h4>')).split('</article>')[0];
  assert.match(card(),/check Nearby/i);assert.doesNotMatch(card(),/Shiny already in My Pokémon|Raid Hour|Save event calendar|Boosted shiny chance/);
  env.data.pokemon[0].flags='Shadow, Shiny';run.renderRaidLookahead(clock);assert.match(card(),/Shiny already in My Pokémon/);
@@ -575,7 +575,7 @@ test('shared January trio renders one calendar button and one timed calendar ent
  const root={dataset:{},querySelectorAll:()=>[],querySelector:()=>({})};
  const clock=Date.parse('2027-01-13T10:01:00+10:00');
  const env={RaidSchedule:raid,document:{getElementById:()=>root},lookaheadView:{week:1,goal:'hundo',resource:'raid'},data:{pokemon:[]},raidScheduleCache:null,raidScheduleBusy:false,raidScheduleError:null,raidScheduleStatus:()=>'',raidRotationDate:{format:()=>''},raidCompactWindow:()=>'',esc:s=>String(s).replace(/&/g,'&amp;').replace(/"/g,'&quot;'),regionalInteleonEvent:()=>null,URL,TextEncoder};
- const run=vm.createContext(env);vm.runInContext(calendar+'\n'+source,run);run.renderRaidLookahead(clock);
+ const run=vm.createContext(Object.assign(env,{raidInfographic:row=>'<button>Download infographic: '+row.name+'</button>'}));vm.runInContext(calendar+'\n'+source,run);run.renderRaidLookahead(clock);
  for(const [name,n,b] of [['Raikou',1972,2466],['Entei',1984,2480],['Suicune',1704,2130]]){
   const card=root.innerHTML.slice(root.innerHTML.indexOf('<h4>'+name+'</h4>')).split('</article>')[0];
   assert.match(card,new RegExp(n+' normal · '+b+' weather-boosted'));
@@ -641,7 +641,7 @@ test('rendered synthetic lookahead retains sole target when notes are not explic
  const amped={name:'Toxtricity',form:'Gigantamax · Amped',flags:'Not shiny'};
  const low={name:'Toxtricity',form:'Gigantamax · Low Key',flags:'Shiny candidate'};
  const env={RaidSchedule:{...raid,lookahead:()=>[target]},document:{getElementById:()=>root},lookaheadView:{week:0,goal:'shiny',resource:'max'},data:{pokemon:[amped,low]},raidScheduleCache:snapshot,raidScheduleBusy:false,raidScheduleError:null,raidScheduleStatus:()=>'',raidRotationDate:{format:()=>''},raidCompactWindow:()=>'',eventCalendarButton:()=>'',esc:String,regionalInteleonEvent:()=>null};
- const run=vm.createContext(env);vm.runInContext(source,run);run.renderRaidLookahead(clock);
+ const run=vm.createContext(Object.assign(env,{raidInfographic:row=>'<button>Download infographic: '+row.name+'</button>'}));vm.runInContext(source,run);run.renderRaidLookahead(clock);
  assert.match(root.innerHTML,/<div data-resource="max"><strong>Max Particles<\/strong><p>Gigantamax Toxtricity<\/p>/);
  assert.doesNotMatch(root.innerHTML,/Shiny recorded:/);
  env.data.pokemon=[{...amped,flags:'Shiny'},{...low,flags:'Favorite, Shiny'}];run.renderRaidLookahead(clock);
@@ -694,4 +694,53 @@ test('Gone Fishing Brisbane schedule includes only Asia-Pacific Stretchy Tatsugi
  const visible=raid.visible({checked:pre,rows:[...feedRows,unrelated]},pre,'Standard');
  assert.deepEqual(visible.map(r=>r.id),['unrelated'],'Only the exact event regional pool is deduplicated');
  assert.equal(raid.plannerChoices({checked:pre,rows:feedRows},pre).flatMap(g=>g.raids).filter(r=>/Tatsugiri/.test(r.name)).length,1);
+});
+
+
+test('current Therian and Mega Falinks rotation fallback obeys exact time and avoids duplicate fresh groups',()=>{
+ const start=Date.parse('2026-12-30T06:00:00+10:00'),end=Date.parse('2027-01-05T22:00:00+10:00');
+ const names=['Tornadus (Therian)','Thundurus (Therian)','Landorus (Therian)'];
+ const fallback=raid.visible(null,start,'');
+ assert.deepEqual(fallback.map(r=>r.name).sort(),[...names,'Mega Falinks'].sort());
+ assert.ok(fallback.every(r=>r.reviewedFallback));
+ assert.equal(raid.visible(null,start-1,'').filter(r=>r.reviewedFallback).length,0);
+ assert.equal(raid.visible(null,end,'').filter(r=>r.reviewedFallback).length,0);
+ const group={id:'fixture',title:'Therian trio',group:true,names,kind:'Standard',tier:'5',shinyNames:names,start,end,url:'https://leekduck.com/events/therian-fixture/'};
+ assert.deepEqual(raid.visible({checked:start,rows:[group]},start,'').filter(r=>r.reviewedFallback).map(r=>r.name),['Mega Falinks']);
+});
+test('reviewed event resource guidance and historical shiny estimate remain exact and conditional',()=>{
+ const today=Date.parse('2026-12-30T07:00:00+10:00');
+ const rows=raid.lookahead(null,today,{goal:'shiny'}),therian=rows.find(r=>r.name==='Tornadus (Therian)');
+ assert.equal(raid.lookaheadShinyBenchmark(therian).denominator,20);
+ for(const change of [{special:true},{community:true},{boosted:true},{url:'https://leekduck.com/events/other/'},{start:therian.start-1}])assert.equal(raid.lookaheadShinyBenchmark({...therian,...change}),null);
+ const future=raid.lookahead(null,Date.parse('2027-01-08T07:00:00+10:00'),{goal:'hundo',week:1});
+ const inteleon=future.find(r=>r.name==='Gigantamax Inteleon');
+ assert.match(raid.lookaheadReason(inteleon,'hundo'),/if usual Max IV floor applies/);
+ assert.match(raid.lookaheadEventBonuses(inteleon).bullets.join(' '),/collection limit 1,600.*3 Special Trades/);
+ assert.equal(raid.lookaheadHundoOdds(inteleon),null);
+ const froslass=raid.lookahead(null,today,{week:1}).find(r=>r.name==='Mega Froslass');
+ assert.match(raid.lookaheadEventBonuses(froslass).bullets.join(' '),/6 free Raid Passes.*14 total.*Premium Battle Pass/);
+});
+
+test('Lookahead refresh retains exact focused row and open details even if matching links repeat, then falls back safely',()=>{
+ const fs=require('node:fs'),vm=require('node:vm');
+ const src=fs.readFileSync('index.html','utf8'),code=src.slice(src.indexOf('function raidLookaheadRows('),src.indexOf('function showMaxLookahead('));
+ const clock=Date.parse('2026-12-30T07:00:00+10:00');
+ const key='Standard|Tornadus (Therian)|rotation|'+Date.parse('2026-12-30T06:00:00+10:00')+'|'+Date.parse('2027-01-05T22:00:00+10:00');
+ const calls=[],make=(row,label)=>({tagName:'A',textContent:'View announcement',getAttribute:()=> 'same-link',closest:()=>({dataset:{lookRowKey:row}}),focus:()=>calls.push(label)});
+ const old=make(key,'old'),wrong=make('other-window','wrong'),correct=make(key,'correct');
+ const heading={focus:()=>calls.push('heading')},refresh={id:'refreshRaidLookahead',focus:()=>calls.push('refresh')};
+ let replacements=[wrong,correct,refresh],refreshCalls=0;
+ const root={dataset:{},contains:()=>true,querySelectorAll:s=>s==='button,summary,a'?replacements:s==='.raid-lookahead-source[open]'?[{dataset:{lookKey:key}}]:[],querySelector:()=>refresh};
+ const doc={activeElement:old,getElementById:id=>id==='raidLookahead'?root:heading};
+ const env={RaidSchedule:raid,document:doc,data:{pokemon:[]},lookaheadView:{week:0,goal:'shiny',resource:'raid'},raidScheduleCache:null,raidScheduleBusy:true,raidScheduleError:null,raidScheduleStatus:state=>String(state.busy),raidRotationDate:{format:()=>''},raidCompactWindow:()=>'',eventCalendarButton:()=>'',raidInfographic:()=>'',regionalInteleonEvent:()=>null,esc:String,refreshRaidSchedule:()=>refreshCalls++};
+ const ctx=vm.createContext(env);vm.runInContext(code,ctx);ctx.renderRaidLookahead(clock);
+ assert.deepEqual(calls,['correct']);assert.ok(root.innerHTML.includes('data-look-key="'+key+'" open'));
+ assert.ok(root.innerHTML.includes('data-look-plan="'+key+'"'));
+ assert.match(root.innerHTML,/id="refreshRaidLookahead"[^>]*aria-disabled="true"/);
+ refresh.onclick();assert.equal(refreshCalls,0);
+ replacements=[wrong,refresh];env.raidScheduleBusy=false;ctx.renderRaidLookahead(clock);
+ assert.deepEqual(calls,['correct','heading']);
+ refresh.onclick();assert.equal(refreshCalls,1);
+ assert.notEqual(ctx.lookaheadControlKey({tagName:'BUTTON',dataset:{pcInfographic:'payload',pcInfographicAction:'share'},closest:()=>({dataset:{lookRowKey:key}})}),ctx.lookaheadControlKey({tagName:'BUTTON',dataset:{pcInfographic:'payload'},closest:()=>({dataset:{lookRowKey:key}})}));
 });

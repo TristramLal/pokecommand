@@ -106,3 +106,24 @@ test('calendar focus and open disclosures survive repaint by exact event key wit
  ctx.document.activeElement={dataset:{eventCalendar:'{}'}};
  ctx.paintEventRegion(root,'unrelated focus');assert.deepEqual(history,['correct calendar','same card summary','refresh']);
 });
+
+
+test('exact January Max Monday cards keep the prep guide collapsed and share the exact poster payload',()=>{
+ ctx.RaidSchedule=require('../raid-schedule.js');
+ for(const [species,day,cp] of [['Roggenrola','04',688],['Slowpoke','11',700],['Mareanie','18',555],['Trapinch','25',728]]){
+  const date='2027-01-'+day,title='Dynamax '+species+' during Max Monday';
+  const event={title,category:'Max Mondays',timeZone:'Australia/Brisbane',weekendLocal:true,start:Date.parse(date+'T06:00:00+10:00'),end:Date.parse(date+'T21:00:00+10:00'),url:'https://leekduck.com/events/max-mondays-'+date+'/',pokemon:[],infographicBonuses:[]};
+  ctx.tab='Today';const today=ctx.renderEventTile(event,true);
+  assert.match(today,/event-compact-actions/);assert.match(today,/<summary>Max Monday guide<\/summary>/);
+  assert.match(today,new RegExp('100% IV CP: '+cp));assert.match(today,/Shiny possible; exact shiny rate is unconfirmed/);
+  assert.match(today,/No weather-boosted catch CP/);assert.match(today,/1 in 216 if the usual/);
+  assert.doesNotMatch(today,/<details[^>]*data-event-disclosure=[^>]* open/);
+  assert.ok(today.includes('data-event-disclosure="'+ctx.esc(ctx.eventCardKey(event)+':guide')+'"'));
+  ctx.tab='News';const news=ctx.renderEventTile(event,false,true);
+  const payload=JSON.parse(news.match(/data-pc-infographic="([^"]+)"/)[1].replace(/&quot;/g,'"').replace(/&amp;/g,'&'));
+  assert.deepEqual(payload.pokemon,['Dynamax '+species]);assert.equal(payload.bonuses.length,5);assert.match(payload.bonuses[2],new RegExp(String(cp)));
+  assert.equal(event.infographicBonuses.length,0);
+  assert.doesNotMatch(ctx.renderEventTile({...event,weekendLocal:false}),/Max Monday guide/);
+  assert.doesNotMatch(ctx.renderEventTile({...event,end:event.end-60000}),/Max Monday guide/);
+ }
+});
