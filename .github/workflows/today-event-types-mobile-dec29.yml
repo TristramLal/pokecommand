@@ -1,7 +1,7 @@
 name: Compact Today event cards mobile validation
 on:
   push:
-    branches: [today-event-types-mobile-dec29]
+    branches: [today-event-types-mobile-dec29-retry]
 permissions:
   contents: read
 jobs:
@@ -419,7 +419,10 @@ jobs:
                       headers={'x-stage-account':account}
                       before=ctx.request.get(origin+'/saved-revision',headers=headers).json()
                       page.get_by_role('button',name='Today',exact=True).tap()
-                      page.wait_for_function('!eventFeedPending')
+                      for _ in range(150):
+                          if page.evaluate('() => !eventFeedPending'): break
+                          time.sleep(.1)
+                      else: raise AssertionError('Event feed did not settle')
                       page.evaluate("""() => {
                           const e=(title,category,day,slug)=>({title,category,start:Date.parse(day+'T18:00:00+10:00'),
                            end:Date.parse(day+'T19:00:00+10:00'),timeZone:'Australia/Brisbane',timeLabel:'AEST',
@@ -455,7 +458,7 @@ jobs:
                       expect(more.locator('[data-pc-infographic]').first).to_be_visible()
                       expect(more.get_by_role('button',name='Add to calendar: Tornadus (Therian Forme), Thundurus (Therian Forme), and Landorus (Therian Forme) Raid Hour',exact=True)).to_be_visible()
                       assert page.evaluate('document.documentElement.scrollWidth <= innerWidth')
-                      page.evaluate("document.getElementById('todayEvent').eventMarkup='force-render'; renderLiveEvents()")
+                      page.evaluate("() => {document.getElementById('todayEvent').eventMarkup='force-render'; renderLiveEvents()}")
                       expect(more).to_have_attribute('open','')
                       more.locator(':scope > summary').tap()
                       expect(more.locator('[data-pc-infographic]').first).to_be_hidden()
