@@ -324,3 +324,49 @@ for(const name of winterOne.names)assert.equal(winterPicker.filter(r=>r.name===n
 assert.equal(winterPicker.some(r=>r.name==='Holiday Attire Dedenne'),false);
 assert.equal(winterPicker.some(r=>r.name==='Dedenne'),true);
 console.log('Winter Holiday one-star lineup suppresses only exact, same-window costume duplicates');
+
+
+const newYearStart=Date.parse('2026-12-29T10:00:00+10:00');
+const newYearEnd=Date.parse('2027-01-04T20:00:00+10:00');
+const isNewYear=r=>r.id==='new-years-1star-2027';
+const newYear=schedule.eventLineups(newYearStart,'Standard').find(isNewYear);
+const newYearBosses=['Pikachu (Party Top Hat)','Jigglypuff (Ribbon)','Hoothoot (New Year’s Outfit)'];
+assert.deepEqual(newYear.names,newYearBosses);
+assert.deepEqual([newYear.start,newYear.end,newYear.tier,schedule.hasShiny(newYear)],[newYearStart,newYearEnd,'1',true]);
+assert.equal(schedule.eventLineups(newYearStart,'Shadow').some(isNewYear),false);
+assert.equal(schedule.eventLineups(newYearEnd,'Standard').some(isNewYear),false);
+assert.equal(schedule.eventLineups(newYearStart,'Standard').some(isWinterOne),false);
+for(const [at,label] of [[newYearStart-1,'Upcoming'],[newYearStart,'Current']]){
+ const choices=schedule.plannerChoices(null,at).find(g=>g.label.startsWith(label)).raids;
+ assert.ok(newYearBosses.every(b=>choices.some(r=>r.name===b)));
+}
+const references=[
+ ['Pikachu (Party Top Hat)',536,670,['Rainy'],['Ground']],
+ ['Jigglypuff (Ribbon)',413,517,['Partly Cloudy','Cloudy'],['Poison','Steel']],
+ ['Hoothoot (New Year’s Outfit)',387,484,['Partly Cloudy','Windy'],['Electric','Ice','Rock']]
+];
+for(const [name,normal,boosted,weather,weak] of references){
+ assert.deepEqual(schedule.catchCP(name),{normal,boosted,weather});
+ assert.deepEqual(schedule.weak(name),weak);
+ assert.equal(schedule.catchCP(name,'Shadow'),null);
+}
+const newYearRow={kind:'Standard',tier:'1',start:newYearStart,end:newYearEnd,url:'https://leekduck.com/events/new-years-2027/'};
+const newYearFeed={checked:newYearStart,rows:[
+ {...newYearRow,name:'Party Top Hat Pikachu'},
+ {...newYearRow,name:'Ribbon Jigglypuff'},
+ {...newYearRow,name:'New Years Hat Hoothoot'},
+ {...newYearRow,name:'Pikachu wearing a party top hat'},
+ {...newYearRow,name:'Jigglypuff wearing a ribbon'},
+ {...newYearRow,name:'Hoothoot wearing a New Year’s outfit'},
+ {...newYearRow,name:'Pikachu'},
+ {...newYearRow,name:'Ribbon Jigglypuff',start:newYearStart-3600000},
+ {...newYearRow,name:'Party Top Hat Pikachu',url:'https://leekduck.com/events/another-event/'},
+ {...winterFeedRow,name:'Holiday Attire Dedenne'}
+]};
+const newYearVisible=schedule.visible(newYearFeed,newYearStart,'');
+assert.equal(newYearVisible.length,3);
+assert.ok(newYearVisible.some(r=>r.name==='Pikachu'));
+assert.ok(newYearVisible.some(r=>r.name==='Ribbon Jigglypuff'&&r.start!==newYearStart));
+assert.ok(newYearVisible.some(r=>r.name==='Party Top Hat Pikachu'&&r.url!==newYearRow.url));
+assert.ok(!schedule.lookahead(null,newYearStart,{}).some(r=>newYearBosses.includes(r.name)),'1-star costumes must not leak into 3-star+ lookahead');
+console.log('New Year 1-star fallback, exact CP and weather, expiry and scoped deduplication');

@@ -322,7 +322,7 @@ test('reviewed December Shadow three-star targets remain visible past Winter Hol
     assert.match(raid.lookaheadReason(row,goal),/Community-listed/);
     assert.equal(raid.hasShiny({...row,url:'https://leekduck.com/events/unknown/'}),false);
     assert.equal(raid.hasShiny({...row,end:row.end+1}),false);
-    const logged={name:name.slice(7),form:'Standard',flags:'Shadow Shiny',atk:15,def:15,hp:15};
+    const logged={name:name.slice(7),form:'Standard',flags:'Shadow, Shiny',atk:15,def:15,hp:15};
     assert.equal(raid.lookaheadOwned(row,logged,goal),true);
     assert.equal(raid.lookaheadOwned(row,{...logged,flags:'Shiny Purified'},goal),false);
     assert.equal(raid.catchCP(name.slice(7),'Shadow'),null);
@@ -594,4 +594,57 @@ test('shared January trio renders one calendar button and one timed calendar ent
  assert.match(steelix,/1379 normal · 1724 weather-boosted/);assert.doesNotMatch(steelix,/Raid Hour|data-event-calendar=/);
  const reshiram=root.innerHTML.slice(root.innerHTML.indexOf('<h4>Reshiram</h4>')).split('</article>')[0];
  assert.match(reshiram,/2307 normal · 2884 weather-boosted/);assert.match(reshiram,/raidhour20270127/);
+});
+
+test('Lookahead Shiny ownership matches the exact My Pokémon marker, not descriptive notes',()=>{
+ const row={name:'Landorus (Therian)',kind:'Standard'};
+ const base={name:'Landorus',form:'Therian',atk:15,def:'15',hp:15};
+ for(const flags of ['Shiny',' SHINY ,','Favorite, Shiny','Favorite | Shiny','Favorite; Shiny']){
+  assert.equal(raid.lookaheadOwned(row,{...base,flags},'shiny'),true,flags);
+ }
+ for(const flags of ['', 'Not shiny','Shiny candidate','Not shiny; Favorite','Favorite / Shiny','Shiny Shadow']){
+  assert.equal(raid.lookaheadOwned(row,{...base,flags},'shiny'),false,flags);
+  // Other form markers and hundo rules are unchanged; Shadow is a different form.
+  if(flags!=='Shiny Shadow')assert.equal(raid.lookaheadOwned(row,{...base,flags},'hundo'),true,flags);
+ }
+ const shadow={name:'Shadow Dialga',kind:'Shadow'};
+ const sh={name:'Dialga',form:'Standard',atk:15,def:15,hp:15,flags:'Shadow Shiny'};
+ assert.equal(raid.lookaheadOwned(shadow,sh,'shiny'),false);
+ assert.equal(raid.lookaheadOwned(shadow,sh,'hundo'),true);
+ const fake={...row,owned:raid.lookaheadOwned(row,{...base,flags:'Not shiny'},'shiny')};
+ assert.equal(raid.lookaheadSuggestion([fake],'shiny','raid'),fake);
+});
+test('Gigantamax Toxtricity note text cannot complete both shiny forms or remove the suggestion',()=>{
+ const row={name:'Gigantamax Toxtricity',kind:'Max',battleMode:'max-community-day'};
+ const amped={name:'Toxtricity',form:'Gigantamax · Amped',flags:'Not shiny',atk:15,def:15,hp:15};
+ const low={name:'Toxtricity',form:'Gigantamax · Low Key',flags:'Shiny candidate',atk:15,def:15,hp:15};
+ const both=[amped,low];
+ const falseProgress=raid.lookaheadFormProgress(row,both,'shiny');
+ assert.deepEqual(falseProgress,{forms:[],unknown:false,complete:false});
+ const suggested={...row,owned:falseProgress.complete};
+ assert.equal(raid.lookaheadSuggestion([suggested],'shiny','max'),suggested);
+ assert.deepEqual(raid.lookaheadFormProgress(row,both,'hundo'),{forms:['Amped','Low Key'],unknown:false,complete:true});
+ const explicit=[{...amped,flags:'Favorite | Shiny'},{...low,flags:'SHINY; Favorite'}];
+ assert.deepEqual(raid.lookaheadFormProgress(row,explicit,'shiny'),{forms:['Amped','Low Key'],unknown:false,complete:true});
+ assert.equal(raid.lookaheadSuggestion([{...row,owned:true}],'shiny','max'),null);
+});
+test('rendered synthetic lookahead retains sole target when notes are not explicit Shiny markers',()=>{
+ const fs=require('node:fs'),vm=require('node:vm');
+ const html=fs.readFileSync(require('node:path').join(__dirname,'../index.html'),'utf8');
+ const source=html.slice(html.indexOf('function raidLookaheadRows('),html.indexOf('function showMaxLookahead('));
+ const root={dataset:{},querySelectorAll:()=>[],querySelector:()=>({})};
+ const clock=Date.parse('2027-01-17T04:00:00Z');
+ const event={category:'Max Battles',title:'Gigantamax Toxtricity Max Battle Day',article_url:'https://leekduck.com/events/gigantamax-toxtricity-max-battle-day-2027/',start_time:'2027-01-23T14:00:00',end_time:'2027-01-23T17:00:00',is_local_time:true};
+ const snapshot={checked:clock,rows:raid.normalize({'Max Battles':[event]})};
+ const target=raid.lookahead(snapshot,clock,{goal:'shiny',resource:'max'}).find(r=>r.name==='Gigantamax Toxtricity');
+ assert.ok(target);
+ const amped={name:'Toxtricity',form:'Gigantamax · Amped',flags:'Not shiny'};
+ const low={name:'Toxtricity',form:'Gigantamax · Low Key',flags:'Shiny candidate'};
+ const env={RaidSchedule:{...raid,lookahead:()=>[target]},document:{getElementById:()=>root},lookaheadView:{week:0,goal:'shiny',resource:'max'},data:{pokemon:[amped,low]},raidScheduleCache:snapshot,raidScheduleBusy:false,raidScheduleError:null,raidScheduleStatus:()=>'',raidRotationDate:{format:()=>''},raidCompactWindow:()=>'',eventCalendarButton:()=>'',esc:String,regionalInteleonEvent:()=>null};
+ const run=vm.createContext(env);vm.runInContext(source,run);run.renderRaidLookahead(clock);
+ assert.match(root.innerHTML,/<div data-resource="max"><strong>Max Particles<\/strong><p>Gigantamax Toxtricity<\/p>/);
+ assert.doesNotMatch(root.innerHTML,/Shiny recorded:/);
+ env.data.pokemon=[{...amped,flags:'Shiny'},{...low,flags:'Favorite, Shiny'}];run.renderRaidLookahead(clock);
+ assert.match(root.innerHTML,/Shiny recorded: Amped and Low Key/);
+ assert.match(root.innerHTML,/<div data-resource="max"><strong>Max Particles<\/strong><p>No new target<\/p>/);
 });

@@ -17,6 +17,8 @@ const RaidSchedule=(()=>{
   'Raichu':['Ground'],'Garchomp':['Ice','Dragon','Fairy'],'Rillaboom':['Fire','Ice','Poison','Flying','Bug'],
   'Armored Mewtwo':['Bug','Ghost','Dark'],
   'Dedenne (Holiday)':['Ground','Poison'],'Wooloo (Holiday)':['Fighting'],
+  'Pikachu (Party Top Hat)':['Ground'],'Jigglypuff (Ribbon)':['Poison','Steel'],
+  'Hoothoot (New Year’s Outfit)':['Electric','Ice','Rock'],
   'Rolycoly':['Water','Grass','Fighting','Ground','Steel'],
   'Sudowoodo (Holiday)':['Water','Grass','Fighting','Ground','Steel'],
   'Tangrowth (Holiday)':['Fire','Ice','Poison','Flying','Bug'],
@@ -193,6 +195,12 @@ const RaidSchedule=(()=>{
   start:time('2026-12-22T10:00',true),end:time('2026-12-28T20:00',true),
   url:'https://pokemongo.com/news/winter-holiday-2026',
   names:['Dedenne (Holiday)','Wooloo (Holiday)','Rolycoly']
+ },{
+  // https://pokemongo.com/news/new-years-2027 announces these exact 1★ costumes.
+  id:'new-years-1star-2027',title:'New Year’s 2027',kind:'Standard',tier:'1',shiny:true,
+  start:time('2026-12-29T10:00',true),end:time('2027-01-04T20:00',true),
+  url:'https://pokemongo.com/news/new-years-2027',
+  names:['Pikachu (Party Top Hat)','Jigglypuff (Ribbon)','Hoothoot (New Year’s Outfit)']
  }];
  // Alternate names used for these exact outfits, not for ordinary encounters.
  const winterFeedAliases=new Map([
@@ -200,10 +208,23 @@ const RaidSchedule=(()=>{
   ['Winter Attire Charjabug','Charjabug (Holiday)'],['Winter Attire Clodsire','Clodsire (Holiday)'],
   ['Winter Attire Sudowoodo','Sudowoodo (Holiday)'],['Winter Attire Tangrowth','Tangrowth (Holiday)']
  ]);
+ const newYearFeedAliases=new Map([
+  ['Party Top Hat Pikachu','Pikachu (Party Top Hat)'],
+  ['Pikachu wearing a party top hat','Pikachu (Party Top Hat)'],
+  ['Ribbon Jigglypuff','Jigglypuff (Ribbon)'],
+  ['Jigglypuff wearing a ribbon','Jigglypuff (Ribbon)'],
+  ['New Years Hat Hoothoot','Hoothoot (New Year’s Outfit)'],
+  ["New Year's Hat Hoothoot",'Hoothoot (New Year’s Outfit)'],
+  ["Hoothoot wearing a New Year's outfit",'Hoothoot (New Year’s Outfit)'],
+  ['Hoothoot wearing a New Year’s outfit','Hoothoot (New Year’s Outfit)']
+ ]);
  function duplicatesOfficialLineup(row){
-  return officialTimedLineups.some(lineup=>lineup.url==='https://pokemongo.com/news/winter-holiday-2026'&&
-   lineup.kind===row.kind&&lineup.tier===row.tier&&lineup.start===row.start&&lineup.end===row.end&&
-   lineup.names.includes(winterFeedAliases.get(row.name)||row.name));
+  return officialTimedLineups.some(lineup=>{
+   if(lineup.kind!==row.kind||lineup.tier!==row.tier||lineup.start!==row.start||lineup.end!==row.end)return false;
+   if(lineup.url==='https://pokemongo.com/news/winter-holiday-2026')return lineup.names.includes(winterFeedAliases.get(row.name)||row.name);
+   if(lineup.id==='new-years-1star-2027'&&row.url==='https://leekduck.com/events/new-years-2027/')return lineup.names.includes(newYearFeedAliases.get(row.name)||row.name);
+   return false;
+  });
  }
  function eventLineups(now,filter){
   return officialTimedLineups.filter(r=>r.end>now&&r.start<now+14*day&&(!filter||r.kind===filter))
@@ -349,12 +370,14 @@ const RaidSchedule=(()=>{
    !flags.has('shadow')&&!flags.has('purified');
   return toxGmax?(toxName.variant||toxForm.variant||''):null;
  }
+ // Match My Pokémon's explicit Shiny marker, not words embedded in notes.
+ function lookaheadShinyMarked(p){return String(p.flags||'').split(/[,;|]/).some(token=>token.trim().toLowerCase()==='shiny');}
  function lookaheadFormProgress(row,collection,goal){
   if(row.kind!=='Max'||row.name!=='Gigantamax Toxtricity'||row.battleMode!=='max-community-day')return null;
   const recorded=new Set();
   for(const p of collection){
    const flags=new Set(String(p.flags??'').toLowerCase().split(/[\s,;|/]+/));
-   const achieved=goal==='shiny'?flags.has('shiny'):['atk','def','hp'].every(k=>String(p[k])==='15');
+   const achieved=goal==='shiny'?lookaheadShinyMarked(p):['atk','def','hp'].every(k=>String(p[k])==='15');
    if(!achieved)continue;
    const form=toxtricityGmaxForm(p,flags);
    if(form!==null)recorded.add(form);
@@ -388,7 +411,7 @@ const RaidSchedule=(()=>{
      (form&&!normal&&(actual+' '+form===target||
       (actual===target&&actualNamedForm&&actual.endsWith(' '+form)))));
   }
-  return !!exact&&(goal==='shiny'?flags.has('shiny'):['atk','def','hp'].every(k=>String(p[k])==='15'));
+  return !!exact&&(goal==='shiny'?lookaheadShinyMarked(p):['atk','def','hp'].every(k=>String(p[k])==='15'));
  }
  const plannerKey=raid=>JSON.stringify([raid.kind,raid.name.toLowerCase()]);
  function plannerChoices(snapshot,now){
@@ -422,6 +445,11 @@ const RaidSchedule=(()=>{
   Suicune:{stats:[180,235,225],weather:['Rainy']},
   Reshiram:{stats:[275,211,205],weather:['Sunny/Clear','Windy']},
   Steelix:{stats:[148,272,181],weather:['Sunny/Clear','Snow']},
+  // Exact event costume encounter CP / weather match the Leek Duck listing:
+  // https://leekduck.com/events/new-years-2027/ (536/670, 413/517, 387/484).
+  'Pikachu (Party Top Hat)':{stats:[112,96,111],weather:['Rainy']},
+  'Jigglypuff (Ribbon)':{stats:[80,41,251],weather:['Partly Cloudy','Cloudy']},
+  'Hoothoot (New Year’s Outfit)':{stats:[67,88,155],weather:['Partly Cloudy','Windy']},
   Raichu:{stats:[193,151,155],weather:['Rainy']},
   Garchomp:{stats:[261,193,239],weather:['Sunny/Clear','Windy']},
   Rillaboom:{stats:[239,168,225],weather:['Sunny/Clear']},
