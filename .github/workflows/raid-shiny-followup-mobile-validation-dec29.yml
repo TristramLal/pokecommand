@@ -1,0 +1,305 @@
+name: New Year and Shiny ownership mobile validation
+on:
+  push:
+    branches: [raid-shiny-followup-mobile-validation-dec29]
+permissions:
+  contents: read
+jobs:
+  mobile:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      matrix:
+        browser: [chromium, webkit]
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Build exact production-format fixtures
+        shell: bash
+        run: |
+          set -euo pipefail
+          # The only difference from the tested integration tree is this CI file.
+          git update-index --force-remove .github/workflows/raid-shiny-followup-mobile-validation-dec29.yml
+          test "$(git write-tree)" = 51dd255ad670fb59bfaf0c18e444a75033d8968e
+          git reset -- .github/workflows/raid-shiny-followup-mobile-validation-dec29.yml
+          git fetch --no-tags --depth=1 origin c1b7ebf359a156533790fae40ee28870a08ea2e7
+          test "$(git rev-parse FETCH_HEAD^{tree})" = 9f6109477c7c5d32e640fb1596083516b3c4321f
+          git worktree add --detach "$RUNNER_TEMP/pc-rollback" FETCH_HEAD
+          (cd "$RUNNER_TEMP/pc-rollback" && node account-staging/build-account-canary.mjs)
+          node account-staging/build-account-canary.mjs
+          node --input-type=module -e "import {ACCOUNT_APP_BUILD_ID as id} from './account-staging/bundle.mjs'; if(id !== 'adb52d5f17b789ad94214ae33b935d45') throw Error('candidate build mismatch: '+id)"
+          (cd "$RUNNER_TEMP/pc-rollback" && node --input-type=module -e "import {ACCOUNT_APP_BUILD_ID as id} from './account-staging/bundle.mjs'; if(id !== '6b697a16976afc994840eec05c361572') throw Error('rollback build mismatch: '+id)")
+          node --test tests/*.cjs account-staging/*.test.mjs account-staging/*.test.cjs
+      - name: Install the selected test browser
+        run: |
+          python -m pip install playwright==1.62.0
+          python -m playwright install --with-deps ${{ matrix.browser }}
+      - name: Test separate synthetic accounts and exact rollback
+        shell: bash
+        env:
+          PC_TEST_ENGINE: ${{ matrix.browser }}
+          PC_EXPECT_CANDIDATE_BUILD: adb52d5f17b789ad94214ae33b935d45
+          PC_EXPECT_ROLLBACK_BUILD: 6b697a16976afc994840eec05c361572
+          PC_ROLLBACK_SAME_INSTALL: '1'
+          PC_EXPECT_HEADER_BUILD: '1'
+        run: |
+          set -euo pipefail
+          export PC_PAIRED_ROLLBACK_ENTRY="$RUNNER_TEMP/pc-rollback/account-staging/account-canary-entry.mjs"
+          binary=$(python - <<'PY'
+          from playwright.sync_api import sync_playwright
+          import os
+          with sync_playwright() as p:
+              print(getattr(p, os.environ['PC_TEST_ENGINE']).executable_path)
+          PY
+          )
+          export PC_BROWSER_BINARY="$binary" PC_SOLO_BINARY="$binary"
+          if [ "$PC_TEST_ENGINE" = webkit ]; then
+            export PC_CARD_WEBKIT=1 PC_SOLO_WEBKIT=1 PC_WEBKIT="$binary"
+          else
+            export PC_CHROMIUM="$binary"
+          fi
+          python account-staging/clefable-moves-browser-test.py
+          python tests/saved-solo-estimate-browser.py
+          python - <<'PYLOOK'
+          """Exercise the raid planner through two isolated, generated signed-in accounts."""
+          from datetime import datetime
+          from urllib.error import HTTPError
+          from urllib.request import urlopen
+          from urllib.parse import parse_qs, urlsplit
+          from playwright.sync_api import expect, sync_playwright
+          import os
+          import subprocess
+          import time
+          
+          port = os.environ.get('PC_BROWSER_FIXTURE_PORT', '8854')
+          origin = f'http://127.0.0.1:{port}'
+          server = subprocess.Popen(['node', 'account-staging/browser-server.mjs'], env={
+              **os.environ, 'PC_ACCOUNT_BETA_FIXTURE': '1', 'PC_OWNER_PANEL_FIXTURE': '1',
+              'PC_BROWSER_FIXTURE_PORT': port
+          })
+          try:
+              for _ in range(100):
+                  try:
+                      urlopen(origin + '/', timeout=.4)
+                  except HTTPError as e:
+                      assert e.code == 403
+                      break
+                  except OSError:
+                      time.sleep(.1)
+              else:
+                  raise AssertionError('Fixture server did not start')
+              with sync_playwright() as pw:
+                  browser = (pw.webkit.launch(executable_path=os.environ.get('PC_WEBKIT'))
+                             if os.environ.get('PC_CARD_WEBKIT') == '1' else
+                             pw.chromium.launch(executable_path=os.environ.get('PC_CHROMIUM')))
+                  for identity in ('A', 'B'):
+                      ctx = browser.new_context(viewport={'width': 320, 'height': 790}, is_mobile=True,
+                                                has_touch=True, timezone_id='Australia/Perth')
+                      ctx.route('**/*', lambda r: r.continue_() if r.request.url.startswith(origin + '/') else r.abort())
+                      ctx.add_cookies([{'name': 'fixture', 'value': identity, 'url': origin}])
+                      page = ctx.new_page()
+                      page.clock.set_fixed_time(datetime.fromisoformat('2026-12-23T08:00:00+10:00'))
+                      page.goto(origin + '/?collection=1')
+                      page.locator('html[data-stage-open]').wait_for(state='attached')
+                      session = ctx.request.get(origin + '/session').json()['account']
+                      rev_headers = {'x-stage-account': session}
+                      saved = ctx.request.get(origin + '/saved-revision', headers=rev_headers).json()
+                      page.get_by_role('button', name='Raids', exact=True).click()
+                      look = page.locator('#raidLookahead')
+                      expect(look.get_by_role('heading', name='Lugia', exact=True)).to_be_visible()
+                      lugia = look.locator('article').filter(has=page.get_by_role('heading', name='Lugia', exact=True))
+                      expect(lugia.get_by_text('Lugia Raid Hour', exact=False)).to_be_visible()
+                      expect(lugia.get_by_role('button', name='Add to calendar: Lugia Raid Hour')).to_be_visible()
+                      look.get_by_role('button', name='Hundo', exact=True).click()
+                      expect(lugia.get_by_text('2115 normal · 2645 weather-boosted')).to_be_visible()
+                      look.get_by_role('button', name='Max Particles', exact=True).click()
+                      expect(look.get_by_role('heading', name='Lugia', exact=True)).to_have_count(0)
+                      chansey = look.locator('article').filter(has=page.get_by_role('heading', name='Dynamax Chansey', exact=True))
+                      expect(chansey.get_by_text('Check Power Spots.', exact=False)).to_be_visible()
+                      chansey.get_by_role('button', name='Plan battle', exact=True).click()
+                      expect(page.get_by_role('heading', name='Max Battle planner')).to_be_visible()
+                      expect(page.locator('#maxWeaknesses')).to_have_value('Fighting')
+                      page.locator('#maxBossSetup summary').click()
+                      page.locator('#maxWeaknessPicker').select_option('Fire')
+                      expect(page.locator('#maxWeaknesses')).to_have_value('Fighting, Fire')
+                      page.get_by_role('button', name='Remove Fire', exact=True).click()
+                      expect(page.locator('#maxWeaknesses')).to_have_value('Fighting')
+                      page.get_by_role('button', name='Back to raid schedule', exact=False).click()
+                      expect(chansey.get_by_role('button', name='Plan battle', exact=True)).to_be_focused()
+                      look.get_by_role('button', name='Raid Passes', exact=True).click()
+                      look.get_by_role('button', name='Following 7 days', exact=True).click()
+                      for boss in ('Tornadus', 'Thundurus', 'Landorus'):
+                          card = look.locator('article').filter(has=page.get_by_role('heading',name=f'{boss} (Therian)',exact=True))
+                          expect(card.get_by_text('Therian trio Raid Hour', exact=False)).to_be_visible()
+                      # The shared session deliberately renders one calendar action, not three.
+                      buttons=look.get_by_role('button',name='Add to calendar: Therian trio Raid Hour',exact=True)
+                      expect(buttons).to_have_count(1)
+                      buttons.click()
+                      dialog=page.get_by_role('dialog')
+                      expect(dialog).to_contain_text('AEST')
+                      link=dialog.get_by_role('link',name='Open Google Calendar',exact=True).get_attribute('href')
+                      params=parse_qs(urlsplit(link).query)
+                      assert params['dates']==['20261230T080000Z/20261230T090000Z'] and params['stz']==['Australia/Brisbane']
+                      dialog.get_by_role('button',name='Close',exact=True).click()
+                      assert page.evaluate('document.documentElement.scrollWidth <= innerWidth')
+                      assert ctx.request.get(origin + '/saved-revision', headers=rev_headers).json() == saved
+                      ctx.close()
+                  browser.close()
+              print('Verified 320 px lookahead, AEST, calendar, Max navigation and no account saves on A/B.')
+          finally:
+              server.terminate()
+              server.wait(timeout=12)
+          PYLOOK
+          python account-staging/event-calendar-browser-test.py
+          python account-staging/alola-calendar-browser-test.py
+          python account-staging/paired-posters-browser-test.py
+          python - <<'PYTEST'
+          from datetime import datetime
+          from urllib.error import HTTPError
+          from urllib.request import urlopen
+          from playwright.sync_api import expect, sync_playwright
+          import os, subprocess, time
+          port = '8927'
+          origin = 'http://127.0.0.1:' + port
+          server = subprocess.Popen(['node', 'account-staging/browser-server.mjs'], env={
+              **os.environ, 'PC_ACCOUNT_BETA_FIXTURE': '1', 'PC_PAIRED_RELEASE_FIXTURE': '1',
+              'PC_BROWSER_FIXTURE_PORT': port})
+          try:
+              for _ in range(180):
+                  try: urlopen(origin + '/', timeout=.4)
+                  except HTTPError as err:
+                      assert err.code == 403
+                      break
+                  except OSError: time.sleep(.1)
+              else: raise AssertionError('Fixture server did not start')
+              with sync_playwright() as pw:
+                  engine = getattr(pw, os.environ['PC_TEST_ENGINE'])
+                  browser = engine.launch(executable_path=os.environ['PC_BROWSER_BINARY'])
+                  for identity in ('A', 'B'):
+                      ctx = browser.new_context(viewport={'width': 320, 'height': 790}, is_mobile=True,
+                                                has_touch=True, timezone_id='Australia/Perth')
+                      ctx.add_cookies([{'name': 'fixture', 'value': identity, 'url': origin}])
+                      writes = []
+                      def route(r):
+                          if r.request.method not in ('GET', 'HEAD'):
+                              writes.append(r.request.method)
+                              return r.abort()
+                          return r.continue_() if r.request.url.startswith(origin + '/') else r.abort()
+                      ctx.route('**/*', route)
+                      page = ctx.new_page()
+                      page.clock.set_fixed_time(datetime.fromisoformat('2026-12-29T10:02:00+10:00'))
+                      assert page.goto(origin+'/?collection=1').status == 200
+                      page.locator('html[data-stage-open]').wait_for(state='attached')
+                      page.get_by_role('button', name='News', exact=True).tap()
+                      before = page.evaluate('JSON.stringify([data,stageDraft,stageSaved,stageRevision,stagePhotos.size])')
+                      card = page.locator('article.event-tile').filter(has=page.get_by_role('heading', name='New Year’s 2027', exact=True))
+                      expect(card).to_have_count(1)
+                      guide = card.locator('details[data-event-disclosure$=":guide"]')
+                      expect(guide).not_to_have_attribute('open', '')
+                      guide.locator('summary').tap()
+                      expect(guide).to_contain_text('5 curveballs = Abra')
+                      expect(guide).to_contain_text('5 egg hatches, 3 raid wins')
+                      expect(guide).to_contain_text('270 curveballs')
+                      expect(guide).to_contain_text('250 Link Charges reported')
+                      expect(card.get_by_role('button', name='Add to calendar: New Year’s 2027')).to_be_visible()
+                      poster = card.get_by_role('button', name='Download infographic: New Year’s 2027')
+                      payload = poster.get_attribute('data-pc-infographic')
+                      assert '270 curveballs' in payload and '5 curveballs = Abra' in payload
+                      assert page.evaluate('document.documentElement.scrollWidth <= innerWidth')
+                      assert page.evaluate('JSON.stringify([data,stageDraft,stageSaved,stageRevision,stagePhotos.size])') == before
+                      assert not writes, writes
+                      ctx.close()
+                  browser.close()
+              print('New Year guide: both synthetic accounts, 320 px, no writes, shared infographic payload.')
+          finally:
+              server.terminate()
+              server.wait(timeout=12)
+          PYTEST
+          python - <<'PYFOLLOW'
+          from datetime import datetime
+          from urllib.error import HTTPError
+          from urllib.request import urlopen
+          from playwright.sync_api import expect,sync_playwright
+          import os,subprocess,time
+          port='8928'
+          origin='http://127.0.0.1:'+port
+          server=subprocess.Popen(['node','account-staging/browser-server.mjs'],env={
+              **os.environ,'PC_ACCOUNT_BETA_FIXTURE':'1','PC_PAIRED_RELEASE_FIXTURE':'1',
+              'PC_BROWSER_FIXTURE_PORT':port})
+          try:
+              for _ in range(180):
+                  try: urlopen(origin+'/',timeout=.4)
+                  except HTTPError as err:
+                      assert err.code==403
+                      break
+                  except OSError: time.sleep(.1)
+              else: raise AssertionError('Fixture server did not start')
+              with sync_playwright() as pw:
+                  browser=getattr(pw,os.environ['PC_TEST_ENGINE']).launch(executable_path=os.environ['PC_BROWSER_BINARY'])
+                  for identity in ('A','B'):
+                      ctx=browser.new_context(viewport={'width':320,'height':790},is_mobile=True,has_touch=True,timezone_id='Australia/Perth')
+                      ctx.add_cookies([{'name':'fixture','value':identity,'url':origin}])
+                      writes=[]
+                      def route(r):
+                          if r.request.method not in ('GET','HEAD'):
+                              writes.append(r.request.method)
+                              return r.abort()
+                          return r.continue_() if r.request.url.startswith(origin+'/') else r.abort()
+                      ctx.route('**/*',route)
+                      page=ctx.new_page()
+                      page.clock.set_fixed_time(datetime.fromisoformat('2026-12-29T10:02:00+10:00'))
+                      assert page.goto(origin+'/?collection=1').status==200
+                      page.locator('html[data-stage-open]').wait_for(state='attached')
+                      account=ctx.request.get(origin+'/session').json()['account']
+                      headers={'x-stage-account':account}
+                      before=ctx.request.get(origin+'/saved-revision',headers=headers).json()
+                      page.get_by_role('button',name='Raids',exact=True).tap()
+                      lineup=page.locator('details[data-raid-disclosure="lineup:new-years-1star-2027"]')
+                      expect(lineup).to_have_count(1)
+                      lineup.locator('summary').tap()
+                      for name,cp in [('Pikachu (Party Top Hat)',536),('Jigglypuff (Ribbon)',413),('Hoothoot (New Year’s Outfit)',387)]:
+                          card=lineup.locator('article').filter(has=page.get_by_role('heading',name=name,exact=True))
+                          expect(card).to_be_visible()
+                          card.get_by_text('Catch details',exact=True).tap()
+                          expect(card).to_contain_text(str(cp))
+                          expect(page.locator('#raidLookahead').get_by_role('heading',name=name,exact=True)).to_have_count(0)
+                      assert page.evaluate('document.documentElement.scrollWidth <= innerWidth')
+                      # The external feed is deliberately blocked in this fixture.
+                      # Wait for its first attempt to settle, then supply an exact reviewed synthetic listing.
+                      page.wait_for_function('!raidScheduleBusy')
+                      page.clock.set_fixed_time(datetime.fromisoformat('2027-01-17T14:00:00+10:00'))
+                      page.evaluate("""() => {
+                        const event={category:'Max Battles',title:'Gigantamax Toxtricity Max Battle Day',
+                          article_url:'https://leekduck.com/events/gigantamax-toxtricity-max-battle-day-2027/',
+                          start_time:'2027-01-23T14:00:00',end_time:'2027-01-23T17:00:00',is_local_time:true};
+                        raidScheduleCache={checked:Date.now(),rows:RaidSchedule.normalize({'Max Battles':[event]}),shinySchema:2};
+                        data.pokemon=[{name:'Toxtricity',form:'Gigantamax · Amped',flags:'Not shiny'},
+                          {name:'Toxtricity',form:'Gigantamax · Low Key',flags:'Shiny candidate'}];
+                        lookaheadView={week:0,resource:'max',goal:'shiny'};
+                        renderRaidLookahead();
+                      }""")
+                      target=page.locator('#raidLookahead article').filter(has=page.get_by_role('heading',name='Gigantamax Toxtricity',exact=True))
+                      expect(target).to_be_visible()
+                      expect(target).not_to_contain_text('Shiny recorded:')
+                      page.evaluate("""() => {
+                        data.pokemon[0].flags='Shiny'; data.pokemon[1].flags='Favorite, Shiny'; renderRaidLookahead();
+                      }""")
+                      expect(target).to_contain_text('Shiny recorded: Amped and Low Key')
+                      assert page.evaluate('document.documentElement.scrollWidth <= innerWidth')
+                      assert ctx.request.get(origin+'/saved-revision',headers=headers).json()==before
+                      assert not writes,writes
+                      ctx.close()
+                  browser.close()
+              print('New Year costume raid and explicit Shiny ownership controls verified on both synthetic accounts; no writes.')
+          finally:
+              server.terminate()
+              server.wait(timeout=12)
+          PYFOLLOW
