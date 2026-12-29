@@ -53,3 +53,77 @@ test('caps HP dealt at 100% and does not assume rejoin time is free',()=>{
  const harder=soloRaidEstimate(reference,plan,[members[0]]);
  assert.ok(harder.high<100);
 });
+
+test('globally valid but unconfirmed exact-form attacks do not produce a solo percentage',()=>{
+ const boss={name:'Landorus (Therian)',kind:'Standard',tier:5};
+ const garchomp={id:'synthetic-garchomp',name:'Garchomp',cp:3800,fast:'Dragon Tail',charged:'Outrage',atk:15,def:15,hp:15};
+ assert.equal(soloRaidEstimate(reference,boss,[garchomp]).status,'ready');
+ const wrong={...garchomp,fast:'Powder Snow',charged:'Avalanche'};
+ const before=JSON.stringify(wrong);
+ const result=soloRaidEstimate(reference,boss,[wrong]);
+ assert.equal(result.status,'team');
+ assert.deepEqual(result.unverifiedAttacks.map(({kind,move})=>[kind,move]),[['fast','Powder Snow'],['charged','Avalanche']]);
+ assert.equal(result.high,undefined);
+ assert.equal(result.low,undefined);
+ assert.equal(JSON.stringify(wrong),before);
+ assert.equal(soloRaidEstimate(reference,boss,[{...garchomp,charged:'Earth Power'}]).status,'ready');
+});
+test('exact mega, regional and signature forms keep verified and legacy moves',()=>{
+ const p=(name,form,fast,charged,flags='')=>({name,form,fast,charged,flags,cp:2000,atk:15,def:15,hp:15});
+ for(const member of [
+  p('Tyranitar','','Dragon Breath','Brutal Swing'),
+  p('Tyranitar','Mega','Dragon Breath','Stone Edge'),
+  p('Tyranitar','','Smack Down','Frustration','Shadow'),
+  p('Tyranitar','','Bite','Return','Purified'),
+  p('Clefable','','Fairy Wind','Mystical Fire'),
+  p('Raichu','Alolan','Volt Switch','Psychic'),
+  p('Necrozma','Dusk Mane','Shadow Claw','Sunsteel Strike'),
+  p('Kyurem','White','Dragon Breath','Ice Burn')
+ ]) assert.equal(soloRaidEstimate(reference,plan,[member]).status,'ready',JSON.stringify(member));
+ for(const member of [
+  p('Raichu','','Volt Switch','Psychic'),
+  p('Raichu','Alolan','Charm','Psychic'),
+  p('Necrozma','Dawn Wings','Shadow Claw','Sunsteel Strike'),
+  p('Kyurem','Black','Shadow Claw','Ice Burn'),
+  p('Tyranitar','','Bite','Return','Shadow'),
+  p('Tyranitar','','Bite','Frustration','Purified'),
+  p('Lugia','','Dragon Tail','Aeroblast+')
+ ]) {
+  const result=soloRaidEstimate(reference,plan,[member]);
+  assert.equal(result.status,'team',JSON.stringify(member));
+  assert.ok(result.unverifiedAttacks.length,JSON.stringify(member));
+ }
+});
+test('missing move pools or newly absent reference entries are unverified, never silently changed',()=>{
+ const garchomp={name:'Garchomp',cp:3000,fast:'Dragon Tail',charged:'Earth Power',atk:15,def:15,hp:15};
+ const missing={...reference,species:reference.species.map(s=>s.name==='Garchomp'?{...s,forms:s.forms.map(f=>f.id==='normal'?{...f,m:undefined}:f)}:s)};
+ const result=soloRaidEstimate(missing,plan,[garchomp]);
+ assert.equal(result.status,'team');
+ assert.deepEqual(result.unverifiedAttacks.map(a=>a.move),['Dragon Tail','Earth Power']);
+ assert.equal(result.low,undefined);
+ assert.equal(garchomp.charged,'Earth Power');
+});
+test('solo result explains the exact unconfirmed attack and clears the warning after correction',async()=>{
+ const fs=require('node:fs'),vm=require('node:vm');
+ const source=fs.readFileSync(require('node:path').join(__dirname,'../index.html'),'utf8');
+ const start=source.indexOf('function mountSoloRaidEstimate('),end=source.indexOf('\nfunction ',start+1);
+ assert.ok(start>=0&&end>start);
+ const resultNode={textContent:''},hint={hidden:true,textContent:''},retry={hidden:true};
+ const node={isConnected:true,querySelector:s=>({'[data-solo-result]':resultNode,'[data-solo-hint]':hint,'[data-solo-retry]':retry})[s]};
+ const members=[{name:'Garchomp',nickname:'Synthetic',cp:3000,fast:'Powder Snow',charged:'Avalanche',atk:15,def:15,hp:15}];
+ const before=JSON.stringify(members);
+ const ctx=vm.createContext({RaidParties:{soloRaidEstimate},GoPokedex:{load:async()=>reference}});
+ vm.runInContext(source.slice(start,end),ctx);
+ ctx.mountSoloRaidEstimate(node,plan,members,{lazy:false});
+ await new Promise(setImmediate);
+ assert.match(resultNode.textContent,/Check the form, CP and both attacks for Synthetic/);
+ assert.equal(hint.hidden,false);
+ assert.match(hint.textContent,/Synthetic — Powder Snow; Synthetic — Avalanche/);
+ assert.match(hint.textContent,/reference may be incomplete; nothing was changed/);
+ assert.doesNotMatch(resultNode.textContent,/%/);
+ assert.equal(JSON.stringify(members),before);
+ members[0].fast='Dragon Tail'; members[0].charged='Outrage';
+ await retry.onclick();
+ assert.match(resultNode.textContent,/% of Lugia’s HP/);
+ assert.doesNotMatch(hint.textContent,/Not confirmed/);
+});

@@ -155,6 +155,8 @@
  const soloTiers={1:[600,180,.5974],3:[3600,180,.73],5:[15000,300,.79]};
  const soloPresets={'Cresselia':5,'Darkrai':5};
  const soloKey=s=>String(s??'').normalize('NFKD').replace(/\p{Diacritic}/gu,'').toLowerCase().replace(/[^a-z0-9]+/g,'');
+ // Preserve distinct move suffixes (e.g. Apex +/++), unlike form identifiers.
+ const soloMoveKey=s=>String(s??'').normalize('NFKD').replace(/\p{Diacritic}/gu,'').toLowerCase().replace(/[^a-z0-9+]+/g,'');
  function soloProfile(plan){
   if(!plan||plan.kind!=='Standard'||/elite|super mega|shadow|primal|ex raid|clone|exception/i.test([plan.title,plan.name,plan.url].join(' ')))return null;
   const tier=plan.manual?soloPresets[plan.name]:plan.tier;
@@ -175,24 +177,37 @@
   const form=explicit||implied?find(explicit||implied):species.forms.find(f=>f.id===species.base);
   const base=form?.inherit?species.forms.find(f=>f.id===form.inherit):form;
   if(!form||!base?.b||!base?.t?.length||form.s==='boss')return null;
-  return {stats:form.b||base.b,types:form.t||base.t,pool:form.m||base.m};
+  return {stats:form.b||base.b,types:form.t||base.t,pool:form.m||base.m,signature:form.x||(!form.m?base.x:undefined)};
  }
  function soloMove(ref,name,kind){
-  if(!soloKey(name)||soloKey(name)==='hiddenpower')return null;
-  const move=ref.moves[kind+':'+name]||Object.entries(ref.moves).find(([k])=>k.startsWith(kind+':')&&soloKey(k.slice(kind.length+1))===soloKey(name))?.[1];
+  if(!soloMoveKey(name)||soloMoveKey(name)==='hiddenpower')return null;
+  const move=ref.moves[kind+':'+name]||Object.entries(ref.moves).find(([k])=>k.startsWith(kind+':')&&soloMoveKey(k.slice(kind.length+1))===soloMoveKey(name))?.[1];
   if(!Array.isArray(move?.r)||!ref.typeTable[move.t])return null;
   const [power,energy,ms]=move.r;
   if(!Number.isFinite(power)||power<0||!Number.isInteger(energy)||!Number.isFinite(ms)||ms<100||
      (kind==='fast'?(energy<=0||energy>100):(energy>=0||energy< -100)))return null;
   return {type:move.t,power,energy,seconds:ms/1000};
  }
+ const soloVariants=row=>[...String(row.flags??'').split(/[,;|]/).map(soloKey),
+  soloKey(row.form),soloKey(String(row.name??'').match(/\(([^()]+)\)$/)?.[1])];
+ // The exact-form bundled Pokédex contains standard, Elite and verified
+ // signature attacks, including official seasonal supplements. An absent row
+ // is unverified, not proof of an impossible move; never rewrite the team.
+ function soloUnverifiedAttacks(form,row){
+  if(!form)return [];
+  const pool=form.pool||[],variants=soloVariants(row),keys=list=>(Array.isArray(list)?list:[]).map(soloMoveKey);
+  const fast=new Set([...keys(pool[0]),...keys(pool[2])]),charged=new Set([...keys(pool[1]),...keys(pool[3])]);
+  if(form.signature)charged.add(soloMoveKey(form.signature));
+  if(variants.includes('shadow')&&!variants.includes('purified'))charged.add('frustration');
+  if(variants.includes('purified')&&!variants.includes('shadow'))charged.add('return');
+  return [['fast',fast],['charged',charged]].filter(([kind,listed])=>soloMoveKey(row[kind])&&!listed.has(soloMoveKey(row[kind])))
+   .map(([kind])=>({kind,move:row[kind]}));
+ }
  function soloAttacker(ref,row){
   const form=soloForm(ref,row),fast=soloMove(ref,row.fast,'fast'),charged=soloMove(ref,row.charged,'charged');
   const cp=Number(row.cp);
   if(!form||!fast||!charged||!Number.isInteger(cp)||cp<=10)return null;
-  const flags=String(row.flags??'').split(/[,;|]/).map(soloKey);
-  const variants=[...flags,soloKey(row.form),soloKey(String(row.name??'').match(/\(([^()]+)\)$/)?.[1])];
-  const shadow=variants.includes('shadow');
+  const variants=soloVariants(row),shadow=variants.includes('shadow');
   if(shadow&&variants.includes('purified'))return null;
   let approximateIV=false;
   const [a,d,h]=form.stats.map((v,i)=>{
@@ -249,9 +264,12 @@
   const fast=(form.pool[0]||[]).map(m=>soloMove(ref,m,'fast')).filter(Boolean);
   const charged=(form.pool[1]||[]).map(m=>soloMove(ref,m,'charged')).filter(Boolean);
   if(!fast.length||!charged.length)return {status:'boss'};
-  const entries=lineup.map(p=>[p,soloAttacker(ref,p)]);
+  const entries=lineup.map(p=>{
+   const attacks=soloUnverifiedAttacks(soloForm(ref,p),p);
+   return [p,attacks.length?null:soloAttacker(ref,p),attacks];
+  });
   const missing=entries.filter(([,model])=>!model).map(([p])=>p);
-  if(missing.length)return {status:'team',missing};
+  if(missing.length)return {status:'team',missing,unverifiedAttacks:entries.flatMap(([pokemon,,attacks])=>attacks.map(a=>({pokemon,...a})))};
   const party=entries.map(([,model])=>model),[hp,seconds,bossMultiplier]=tier;
   const [baseAttack,baseDefence]=form.stats;
   const boss={types:form.types,attack:(baseAttack+15)*bossMultiplier,defence:(baseDefence+15)*bossMultiplier};
