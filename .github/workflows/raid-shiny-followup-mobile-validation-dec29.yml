@@ -262,9 +262,11 @@ jobs:
                       headers={'x-stage-account':account}
                       before=ctx.request.get(origin+'/saved-revision',headers=headers).json()
                       page.get_by_role('button',name='Raids',exact=True).tap()
+                      page.wait_for_function('!raidScheduleBusy')
                       lineup=page.locator('details[data-raid-disclosure="lineup:new-years-1star-2027"]')
                       expect(lineup).to_have_count(1)
-                      lineup.locator('summary').tap()
+                      lineup.locator(':scope > summary').tap()
+                      expect(lineup).to_have_attribute('open','')
                       for name,cp in [('Pikachu (Party Top Hat)',536),('Jigglypuff (Ribbon)',413),('Hoothoot (New Year’s Outfit)',387)]:
                           card=lineup.locator('article').filter(has=page.get_by_role('heading',name=name,exact=True))
                           expect(card).to_be_visible()
