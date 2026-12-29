@@ -10,6 +10,13 @@ const examples=[
  ['Community Day','January 2027 Community Day: Charcadet','community','Community Day','Charcadet'],
  ['Community Day Classic','Community Day Classic: Treecko','community','Community Day Classic','Treecko'],
  ['Max Battle Day','Gigantamax Toxtricity Max Battle Day','max','Max Battle Day','Gigantamax Toxtricity'],
+ ['Max Battles','Gigantamax Toxtricity Max Battle Day','max','Max Battle Day','Gigantamax Toxtricity'],
+ ['Raid Battles','Froslass Super Mega Raid Day','raid','Super Mega Raid Day','Froslass'],
+ ['Max Battles','Dynamax Deino during Max Monday','max','Max Monday','Dynamax Deino'],
+ ['Raid Battles','Rayquaza Raid Hour','raid','Raid Hour','Rayquaza'],
+ ['Max Mondays','Dynamax Deino during Max Monday','max','Max Monday','Dynamax Deino'],
+ ['Raid Hours','Rayquaza Raid Hour','raid','Raid Hour','Rayquaza'],
+ ['Pokémon Spotlight Hours','Mankey Spotlight Hour','spotlight','Spotlight Hour','Mankey'],
  ['Hatch Day','Chingling Hatch Day','hatch','Hatch Day','Chingling'],
  ['Super Mega Raid Day','Froslass Super Mega Raid Day','raid','Super Mega Raid Day','Froslass'],
  ['Event','New Year’s 2027','event','Event','New Year’s 2027'],
@@ -33,9 +40,69 @@ test('compact Today card has visible type, short title and time, with original d
  assert.match(compact,/data-event-type="raid" data-event-compact="true"/);
  assert.match(compact,/<p class="event-meta event-type-badge">Raid Hour<\/p>/);
  assert.match(compact,/<h3 class="event-title" aria-label="[^"]+">Tornadus, Thundurus &amp; Landorus \(Therian\)<\/h3>/);
- assert.match(compact,/event-when.*6:00.*7:00.*AEST.*<details class="event-compact-actions" data-event-disclosure="[^"]+"><summary>Details &amp; actions<\/summary>/);
+ assert.match(compact,/event-when.*6:00.*7:00.*AEST.*<details class="event-compact-actions" data-event-disclosure="[^"]+"><summary aria-label="Details &amp; actions: [^"]+">Details &amp; actions<\/summary>/);
  assert.match(compact,/Download infographic: Tornadus \(Therian Forme\).*Add to calendar: Tornadus \(Therian Forme\).*href="https:\/\/leekduck.com\/events\/raidhour20261230\//);
  assert.doesNotMatch(news,/data-event-compact|event-compact-actions/);
  assert.match(news,/<h3 class="event-title">Tornadus \(Therian Forme\)/);
  assert.equal(e.title,title);
+});
+
+test('Today includes announced Monday Max hours but not ordinary weekday Max rotations or related research',()=>{
+ const start=Date.parse('2027-01-04T18:00:00+10:00'),end=Date.parse('2027-01-04T19:00:00+10:00');
+ const base={start,end,timeZone:'Australia/Brisbane',timeLabel:'AEST',url:'https://leekduck.com/events/synthetic-max-monday/'};
+ const monday={...base,category:'Max Mondays',title:'Dynamax Deino during Max Monday'};
+ assert.equal(ctx.isDashboardEvent(monday),true);
+ assert.equal(ctx.isDashboardEvent({...monday,category:'Event'}),true);
+ assert.equal(ctx.isDashboardEvent({...base,category:'Max Battles',title:'Dynamax Deino in Max Battles'}),false);
+ assert.equal(ctx.isDashboardEvent({...base,category:'Timed Research',title:'Max Monday Timed Research'}),false);
+ ctx.tab='Today';
+ const card=ctx.renderEventTile(monday,true);
+ assert.match(card,/data-event-type="max" data-event-compact="true"/);
+ assert.match(card,/<p class="event-meta event-type-badge">Max Monday<\/p>/);
+ assert.match(card,/<h3 class="event-title" aria-label="Dynamax Deino during Max Monday">Dynamax Deino<\/h3>/);
+ assert.match(card,/event-when.*6:00.*7:00.*AEST/);
+ assert.match(card,/Add to calendar: Dynamax Deino during Max Monday/);
+});
+
+test('broad raid and Max feed categories yield precise labels; generic News filter follows the visible label',()=>{
+ assert.equal(ctx.eventDisplayType({category:'Max Battles',title:'Gigantamax Toxtricity Max Battle Day'}).label,'Max Battle Day');
+ assert.equal(ctx.eventDisplayType({category:'Raid Battles',title:'Froslass Super Mega Raid Day'}).label,'Super Mega Raid Day');
+ assert.equal(ctx.eventDisplayType({category:'Raid Battles',title:'Rayquaza in Raid Battles'}).label,'Raids');
+ assert.equal(ctx.eventDisplayType({category:'Max Battles',title:'Dynamax Beldum in Max Battles'}).label,'Max Battle');
+ assert.equal(ctx.eventDisplayType({category:'Timed Research',title:'Max Monday Timed Research'}).label,'Timed Research');
+ for(const [title,group] of [['Rayquaza Raid Hour','raids'],['Mankey Spotlight Hour','community'],['Charcadet Community Day','community'],['Dynamax Deino during Max Monday','raids'],['Holiday Gift Timed Research','research'],['New Year’s 2027','other']]){
+  const event={category:'Event',title};
+  assert.equal(ctx.newsEventKind(event),group,title);
+  assert.equal(ctx.newsMatches(event,[],group),true,title);
+ }
+});
+
+test('calendar focus and open disclosures survive repaint by exact event key without jumping to a same-name date',()=>{
+ const history=[];
+ const oldEvent={title:'Same name',start:1000,end:2000},otherEvent={title:'Same name',start:3000,end:4000};
+ const key=ctx.eventCardKey(oldEvent),wrong=ctx.eventCardKey(otherEvent);
+ const focusable=(name,extras={})=>({focus(options){assert.equal(options.preventScroll,true);history.push(name)},...extras});
+ const expanded={dataset:{eventDisclosure:key+':actions'},open:false,parentElement:{closest:()=>null},querySelector:()=>null};
+ const correct=focusable('correct calendar',{tagName:'BUTTON',closest:()=>expanded});
+ const other=focusable('wrong calendar');
+ const summary=focusable('same card summary',{tagName:'SUMMARY',parentElement:expanded,closest:()=>expanded});
+ const cards=[{dataset:{eventCardKey:wrong},querySelector:selector=>selector==='[data-event-calendar]'?other:null},
+  {dataset:{eventCardKey:key},querySelector:selector=>selector==='[data-event-calendar]'?correct:null}];
+ let newCards=cards,folds=[expanded];
+ const oldButton={tagName:'BUTTON',dataset:{eventCalendar:'{}'},closest:()=>({dataset:{eventCardKey:key}})};
+ const refresh=focusable('refresh');
+ const root={eventMarkup:'old',contains:element=>element===oldButton,
+  querySelectorAll:selector=>selector==='[data-event-card-key]'?newCards:selector==='details[data-event-disclosure][open]'?[{dataset:{eventDisclosure:key+':actions'}}]:selector==='details[data-event-disclosure]'?folds:[],
+  querySelector:selector=>selector==='#refreshEventCards'?refresh:null};
+ ctx.document={activeElement:oldButton,getElementById:()=>null};
+ ctx.paintEventRegion(root,'new');
+ assert.equal(expanded.open,true);
+ assert.deepEqual(history,['correct calendar']);
+ ctx.paintEventRegion(root,'new');assert.deepEqual(history,['correct calendar']);
+ newCards=[cards[0],{dataset:{eventCardKey:key},querySelector:selector=>selector==='.event-compact-actions > summary'?summary:null}];
+ ctx.paintEventRegion(root,'action removed');assert.deepEqual(history,['correct calendar','same card summary']);
+ newCards=[cards[0]];folds=[];
+ ctx.paintEventRegion(root,'event removed');assert.deepEqual(history,['correct calendar','same card summary','refresh']);
+ ctx.document.activeElement={dataset:{eventCalendar:'{}'}};
+ ctx.paintEventRegion(root,'unrelated focus');assert.deepEqual(history,['correct calendar','same card summary','refresh']);
 });

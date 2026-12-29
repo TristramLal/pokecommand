@@ -378,7 +378,7 @@ function eventTimestamp(value,isLocal){
  if(!Number.isFinite(+check)||check.toISOString().slice(0,19)!==wall)return NaN;
  return Date.parse(wall+(match[4]||'')+(match[5]||'+10:00'));
 }
-function isDashboardEvent(e){let t=(e.title+' '+e.category).toLowerCase();if(/spotlight\s*hour|raid\s*hour/.test(t))return true;if(/adidas|collab|merch|fashion|partnership|collection|store|product launch|sponsored/.test(t))return false;let d=e.timeZone==='Australia/Brisbane'?new Date(e.start+36000000).getUTCDay():new Date(e.start).getDay();return(d===0||d===6)&&(/community day|research day|hatch day|raid day|max battle day|gigantamax|go fest|go tour|safari|weekend|special event|event day|wild area/.test(t)||/^(event|weekend event|special event|community day|raid day)$/i.test(e.category))}
+function isDashboardEvent(e){let t=(e.title+' '+e.category).toLowerCase();if(/spotlight\s*hour|raid\s*hour/.test(t))return true;if(/adidas|collab|merch|fashion|partnership|collection|store|product launch|sponsored/.test(t))return false;if(eventDisplayType(e).label==='Max Monday')return true;let d=e.timeZone==='Australia/Brisbane'?new Date(e.start+36000000).getUTCDay():new Date(e.start).getDay();return(d===0||d===6)&&(/community day|research day|hatch day|raid day|max battle day|gigantamax|go fest|go tour|safari|weekend|special event|event day|wild area/.test(t)||/^(event|weekend event|special event|community day|raid day)$/i.test(e.category))}
 function eventArtwork(category,title){
  const name=String(category||'').toLowerCase();
  const kind=/winter holiday|snow|frost/i.test(String(title))?'winter':/go pass/.test(name)?'pass':/spotlight/.test(name)?'spotlight':/raid|max battle|max monday/.test(name)?'raid':/research|choose your path/.test(name)?'research':/league|battle/.test(name)?'battle':/community|hatch|go fest|go tour|safari/.test(name)?'community':'season';
@@ -930,14 +930,20 @@ function eventSafeDetail(value){
   const norm=newsEventNorm(raw);
   const title=newsEventNorm(e.title);
   if(e.claimOnly)return {kind:'pass',label:'Reward claim'};
-  // Title is a fallback only when the feed category is generic.
-  const type=/^(?:|event|events|pokemon go event|special event|weekend event)$/.test(norm)?title:norm;
+  // Broad feed categories can contain a more specific scheduled raid or Max day.
+  // Only use explicit session labels; a research or pass category remains authoritative.
+  const generic=/^(?:|event|events|pokemon go event|special event|weekend event)$/.test(norm);
+  const raidSession=/^(?:raid hours?|(?:super mega )?raid days?)\b|\b(?:raid hours?|(?:super mega )?raid days?)$/.test(title);
+  const maxSession=/^(?:max battle days?|max mondays?)\b|\b(?:max battle days?|max mondays?)$/.test(title);
+  const broadRaid=/^(?:raids?|raid battles?)$/.test(norm);
+  const broadMax=/^max battles?$/.test(norm);
+  const type=generic||(broadRaid&&raidSession)||(broadMax&&maxSession)?title:norm;
   const types=[
-   [/\bspotlight hour\b/,'spotlight','Spotlight Hour'],
-   [/\braid hour\b/,'raid','Raid Hour'],
+   [/\bspotlight hours?\b/,'spotlight','Spotlight Hour'],
+   [/\braid hours?\b/,'raid','Raid Hour'],
    [/\bsuper mega raid day\b/,'raid','Super Mega Raid Day'],
    [/\braid day\b/,'raid','Raid Day'],
-   [/\bmax monday\b/,'max','Max Monday'],
+   [/\bmax mondays?\b/,'max','Max Monday'],
    [/\bmax battle day\b/,'max','Max Battle Day'],
    [/\bmax battles?\b|\bgigantamax\b/,'max','Max Battle'],
    [/\bcommunity day classic\b/,'community','Community Day Classic'],
@@ -961,6 +967,10 @@ function eventSafeDetail(value){
   // Keep notices/infographics/calendar identifiers untouched; simplify only the visible Today title.
   if(type.label==='Raid Hour'&&/tornadus.*thundurus.*landorus/i.test(full)&&
     (full.match(/\(Therian Forme?s?\)/gi)||[]).length===3)return 'Tornadus, Thundurus & Landorus (Therian)';
+  if(type.label==='Max Monday'){
+   const during=full.match(/^(.+?)\s+during\s+Max Monday$/i);
+   if(during)return during[1].trim();
+  }
   const escaped=type.label.replace(/[.*+?^\$\{\}()|[\]\\]/g,'\\$&');
   const short=full.replace(new RegExp('(?:\\s*[-–—:]\\s*|\\s+)'+escaped+'$','i'),'')
     .replace(new RegExp('^(?:Pokémon\\s+)?'+escaped+'\\s*[:–—-]\\s*','i'),'')
@@ -985,7 +995,7 @@ function eventSafeDetail(value){
   (e.companion?'<details class="event-companion" data-event-disclosure="'+esc(e.id)+'"'+(e.companionOpen?' open':'')+'><summary>Other Clone raids</summary><p>'+esc(e.companion.windows)+'</p><p>'+esc(e.companion.tiers)+'</p><p>'+esc(e.companion.shiny)+'</p></details>':'');
  const heading='<div><p class="event-meta event-type-badge">'+esc(type.label)+'</p><h3 class="event-title"'+(compact?' aria-label="'+esc(e.title)+'"':'')+'>'+esc(title)+'</h3><p class="event-when">'+when+'</p>';
  return '<article class="event-tile'+(highlight?' event-highlight':'')+(official?' event-official':'')+'" data-event-art="'+art.kind+'" data-event-type="'+type.kind+'"'+(compact?' data-event-compact="true"':'')+' data-event-card-key="'+esc(eventCardKey(e))+'"><div class="event-art" aria-hidden="true">'+art.svg+'</div>'+
-  (compact?heading+'</div><details class="event-compact-actions" data-event-disclosure="'+esc(eventCardKey(e)+':actions')+'"><summary>Details &amp; actions</summary>'+body+(official?'':link)+'</details>':heading+body+'</div>'+(official?'':link))+'</article>';
+  (compact?heading+'</div><details class="event-compact-actions" data-event-disclosure="'+esc(eventCardKey(e)+':actions')+'"><summary aria-label="'+esc('Details & actions: '+e.title)+'">Details &amp; actions</summary>'+body+(official?'':link)+'</details>':heading+body+'</div>'+(official?'':link))+'</article>';
 }
 function paintEventRegion(node,html){
  if(!node||node.eventMarkup===html)return;
@@ -998,6 +1008,7 @@ function paintEventRegion(node,html){
  const planner=node.contains?.(active)?active?.dataset?.eventPlanKey:'';
  const focusedGraphic=node.contains?.(active)?active?.dataset?.pcInfographic:'';
  const focusedGraphicAction=active?.dataset?.pcInfographicAction;
+ const focusedCalendar=active?.dataset?.eventCalendar&&node.contains?.(active)?active.closest?.('[data-event-card-key]')?.dataset.eventCardKey:'';
  const focusedHeading=active?.classList?.contains('event-title')&&node.contains?.(active)?active.closest('[data-event-card-key]')?.dataset.eventCardKey:'';
  node.eventMarkup=html;
  node.innerHTML=html;
@@ -1011,6 +1022,17 @@ function paintEventRegion(node,html){
   (plan||node.querySelector?.('#refreshEventCards'))?.focus({preventScroll:true});
  }
  if(focusedGraphic)Array.from(node.querySelectorAll?.('[data-pc-infographic]')||[]).find(button=>button.dataset.pcInfographic===focusedGraphic&&button.dataset.pcInfographicAction===focusedGraphicAction)?.focus({preventScroll:true});
+ if(focusedCalendar){
+  const card=Array.from(node.querySelectorAll?.('[data-event-card-key]')||[]).find(item=>item.dataset.eventCardKey===focusedCalendar);
+  const target=card?.querySelector('[data-event-calendar]')||card?.querySelector('.event-compact-actions > summary')||revealEventHeading(card?.querySelector('.event-title'));
+  if(target){
+   let fold=target.closest?.('details[data-event-disclosure]');
+   while(fold){if(target.tagName!=='SUMMARY'||fold!==target.parentElement)fold.open=true;fold=fold.parentElement?.closest('details[data-event-disclosure]')}
+   target.focus({preventScroll:true});
+  }else{
+   (node.querySelector?.('#refreshEventCards')||document.getElementById('todayEvent')?.querySelector('#refreshEventCards')||document.getElementById('newsEventsHeading'))?.focus({preventScroll:true});
+  }
+ }
  if(focusedHeading)(revealEventHeading(eventCardHeading(node,focusedHeading))||document.getElementById('newsEventsHeading'))?.focus({preventScroll:true});
  if(restoreRefresh)node.querySelector?.('#refreshEventCards')?.focus({preventScroll:true});
  if(restoreLink)Array.from(node.querySelectorAll?.('.event-link')||[]).find(a=>a.getAttribute('href')===href&&a.getAttribute('aria-label')===label)?.focus({preventScroll:true});
@@ -1047,6 +1069,11 @@ const newsEventGroups=Object.freeze({all:'All event types',raids:'Raids & Max Ba
   if(/\braid|\bmax (?:monday|battle)/.test(type))return 'raids';
   if(/\bresearch|\bgo pass|choose your path/.test(type))return 'research';
   if(/community|spotlight|hatch|safari|go fest|go tour|wild area/.test(type))return 'community';
+  // Generic event categories must agree with the visible type badge.
+  const kind=eventDisplayType(e).kind;
+  if(kind==='raid'||kind==='max')return 'raids';
+  if(kind==='research'||kind==='pass')return 'research';
+  if(kind==='community'||kind==='spotlight'||kind==='hatch')return 'community';
   return 'other';
  }
  function newsPokemonNames(details){
@@ -1440,7 +1467,7 @@ function renderLiveEvents(){
   const [first,...rest]=items;
   const featured=document.getElementById('todayEvent');
   paintEventRegion(featured,officialCards+'<h2 class="event-heading">'+(!first?'Events':first.start<=now?'Happening now':'Up next')+'</h2>'+
-   (first?renderEventTile(first,true):eventFeed?'<p class="event-empty">No upcoming Spotlight Hours, Raid Hours or weekend events in the feed.</p>':'')+error+notice);
+   (first?renderEventTile(first,true):eventFeed?'<p class="event-empty">No upcoming Spotlight Hours, Raid Hours, Max Mondays or weekend events in the feed.</p>':'')+error+notice);
   node.hidden=!rest.length;
   paintEventRegion(node,section('Also happening now',rest.filter(e=>e.start<=now))+section('Coming up',rest.filter(e=>e.start>now)));
  }else{
