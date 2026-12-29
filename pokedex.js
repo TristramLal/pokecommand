@@ -168,9 +168,14 @@
   name:'Ice Beam+',raidPower:170,trainerPower:80,startsAt:Date.parse('2026-12-22T10:00:00+10:00'),
   source:'https://pokemongo.com/news/winter-holiday-2026',mechanic:'https://pokemongo.com/news/more-mega-updates-2026'
  });
+ const falinksMegaAttack=Object.freeze({
+  name:'Brick Break+',source:'https://pokemongo.com/news/more-mega-updates-2026',mechanic:'https://pokemongo.com/news/more-mega-updates-2026'
+ });
  function additionalMegaAttack(p,form,now=Date.now()){
-  if(p?.n!==362||form?.id!=='mega'||form?.c!=='Mega'||!Number.isFinite(now))return null;
-  return {...glalieMegaAttack,upcoming:now<glalieMegaAttack.startsAt};
+  if(form?.id!=='mega'||form?.c!=='Mega'||!Number.isFinite(now))return null;
+  if(p?.n===362)return {...glalieMegaAttack,upcoming:now<glalieMegaAttack.startsAt};
+  if(p?.n===870)return {...falinksMegaAttack,upcoming:false};
+  return null;
  }
  const Core={norm,categories,status,weather,defensives,cp,dataOf,attacks,search,shadowFormEvidence,shinyBenchmarks,shinySamples,shinyInterval,atLeastOne,observationFor,exceptionFor,additionalMegaAttack};
  if(typeof module==='object'&&module.exports){module.exports=Core;return}
@@ -265,7 +270,7 @@
   return pending;
  }
  function art(p,f,hero=false){
-  const form=f.id===p.base?'':f.inherit?p.forms.find(x=>x.id===f.inherit)?.l||'':f.id==='megax'?'Mega X':f.id==='megay'?'Mega Y':f.id==='mega'?'Mega':f.id==='primal'?'Primal':f.c==='Regional'?f.l.split(' · ')[0]:f.l;
+  const form=f.id===p.base?'':f.id==='megax'?'Mega X':f.id==='megay'?'Mega Y':f.id==='mega'?'Mega':f.inherit?p.forms.find(x=>x.id===f.inherit)?.l||'':f.id==='primal'?'Primal':f.c==='Regional'?f.l.split(' · ')[0]:f.l;
   let src='';
   if(f.i&&/^pm[\w.]+\.png$/.test(f.i))src='https://raw.githubusercontent.com/pokemon-go-api/assets/main/Pokemon/'+f.i;
   else src=root.PokemonArtwork?.artwork({name:p.name,form:f.id.startsWith('gigantamax')?'Gigantamax':form,flags:f.id==='dynamax'?'Dynamax':''});
@@ -388,9 +393,10 @@
   if(!attack)return null;
   return el('section',{class:'dex-panel','aria-label':'Additional Mega Charged Attack'},heading('Additional Mega Charged Attack'),
    el('p',{},strong(attack.name),attack.upcoming?' · Starts 22 Dec at 10:00 am AEST':' · While Mega Evolved'),
-   paragraph('Available at any Mega Level while Glalie is Mega Evolved. You do not need Super Max to use it.'),
-   paragraph('Published power: '+attack.raidPower+' in Raid Battles · '+attack.trainerPower+' in Trainer Battles. Power scales with Mega Level.'),
+   paragraph('Available at any Mega Level while '+p.name+' is Mega Evolved. You do not need Super Max to use it.'),
+   paragraph(Number.isFinite(attack.raidPower)&&Number.isFinite(attack.trainerPower)?'Published power: '+attack.raidPower+' in Raid Battles · '+attack.trainerPower+' in Trainer Battles. Power scales with Mega Level.':'Power scales with Mega Level; exact scaled values are not listed here.'),
    paragraph('It is not a TM option and cannot be used against Gym defenders.'),
+   attack.source===attack.mechanic?el('p',{},link('Official additional Mega attack details',attack.source)):
    el('p',{},link('Winter Holiday announcement',attack.source),' · ',link('How additional Mega attacks work',attack.mechanic)));
  }
  function drawDetail(focus=false){

@@ -25,12 +25,12 @@ test('verified New Year card gives accurate AEST timing, distinct choices and no
  assert.match(e.note,/4:00 am AEST on 30 Dec.*55.*since 2021 or earlier/);
  assert.match(e.note,/Finish and claim Timed Research by 8:00 pm AEST on 4 Jan/);
  assert.deepEqual(Array.from(e.pokemon),['Abra','Aipom','Popplio']);
- assert.equal(e.infographicBonuses.length,5);
+ assert.equal(e.infographicBonuses.length,6);
  assert.match(e.infographicBonuses[0],/Curveball.*Abra.*Galarian Mr[.] Mime/);
  assert.match(e.infographicBonuses[1],/PokéStops.*Aipom.*Gardevoir/);
  assert.match(e.infographicBonuses[2],/Berries.*Mamoswine.*Popplio/);
  assert.match(e.infographicBonuses[3],/1★.*top hat Pikachu.*ribbon Jigglypuff.*Hoothoot.*Shiny/);
- assert.match(e.infographicBonuses[4],/2 km.*Riolu.*Toxel.*2,027 Stardust/);
+ assert.match(e.infographicBonuses[4],/2 km.*Riolu.*Toxel.*5 curveballs = Abra.*5 spins = Aipom.*5 catch Berries = Popplio/);
  assert.equal(rows('2027-01-04T20:00:00').length,0);
  assert.equal(scope.verifiedRewardClaimRows(at('2027-01-04T20:00:00')).filter(e=>e.id===id).length,0);
  const html=scope.renderEventTile(e);

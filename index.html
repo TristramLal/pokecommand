@@ -495,7 +495,8 @@ function eventSafeDetail(value){
    feedKind:'treecko',previewDays:45,category:'Community Day Classic',pokemon:['Treecko'],
    start:Date.parse('2027-01-02T14:00:00+10:00'),end:Date.parse('2027-01-02T17:00:00+10:00'),
    url:'https://www.pokemongo.com/news/communitydayclassic-treecko-jan-2027',
-   note:'3× catch XP during the event. Evolve Grovyle into Sceptile for Frenzy Plant by 9:00 pm AEST. Regular-lure Treecko encounters continue until 9:00 pm.'},
+   note:'3× catch XP during the event. Evolve Grovyle into Sceptile for Frenzy Plant by 9:00 pm AEST. Regular Lures can attract Treecko with boosted Shiny odds and possible Special Background until 9:00 pm AEST. Research Treecko hundo: 451 CP.',
+   guideTitle:'Treecko catch guide',infographicBonuses:['Main event: 2–5 pm AEST; 3× catch XP.','Regular Lures: boosted Shiny chance and possible Special Background until 9 pm.','Research hundo: 451 CP (Lv 15).','Evolve Grovyle for Frenzy Plant by 9 pm.']},
   {id:froslassEventId,title:'Froslass Super Mega Raid Day',feedKind:'froslass',previewDays:45,
    category:'Super Mega Raid Day',pokemon:['Mega Froslass','Froslass','Houndoom'],
    start:Date.parse('2027-01-09T14:00:00+10:00'),end:Date.parse('2027-01-09T17:00:00+10:00'),
@@ -535,19 +536,31 @@ function eventSafeDetail(value){
    url:'https://www.pokemongo.com/news/new-years-2027',
    guideTitle:'Research paths, raids and Eggs',
    infographicBonuses:[
-    'Curveball path: Abra and Galarian Mr. Mime encounters.',
-    'Spin PokéStops path: Aipom and Gardevoir encounters.',
-    'Catch with Berries path: Mamoswine and Popplio encounters.',
+    'Curveball path: Abra and Galarian Mr. Mime encounters (Mime hundo 886 CP).',
+    'Spin PokéStops path: Aipom and Gardevoir encounters (Gardevoir hundo 1,326 CP).',
+    'Catch with Berries path: Mamoswine and Popplio encounters (Mamoswine hundo 1,426 CP).',
     '1★ raids: party top hat Pikachu, ribbon Jigglypuff and New Year’s Hoothoot. All can be Shiny.',
-    'Event 2 km Eggs include Riolu and Toxel. Field Research can award 2,027 Stardust.'
+    '2 km Eggs include Riolu and Toxel. Field Research on any path: 5 curveballs = Abra; 5 spins = Aipom; 5 catch Berries = Popplio. No Raid Pass needed.',
+    'Research hundo CP (Lv 15): Abra 575 · Aipom 578 · Popplio 483.'
    ],
-   note:'Boosted Shiny Abra, Aipom and Popplio odds from Field and Timed Research. Finish and claim Timed Research by 8:00 pm AEST on 4 Jan. At 4:00 am AEST on 30 Dec, the guaranteed Lucky trade limit rises to 55, and Pokémon kept since 2021 or earlier qualify until the limit is reached.'},
+   guideNote:'Field Research: 27 catches rewards 2,027 Stardust. Timed Research: 10 featured encounters per chosen path; step 2 has action milestones of 5/10/20/25/30 plus 5 egg hatches, 3 raid wins and 10 Field Research tasks. Step 3 has five tasks at 27 actions each. Community weekly schedule (29 Dec–5 Jan, 10 am AEST reset): group goal of 270 curveballs, with 250 Link Charges reported if below the storage limit. Join via Trainer Profile → Social before throwing and claim rewards. Abra path can overlap.',
+   // Task counts: https://leekduck.com/events/new-years-2027/#research and https://pokebase.app/pokemon-go/research/new-years-2027
+   // Weekly community schedule: https://www.onemorecatch.site/pokemon-go-weekly-challenge-this-week-rewards-reset-time/
+   // Official joining/reset/charge guidance: https://scopelyexplore.helpshift.com/hc/en/5-pokemon-go/faq/1115-what-are-weekly-challenges-and-how-do-i-participate/
+   note:'Boosted Shiny Abra, Aipom and Popplio odds from Field and Timed Research. The other named path rewards can be Shiny, but no boost is announced. Finish and claim Timed Research by 8:00 pm AEST on 4 Jan. At 4:00 am AEST on 30 Dec, the guaranteed Lucky trade limit rises to 55, and Pokémon kept since 2021 or earlier qualify until the limit is reached.'},
   {id:marathonEventId,title:'Winter Marathon: Warming Up',feedKind:'marathon',
    previewDays:45,category:'Event',weekendFeature:false,pokemon:['Clobbopus','Machop','Scraggy','Pikachu'],
    start:Date.parse('2027-01-05T10:00:00+10:00'),end:Date.parse('2027-01-11T20:00:00+10:00'),
    claimUntil:Date.parse('2027-01-13T20:00:00+10:00'),
    claimNote:'Claim earned Winter Marathon GO Pass rewards before this deadline. Free Timed Research expired when the event ended on 11 January. This is separate from the monthly GO Pass: January.',
    url:'https://pokemongo.com/news/winter-marathon-warming-up-2027',
+   guideTitle:'Clobbopus catch and hatch guide',
+   infographicBonuses:[
+    'Field Research from 5 Jan: Shiny Clobbopus possible, hundo 487 CP (Lv 15). No incubator needed.',
+    'Eligible 5 km Eggs: Shiny Clobbopus possible, hundo 650 CP (Lv 20). Check each Egg’s hatch pool.',
+    'Extra Field Research from 8 Jan at 10 am AEST through 11 Jan at 8 pm: Clobbopus or Mega Energy for Medicham or Lopunny.',
+    'Free GO Pass Rank 20: qualifying 5 km Eggs placed in the basic Incubator during the event after unlocking the bonus take 2.5 km.'
+   ],
    note:'Shiny Clobbopus debuts, with boosted Shiny Machop and Scraggy odds. Free GO Pass: 2× PokéStop XP from Rank 10 and half hatch distance from Rank 20 for newly incubated Eggs. No daily event GO Points cap from 10:00 am AEST on 9 January. Finish and claim free Timed Research by 8:00 pm AEST on 11 January; earned GO Pass rewards expire at 8:00 pm AEST on 13 January.'},
   {id:goneFishingEventId,title:'Gone Fishing',feedKind:'gone-fishing',previewDays:45,category:'Event',
    pokemon:['Wishiwashi','Stretchy Tatsugiri','Pyukumuku','Dondozo','Goldeen','Magikarp','Remoraid','Finneon'],
@@ -568,8 +581,20 @@ function eventSafeDetail(value){
    url:'https://www.pokemongo.com/news/duolingo-2026',
    note:'Queensland deadlines, all at 11:59 pm AEST: join Duo’s Pokémon Party by 21 Dec; do lessons on seven different days and claim the Duolingo rewards by 29 Dec; finish and claim GO Timed Research by 31 Dec. Redeem the Duolingo offer code in the Pokémon GO Web Store. Research encounters have Special Backgrounds and may be Shiny.'},
   ...[27,28].map((day,i)=>({id:'alola-global-2027-day-'+(i+1),title:alolaGlobalTitle+' · Day '+(i+1),feedTitle:alolaGlobalTitle,
-   category:'Pokémon GO Tour',start:Date.parse('2027-02-'+day+'T10:00:00+10:00'),end:Date.parse('2027-02-'+day+'T18:00:00+10:00'),
-   url:'https://pokemongo.com/en/gotour/global',note:'Daily play window. No ticket required to participate.'}))
+   category:'Pokémon GO Tour',previewDays:14,start:Date.parse('2027-02-'+day+'T10:00:00+10:00'),end:Date.parse('2027-02-'+day+'T18:00:00+10:00'),
+   url:'https://pokemongo.com/en/gotour/global',
+   pokemon:['Type: Null','Silvally',i===0?'Lunala':'Solgaleo','Comfey','Poipole'],
+   searchTags:['Memory Shards','Tapu Koko','Tapu Lele','Tapu Bulu','Tapu Fini','Special Research','Shiny Poipole','Shiny Comfey'],
+   guideTitle:'Raid targets, research and bonuses',
+   infographicBonuses:[
+    '5★ raids: Type: Null, the four Tapu guardians and '+(i===0?'Lunala':'Solgaleo')+'. Shiny encounters possible.',
+    'Free Type: Null Special Research begins 22 Feb at 10 am AEST; pick a path for Grass, Fire or Water Memory Shards.',
+    'Evolve Type: Null after 20 buddy hearts and spend 50 Type: Null Candy; memory discs change Silvally’s type.',
+    'Shiny Comfey debuts globally from event 10 km Eggs.',
+    'Everyone: up to six Special Trades and half trade Stardust on each event day.',
+    'Paid ticket only: Shiny Poipole Masterwork Research, boosted shiny chance and up to nine daily Raid Passes from Gyms.'
+   ],
+   note:'No ticket needed for the event itself. '+(i===0?'Lunala':'Solgaleo')+' joins Type: Null and the four Tapu guardians in today’s five-star raids. Free Type: Null Special Research opens Monday 22 Feb at 10:00 am AEST. Choose a Memory Shard path and evolve after 20 buddy hearts with 50 Candy. Shiny Comfey is possible in 10 km Eggs. Paid-ticket bonuses are separate.'}))
  ]);
  const verifiedPlayIds=new Set(verifiedPlayWindows.map(event=>event.id));
  function verifiedPlayFeedKind(event){
@@ -585,7 +610,7 @@ function eventSafeDetail(value){
   if((path==='/events/january-communityday2027'||/^\/events\/(?:january-2027-)?charcadet-community-day(?:-2027)?$/.test(path))&&near('charcadet-community-day-2027')||
      /^(?:(?:january(?: 2027)? )?community day charcadet|charcadet community day(?: january 2027)?|january(?: 2027)? community day)$/.test(title)&&near('charcadet-community-day-2027'))return 'charcadet';
   if(Number.isFinite(start)&&Math.abs(start-inteleonBrisbaneStart)<3*86400000&&
-     (/^\/(?:en\/)?(?:events|news)\/gmax-inteleon-returns$/.test(path)||/^(?:gigantamax )?inteleon (?:returns(?: in a special max battle event)?|(?:special )?max battle (?:event|day)(?: makeup)?|makeup(?: event)?)(?: 2027)?$/.test(title)))return 'inteleon-makeup';
+     (/^\/(?:en\/)?(?:events|news)\/gmax-inteleon-returns$/.test(path)||path==='/events/gigantamax-inteleon-max-battle-day-makeup'||title==='makeup gigantamax inteleon max battle day'||/^(?:gigantamax )?inteleon (?:returns(?: in a special max battle event)?|(?:special )?max battle (?:event|day)(?: makeup)?|makeup(?: event)?)(?: 2027)?$/.test(title)))return 'inteleon-makeup';
   const jan9=Number.isFinite(start)&&start>=Date.parse('2027-01-09T00:00:00+10:00')&&start<Date.parse('2027-01-10T00:00:00+10:00');
   if((/^\/(?:events|news)\/froslass-super-mega-raid-day(?:-2027)?$/.test(path)||/^(?:mega )?froslass super mega raid day(?: 2027)?$/.test(title))&&near(froslassEventId)||
      title==='super mega raid day'&&jan9)return 'froslass';
@@ -848,7 +873,7 @@ function eventSafeDetail(value){
  function eventInfographic(e,url){
   const date=value=>infographicDate(value,e.timeZone);
   const when=e.claimOnly?'Ends '+date(e.end):(e.approximate?'Approx. ':'')+date(e.start)+' to '+date(e.end);
-  return infographicButton({kind:'event',title:e.title,category:e.category,when,claimOnly:e.claimOnly,note:e.note,pokemon:e.pokemon,
+  return infographicButton({kind:'event',title:e.title,category:e.category,when,claimOnly:e.claimOnly,note:[e.note,e.guideNote].filter(Boolean).join(' '),pokemon:e.pokemon,
    bonuses:e.infographicBonuses,related:e.companion?[e.companion.windows,e.companion.tiers,e.companion.shiny]:[],url});
  }
  function newYearGoSearch(event){
@@ -880,7 +905,7 @@ function eventSafeDetail(value){
  function renderEventTile(e,highlight=false,includeNewsTools=false){
  const art=eventArtwork(e.category,e.title),official=Boolean(e.timeZone&&(featuredRaidDayIds.has(e.id)||e.id===cloneMorningFeatureId||e.id===cloneEveningFeatureId||verifiedPlayIds.has(e.id)));
  const url=official?e.url:eventSafeDetail(e.url);
- const link=url?'<a class="event-link" href="'+esc(url)+'" target="_blank" rel="noopener noreferrer" aria-label="Details: '+esc(e.title)+'"><span class="event-link-text">'+(official?'Official details':'Details')+'</span><svg class="event-link-arrow" width="13" height="13" viewBox="0 0 16 16" aria-hidden="true" focusable="false"><path d="M4 12 12 4M6.5 4H12v5.5" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></svg></a>':'';
+ const link=url?'<a class="event-link" href="'+esc(url)+'" target="_blank" rel="noopener noreferrer" aria-label="Details: '+esc(e.title)+'"><span class="event-link-text">'+(official?'Official details':e.communityTiming?'Community listing':'Details')+'</span><svg class="event-link-arrow" width="13" height="13" viewBox="0 0 16 16" aria-hidden="true" focusable="false"><path d="M4 12 12 4M6.5 4H12v5.5" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></svg></a>':'';
  const when=e.claimOnly?'Claim rewards before '+new Intl.DateTimeFormat('en-AU',{
   timeZone:e.timeZone,weekday:'short',day:'numeric',month:'short',hour:'numeric',minute:'2-digit',hour12:true
  }).format(e.end)+' AEST':(e.approximate?'About ':'')+eventRange(e.start,e.end,e.timeZone)+(e.timeLabel?' '+esc(e.timeLabel):'');
@@ -890,7 +915,7 @@ function eventSafeDetail(value){
   (e.note?'<p class="event-feature-note">'+esc(e.note)+'</p>':'')+actions+eventInfographic(e,url)+eventCalendarButton(e)+
   (e.guideTitle&&Array.isArray(e.infographicBonuses)&&e.infographicBonuses.length?
    '<details class="event-companion" data-event-disclosure="'+esc(e.id+':guide')+'"><summary>'+esc(e.guideTitle)+'</summary><ul>'+
-   e.infographicBonuses.map(line=>'<li>'+esc(line)+'</li>').join('')+'</ul></details>':'')+
+   e.infographicBonuses.map(line=>'<li>'+esc(line)+'</li>').join('')+'</ul>'+(e.guideNote?'<p class="event-feature-note">'+esc(e.guideNote)+'</p>':'')+'</details>':'')+
   (includeNewsTools?newYearGoSearch(e):'')+
   (e.companion?'<details class="event-companion" data-event-disclosure="'+esc(e.id)+'"'+(e.companionOpen?' open':'')+'><summary>Other Clone raids</summary><p>'+esc(e.companion.windows)+'</p><p>'+esc(e.companion.tiers)+'</p><p>'+esc(e.companion.shiny)+'</p></details>':'')+'</div>'+
   (official?'':link)+'</article>';
@@ -980,6 +1005,23 @@ const newsEventGroups=Object.freeze({all:'All event types',raids:'Raids & Max Ba
   {title:'Max Battle Day',category:'Max Battle Day',startDay:23,endDay:23},
   {title:'Super Mega Raid Day',category:'Super Mega Raid Day',startDay:30,endDay:30}
  ]);
+ // One official date stub and the exact named community listing are the
+ // same session; neither an unrelated Max event nor unknown hours qualify.
+ function toxtricityJanuaryNews(row){
+  return row?.title==='Gigantamax Toxtricity Max Battle Day'&&row.category==='Max Battles'&&
+   ['https://leekduck.com/events/gigantamax-toxtricity-max-battle-day-2027/','https://leekduck.com/events/max-battle-day-january-2027/'].includes(row.url)&&
+   row.start===Date.parse('2027-01-23T14:00:00+10:00')&&row.end===Date.parse('2027-01-23T17:00:00+10:00');
+ }
+ function newsWithToxtricityProvenance(rows){
+  let seen=false;
+  return rows.flatMap(row=>{
+   if(!toxtricityJanuaryNews(row))return [row];
+   if(seen)return [];
+   seen=true;
+   return [{...row,url:'https://leekduck.com/events/gigantamax-toxtricity-max-battle-day-2027/',
+    communityTiming:true,note:'Date: official January calendar. Boss and hours: community listing, awaiting official details.'}];
+  });
+ }
  function januaryDateNoticeRows(now,terms,group,window,scheduled=[]){
   if(window==='active'||window==='ending')return [];
   const day=number=>Date.parse('2027-01-'+String(number).padStart(2,'0')+'T00:00:00+10:00');
@@ -988,7 +1030,7 @@ const newsEventGroups=Object.freeze({all:'All event types',raids:'Raids & Max Ba
    if(now>=(window==='upcoming'?first:last)||!newsMatches(e,terms,group))return false;
    if((window==='weekend'||window==='week')&&!newsMatchesWeekend(first,last,now,newsBrisbaneRange(now,window)))return false;
    return !scheduled.some(row=>Number.isFinite(row.start)&&Number.isFinite(row.end)&&row.start>=first&&row.start<last&&row.end>row.start&&
-    (row.start-day(1))%86400000!==0&&newsEventNorm(row.title)===title);
+    (row.start-day(1))%86400000!==0&&(newsEventNorm(row.title)===title||(e.startDay===23&&toxtricityJanuaryNews(row))));
   });
  }
  function renderJanuaryDateNotices(rows){
@@ -1014,7 +1056,15 @@ const newsEventGroups=Object.freeze({all:'All event types',raids:'Raids & Max Ba
   const wild=(Array.isArray(detail.spawns)?detail.spawns:[]).slice(0,80).filter(x=>typeof x?.name==='string'&&x.name.trim()).map(x=>({name:x.name.trim().slice(0,80),shiny:x.shiny_available===true}));
   const terms=[...(Array.isArray(detail.bonuses)?detail.bonuses:[]),...(Array.isArray(detail.features)?detail.features:[])].slice(0,70).map(x=>typeof x==='object'?String(x?.text||x?.title||''):String(x));
   const shinyBoostHint=terms.some(x=>/shiny/i.test(x)&&/boost|increas|more likely|higher/i.test(x));
-  return {wild,shinyBoostHint,infographicBonuses:terms.map(x=>x.replace(/<[^>]*>/g,' ').trim()).filter(Boolean).slice(0,6)};
+  const infographicBonuses=terms.map(x=>x.replace(/<[^>]*>/g,' ').trim()).filter(Boolean).slice(0,6);
+  // Spotlight Hour bonuses can be present only in the feed's plain description.
+  // Accept only a single explicit, recognised multiplier clause; never infer shiny odds.
+  if(!infographicBonuses.length&&/^Pok[eé]mon Spotlight Hour$/i.test(String(item?.category||'').trim())&&typeof item.description==='string'){
+   const names={'catch xp':'Catch XP','catch candy':'Catch Candy','transfer candy':'Transfer Candy','catch stardust':'Catch Stardust','evolution xp':'Evolution XP'};
+   const clauses=[...item.description.slice(0,4000).matchAll(/\bthe special bonus is ([2-5])\s*[×x]\s*(Catch XP|Catch Candy|Transfer Candy|Catch Stardust|Evolution XP)\s*(?:[.!?](?=\s|$)|$)/gi)];
+   if(clauses.length===1)infographicBonuses.push(clauses[0][1]+'× '+names[clauses[0][2].toLowerCase()]);
+  }
+  return {wild,shinyBoostHint,infographicBonuses};
  }
  function weekendBounds(now,brisbane=false){
   const d=new Date(now+(brisbane?36000000:0)),day=brisbane?d.getUTCDay():d.getDay();
@@ -1303,7 +1353,7 @@ function renderLiveEvents(){
   ...e,companionOpen:!!(terms.length&&e.companion&&!newsMatches({...e,pokemon:[]},terms,group))
  }));
  const featuredTitles=new Set(verified.map(e=>e.feedTitle.toLowerCase()));
- const items=[...(Array.isArray(eventFeed?.events)?eventFeed.events.filter(e=>!verifiedPlayFeedKind(e)&&!cloneRaidUmbrella(e)).map(holidayGiftResearchCard):[]),...verifiedPlayEvents(eventFeed,now),newsCloneBonusOnly(now)]
+ const items=[...(Array.isArray(eventFeed?.events)?newsWithToxtricityProvenance(eventFeed.events.filter(e=>!verifiedPlayFeedKind(e)&&!cloneRaidUmbrella(e))).map(holidayGiftResearchCard):[]),...verifiedPlayEvents(eventFeed,now),newsCloneBonusOnly(now)]
   .filter(e=>e&&typeof e.title==='string'&&Number.isFinite(new Date(e.end).getTime())&&e.end>now&&Number.isFinite(new Date(e.start).getTime())&&e.start<e.end&&(!dashboard||(!e.newsOnly&&isDashboardEvent(e))))
   .filter(e=>!featuredTitles.has(e.title.trim().toLowerCase())&&newsMatches(e,terms,group)&&newsMatchesWindow(e,now,window,timingRange))
   .sort((a,b)=>(a.start<=now?0:1)-(b.start<=now?0:1)||a.start-b.start);
@@ -2583,11 +2633,16 @@ function setRaidScheduleQuery(value){
  renderRaidSchedule();
 }
 let lookaheadView={week:0,goal:'shiny',resource:'all'};
+function raidLookaheadRows(now=Date.now()){
+ return RaidSchedule.lookahead(raidScheduleCache,now,{...lookaheadView,inteleonWindow:regionalInteleonEvent(now)});
+}
 function renderRaidLookahead(now=Date.now()){
  const root=document.getElementById('raidLookahead');if(!root)return;
- const rows=RaidSchedule.lookahead(raidScheduleCache,now,lookaheadView);
- const owned=r=>data.pokemon.some(p=>RaidSchedule.lookaheadOwned(r,p,lookaheadView.goal));
- const listed=rows.map(r=>({...r,owned:owned(r)}));
+ const rows=raidLookaheadRows(now);
+ const listed=rows.map(r=>{
+  const formProgress=RaidSchedule.lookaheadFormProgress(r,data.pokemon,lookaheadView.goal);
+  return {...r,formProgress,owned:formProgress?formProgress.complete:data.pokemon.some(p=>RaidSchedule.lookaheadOwned(r,p,lookaheadView.goal))};
+ });
  const status=raidScheduleStatus({busy:raidScheduleBusy,error:raidScheduleError,snapshot:raidScheduleCache,now,hasAnnouncements:rows.length>0,hasSavedListings:rows.length>0}).replace('official announcements only','reviewed fallback listings').replace('official announcements while','reviewed fallback listings while');
  const key=JSON.stringify([lookaheadView,status,listed]);if(root.dataset.renderKey===key)return;
  const opened=new Set([...root.querySelectorAll('.raid-lookahead-source[open]')].map(d=>d.dataset.lookKey));
@@ -2595,35 +2650,44 @@ function renderRaidLookahead(now=Date.now()){
  const from=now+lookaheadView.week*7*86400000,to=from+7*86400000-1;
  const labels={raid:'Raid Passes',max:'Max Particles'};
  const resource=r=>r.kind==='Max'?'max':'raid';
- const reason=r=>r.boosted?'Boosted shiny chance':r.special?'Limited battle session':r.kind==='Max'?'Useful Max Battle target':r.tier==='5'?'Five-star target':'Featured rotation';
+ const reason=r=>RaidSchedule.lookaheadReason(r,lookaheadView.goal);
  const group=(key,label,options)=>'<div role="group" aria-label="'+label+'">'+options.map(([value,name])=>'<button type="button" class="secondary" data-look-filter="'+key+'" data-look-value="'+value+'" aria-pressed="'+(String(lookaheadView[key])===String(value))+'">'+name+'</button>').join('')+'</div>';
  root.innerHTML='<div class="raid-lookahead-filters">'+group('week','Lookahead dates',[[0,'Next 7 days'],[1,'Following 7 days']])+group('goal','Hunt goal',[['shiny','Shiny'],['hundo','Hundo']])+group('resource','Battle resources',[['all','All battles'],['raid','Raid Passes'],['max','Max Particles']])+'</div>'+
   '<div class="raid-lookahead-headingline"><strong>Suggested targets</strong><p class="raid-small">'+raidRotationDate.format(from)+' to '+raidRotationDate.format(to)+' AEST</p></div>'+
   '<div class="raid-lookahead-callouts">'+Object.entries(labels).filter(([kind])=>lookaheadView.resource==='all'||lookaheadView.resource===kind).map(([kind,label])=>{
-   const first=listed.find(r=>resource(r)===kind&&!r.owned);
+   const first=RaidSchedule.lookaheadSuggestion(listed,lookaheadView.goal,kind);
    return '<div data-resource="'+kind+'"><strong>'+label+'</strong><p>'+esc(first?first.name:'No new target')+'</p>'+(first?'<small class="raid-small">'+esc(reason(first))+'</small>':'')+'</div>';
   }).join('')+'</div>'+
   (listed.length?listed.map((r,i)=>{
-   const session=r.session&&eventCalendarButton({...r.session,timeZone:'Australia/Brisbane'});
-   const cp=r.cp?(r.cp.boosted?r.cp.normal+' normal · '+r.cp.boosted+' weather-boosted':r.cp.normal+' catch CP'):'Hundo CP not verified';
+   const sessionKey=r.session&&JSON.stringify([r.session.url,r.session.start,r.session.end]);
+   const sharedEarlier=sessionKey&&listed.slice(0,i).some(x=>x.session&&!x.community&&JSON.stringify([x.session.url,x.session.start,x.session.end])===sessionKey);
+   const session=r.session&&!r.community&&!sharedEarlier&&eventCalendarButton({...r.session,timeZone:'Australia/Brisbane'});
+   const cp=r.cp?(r.cp.boosted?r.cp.normal+' normal · '+r.cp.boosted+' weather-boosted':r.cp.normal+' catch CP'+(r.cp.level===20?' · Level 20':'')):'Hundo CP not verified';
+   const entryHint=RaidSchedule.lookaheadEntryHint(r);
+   const entrySource=r.battleMode==='super-mega'?'https://scopelyexplore.helpshift.com/hc/en/5-pokemon-go/faq/862-what-are-link-charges-and-how-do-i-collect-them/':['max-makeup','max-community-day'].includes(r.battleMode)?'https://scopelyexplore.helpshift.com/hc/en/5-pokemon-go/faq/1176-joining-battles-remotely/':'';
+   const odds=lookaheadView.goal==='hundo'?RaidSchedule.lookaheadHundoOdds(r):null;
    return '<article class="raid-lookahead-row" data-resource="'+resource(r)+'"><div class="raid-lookahead-card-head"><h4>'+esc(r.name)+'</h4>'+
     '<span class="raid-lookahead-type">'+esc(r.kind+(r.tier?' · '+r.tier+'★':''))+'</span></div>'+
-    '<p class="raid-small raid-lookahead-statusline"><span>'+esc(raidCompactWindow(r.start,r.end))+' AEST</span><span>'+esc(r.boosted?'Boosted shiny chance':r.shiny?'Shiny possible':'Shiny not confirmed')+'</span></p>'+
+    '<p class="raid-small raid-lookahead-statusline"><span>'+esc(r.kind==='Shadow'&&r.community?raidRotationDate.format(r.start)+' – '+raidRotationDate.format(r.end)+' (approx.)':raidCompactWindow(r.start,r.end))+' AEST</span><span>'+esc(r.boosted?'Boosted shiny chance':r.shiny?'Shiny possible':'Shiny not confirmed')+'</span></p>'+
+    (r.battleMode==='max-community-day'?'<p class="raid-small">Community-listed timing and tier; awaiting official confirmation.</p>':'')+
     (r.rotation?'<p class="raid-small">'+(r.community?'Community-reported rotation. ':'')+(r.kind==='Max'?'Check Power Spots.':'Check Nearby for local availability.')+'</p>':'')+
-    (lookaheadView.goal==='hundo'?'<p class="raid-small">'+esc(cp)+'</p>':'')+
-    (r.owned?'<p class="raid-small"><strong>'+ (lookaheadView.goal==='hundo'?'Hundo':'Shiny')+' already in My Pokémon</strong></p>':'')+
+    (lookaheadView.goal==='hundo'?'<p class="raid-small">'+esc(cp)+' · '+esc(reason(r))+'</p>':'')+
+    (entryHint?'<p class="raid-small">'+esc(entryHint)+'</p>':'')+
+    (r.formProgress?((r.formProgress.forms.length?'<p class="raid-small"><strong>'+esc((lookaheadView.goal==='hundo'?'Hundo':'Shiny')+' recorded: '+r.formProgress.forms.join(' and '))+'</strong></p>':'')+
+     (r.formProgress.unknown?'<p class="raid-small">'+esc((lookaheadView.goal==='hundo'?'Hundo':'Shiny')+' Gigantamax recorded · form not recorded')+'</p>':'')):
+     (r.owned?'<p class="raid-small"><strong>'+ (lookaheadView.goal==='hundo'?'Hundo':'Shiny')+' already in My Pokémon</strong></p>':''))+
     (r.session?'<p class="raid-small raid-lookahead-session">'+esc(r.session.title+' · '+raidCompactWindow(r.session.start,r.session.end))+' AEST</p>':'')+
     '<div class="raid-lookahead-actions"><button class="secondary" type="button" data-look-plan="'+i+'">Plan battle</button>'+(session||'')+
-    '<details class="raid-lookahead-source" data-look-key="'+esc(r.key)+'"'+(opened.has(r.key)?' open':'')+'><summary>Source</summary><a href="'+esc(r.url)+'" target="_blank" rel="noopener noreferrer">View announcement</a></details></div></article>';
+    '<details class="raid-lookahead-source" data-look-key="'+esc(r.key)+'"'+(opened.has(r.key)?' open':'')+'><summary>Source</summary><a href="'+esc(r.url)+'" target="_blank" rel="noopener noreferrer">'+(r.community?'Community listing':'View announcement')+'</a>'+(entryHint&&entrySource?' · <a href="'+esc(entrySource)+'" target="_blank" rel="noopener noreferrer">Entry requirements</a>':'')+((r.kind==='Max'||(r.kind==='Shadow'&&r.community))&&r.cp?.source? ' · <a href="'+esc(r.cp.source)+'" target="_blank" rel="noopener noreferrer">Catch CP basis</a>':'')+(odds?' · <a href="'+esc(odds.source)+'" target="_blank" rel="noopener noreferrer">IV odds basis</a>':'')+'</details></div></article>';
   }).join(''):'<p class="muted">No qualifying announcements for these filters yet.</p>')+
-  '<div class="raid-lookahead-footer"><p class="raid-small" role="status">'+esc(status)+'</p><button id="refreshRaidLookahead" class="secondary" type="button"'+(raidScheduleBusy?' disabled':'')+'>Refresh lookahead</button></div>';
+  '<div class="raid-lookahead-footer">'+(lookaheadView.goal==='hundo'?'<p class="raid-small">Usual natural hundo odds assume equally likely independent IVs per encounter, not per pass. Event exceptions may differ.</p>':'')+'<p class="raid-small" role="status">'+esc(status)+'</p><button id="refreshRaidLookahead" class="secondary" type="button"'+(raidScheduleBusy?' disabled':'')+'>Refresh lookahead</button></div>';
  root.querySelectorAll('[data-look-filter]').forEach(b=>b.onclick=()=>{
   const {lookFilter:k,lookValue:v}=b.dataset;lookaheadView={...lookaheadView,[k]:k==='week'?Number(v):v};
   renderRaidLookahead();root.querySelector('[data-look-filter="'+k+'"][data-look-value="'+v+'"]')?.focus({preventScroll:true});
  });
  root.querySelectorAll('[data-look-plan]').forEach(b=>b.onclick=()=>{
   const row=listed[Number(b.dataset.lookPlan)];
-  const current=RaidSchedule.lookahead(raidScheduleCache,Date.now(),lookaheadView).find(r=>r.key===row.key);
+  const current=raidLookaheadRows().find(r=>r.key===row.key);
   if(current){raidLookaheadOrigin=current.key;openScheduledRaid(current,true,b)}else renderRaidLookahead();
  });
  root.querySelector('#refreshRaidLookahead').onclick=()=>refreshRaidSchedule(true);
@@ -2834,7 +2898,7 @@ function returnToRaidSchedule(){
  raidScheduleOrigin='';
  showRaidView('schedule');
  const lookRoot=document.getElementById('raidLookahead'),lookKey=raidLookaheadOrigin;raidLookaheadOrigin='';
- const lookIndex=lookKey?RaidSchedule.lookahead(raidScheduleCache,Date.now(),lookaheadView).findIndex(r=>r.key===lookKey):-1;
+ const lookIndex=lookKey?raidLookaheadRows().findIndex(r=>r.key===lookKey):-1;
  const lookOriginal=lookIndex>=0?lookRoot?.querySelector('[data-look-plan="'+lookIndex+'"]'):null;
  const root=document.getElementById('raidSchedule');
  const original=lookOriginal||(key&&[...(root?.querySelectorAll('[data-plan-raid],[data-lineup-boss],[data-rotation-boss]')||[])]
@@ -3259,6 +3323,8 @@ function maxReadiness(){
  const raw=(document.getElementById('maxWeaknesses')?.value||'').split(',').map(x=>x.trim()).filter(Boolean);
  const valid=POKEMON_TYPES.filter(t=>raw.some(x=>t.toLowerCase()===x.toLowerCase()));
  const invalid=raw.filter(x=>!valid.some(t=>t.toLowerCase()===x.toLowerCase()));
+ const bossName=document.getElementById('maxBossName')?.value||'';
+ const doubles=/^(?:Dynamax|Gigantamax) /.test(bossName)?RaidSchedule.doubleWeak(bossName).filter(t=>valid.includes(t)):[];
  const picker=document.getElementById('maxWeaknessPicker'),chips=document.getElementById('maxWeaknessChips');
  if(picker)picker.innerHTML='<option value="">Choose type</option>'+POKEMON_TYPES.map(t=>'<option'+(valid.includes(t)?' disabled':'')+'>'+esc(t)+'</option>').join('');
  if(chips){
@@ -3286,6 +3352,7 @@ function maxReadiness(){
  };
  root.innerHTML=(invalid.length?'<p class="notice">Unrecognised types: '+invalid.map(esc).join(', ')+'. Use standard Pokémon type names.</p>':'')+
   (valid.length?'<p>Entered weaknesses: <b>'+valid.map(esc).join(', ')+'</b></p>':'')+
+  (doubles.length?'<p class="raid-small">Double weakness: <b>'+doubles.map(esc).join(', ')+'</b>. Prioritise these Max Attack types when practical.</p>':'')+
   '<p class="raid-small">'+entries.filter(e=>e.max.match).length+' weakness matches · '+entries.filter(e=>!e.max.type).length+' unknown attack types</p>'+
   (picks.length?'<section><h4>Quick role picks</h4><ul>'+picks.map(({role,p,max})=>'<li><strong>'+roles[role]+'</strong>: '+esc(p.nickname||p.name)+' · Lv '+max[role]+'</li>').join('')+'</ul><p class="raid-small">Uses recorded moves. Does not save a team.</p></section>':'')+
   '<div class="raid-schedule-filters" role="group" aria-label="Max Battle role">'+Object.entries(roles).map(([key,title])=>'<button type="button" class="secondary" data-max-role="'+key+'" aria-pressed="'+(key===maxRole)+'">'+title+' ('+RaidSchedule.maxRoleRows(entries,key,valid.length>0).length+')</button>').join('')+'</div>'+
@@ -3293,7 +3360,7 @@ function maxReadiness(){
   (rows.length?rows.map(({p,max},i)=>{
    const attack=label(max.attackName,max.attack)+' · '+(max.type||'Type unknown');
    const lead=maxRole==='guard'?label('Max Guard',max.guard):maxRole==='spirit'?label('Max Spirit',max.spirit):'';
-   const matchup=max.type&&valid.length?(max.match?' · Weakness match':' · No entered weakness match'):'';
+   const matchup=max.type&&valid.length?(max.match?(doubles.includes(max.type)?' · Double weakness match':' · Weakness match'):' · No entered weakness match'):'';
    return '<article class="raid-slot"><div class="raid-slot-top"><div><p class="raid-slot-kind">'+esc(max.mode)+'</p><h5>'+esc(p.nickname||p.name)+'</h5><p class="raid-small">CP '+esc(p.cp||'?')+' · '+esc(lead||attack+matchup)+'</p></div></div>'+
     (lead?'<p class="raid-small">'+esc(attack+matchup)+'</p>':'')+
     '<details class="raid-saved-more"><summary>Guard, Spirit &amp; edit</summary><p class="raid-small">'+esc(label('Max Guard',max.guard)+' · '+label('Max Spirit',max.spirit))+'</p>'+
