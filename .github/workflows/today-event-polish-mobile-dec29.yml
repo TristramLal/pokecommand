@@ -1,7 +1,7 @@
 name: Compact Today event polish mobile validation
 on:
   push:
-    branches: [today-event-polish-mobile-dec29]
+    branches: [today-event-polish-mobile-dec29-retry]
 permissions:
   contents: read
 jobs:
@@ -262,7 +262,10 @@ jobs:
                       headers={'x-stage-account':account}
                       before=ctx.request.get(origin+'/saved-revision',headers=headers).json()
                       page.get_by_role('button',name='Raids',exact=True).tap()
-                      page.wait_for_function('!raidScheduleBusy')
+                      for _ in range(150):
+                          if page.evaluate('() => !raidScheduleBusy'): break
+                          time.sleep(.1)
+                      else: raise AssertionError('Raid schedule did not settle')
                       lineup=page.locator('details[data-raid-disclosure="lineup:new-years-1star-2027"]')
                       expect(lineup).to_have_count(1)
                       lineup.locator(':scope > summary').tap()
@@ -276,7 +279,10 @@ jobs:
                       assert page.evaluate('document.documentElement.scrollWidth <= innerWidth')
                       # The external feed is deliberately blocked in this fixture.
                       # Wait for its first attempt to settle, then supply an exact reviewed synthetic listing.
-                      page.wait_for_function('!raidScheduleBusy')
+                      for _ in range(150):
+                          if page.evaluate('() => !raidScheduleBusy'): break
+                          time.sleep(.1)
+                      else: raise AssertionError('Raid schedule did not settle')
                       page.clock.set_fixed_time(datetime.fromisoformat('2027-01-17T14:00:00+10:00'))
                       page.evaluate("""() => {
                         const event={category:'Max Battles',title:'Gigantamax Toxtricity Max Battle Day',
