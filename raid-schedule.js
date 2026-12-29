@@ -20,6 +20,8 @@ const RaidSchedule=(()=>{
   'Pikachu (Party Top Hat)':['Ground'],'Jigglypuff (Ribbon)':['Poison','Steel'],
   'Hoothoot (New Year’s Outfit)':['Electric','Ice','Rock'],
   'Rolycoly':['Water','Grass','Fighting','Ground','Steel'],
+  Pyukumuku:['Electric','Grass'],Dondozo:['Electric','Grass'],
+  'Tatsugiri (Stretchy)':['Dragon','Fairy'],
   'Sudowoodo (Holiday)':['Water','Grass','Fighting','Ground','Steel'],
   'Tangrowth (Holiday)':['Fire','Ice','Poison','Flying','Bug'],
   'Charjabug (Holiday)':['Fire','Rock'],
@@ -201,6 +203,19 @@ const RaidSchedule=(()=>{
   start:time('2026-12-29T10:00',true),end:time('2027-01-04T20:00',true),
   url:'https://pokemongo.com/news/new-years-2027',
   names:['Pikachu (Party Top Hat)','Jigglypuff (Ribbon)','Hoothoot (New Year’s Outfit)']
+ },{
+  // Official Gone Fishing announcement: both three-star raid encounters can be shiny.
+  id:'gone-fishing-3star-2027',title:'Gone Fishing',kind:'Standard',tier:'3',shiny:true,hundoFloor:10,
+  start:time('2027-01-19T10:00',true),end:time('2027-01-25T20:00',true),
+  url:'https://www.pokemongo.com/news/gone-fishing-2027',
+  names:['Pyukumuku','Dondozo']
+ },{
+  // Brisbane is in Asia-Pacific; the official event assigns this exact form locally.
+  // Keep the one-star shiny debut in Schedule, outside the 3★+ pass lookahead.
+  id:'gone-fishing-asia-pacific-1star-2027',title:'Gone Fishing · Asia-Pacific',kind:'Standard',tier:'1',shiny:true,
+  start:time('2027-01-19T10:00',true),end:time('2027-01-25T20:00',true),
+  url:'https://www.pokemongo.com/news/gone-fishing-2027',
+  names:['Tatsugiri (Stretchy)']
  }];
  // Alternate names used for these exact outfits, not for ordinary encounters.
  const winterFeedAliases=new Map([
@@ -218,11 +233,17 @@ const RaidSchedule=(()=>{
   ["Hoothoot wearing a New Year's outfit",'Hoothoot (New Year’s Outfit)'],
   ['Hoothoot wearing a New Year’s outfit','Hoothoot (New Year’s Outfit)']
  ]);
+ const goneFishingTatsugiriAliases=new Set(['Tatsugiri',...['Curly','Droopy','Stretchy'].flatMap(form=>[
+  'Tatsugiri ('+form+')','Tatsugiri ('+form+' Form)',form+' Form Tatsugiri',form+' Tatsugiri'
+ ])]);
  function duplicatesOfficialLineup(row){
   return officialTimedLineups.some(lineup=>{
    if(lineup.kind!==row.kind||lineup.tier!==row.tier||lineup.start!==row.start||lineup.end!==row.end)return false;
    if(lineup.url==='https://pokemongo.com/news/winter-holiday-2026')return lineup.names.includes(winterFeedAliases.get(row.name)||row.name);
    if(lineup.id==='new-years-1star-2027'&&row.url==='https://leekduck.com/events/new-years-2027/')return lineup.names.includes(newYearFeedAliases.get(row.name)||row.name);
+   if(lineup.id==='gone-fishing-3star-2027'&&row.url==='https://leekduck.com/events/gone-fishing-2027/')return lineup.names.includes(row.name);
+   // The feed can contain all regional forms. The Brisbane schedule shows only the Asia-Pacific form.
+   if(lineup.id==='gone-fishing-asia-pacific-1star-2027'&&row.url==='https://leekduck.com/events/gone-fishing-2027/')return goneFishingTatsugiriAliases.has(row.name);
    return false;
   });
  }
@@ -450,6 +471,10 @@ const RaidSchedule=(()=>{
   'Pikachu (Party Top Hat)':{stats:[112,96,111],weather:['Rainy']},
   'Jigglypuff (Ribbon)':{stats:[80,41,251],weather:['Partly Cloudy','Cloudy']},
   'Hoothoot (New Year’s Outfit)':{stats:[67,88,155],weather:['Partly Cloudy','Windy']},
+  // Exact standard forms: GO Hub CP references 771 and 977, cross-checked with the local GO dataset.
+  Pyukumuku:{stats:[97,224,146],weather:['Rainy']},
+  Dondozo:{stats:[176,178,312],weather:['Rainy']},
+  'Tatsugiri (Stretchy)':{stats:[226,166,169],weather:['Windy','Rainy']},
   Raichu:{stats:[193,151,155],weather:['Rainy']},
   Garchomp:{stats:[261,193,239],weather:['Sunny/Clear','Windy']},
   Rillaboom:{stats:[239,168,225],weather:['Sunny/Clear']},

@@ -648,3 +648,50 @@ test('rendered synthetic lookahead retains sole target when notes are not explic
  assert.match(root.innerHTML,/Shiny recorded: Amped and Low Key/);
  assert.match(root.innerHTML,/<div data-resource="max"><strong>Max Particles<\/strong><p>No new target<\/p>/);
 });
+
+test('Gone Fishing three-star raids appear a week in advance with exact hundo CP and shiny eligibility',()=>{
+ const start=Date.parse('2027-01-19T10:00:00+10:00'),end=Date.parse('2027-01-25T20:00:00+10:00');
+ const pre=Date.parse('2027-01-12T07:00:00+10:00');
+ const names=['Pyukumuku','Dondozo'];
+ const lineup=raid.eventLineups(pre,'Standard').find(r=>r.id==='gone-fishing-3star-2027');
+ assert.deepEqual(lineup.names,names);
+ assert.deepEqual([lineup.start,lineup.end,lineup.tier,lineup.shiny],[start,end,'3',true]);
+ assert.equal(raid.eventLineups(end,'Standard').some(r=>r.id==='gone-fishing-3star-2027'),false);
+ for(const n of names){
+  const row=raid.lookahead(null,pre,{week:1,resource:'raid',goal:'shiny'}).find(r=>r.name===n);
+  assert.ok(row&&row.tier==='3'&&row.shiny&&row.start===start&&row.end===end);
+  assert.equal(raid.lookaheadHundoOdds(row).denominator,216);
+  assert.deepEqual(raid.weak(n),['Electric','Grass']);
+  assert.deepEqual(row.cp, n==='Pyukumuku'?{normal:784,boosted:980,weather:['Rainy']}:{normal:1712,boosted:2140,weather:['Rainy']});
+  assert.equal(raid.catchCP('Shadow '+n,'Shadow'),null);
+  assert.equal(raid.plannerChoices(null,start).find(g=>g.label.startsWith('Current')).raids.some(r=>r.name===n),true);
+  assert.equal(raid.lookahead(null,end,{resource:'raid'}).some(r=>r.name===n),false);
+ }
+ assert.equal(raid.lookahead(null,pre,{week:1,resource:'max'}).some(r=>names.includes(r.name)),false);
+ // Feed copies of the same exact window and source do not duplicate the official lineup.
+ const row={name:'Dondozo',kind:'Standard',tier:'3',start,end,url:'https://leekduck.com/events/gone-fishing-2027/',shiny:true,id:'feed-copy'};
+ const snapshot={checked:pre,rows:[row]};
+ assert.equal(raid.visible(snapshot,pre,'Standard').some(r=>r.name==='Dondozo'),false);
+ assert.equal(raid.lookahead(snapshot,pre,{week:1,resource:'raid'}).filter(r=>r.name==='Dondozo').length,1);
+});
+
+test('Gone Fishing Brisbane schedule includes only Asia-Pacific Stretchy Tatsugiri, separately from qualifying raid targets',()=>{
+ const start=Date.parse('2027-01-19T10:00:00+10:00'),end=Date.parse('2027-01-25T20:00:00+10:00');
+ const pre=Date.parse('2027-01-12T07:00:00+10:00');
+ const row=raid.eventLineups(pre,'Standard').find(r=>r.id==='gone-fishing-asia-pacific-1star-2027');
+ assert.deepEqual(row.names,['Tatsugiri (Stretchy)']);
+ assert.match(row.title,/Asia-Pacific/);
+ assert.deepEqual([row.start,row.end,row.tier,row.shiny],[start,end,'1',true]);
+ assert.deepEqual(raid.catchCP(row.names[0],'Standard'),{normal:1569,boosted:1962,weather:['Windy','Rainy']});
+ assert.deepEqual(raid.weak(row.names[0]),['Dragon','Fairy']);
+ assert.equal(raid.catchCP('Tatsugiri (Curly)','Standard'),null);
+ assert.equal(raid.catchCP('Tatsugiri (Stretchy)','Mega'),null);
+ assert.ok(raid.plannerChoices(null,start).find(g=>g.label.startsWith('Current')).raids.some(r=>r.name===row.names[0]));
+ assert.ok(raid.lookahead(null,pre,{week:1,resource:'raid'}).every(r=>!r.name.startsWith('Tatsugiri')));
+ assert.equal(raid.eventLineups(end,'Standard').some(r=>r.id===row.id),false);
+ const feedRows=['Tatsugiri (Curly)','Tatsugiri (Droopy Form)','Stretchy Form Tatsugiri','Tatsugiri'].map((name,i)=>({id:'feed'+i,name,kind:'Standard',tier:'1',start,end,url:'https://leekduck.com/events/gone-fishing-2027/',shiny:true}));
+ const unrelated={...feedRows[0],id:'unrelated',url:'https://leekduck.com/events/synthetic-unrelated/',name:'Tatsugiri (Curly)'};
+ const visible=raid.visible({checked:pre,rows:[...feedRows,unrelated]},pre,'Standard');
+ assert.deepEqual(visible.map(r=>r.id),['unrelated'],'Only the exact event regional pool is deduplicated');
+ assert.equal(raid.plannerChoices({checked:pre,rows:feedRows},pre).flatMap(g=>g.raids).filter(r=>/Tatsugiri/.test(r.name)).length,1);
+});
