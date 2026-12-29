@@ -198,7 +198,7 @@ for(const file of ['index.html','beta/index.html']){
  assert.match(nodes.liveEvents.innerHTML,/Featured raids.*event-title">Other Clone raids.*About .*5:00.*9:00.*AEST.*1★ Clone Pikachu.*None can be shiny/);
  assert.match(nodes.liveEvents.innerHTML,/https:\/\/pokemongo\.com\/news\/clone-special-raid-day-2026/);
  context.tab='Today';context.renderLiveEvents();
- assert.match(nodes.todayEvent.innerHTML,/Featured raids.*event-title">Other Clone raids/);
+ assert.match(nodes.todayEvent.innerHTML,/Featured raids.*event-title"(?: aria-label="Other Clone raids")?>Other Clone raids/);
  context.tab='News';
  context.eventFeedError='';context.eventFeed={events:[{title:'Clone Special Raid Day',category:'Raid Day',start:Date.parse('2026-12-18T14:00:00Z'),end:Date.parse('2026-12-19T14:00:00Z'),pokemon:['Armored Mewtwo','Clone Pikachu']}]};
  context.setNewsEventSearch('armored mewtwo');

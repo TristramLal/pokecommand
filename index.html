@@ -64,6 +64,29 @@ body[data-region="kalos"]{--region-a:#6195f0;--region-b:#f08dad;--region-c:#3349
 .event-art{display:grid;place-items:center;width:54px;aspect-ratio:1;border-radius:10px;color:var(--event-accent);background:radial-gradient(circle at 72% 26%,#ffffff19,transparent 46%),linear-gradient(135deg,var(--event-wash),#1a223a);overflow:hidden}
 .event-art svg{display:block;width:100%;height:auto}
 .event-meta{font-size:.69rem;letter-spacing:.085em;text-transform:uppercase;font-weight:750;color:var(--event-accent);margin:0 0 3px;overflow-wrap:anywhere}
+/* Strong category labels: colour is a visual cue, never the only cue. */
+.event-tile{--event-type:#a5e8da;--event-type-bg:#16423e;box-shadow:inset 4px 0 var(--event-type)}
+.event-tile[data-event-type=raid]{--event-type:#ffc3ce;--event-type-bg:#57283a}
+.event-tile[data-event-type=spotlight]{--event-type:#ffdf8a;--event-type-bg:#523b19}
+.event-tile[data-event-type=community]{--event-type:#b5ddff;--event-type-bg:#253e65}
+.event-tile[data-event-type=max]{--event-type:#e0c5ff;--event-type-bg:#45305f}
+.event-tile[data-event-type=hatch]{--event-type:#bbf1cb;--event-type-bg:#254b38}
+.event-tile[data-event-type=research]{--event-type:#a5efdb;--event-type-bg:#16443b}
+.event-tile[data-event-type=pass]{--event-type:#ffe0b5;--event-type-bg:#553b29}
+.event-tile[data-event-type=competition]{--event-type:#d3cdff;--event-type-bg:#37365d}
+.event-tile .event-type-badge{display:inline-flex;align-items:center;max-width:100%;box-sizing:border-box;padding:5px 9px;border:1px solid var(--event-type);border-radius:8px;background:var(--event-type-bg);color:var(--event-type);font-size:.76rem;font-weight:800;line-height:1.2;letter-spacing:.025em;text-transform:none;margin:0 0 5px;overflow-wrap:anywhere}
+.event-tile[data-event-compact]{grid-template-columns:54px minmax(0,1fr);align-items:start;gap:8px 11px;padding:11px 12px 9px 14px}
+.event-tile[data-event-compact].event-highlight{grid-template-columns:68px minmax(0,1fr)}
+.event-tile[data-event-compact] .event-art{align-self:start;margin-top:2px}
+.event-compact-actions{grid-column:1/-1;min-width:0;border-top:1px solid #ffffff23;padding-top:3px}
+.event-compact-actions>summary{min-height:44px;display:flex;align-items:center;justify-content:space-between;cursor:pointer;font-size:.84rem;color:#e4ebff;font-weight:700;list-style:none;padding:5px 4px}
+.event-compact-actions>summary::-webkit-details-marker{display:none}
+.event-compact-actions>summary::after{content:'＋';font-size:1.1rem;color:var(--event-type)}
+.event-compact-actions[open]>summary::after{content:'−'}
+.event-compact-actions>.event-link{width:auto;flex-direction:row;min-height:44px;gap:.35em;padding:5px 8px}
+.event-compact-actions .pc-infographic{display:flex;flex-wrap:wrap;gap:6px}
+.event-compact-actions .pc-infographic button{max-width:100%;min-height:44px;white-space:normal}
+@media(max-width:410px){.event-tile[data-event-compact],.event-tile[data-event-compact].event-highlight,.event-tile[data-event-compact].event-official{grid-template-columns:46px minmax(0,1fr);padding:10px 10px 8px 14px;gap:7px 9px}.event-tile[data-event-compact] .event-art{width:46px}.event-tile[data-event-compact] .event-title{font-size:1rem}.event-tile[data-event-compact].event-highlight .event-title{font-size:1.12rem}}
 .event-title{margin:0;font-size:.99rem;line-height:1.27;overflow-wrap:anywhere}
 .event-when{font-variant-numeric:tabular-nums;font-size:.78rem;color:#c6d0e6;line-height:1.35;margin:4px 0 0;overflow-wrap:anywhere}
 .event-clock{white-space:nowrap}
@@ -902,7 +925,50 @@ function eventSafeDetail(value){
    field.focus();field.select();
   }finally{button.disabled=false;}
  }
+ function eventDisplayType(e){
+  const raw=String(e.category||'').trim();
+  const norm=newsEventNorm(raw);
+  const title=newsEventNorm(e.title);
+  if(e.claimOnly)return {kind:'pass',label:'Reward claim'};
+  // Title is a fallback only when the feed category is generic.
+  const type=/^(?:|event|events|pokemon go event|special event|weekend event)$/.test(norm)?title:norm;
+  const types=[
+   [/\bspotlight hour\b/,'spotlight','Spotlight Hour'],
+   [/\braid hour\b/,'raid','Raid Hour'],
+   [/\bsuper mega raid day\b/,'raid','Super Mega Raid Day'],
+   [/\braid day\b/,'raid','Raid Day'],
+   [/\bmax monday\b/,'max','Max Monday'],
+   [/\bmax battle day\b/,'max','Max Battle Day'],
+   [/\bmax battles?\b|\bgigantamax\b/,'max','Max Battle'],
+   [/\bcommunity day classic\b/,'community','Community Day Classic'],
+   [/\bcommunity day\b/,'community','Community Day'],
+   [/\bhatch day\b/,'hatch','Hatch Day'],
+   [/\bresearch day\b/,'research','Research Day'],
+   [/\btimed research\b/,'research','Timed Research'],
+   [/\bgo pass\b/,'pass','GO Pass'],
+   [/\braid battles?\b|\braids?\b/,'raid','Raids'],
+   [/\bresearch\b/,'research','Research'],
+   [/\bgo tour\b/,'community','GO Tour'],
+   [/\bgo fest\b/,'community','GO Fest'],
+   [/\bsafari\b|\bwild area\b/,'community','Special event'],
+   [/\bbattle league\b/,'competition','Battle League']
+  ];
+  for(const [re,kind,label] of types)if(re.test(type))return {kind,label};
+  return {kind:'event',label:raw&&!/^(?:event|events|pokemon go event)$/i.test(raw)?raw:'Event'};
+ }
+ function compactEventTitle(e,type){
+  const full=String(e.title||'').trim();
+  // Keep notices/infographics/calendar identifiers untouched; simplify only the visible Today title.
+  if(type.label==='Raid Hour'&&/tornadus.*thundurus.*landorus/i.test(full)&&
+    (full.match(/\(Therian Forme?s?\)/gi)||[]).length===3)return 'Tornadus, Thundurus & Landorus (Therian)';
+  const escaped=type.label.replace(/[.*+?^\$\{\}()|[\]\\]/g,'\\$&');
+  const short=full.replace(new RegExp('(?:\\s*[-–—:]\\s*|\\s+)'+escaped+'$','i'),'')
+    .replace(new RegExp('^(?:Pokémon\\s+)?'+escaped+'\\s*[:–—-]\\s*','i'),'')
+    .replace(new RegExp('^[A-Za-z]+\\s+20[0-9]{2}\\s+'+escaped+'\\s*[:–—-]\\s*','i'),'');
+  return short.trim()||full;
+ }
  function renderEventTile(e,highlight=false,includeNewsTools=false){
+ const compact=typeof tab!=='undefined'&&tab==='Today';
  const art=eventArtwork(e.category,e.title),official=Boolean(e.timeZone&&(featuredRaidDayIds.has(e.id)||e.id===cloneMorningFeatureId||e.id===cloneEveningFeatureId||verifiedPlayIds.has(e.id)));
  const url=official?e.url:eventSafeDetail(e.url);
  const link=url?'<a class="event-link" href="'+esc(url)+'" target="_blank" rel="noopener noreferrer" aria-label="Details: '+esc(e.title)+'"><span class="event-link-text">'+(official?'Official details':e.communityTiming?'Community listing':'Details')+'</span><svg class="event-link-arrow" width="13" height="13" viewBox="0 0 16 16" aria-hidden="true" focusable="false"><path d="M4 12 12 4M6.5 4H12v5.5" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></svg></a>':'';
@@ -910,15 +976,16 @@ function eventSafeDetail(value){
   timeZone:e.timeZone,weekday:'short',day:'numeric',month:'short',hour:'numeric',minute:'2-digit',hour12:true
  }).format(e.end)+' AEST':(e.approximate?'About ':'')+eventRange(e.start,e.end,e.timeZone)+(e.timeLabel?' '+esc(e.timeLabel):'');
  const actions=official?'<div class="event-feature-actions">'+(e.infoOnly?'':'<button type="button" class="secondary event-feature-plan" data-event-plan-key="'+esc(e.id)+'" onclick="openEventPlan('+esc(JSON.stringify(e.id))+')">Plan this event</button>')+link+'</div>':'';
- return '<article class="event-tile'+(highlight?' event-highlight':'')+(official?' event-official':'')+'" data-event-art="'+art.kind+'" data-event-card-key="'+esc(eventCardKey(e))+'"><div class="event-art" aria-hidden="true">'+art.svg+'</div>'+
-  '<div><p class="event-meta">'+esc(e.category||'Pokémon GO event')+'</p><h3 class="event-title">'+esc(e.title)+'</h3><p class="event-when">'+when+'</p>'+
-  (e.note?'<p class="event-feature-note">'+esc(e.note)+'</p>':'')+actions+eventInfographic(e,url)+eventCalendarButton(e)+
+ const type=eventDisplayType(e),title=compact?compactEventTitle(e,type):e.title;
+ const body=(e.note?'<p class="event-feature-note">'+esc(e.note)+'</p>':'')+actions+eventInfographic(e,url)+eventCalendarButton(e)+
   (e.guideTitle&&Array.isArray(e.infographicBonuses)&&e.infographicBonuses.length?
    '<details class="event-companion" data-event-disclosure="'+esc(e.id+':guide')+'"><summary>'+esc(e.guideTitle)+'</summary><ul>'+
    e.infographicBonuses.map(line=>'<li>'+esc(line)+'</li>').join('')+'</ul>'+(e.guideNote?'<p class="event-feature-note">'+esc(e.guideNote)+'</p>':'')+'</details>':'')+
   (includeNewsTools?newYearGoSearch(e):'')+
-  (e.companion?'<details class="event-companion" data-event-disclosure="'+esc(e.id)+'"'+(e.companionOpen?' open':'')+'><summary>Other Clone raids</summary><p>'+esc(e.companion.windows)+'</p><p>'+esc(e.companion.tiers)+'</p><p>'+esc(e.companion.shiny)+'</p></details>':'')+'</div>'+
-  (official?'':link)+'</article>';
+  (e.companion?'<details class="event-companion" data-event-disclosure="'+esc(e.id)+'"'+(e.companionOpen?' open':'')+'><summary>Other Clone raids</summary><p>'+esc(e.companion.windows)+'</p><p>'+esc(e.companion.tiers)+'</p><p>'+esc(e.companion.shiny)+'</p></details>':'');
+ const heading='<div><p class="event-meta event-type-badge">'+esc(type.label)+'</p><h3 class="event-title"'+(compact?' aria-label="'+esc(e.title)+'"':'')+'>'+esc(title)+'</h3><p class="event-when">'+when+'</p>';
+ return '<article class="event-tile'+(highlight?' event-highlight':'')+(official?' event-official':'')+'" data-event-art="'+art.kind+'" data-event-type="'+type.kind+'"'+(compact?' data-event-compact="true"':'')+' data-event-card-key="'+esc(eventCardKey(e))+'"><div class="event-art" aria-hidden="true">'+art.svg+'</div>'+
+  (compact?heading+'</div><details class="event-compact-actions" data-event-disclosure="'+esc(eventCardKey(e)+':actions')+'"><summary>Details &amp; actions</summary>'+body+(official?'':link)+'</details>':heading+body+'</div>'+(official?'':link))+'</article>';
 }
 function paintEventRegion(node,html){
  if(!node||node.eventMarkup===html)return;
