@@ -9,7 +9,7 @@ test('known Max Battle encounters offer labelled conditional hundo suggestions w
  rows.push({name:'Dynamax Beldum',kind:'Max',start:now-1,end:now+10000,url:'https://leekduck.com/events/fixture-unknown-floor/'});
  const feed={checked:now,huntRaidRows:rows,events:[]};
  const options=ctx.huntSuggestionData(schedule,feed,now,'hundo');
- const max=options.filter(o=>o.kind==='Max Battle');assert.equal(max.length,2);
+ const max=options.filter(o=>o.kind==='Max Battle');assert.equal(max.length,3);assert.ok(max.some(o=>o.name==='Dynamax Mareanie'));
  const r=max.find(o=>o.name==='Dynamax Roggenrola'),s=max.find(o=>o.name==='Dynamax Slowpoke');
  for(const [o,cp] of [[r,688],[s,700]]){
   assert.equal(o.conditional,true);assert.equal(o.den,216);assert.match(o.odds,/if usual Max IV floor applies/);
@@ -18,7 +18,7 @@ test('known Max Battle encounters offer labelled conditional hundo suggestions w
  }
  assert.equal(ctx.huntSuggestionData(schedule,feed,now,'shiny').some(o=>o.kind==='Max Battle'),false);
  assert.deepEqual(Array.from(ctx.huntSuggestionData(schedule,feed,now,'hundo',true).filter(o=>o.kind==='Max Battle'),o=>o.name),['Dynamax Roggenrola']);
- assert.equal(ctx.huntSuggestionData(schedule,{...feed,checked:now-86400000},now,'hundo').some(o=>o.kind==='Max Battle'),false);
+ assert.deepEqual(Array.from(ctx.huntSuggestionData(schedule,{...feed,checked:now-86400000},now,'hundo').filter(o=>o.kind==='Max Battle'),o=>o.name),['Dynamax Roggenrola','Dynamax Slowpoke','Dynamax Mareanie']);
  assert.equal(ctx.huntSuggestionLink('https://www.dittobase.com/not-verified'),'');
 });
 

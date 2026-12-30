@@ -2000,6 +2000,11 @@ function huntSuggestionData(schedule,feed,now,goal,nowOnly=false,order='rare'){
   list.push({key:JSON.stringify([goal,name,kind,start]),goal,name,start,end,kind,den,odds,note,source,url,rotation,cp,...(conditional?{conditional:true}:{})});
  }
  const checked=Number(feed?.checked),fresh=Number.isFinite(checked)&&checked<=now+60000&&now-checked<day;
+ // Known official January Spotlight windows remain useful even offline.
+ // Shiny estimates still require a positive encounter/boost indication.
+ if(goal==='hundo'&&typeof januarySpotlights!=='undefined')for(const event of januarySpotlights){
+  for(const name of event.pokemon)add(name,event.start,event.end,'Spotlight Hour',4096,'1 in 4,096 if not weather boosted','Wild floor 0/0/0; weather boost raises it to 4/4/4 (1 in 1,728). Assumes equally likely IV rolls.',huntSuggestionSources.wildIV,event.url);
+ }
  if(fresh)for(const event of Array.isArray(feed?.events)?feed.events:[]){
   for(const {name,shiny} of huntSpotlight(event)){
    if(goal==='shiny'&&shiny===true&&event.shinyBoostHint===false)add(name,event.start,event.end,'Spotlight Hour',512,'~1 in 512 if unboosted','Community wild benchmark, not a measured rate for this Pokémon.',huntSuggestionSources.wild,event.url);
@@ -2010,11 +2015,20 @@ function huntSuggestionData(schedule,feed,now,goal,nowOnly=false,order='rare'){
  const timed=schedule.visible(snapshot,now,'');
  const announced=schedule.eventLineups(now,'').flatMap(r=>r.names.map(name=>({...r,name})));
  const rotations=schedule.rotations(now,'',snapshot).flatMap(r=>r.names.map(name=>({...r,name,rotation:true,shiny:schedule.rotationMemberShiny(r,name)})));
- for(const e of [...announced,...timed,...rotations]){
+ // Reuse the reviewed Lookahead sources and dated Max Mondays instead of
+ // dropping future targets whenever the external feed is stale or absent.
+ const regional=typeof regionalInteleonEvent==='function'?regionalInteleonEvent(now):null;
+ const reviewed=[0,1].flatMap(week=>schedule.lookahead?.(snapshot,now,{week,goal,resource:'all',inteleonWindow:regional})||[]).filter(e=>{
+  if(e.kind==='Max')return goal==='hundo'&&e.battleMode==='max-makeup'&&regional&&e.regionalLocal===true&&!e.community&&e.cp?.floor===10;
+  if(e.kind!=='Standard'&&e.kind!=='Mega')return false;
+  return goal==='shiny'?!!schedule.lookaheadShinyBenchmark?.(e):!!schedule.lookaheadHundoOdds?.(e);
+ });
+ const maxMondays=goal==='hundo'?(schedule.maxMondayHuntWindows?.(now)||[]):[];
+ for(const e of [...announced,...timed,...rotations,...reviewed,...maxMondays]){
   // The ranking must not present a numeric rate on community-only or unusual
   // encounter windows when Lookahead cannot confirm their floor. Keep the
   // reviewed, explicitly conditional Max catch references below.
-  if(e.community===true||(e.special===true&&e.kind!=='Max'))continue;
+  if(e.community===true||e.communityShiny===true||(e.special===true&&e.kind!=='Max'))continue;
   if(goal==='shiny'){
    if(e.shinyUnavailable||e.kind!=='Standard'||e.tier!=='5'||!schedule.hasShiny(e))continue;
    // Only standard Legendary-style raid windows; no Shadow/Max, mixed raid days or unknown eligibility.
@@ -2116,7 +2130,7 @@ function paintHuntSuggestions(){
    '<button type="button" class="secondary" data-start-suggested-hunt="'+esc(option.key)+'" aria-label="Start '+title+' '+huntGoals[option.goal]+' hunt">Start hunt</button>'+
    '<details><summary>Odds and sources</summary><p>'+esc(option.note)+'</p><p>'+[huntSuggestionSourceLink('Odds reference',option.source),huntSuggestionSourceLink('Event source',option.url)].filter(Boolean).join(' · ')+'</p></details></article>';
  }).join('');
- const html='<h3 id="huntSuggestionsHeading" tabindex="-1">Suggested hunts</h3><p class="muted">Odds depend on how you encounter the Pokémon. Shiny odds are community estimates.</p><div class="row" role="group" aria-label="Suggested hunt goal">'+['shiny','hundo'].map(k=>'<button type="button" class="secondary" data-hunt-suggestion-goal="'+k+'" aria-pressed="'+(k===suggestionGoal)+'">'+huntGoals[k]+'</button>').join('')+'<button type="button" class="secondary" id="huntSuggestionsNow" aria-pressed="'+huntSuggestionsNowOnly+'">Running now</button></div>'+
+ const html='<h3 id="huntSuggestionsHeading" tabindex="-1">Suggested hunts</h3><p class="muted">Odds depend on the encounter. Shiny rates are estimates. Reviewed dates remain available offline; check in-game for availability.</p><div class="row" role="group" aria-label="Suggested hunt goal">'+['shiny','hundo'].map(k=>'<button type="button" class="secondary" data-hunt-suggestion-goal="'+k+'" aria-pressed="'+(k===suggestionGoal)+'">'+huntGoals[k]+'</button>').join('')+'<button type="button" class="secondary" id="huntSuggestionsNow" aria-pressed="'+huntSuggestionsNowOnly+'">Running now</button></div>'+
   '<div class="hunt-order"><label for="huntSuggestionOrder">Sort suggestions</label><select id="huntSuggestionOrder"><option value="rare"'+(huntSuggestionOrder==='rare'?' selected':'')+'>Rarest first</option><option value="best"'+(huntSuggestionOrder==='best'?' selected':'')+'>Best odds first</option></select></div>'+
   (huntSuggestionsNowOnly?'<p class="muted">Timed events only. Raid rotations with no confirmed daily window are hidden.</p>':'')+
   (rows?'<div class="hunt-suggestions-list">'+rows+'</div>':'<p class="muted">'+(eventFeedPending?'Checking announced encounters…':all.length?'All matching suggestions already have an active hunt.':huntSuggestionsNowOnly?'No matching timed events are running now. Turn off Running now to see upcoming events and rotations.':'No sourced matches right now. You can still start a hunt manually.')+'</p>')+

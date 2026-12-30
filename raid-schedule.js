@@ -101,6 +101,14 @@ const RaidSchedule=(()=>{
   'Dynamax Roggenrola':'2027-01-04','Dynamax Slowpoke':'2027-01-11',
   'Dynamax Mareanie':'2027-01-18','Dynamax Trapinch':'2027-01-25'
  };
+ // Dated community event pages were individually reviewed. These are
+ // eligible conditional Max hunt suggestions, not guessed 3★+ raids.
+ function maxMondayHuntWindows(now){
+  if(!Number.isFinite(now))return [];
+  return Object.entries(reviewedMaxMondays).map(([name,date])=>({name,kind:'Max',tier:'',shiny:true,
+   start:time(date+'T06:00',true),end:time(date+'T21:00',true),url:'https://leekduck.com/events/max-mondays-'+date+'/',reviewedMaxMonday:true}))
+   .filter(r=>r.end>now&&r.start<now+14*day);
+ }
  function reviewedMaxMonday(category,event,boss,url,start,end){
   if(category!=='Max Mondays'||event.is_local_time!==true||!Object.hasOwn(reviewedMaxMondays,boss))return false;
   const date=reviewedMaxMondays[boss];
@@ -808,6 +816,6 @@ const RaidSchedule=(()=>{
   };
   walk(0,[],[],0);return best;
  }
- return {lookahead,lookaheadOwned,lookaheadFormProgress,lookaheadHundoOdds,lookaheadSuggestion,lookaheadReason,lookaheadShinyLabel,lookaheadMaxCP,maxMondayGuide,lookaheadEntryHint,maxResourceGuide,lookaheadEventBonuses,lookaheadShinyBenchmark,maxQuickPicks,kinds,normalize,visible,hasShiny,rotations,rotationMemberShiny,eventLineups,plannerKey,plannerChoices,catchCP,weak,time,doubleWeak,goWeaknessSearch,counterProfile,compareCounters,maxProfile,maxRoleRows};
+ return {lookahead,lookaheadOwned,lookaheadFormProgress,lookaheadHundoOdds,lookaheadSuggestion,lookaheadReason,lookaheadShinyLabel,lookaheadMaxCP,maxMondayGuide,maxMondayHuntWindows,lookaheadEntryHint,maxResourceGuide,lookaheadEventBonuses,lookaheadShinyBenchmark,maxQuickPicks,kinds,normalize,visible,hasShiny,rotations,rotationMemberShiny,eventLineups,plannerKey,plannerChoices,catchCP,weak,time,doubleWeak,goWeaknessSearch,counterProfile,compareCounters,maxProfile,maxRoleRows};
 })();
 if(typeof module!=='undefined')module.exports=RaidSchedule;
