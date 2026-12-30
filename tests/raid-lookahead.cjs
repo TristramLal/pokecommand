@@ -272,7 +272,7 @@ test('Toxtricity Plan battle prefills both weaknesses and identifies double-weak
   {id:'tox',name:'Toxtricity',nickname:'Electric Max sample',form:'Gigantamax · Low Key',fast:'Poison Jab',cp:2000,maxAttack:2}
  ];
  const stages=[],buttons=[],make=()=>({value:'',dataset:{},querySelectorAll:()=>[],querySelector:()=>({}),focus(){},scrollIntoView(){}});
- const fields=Object.fromEntries(['raidLookahead','maxTeam','maxWeaknesses','maxBossName','maxWeaknessPicker','maxWeaknessChips','maxBossSetup','maxPlannerHeading','maxCatchReference'].map(k=>[k,make()]));
+ const fields=Object.fromEntries(['raidLookahead','maxTeam','maxWeaknesses','maxBossName','maxWeaknessPicker','maxWeaknessChips','maxBossSetup','maxPlannerHeading','maxCatchReference','maxEventEntry'].map(k=>[k,make()]));
  fields.raidLookahead.querySelectorAll=selector=>{
   if(selector!=='[data-look-plan]')return [];
   return Array.from(fields.raidLookahead.innerHTML.matchAll(/data-look-plan="([^"]+)"/g),m=>{
@@ -294,12 +294,27 @@ test('Toxtricity Plan battle prefills both weaknesses and identifies double-weak
  assert.equal(fields.maxBossName.value,'Gigantamax Toxtricity');assert.equal(fields.maxWeaknesses.value,'Ground, Psychic');
  assert.equal(fields.maxBossSetup.open,false);
  assert.equal(fields.maxCatchReference.hidden,false);assert.match(fields.maxCatchReference.textContent,/1,486 · Level 20 Max catch; no weather-boosted CP/);
+ assert.equal(fields.maxEventEntry.hidden,false);assert.match(fields.maxEventEntry.textContent,/Community-listed; check official updates.*Amped or Low Key.*Max Particles.*Remote Raid Pass/);
+ fields.maxWeaknesses.value='Ground';run.storeMaxPlan();run.maxReadiness();assert.equal(fields.maxEventEntry.hidden,false);
+ fields.maxWeaknesses.value='Ground, Psychic';run.storeMaxPlan();run.maxReadiness();
  assert.match(fields.maxTeam.innerHTML,/Double weakness: <b>Ground<\/b>/);
  assert.match(fields.maxTeam.innerHTML,/Ground Max sample<\/h5>[^<]*<p[^>]*>[^<]*Ground · Double weakness match/);
  assert.match(fields.maxTeam.innerHTML,/Psychic Max sample<\/h5>[^<]*<p[^>]*>[^<]*Psychic · Weakness match/);
  assert.doesNotMatch(fields.maxTeam.innerHTML,/Ordinary sample/);
  assert.equal(raid.maxProfile(fixtures[2],'Ground',['Ground','Psychic']),null);
+ // A different manually entered boss cannot retain Toxtricity's event info,
+ // and going back to the same name manually must not resurrect the old event.
+ fields.maxBossName.value='Dynamax Beldum';run.storeMaxPlan();run.maxReadiness();assert.equal(fields.maxEventEntry.hidden,true);
+ fields.maxBossName.value='Gigantamax Toxtricity';run.storeMaxPlan();run.maxReadiness();assert.equal(fields.maxEventEntry.hidden,true);
+ const makeup=raid.lookahead(null,clock,{goal:'hundo',resource:'max',inteleonWindow:{start:Date.parse('2027-01-17T04:00:00Z'),end:Date.parse('2027-01-17T07:00:00Z')}}).find(r=>r.name==='Gigantamax Inteleon');
+ // Test the real regional hint before its end, plus the expired guard.
+ assert.ok(makeup);
+ run.openScheduledRaid(makeup,true,{});
+ assert.match(fields.maxEventEntry.textContent,/Local event: 2–5 pm.*Max Particles.*Remote Raid Pass/);
+ assert.doesNotMatch(fields.maxEventEntry.textContent,/Community-listed|Link Charges/);
+ run.maxPlan.end=clock-1;run.maxReadiness();assert.equal(fields.maxEventEntry.hidden,true);
  run.openScheduledRaid({name:'Gigantamax Inteleon',kind:'Max'},true,{});
+ assert.equal(fields.maxEventEntry.hidden,true);
  assert.equal(fields.maxWeaknesses.value,'Electric, Grass');assert.doesNotMatch(fields.maxTeam.innerHTML,/Double weakness/);
  assert.match(fields.maxCatchReference.textContent,/1,693/);
  assert.match(fields.maxTeam.innerHTML,/Quick role picks[\s\S]*<strong>Attack<\/strong>: Electric Max sample/);
@@ -972,4 +987,18 @@ test('return from Max planner reopens a folded community pool before restoring t
   raidLookaheadRows:()=>[{key:'max-fixture'}],document:{getElementById:id=>id==='raidLookahead'?{querySelectorAll:()=>[button]}:null,querySelector:()=>null}});
  vm.runInContext(html.slice(html.indexOf('function returnToRaidSchedule('),html.indexOf('function openScheduledRaid(')),context);
  context.returnToRaidSchedule();assert.deepEqual(calls,['schedule','focus','scroll']);
+});
+
+test('Super Mega entry guidance stays visible when opening the team planner, ordinary raids stay compact',()=>{
+ const vm=require('node:vm'),fs=require('node:fs'),html=fs.readFileSync('index.html','utf8');
+ let c=vm.createContext({RaidSchedule:raid,esc:String});
+ vm.runInContext(html.slice(html.indexOf('function makeRaidPlan('),html.indexOf('function syncRaidBossPicker(')),c);
+ vm.runInContext(html.slice(html.indexOf('function raidPlanEntryHTML('),html.indexOf('function paintScheduledPlanner(')),c);
+ const rows=raid.lookahead(null,Date.parse('2027-01-08T12:00:00+10:00'),{goal:'hundo',resource:'raid'});
+ const superMega=c.makeRaidPlan(rows.find(r=>r.name==='Mega Froslass'));
+ assert.equal(superMega.battleMode,'super-mega');
+ assert.equal(superMega.special,true);
+ assert.match(c.raidPlanEntryHTML(superMega),/Battle entry:.*Link Charges.*Link Holder.*Team shield raid/);
+ assert.equal(c.raidPlanEntryHTML(c.makeRaidPlan(rows.find(r=>r.name==='Mega Latios'))),'');
+ assert.match(html,/raidShinyBadge\(plannedRaid,plannedRaid.shiny\)\+raidPlanEntryHTML\(plannedRaid\)\+/);
 });

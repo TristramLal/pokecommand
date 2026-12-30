@@ -62,3 +62,64 @@ test('exact January Max Monday shiny correction does not guess a tier or extend 
  }
  assert.equal(RaidSchedule.lookaheadMaxCP('Dynamax Galarian Slowpoke','Max'),null);
 });
+
+test('community three-star raid posters agree with Lookahead and planner without suppressing exact CPs',()=>{
+ vm.runInContext(html.slice(html.indexOf('function makeRaidPlan('),html.indexOf('function syncRaidBossPicker(')),ctx);
+ const now=Date.parse('2026-12-30T10:00:00+10:00');
+ const lineup=RaidSchedule.eventLineups(now,'Standard').find(r=>r.id==='new-years-community-3star-2027');
+ const rows=RaidSchedule.lookahead(null,now,{goal:'hundo',resource:'raid'});
+ for(const [name,cp,boosted] of [['Mr. Mime (Galarian)',1181,1477],['Aggron',1714,2143],['Avalugg (Hisuian)',1975,2469]]){
+  const row=rows.find(r=>r.name===name);
+  assert.ok(row?.community);
+  assert.match(RaidSchedule.lookaheadReason(row,'hundo'),/hundo odds unverified/);
+  for(const payload of [ctx.raidInfographic(lineup,name),ctx.raidInfographic(row),ctx.raidInfographic(ctx.makeRaidPlan(row))]){
+   assert.equal(payload.community,true);
+   const model=raidCard(payload),stats=statsFor(model);
+   assert.equal(model.stats.hundo,null);assert.equal(model.stats.floor,null);
+   assert.equal(stats[1][2],'Not verified');assert.match(stats[1][3],/IV floor unknown/);
+   assert.match(model.parts.find(p=>p[0]==='Hundo odds')[1],/usual floor is confirmed/);
+   assert.equal(stats[2][2],cp.toLocaleString('en-AU'));assert.equal(stats[3][2],boosted.toLocaleString('en-AU'));
+   assert.ok(model.weaknesses.length);assert.equal(model.stats.ordinary,false);
+   const draws=[],gradient={addColorStop(){}};
+   const context=new Proxy({font:'',measureText(t){return {width:String(t).length*(Number(/(\d+)px/.exec(this.font)?.[1])||29)*.6}},fillText(t,x,y){draws.push({t,x,y})},createLinearGradient:()=>gradient,createRadialGradient:()=>gradient},{get(o,k){return k in o?o[k]:()=>{}}});
+   const canvas={getContext:()=>context};draw(canvas,model,[]);
+   const text=draws.map(d=>d.t).join(' ');
+   assert.match(text,/HUNDO RATE Not verified IV floor unknown/);
+   assert.doesNotMatch(text,/1 in 216|10\/10\/10 IV floor/);
+   assert.ok(draws.every(d=>d.y>=0&&d.y<canvas.height));
+  }
+ }
+ const regular=rows.find(r=>r.name==='Landorus (Therian)');
+ assert.equal(RaidSchedule.lookaheadHundoOdds(regular).denominator,216);
+ assert.equal(statsFor(raidCard(ctx.raidInfographic(regular)))[1][2],'1 in 216');
+ const mega=raidCard(ctx.raidInfographic({name:'Mega Falinks',kind:'Mega',community:true}));
+ assert.equal(statsFor(mega)[1][2],'Not verified');
+ assert.equal(statsFor(raidCard(ctx.raidInfographic({name:'Mega Falinks',kind:'Mega'})))[1][2],'1 in 216');
+ const shadow=raidCard(ctx.raidInfographic({name:'Shadow Palkia',kind:'Shadow'}));
+ assert.equal(statsFor(shadow)[1][2],'1 in 1,000');
+});
+
+test('Froslass Super Mega raid guide and planner do not assume standard hundo odds',()=>{
+ vm.runInContext(html.slice(html.indexOf('function makeRaidPlan('),html.indexOf('function syncRaidBossPicker(')),ctx);
+ const now=Date.parse('2027-01-08T12:00:00+10:00');
+ const target=RaidSchedule.lookahead(null,now,{goal:'hundo',resource:'raid'}).find(r=>r.name==='Mega Froslass');
+ assert.equal(target.special,true);
+ assert.equal(RaidSchedule.lookaheadHundoOdds(target),null);
+ for(const payload of [ctx.raidInfographic(target),ctx.raidInfographic(ctx.makeRaidPlan(target))]){
+  assert.equal(payload.special,true);
+  assert.equal(payload.community,false);
+  const model=raidCard(payload),stats=statsFor(model);
+  assert.match(model.parts.find(p=>p[0]==='Hundo odds')[1],/special event.*usual floor is confirmed/);
+  assert.equal(stats[1][2],'Not verified');assert.equal(model.stats.floor,null);
+  assert.equal(stats[2][2],'1,166');assert.equal(stats[3][2],'1,457');
+  assert.equal(model.stats.cp.encounter,'Froslass');
+  assert.match(model.stats.available,/Boosted shiny chance/);
+  assert.equal(model.stats.ordinary,false);
+ }
+ const regular=RaidSchedule.lookahead(null,now,{goal:'hundo',resource:'raid'}).find(r=>r.name==='Mega Latios');
+ assert.equal(RaidSchedule.lookaheadHundoOdds(regular).denominator,216);
+ assert.equal(statsFor(raidCard(ctx.raidInfographic(ctx.makeRaidPlan(regular))))[1][2],'1 in 216');
+ const unusual=raidCard(ctx.raidInfographic({name:'Landorus (Therian)',kind:'Standard',tier:5,shiny:true,special:true}));
+ assert.equal(unusual.stats.ordinary,false);
+ assert.equal(statsFor(unusual)[1][2],'Not verified');
+});

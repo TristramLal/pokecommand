@@ -67,7 +67,7 @@
   else parts.push(label('Schedule','Reference only. No current raid window attached.'));
   const available=data.shinyUnavailable===true?'Not available in this event':data.shinyBoosted===true?'Boosted shiny chance · exact rate unconfirmed':data.shiny===true?'Possible in this listing':'Not confirmed for this listing';
   parts.push(label('Shiny availability',available));
-  const ordinary=data.shiny===true&&!data.shinyUnavailable&&!data.shinyBoosted&&!data.community&&kind==='Standard'&&String(data.tier)==='5'&&
+  const ordinary=data.shiny===true&&!data.shinyUnavailable&&!data.shinyBoosted&&!data.community&&!data.special&&kind==='Standard'&&String(data.tier)==='5'&&
    regularLegendary.has(data.title)&&!/(?:raid day|raid-day|special|weekend|tour|fest|safari|shadow|mega|max)/i.test([data.eventTitle,data.url].join(' '));
   if(ordinary){parts.push(label('Estimated shiny odds','About 1 in 20 · historical community benchmark for regular Legendary raids, not a current measurement for this boss.'));sources.push(shinySource);}
   else parts.push(label('Estimated shiny odds',data.shinyUnavailable===true?'Not applicable to this event':'No verified rate for this boss and encounter.'));
@@ -81,6 +81,11 @@
    parts.push(label('Hundo odds','1 in '+((16-floor)**3).toLocaleString('en-AU')+' ('+(100/(16-floor)**3).toFixed(2)+'%) · '+[floor,floor,floor].join('/')+' IV floor; assumes evenly distributed independent IVs.'));
    hundo=(16-floor)**3;
    sources.push(cp.source);
+  }else if((kind==='Standard'||kind==='Mega')&&(data.community===true||data.special===true)){
+   // Neither a community lineup nor an unusual battle session alone verifies
+   // the encounter-specific floor. Exact catch CP is independent of the odds.
+   const scope=data.community===true?'community listing':'special event';
+   parts.push(label('Hundo odds','No verified IV floor for this '+scope+'. Standard raid odds apply only if the usual floor is confirmed for this encounter.'));
   }else if(kind==='Standard'||kind==='Mega'){
    parts.push(label('Hundo odds','1 in 216 (0.46%) with the standard 10/10/10 raid catch floor. Event exceptions may differ. Assumes evenly distributed independent IVs.'));
    hundo=216;

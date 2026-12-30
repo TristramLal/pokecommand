@@ -127,3 +127,20 @@ test('solo result explains the exact unconfirmed attack and clears the warning a
  assert.match(resultNode.textContent,/% of Lugia’s HP/);
  assert.doesNotMatch(hint.textContent,/Not confirmed/);
 });
+
+test('explicit special battle mode cannot fall through to a standard solo estimate and Super Mega explains shields',async()=>{
+ const special={...plan,special:true,title:'Limited Lugia return',url:'https://pokemongo.com/news/limited-lugia-return'};
+ assert.equal(soloRaidEstimate(reference,special,members).status,'unsupported');
+ assert.equal(soloRaidEstimate(reference,plan,members).status,'ready');
+ const fs=require('node:fs'),vm=require('node:vm'),source=fs.readFileSync('index.html','utf8');
+ const start=source.indexOf('function mountSoloRaidEstimate('),end=source.indexOf('\nfunction ',start+1);
+ const resultNode={textContent:''},hint={hidden:true,textContent:''},retry={hidden:true};
+ const node={isConnected:true,querySelector:s=>({'[data-solo-result]':resultNode,'[data-solo-hint]':hint,'[data-solo-retry]':retry})[s]};
+ let loads=0;
+ const ctx=vm.createContext({RaidParties:{soloRaidEstimate},GoPokedex:{load:async()=>{loads++;return reference}}});
+ vm.runInContext(source.slice(start,end),ctx);
+ ctx.mountSoloRaidEstimate(node,{name:'Mega Froslass',kind:'Mega',special:true,battleMode:'super-mega'},members,{lazy:false});
+ await new Promise(setImmediate);
+ assert.match(resultNode.textContent,/Super Mega shields require teamwork/);
+ assert.doesNotMatch(resultNode.textContent,/%/);assert.equal(loads,0);
+});

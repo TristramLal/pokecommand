@@ -158,7 +158,7 @@
  // Preserve distinct move suffixes (e.g. Apex +/++), unlike form identifiers.
  const soloMoveKey=s=>String(s??'').normalize('NFKD').replace(/\p{Diacritic}/gu,'').toLowerCase().replace(/[^a-z0-9+]+/g,'');
  function soloProfile(plan){
-  if(!plan||plan.kind!=='Standard'||/elite|super mega|shadow|primal|ex raid|clone|exception/i.test([plan.title,plan.name,plan.url].join(' ')))return null;
+  if(!plan||plan.kind!=='Standard'||plan.special===true||/elite|super mega|shadow|primal|ex raid|clone|exception/i.test([plan.title,plan.name,plan.url].join(' ')))return null;
   const tier=plan.manual?soloPresets[plan.name]:plan.tier;
   return Object.hasOwn(soloTiers,tier)?soloTiers[tier]:null;
  }

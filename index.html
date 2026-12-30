@@ -1948,6 +1948,10 @@ function huntSuggestionData(schedule,feed,now,goal,nowOnly=false,order='rare'){
  const announced=schedule.eventLineups(now,'').flatMap(r=>r.names.map(name=>({...r,name})));
  const rotations=schedule.rotations(now,'',snapshot).flatMap(r=>r.names.map(name=>({...r,name,rotation:true,shiny:schedule.rotationMemberShiny(r,name)})));
  for(const e of [...announced,...timed,...rotations]){
+  // The ranking must not present a numeric rate on community-only or unusual
+  // encounter windows when Lookahead cannot confirm their floor. Keep the
+  // reviewed, explicitly conditional Max catch references below.
+  if(e.community===true||(e.special===true&&e.kind!=='Max'))continue;
   if(goal==='shiny'){
    if(e.shinyUnavailable||e.kind!=='Standard'||e.tier!=='5'||!schedule.hasShiny(e))continue;
    // Only standard Legendary-style raid windows; no Shadow/Max, mixed raid days or unknown eligibility.
@@ -2722,7 +2726,7 @@ function raidInfographic(raid,name=raid.name,rotation=false){
  const dates=inSchedule?(hasRotation||kind==='Shadow'?raidRotationDate.format(raid.start)+' to '+raidRotationDate.format(raid.end-1):raidCompactWindow(raid.start,raid.end))+' AEST':'';
  return infographicButton({kind:'raid',title:name,eventTitle:raid.title,kindName:kind,tier:raid.tier,when:dates,
   rotation:hasRotation||kind==='Shadow',shiny:rotation?RaidSchedule.rotationMemberShiny(raid,name):RaidSchedule.hasShiny(raid),
-  shinyUnavailable:raid.shinyUnavailable,shinyBoosted:raid.boosted===true,community:raid.community===true,cp:kind==='Max'?RaidSchedule.lookaheadMaxCP(name,kind):RaidSchedule.catchCP(name,kind),featuredAttack:raid.featuredAttack,
+  shinyUnavailable:raid.shinyUnavailable,shinyBoosted:raid.boosted===true,community:raid.community===true,special:raid.special===true,cp:kind==='Max'?RaidSchedule.lookaheadMaxCP(name,kind):RaidSchedule.catchCP(name,kind),featuredAttack:raid.featuredAttack,
   weaknesses:RaidSchedule.weak(name),doubleWeak:RaidSchedule.doubleWeak(name),url:raid.url});
 }
 function raidShinyBadge(row,verified=RaidSchedule.hasShiny(row)){
@@ -3127,7 +3131,7 @@ function raidWorkspace(){
   '<div data-raid-panel id="raidView-build" hidden><div class="row raid-mode-tabs" role="group" aria-label="Battle type">'+
   ['standard','max'].map(key=>'<button class="secondary" type="button" data-raid-mode="'+key+'" aria-controls="raidMode-'+key+'" onclick="showRaidView(&quot;build&quot;,this.dataset.raidMode)">'+(key==='standard'?'Standard':'Max Battle')+'</button>').join('')+'</div>'+
   '<div data-raid-panel id="raidMode-standard">'+card('Standard raid planner',back+'<div data-trainer-raid-note>'+trainerRaidNote()+'</div><label>Choose boss<select id="boss" onchange="selectRaidBoss()" aria-describedby="raidPickerHelp"></select></label><small id="raidPickerHelp">Presets work offline and are not current bosses.</small><div id="scheduledRaidPlanner"></div><div id="team"></div><details class="raid-team-tools"><summary>Manage saved teams</summary><div class="row"><button id="editRaidParty" type="button" class="secondary">Build or edit default team</button><button id="newRaidLineup" type="button" class="secondary">New named lineup</button></div></details>','','standardPlannerHeading')+ '</div>'+
-  '<div data-raid-panel id="raidMode-max" hidden>'+card('Max Battle planner',back+'<div data-trainer-raid-note>'+trainerRaidNote()+'</div><button type="button" class="secondary" onclick="showMaxLookahead()">See upcoming Max Battles</button><details id="maxBossSetup" open><summary>Boss &amp; weaknesses</summary><label>Boss name (optional)<input id="maxBossName" placeholder="e.g. current Max Battle boss" oninput="storeMaxPlan();maxReadiness()"></label><label>Boss weaknesses (comma-separated types)<input id="maxWeaknesses" placeholder="e.g. Fighting, Ground" oninput="storeMaxPlan();maxReadiness()"></label><label>Add a weakness<select id="maxWeaknessPicker" onchange="addMaxWeakness(this.value)"><option value="">Choose type</option></select></label><div id="maxWeaknessChips"></div></details><p class="raid-small" id="maxCatchReference" hidden aria-live="polite"></p><div id="maxTeam"></div>','','maxPlannerHeading')+ '</div></div>'+
+  '<div data-raid-panel id="raidMode-max" hidden>'+card('Max Battle planner',back+'<div data-trainer-raid-note>'+trainerRaidNote()+'</div><button type="button" class="secondary" onclick="showMaxLookahead()">See upcoming Max Battles</button><p class="raid-small" id="maxEventEntry" hidden aria-live="polite"></p><details id="maxBossSetup" open><summary>Boss &amp; weaknesses</summary><label>Boss name (optional)<input id="maxBossName" placeholder="e.g. current Max Battle boss" oninput="storeMaxPlan();maxReadiness()"></label><label>Boss weaknesses (comma-separated types)<input id="maxWeaknesses" placeholder="e.g. Fighting, Ground" oninput="storeMaxPlan();maxReadiness()"></label><label>Add a weakness<select id="maxWeaknessPicker" onchange="addMaxWeakness(this.value)"><option value="">Choose type</option></select></label><div id="maxWeaknessChips"></div></details><p class="raid-small" id="maxCatchReference" hidden aria-live="polite"></p><div id="maxTeam"></div>','','maxPlannerHeading')+ '</div></div>'+
   '<div data-raid-panel id="raidView-saved" hidden>'+card('Saved raid teams','<div id="savedRaidParties"></div>')+ '</div>';
 }
 function showRaidView(view,mode=raidMode){
@@ -3168,7 +3172,9 @@ function openScheduledRaid(raid,moveFocus=true,origin){
  if(!raid)return;
  if(moveFocus)raidScheduleOrigin=raidControlKey(origin);
  if(raid.kind==='Max'){
-  maxPlan={name:raid.name,weaknesses:RaidSchedule.weak(raid.name).join(', ')};
+  const entry=RaidSchedule.lookaheadEntryHint?.(raid)||'';
+  maxPlan={name:raid.name,weaknesses:RaidSchedule.weak(raid.name).join(', '),
+   entry:entry&&raid.community===true?'Community-listed; check official updates. '+entry:entry,end:raid.end};
   maxRole='all';showRaidView('build','max');restoreMaxPlan();maxReadiness();
   const setup=document.getElementById('maxBossSetup');if(setup)setup.open=!maxPlan.weaknesses;
   const heading=document.getElementById('maxPlannerHeading');
@@ -3192,10 +3198,14 @@ function addMaxWeakness(type){
  if(!parts.some(t=>t.toLowerCase()===type.toLowerCase()))input.value=[...parts,type].join(', ');
  storeMaxPlan();maxReadiness();document.getElementById('maxWeaknessPicker')?.focus({preventScroll:true});
 }
-function storeMaxPlan(){maxPlan={name:document.getElementById('maxBossName').value,weaknesses:document.getElementById('maxWeaknesses').value}}
+function storeMaxPlan(){
+ const name=document.getElementById('maxBossName').value,weaknesses=document.getElementById('maxWeaknesses').value;
+ // A manually changed boss must not carry another event's entry requirements.
+ maxPlan=name===maxPlan.name?{...maxPlan,weaknesses}:{name,weaknesses};
+}
 function makeRaidPlan(raid){
  return {name:raid.name,kind:raid.kind,tier:raid.tier,start:raid.start,end:raid.end,url:raid.url,title:raid.title,rotation:raid.rotation,shiny:RaidSchedule.hasShiny(raid),shinyUnavailable:raid.shinyUnavailable,
-  featuredAttack:raid.featuredAttack,boosted:raid.boosted===true,community:raid.community===true,weaknesses:RaidSchedule.weak(raid.name)};
+  featuredAttack:raid.featuredAttack,boosted:raid.boosted===true,community:raid.community===true,special:raid.special===true,battleMode:raid.battleMode,weaknesses:RaidSchedule.weak(raid.name)};
 }
 function syncRaidBossPicker(now=Date.now()){
  const picker=document.getElementById('boss');if(!picker)return;
@@ -3225,12 +3235,16 @@ function selectRaidBoss(){
  else syncRaidBossPicker();
 }
 function selectManualRaid(){raidPickerTouched=true;plannedRaid=null;syncRaidBossPicker();paintScheduledPlanner();team()}
+function raidPlanEntryHTML(plan){
+ const hint=RaidSchedule.lookaheadEntryHint(plan);
+ return hint?'<p class="raid-small raid-plan-entry"><strong>Battle entry:</strong> '+esc(hint)+'</p>':'';
+}
 function paintScheduledPlanner(){
  const root=document.getElementById('scheduledRaidPlanner');
  if(!root)return;
  if(!plannedRaid){root.innerHTML=raidInfographic({name:selectedRaidBoss,kind:/^Mega /i.test(selectedRaidBoss)?'Mega':/^Shadow /i.test(selectedRaidBoss)?'Shadow':'Standard'});return}
  const wasOpen=root.querySelector('.raid-plan-options')?.open;
- root.innerHTML='<div class="raid-plan-card"><h4 tabindex="-1" id="raidPlanHeading">Planning: '+esc(plannedRaid.name)+'</h4>'+raidShinyBadge(plannedRaid,plannedRaid.shiny)+
+ root.innerHTML='<div class="raid-plan-card"><h4 tabindex="-1" id="raidPlanHeading">Planning: '+esc(plannedRaid.name)+'</h4>'+raidShinyBadge(plannedRaid,plannedRaid.shiny)+raidPlanEntryHTML(plannedRaid)+
   '<details class="raid-plan-options"'+((wasOpen||!plannedRaid.weaknesses.length)?' open':'')+'><summary>Boss details &amp; weaknesses</summary>'+
   raidFeaturedAttack(plannedRaid)+raidCatchHTML(plannedRaid.name,plannedRaid.kind)+raidInfographic(plannedRaid)+'<label>Boss weaknesses (comma-separated)<input id="raidPlanWeaknesses" value="'+esc(plannedRaid.weaknesses.join(', '))+'"></label><button type="button" class="secondary" id="raidReturnPreset">Use an offline preset</button></details></div>';
  root.querySelector('#raidReturnPreset').onclick=selectManualRaid;
@@ -3481,7 +3495,9 @@ function mountSoloRaidEstimate(node,plan,members,{lazy=true}={}){
   }
   const preliminary=RaidParties.soloRaidEstimate(null,plan,members);
   if(preliminary.status==='unsupported'){
-   status.textContent='No solo estimate for this raid type or unconfirmed tier yet.';return
+   status.textContent=plan.battleMode==='super-mega'&&plan.kind==='Mega'?
+    'Super Mega shields require teamwork; the standard solo estimate does not model this battle.':
+    'No solo estimate for this raid type or unconfirmed tier yet.';return
   }
   status.textContent='Calculating with this team…';
   try{
@@ -3583,6 +3599,12 @@ function maxReadiness(){
  const valid=POKEMON_TYPES.filter(t=>raw.some(x=>t.toLowerCase()===x.toLowerCase()));
  const invalid=raw.filter(x=>!valid.some(t=>t.toLowerCase()===x.toLowerCase()));
  const bossName=document.getElementById('maxBossName')?.value||'';
+ const eventEntry=document.getElementById('maxEventEntry');
+ if(eventEntry){
+  const label=maxPlan.name===bossName&&maxPlan.entry&&Number.isFinite(maxPlan.end)&&maxPlan.end>Date.now()?'Battle entry: '+maxPlan.entry:'';
+  if(eventEntry.textContent!==label)eventEntry.textContent=label;
+  eventEntry.hidden=!label;
+ }
  const catchRef=document.getElementById('maxCatchReference'),catchInfo=RaidSchedule.lookaheadMaxCP?.(bossName.trim(),'Max');
  if(catchRef){
   const label=catchInfo?.level===20?'Hundo catch CP: '+catchInfo.normal.toLocaleString('en-AU')+' · Level 20 Max catch; no weather-boosted CP.':'';

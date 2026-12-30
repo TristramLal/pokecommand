@@ -21,3 +21,25 @@ test('known Max Battle encounters offer labelled conditional hundo suggestions w
  assert.equal(ctx.huntSuggestionData(schedule,{...feed,checked:now-86400000},now,'hundo').some(o=>o.kind==='Max Battle'),false);
  assert.equal(ctx.huntSuggestionLink('https://www.dittobase.com/not-verified'),'');
 });
+
+test('community-only encounter odds are not ranked as confirmed hunt suggestions',()=>{
+ const now=Date.parse('2026-12-30T15:00:00+10:00');
+ const names=['Mr. Mime (Galarian)','Aggron','Avalugg (Hisuian)'];
+ const lineup=schedule.eventLineups(now,'Standard').find(r=>r.id==='new-years-community-3star-2027');
+ assert.deepEqual(lineup.names,names);assert.equal(lineup.community,true);
+ const feed={checked:now,events:[],huntRaidRows:[
+  {name:'Lugia',kind:'Standard',tier:'5',start:now-1,end:now+1000,url:'https://leekduck.com/events/fixture-lugia/',shiny:true},
+  {name:'Mewtwo',kind:'Standard',tier:'5',start:now-1,end:now+1000,url:'https://leekduck.com/events/fixture-special/',shiny:true,special:true},
+  {name:'Regice',kind:'Standard',tier:'5',start:now-1,end:now+1000,url:'https://leekduck.com/events/fixture-community/',shiny:true,community:true},
+  {name:'Shadow Palkia',kind:'Shadow',tier:'5',start:now-1,end:now+1000,url:'https://leekduck.com/events/shadow-palkia-in-shadow-raids-january-2027/',shiny:true,community:true}
+ ]};
+ for(const goal of ['shiny','hundo'])for(const order of ['rare','best']){
+  const options=ctx.huntSuggestionData(schedule,feed,now,goal,false,order);
+  assert.ok(options.some(o=>o.name==='Lugia'&&o.den===(goal==='shiny'?20:216)));
+  assert.ok(!options.some(o=>[...names,'Regice','Mewtwo','Shadow Palkia'].includes(o.name)));
+ }
+ const current=schedule.lookahead(null,now,{goal:'hundo',resource:'raid'}).filter(r=>names.includes(r.name));
+ assert.equal(current.length,3);assert.ok(current.every(r=>schedule.lookaheadHundoOdds(r)===null));
+ // Manual hunt creation remains independent of the suggestions list.
+ assert.match(html,/function startSuggestedHunt\(/);
+});
