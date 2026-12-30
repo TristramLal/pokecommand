@@ -1,0 +1,329 @@
+name: January event evidence and Pokédex battle-state validation
+on:
+  push:
+    branches: [january-event-dex-layout-mobile-dec30]
+permissions:
+  contents: read
+jobs:
+  mobile:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    strategy:
+      fail-fast: false
+      matrix:
+        browser: [chromium, webkit]
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Verify exact source and test both shared builds
+        shell: bash
+        run: |
+          set -euo pipefail
+          git update-index --force-remove .github/workflows/january-event-dex-mobile-dec30.yml
+          test "$(git write-tree)" = 4b7281f5124a6c7040151e74701d3f8c5bd3cee0
+          git reset -- .github/workflows/january-event-dex-mobile-dec30.yml
+          git fetch --no-tags --depth=1 origin d1cd0ab72c56145e249927637816ed9a9f0a6f9f
+          test "$(git rev-parse FETCH_HEAD^{tree})" = 4f9e2fa18273ef7ce22c2e8151c27d54346b1428
+          git worktree add --detach "$RUNNER_TEMP/pc-rollback" FETCH_HEAD
+          (cd "$RUNNER_TEMP/pc-rollback" && node account-staging/build-account-canary.mjs)
+          node account-staging/build-account-canary.mjs
+          node --input-type=module -e "import {ACCOUNT_APP_BUILD_ID as id} from './account-staging/bundle.mjs'; if(id !== '6d20c4ccf91f61b63cd93e8b8446c6f7') throw Error('candidate build mismatch: '+id)"
+          (cd "$RUNNER_TEMP/pc-rollback" && node --input-type=module -e "import {ACCOUNT_APP_BUILD_ID as id} from './account-staging/bundle.mjs'; if(id !== '92a564a8439a47ddd5f34da8b0779f34') throw Error('rollback build mismatch: '+id)")
+          node --test tests/*.cjs account-staging/*.test.mjs account-staging/*.test.cjs account-staging/friends/*.test.mjs account-staging/importer/*.test.mjs
+      - name: Install test browser
+        run: |
+          python -m pip install playwright==1.62.0
+          python -m playwright install --with-deps ${{ matrix.browser }}
+      - name: Verify isolated accounts, rollback and focused mobile changes
+        shell: bash
+        env:
+          PC_TEST_ENGINE: ${{ matrix.browser }}
+          PC_EXPECT_CANDIDATE_BUILD: 6d20c4ccf91f61b63cd93e8b8446c6f7
+          PC_EXPECT_ROLLBACK_BUILD: 92a564a8439a47ddd5f34da8b0779f34
+          PC_ROLLBACK_SAME_INSTALL: '1'
+          PC_EXPECT_HEADER_BUILD: '1'
+        run: |
+          set -euo pipefail
+          export PC_PAIRED_ROLLBACK_ENTRY="$RUNNER_TEMP/pc-rollback/account-staging/account-canary-entry.mjs"
+          binary=$(python - <<'PY'
+          from playwright.sync_api import sync_playwright
+          import os
+          with sync_playwright() as p:
+              print(getattr(p, os.environ['PC_TEST_ENGINE']).executable_path)
+          PY
+          )
+          export PC_BROWSER_BINARY="$binary"
+          if [ "$PC_TEST_ENGINE" = webkit ]; then
+            export PC_CARD_WEBKIT=1 PC_WEBKIT="$binary"
+          else
+            export PC_CHROMIUM="$binary"
+          fi
+          python account-staging/paired-posters-browser-test.py
+          python - <<'PYJANUARYEVIDENCEMOBILETEST'
+          """Future local CI fixture: offline January Spotlight and provisional event cards."""
+          import os
+          import time
+          import subprocess
+          from datetime import datetime
+          from urllib.request import urlopen
+          from urllib.error import HTTPError
+          from playwright.sync_api import expect, sync_playwright
+          
+          port='8958'
+          origin='http://127.0.0.1:'+port
+          server=subprocess.Popen(['node','account-staging/browser-server.mjs'],env={
+              **os.environ,'PC_ACCOUNT_BETA_FIXTURE':'1','PC_PAIRED_RELEASE_FIXTURE':'1','PC_BROWSER_FIXTURE_PORT':port})
+          try:
+              for _ in range(180):
+                  try: urlopen(origin+'/',timeout=.4)
+                  except HTTPError as err:
+                      assert err.code==403
+                      break
+                  except OSError: time.sleep(.1)
+              else: raise AssertionError('Fixture server not ready')
+              with sync_playwright() as p:
+                  browser=getattr(p,os.environ['PC_TEST_ENGINE']).launch(executable_path=os.environ['PC_BROWSER_BINARY'])
+                  for identity in ('A','B'):
+                      ctx=browser.new_context(viewport={'width':320,'height':790},is_mobile=True,has_touch=True,timezone_id='Australia/Brisbane')
+                      ctx.add_cookies([{'name':'fixture','value':identity,'url':origin}])
+                      writes=[]
+                      def route(r):
+                          if r.request.method not in ('GET','HEAD'):
+                              writes.append(r.request.method)
+                              return r.abort()
+                          if r.request.url.startswith(origin+'/'): return r.continue_()
+                          return r.abort()
+                      ctx.route('**/*',route)
+                      page=ctx.new_page()
+                      page.clock.set_fixed_time(datetime.fromisoformat('2027-01-07T17:50:00+10:00'))
+                      assert page.goto(origin+'/?collection=1').status==200
+                      page.locator('html[data-stage-open]').wait_for(state='attached')
+                      account=ctx.request.get(origin+'/session').json()['account']
+                      headers={'x-stage-account':account}
+                      before=ctx.request.get(origin+'/saved-revision',headers=headers).json()
+                      page.get_by_role('button',name='Today',exact=True).tap()
+                      page.evaluate("eventFeed=null;renderLiveEvents()")
+                      title='Machop Spotlight Hour'
+                      card=page.locator('article.event-tile').filter(has=page.get_by_role('heading',name=title,exact=True))
+                      expect(card).to_have_count(1)
+                      expect(card.locator('.event-type-badge')).to_have_text('Spotlight Hour')
+                      expect(card.locator('.event-when')).to_contain_text('6:00 pm')
+                      card.locator('details.event-compact-actions > summary').tap()
+                      expect(card.locator('.event-spotlight-bonus')).to_have_text('Bonus: 2× Transfer Candy')
+                      expect(card.get_by_role('link',name='Details: '+title,exact=True)).to_contain_text('Official details')
+                      page.evaluate("""() => {
+                        const date='2027-01-07',title='Machop Spotlight Hour';
+                        const event={title,category:'Pokémon Spotlight Hour',start:Date.parse(date+'T18:00:00+10:00'),
+                         end:Date.parse(date+'T19:00:00+10:00'),timeZone:'Australia/Brisbane',timeLabel:'AEST',weekendLocal:true,
+                         url:'https://leekduck.com/events/pokemonspotlighthour'+date+'/',pokemon:['Machop'],infographicBonuses:[]};
+                        eventFeed={checked:Date.now(),events:[event,event]};renderLiveEvents();
+                      }""")
+                      expect(card).to_have_count(1)
+                      expect(card.locator('.event-spotlight-bonus')).to_have_text('Bonus: 2× Transfer Candy')
+                      page.get_by_role('button',name='News',exact=True).tap()
+                      expect(card).to_have_count(1)
+                      payload=card.get_by_role('button',name='Download infographic: '+title,exact=True).evaluate(
+                        "(b)=>JSON.parse(b.dataset.pcInfographic)")
+                      assert payload['bonuses']==['2× Transfer Candy'] and payload['pokemon']==['Machop']
+                      # A provisional January 30 listing must not masquerade as an active verified event.
+                      page.clock.set_fixed_time(datetime.fromisoformat('2027-01-30T15:00:00+10:00'))
+                      page.evaluate("""() => {
+                        const event={title:'Super Mega Raid Day',category:'Raid Day',
+                         start:Date.parse('2027-01-30T14:00:00+10:00'),end:Date.parse('2027-01-30T17:00:00+10:00'),
+                         url:'https://leekduck.com/events/super-mega-raid-day-january-30-2027/',timeZone:'Australia/Brisbane',
+                         timeLabel:'AEST',weekendLocal:true,pokemon:[]};
+                        eventFeed={checked:Date.now(),events:[event,event]};renderLiveEvents();
+                      }""")
+                      popup=page.locator('#weekendEventPopup')
+                      expect(popup).to_be_visible()
+                      expect(popup.locator('.weekend-popup-stamp')).to_contain_text('unconfirmed hours')
+                      expect(popup.locator('.weekend-popup-when')).to_contain_text('Community hours, unconfirmed')
+                      assert page.evaluate("!document.body.dataset.weekendTheme")
+                      popup.get_by_role('button',name='Not now',exact=True).tap()
+                      title='Super Mega Raid Day'
+                      card=page.locator('article.event-tile').filter(has=page.get_by_role('heading',name=title,exact=True))
+                      expect(card).to_have_count(1)
+                      expect(card.locator('.event-when')).to_contain_text('Community hours, unconfirmed')
+                      expect(card).to_contain_text('Featured boss and bonuses are not announced')
+                      payload=card.get_by_role('button',name='Download infographic: '+title,exact=True).evaluate(
+                        "(b)=>JSON.parse(b.dataset.pcInfographic)")
+                      assert 'Community hours, unconfirmed' in payload['when']
+                      assert 'not announced' in payload['note']
+                      calendar=card.get_by_role('button',name='Add to calendar: '+title,exact=True).evaluate(
+                        "(b)=>JSON.parse(b.dataset.eventCalendar)")
+                      assert 'awaiting official confirmation' in calendar['note']
+                      print('January News layout diagnostic:',page.evaluate("() => { const vw=innerWidth; return {inner:vw,client:document.documentElement.clientWidth,scroll:document.documentElement.scrollWidth,offenders:[...document.querySelectorAll('body *')].map(e=>{const r=e.getBoundingClientRect(),style=getComputedStyle(e);return {tag:e.tagName,id:e.id,cls:typeof e.className==='string'?e.className:'',left:r.left,right:r.right,width:r.width,scroll:e.scrollWidth,client:e.clientWidth,overflow:style.overflowX,text:(e.innerText||'').slice(0,65)};}).filter(e=>e.width>0&&(e.right>vw+1||e.left< -1||e.scroll>e.client+3&&e.overflow==='visible')).sort((a,b)=>Math.max(b.right-vw,b.scroll-b.client)-Math.max(a.right-vw,a.scroll-a.client)).slice(0,16)};}"))
+                      assert page.evaluate('document.documentElement.scrollWidth <= innerWidth')
+                      assert ctx.request.get(origin+'/saved-revision',headers=headers).json()==before
+                      assert not writes,writes
+                      ctx.close()
+                  browser.close()
+              print('Both mobile synthetic accounts: official offline Spotlight and exact uncertain Jan30 labels, popup, PNG/calendar metadata preserved.')
+          finally:
+              server.terminate()
+              server.wait(timeout=12)
+          PYJANUARYEVIDENCEMOBILETEST
+          python - <<'PYOVERSEASNEWSMOBILETEST'
+          """Synthetic signed-in account UI, Brisbane event scope (future follow-up)."""
+          import os
+          import time
+          import subprocess
+          from datetime import datetime
+          from urllib.request import urlopen
+          from urllib.error import HTTPError
+          from playwright.sync_api import expect, sync_playwright
+          
+          port='8957'
+          origin='http://127.0.0.1:'+port
+          server=subprocess.Popen(['node','account-staging/browser-server.mjs'],env={
+              **os.environ,'PC_ACCOUNT_BETA_FIXTURE':'1','PC_PAIRED_RELEASE_FIXTURE':'1','PC_BROWSER_FIXTURE_PORT':port})
+          try:
+              for _ in range(180):
+                  try: urlopen(origin+'/',timeout=.4)
+                  except HTTPError as err:
+                      assert err.code==403
+                      break
+                  except OSError: time.sleep(.1)
+              else: raise AssertionError('Fixture server not ready')
+              with sync_playwright() as p:
+                  browser=getattr(p,os.environ['PC_TEST_ENGINE']).launch(executable_path=os.environ['PC_BROWSER_BINARY'])
+                  for identity in ('A','B'):
+                      ctx=browser.new_context(viewport={'width':320,'height':790},is_mobile=True,has_touch=True,timezone_id='Australia/Brisbane')
+                      ctx.add_cookies([{'name':'fixture','value':identity,'url':origin}])
+                      writes=[]
+                      def route(r):
+                          if r.request.method not in ('GET','HEAD'):
+                              writes.append(r.request.method)
+                              return r.abort()
+                          if r.request.url.startswith(origin+'/'): return r.continue_()
+                          return r.abort()
+                      ctx.route('**/*',route)
+                      page=ctx.new_page()
+                      page.clock.set_fixed_time(datetime.fromisoformat('2027-02-20T03:05:00+10:00'))
+                      assert page.goto(origin+'/?collection=1').status==200
+                      page.locator('html[data-stage-open]').wait_for(state='attached')
+                      account=ctx.request.get(origin+'/session').json()['account']
+                      headers={'x-stage-account':account}
+                      before=ctx.request.get(origin+'/saved-revision',headers=headers).json()
+                      page.get_by_role('button',name='Today',exact=True).tap()
+                      page.evaluate("""() => {
+                        const base={category:'Pokémon GO Tour',timeZone:'Australia/Brisbane',timeLabel:'AEST',pokemon:[]};
+                        const overseas=(title,start,end,url)=>({...base,title,start:Date.parse(start),end:Date.parse(end),url,weekendLocal:false});
+                        eventFeed={checked:Date.now(),events:[
+                          overseas('Pokémon GO Tour: Alola - Kaohsiung 2027','2027-02-19T11:00:00+10:00','2027-02-21T19:00:00+10:00','https://leekduck.com/events/pokemon-go-tour-alola-kaohsiung-2027/'),
+                          overseas('Ultra Night at Pokémon GO Tour: Alola - Kaohsiung 2027','2027-02-19T19:00:00+10:00','2027-02-21T21:00:00+10:00','https://leekduck.com/events/ultra-night-pokemon-go-tour-alola-kaohsiung-2027/'),
+                          overseas('Pokémon GO Tour: Alola - Los Angeles 2027','2027-02-20T03:00:00+10:00','2027-02-22T11:00:00+10:00','https://leekduck.com/events/pokemon-go-tour-alola-los-angeles-2027/'),
+                          overseas('Ultra Night at Pokémon GO Tour: Alola - Los Angeles 2027','2027-02-20T12:00:00+10:00','2027-02-22T14:00:00+10:00','https://leekduck.com/events/ultra-night-pokemon-go-tour-alola-los-angeles-2027/'),
+                          {...base,title:'Pokémon GO Tour: Alola - Global 2027',start:Date.parse('2027-02-27T10:00:00+10:00'),end:Date.parse('2027-02-28T18:00:00+10:00'),url:'https://leekduck.com/events/pokemon-go-tour-alola-global-2027/',weekendLocal:true}
+                        ]};
+                        renderLiveEvents();
+                      }""")
+                      names=['Pokémon GO Tour: Alola - Kaohsiung 2027','Ultra Night at Pokémon GO Tour: Alola - Kaohsiung 2027',
+                             'Pokémon GO Tour: Alola - Los Angeles 2027','Ultra Night at Pokémon GO Tour: Alola - Los Angeles 2027']
+                      for title in names: expect(page.get_by_role('heading',name=title,exact=True)).to_have_count(0)
+                      assert page.evaluate("weekendHighlights(Date.now(),eventFeed,featuredRaidEvents(Date.now())).every(e=>!knownOverseasEventLocation(e))")
+                      assert page.evaluate("verifiedPlayEvents(eventFeed,Date.now()).filter(e=>e.id.startsWith('alola-global')).length")>0
+                      page.get_by_role('button',name='News',exact=True).tap()
+                      for title in names:
+                          card=page.locator('article.event-tile').filter(has=page.get_by_role('heading',name=title,exact=True))
+                          expect(card).to_have_count(1)
+                          expect(card).to_contain_text('not a local Queensland event')
+                          expect(card.get_by_role('button',name='Download infographic: '+title,exact=True)).to_be_visible()
+                          expect(card.get_by_role('button',name='Add to calendar: '+title,exact=True)).to_be_visible()
+                          note=card.get_by_role('button',name='Download infographic: '+title,exact=True).evaluate("(b)=>JSON.parse(b.dataset.pcInfographic).note")
+                          assert 'not a local Queensland event' in note
+                      assert page.evaluate('document.documentElement.scrollWidth <= innerWidth')
+                      assert ctx.request.get(origin+'/saved-revision',headers=headers).json()==before
+                      assert not writes,writes
+                      ctx.close()
+                  browser.close()
+              print('320px Today excludes overseas on-site events; News retains venue-labelled poster and calendar actions for both accounts.')
+          finally:
+              server.terminate()
+              server.wait(timeout=12)
+          PYOVERSEASNEWSMOBILETEST
+          python - <<'PYWISHIWASHICOLLECTIONMOBILETEST'
+          """Future private synthetic Dex fixture: no inference of a caught School form."""
+          import os, subprocess, time
+          from datetime import datetime
+          from urllib.error import HTTPError
+          from urllib.request import urlopen
+          from playwright.sync_api import sync_playwright, expect
+          
+          port='8959'
+          origin='http://127.0.0.1:'+port
+          server=subprocess.Popen(['node','account-staging/browser-server.mjs'],env={
+              **os.environ,'PC_BROWSER_FIXTURE_PORT':port,'PC_ACCOUNT_BETA_FIXTURE':'1','PC_PAIRED_RELEASE_FIXTURE':'1'})
+          try:
+              for _ in range(180):
+                  try: urlopen(origin+'/',timeout=.4)
+                  except HTTPError as error:
+                      assert error.code==403
+                      break
+                  except OSError: time.sleep(.1)
+              else: raise AssertionError('fixture did not start')
+              with sync_playwright() as pw:
+                  browser=getattr(pw,os.environ['PC_TEST_ENGINE']).launch(executable_path=os.environ['PC_BROWSER_BINARY'])
+                  for identity,recorded_form in [('A',''),('B','Solo')]:
+                      ctx=browser.new_context(viewport={'width':320,'height':790},is_mobile=True,has_touch=True,timezone_id='Australia/Brisbane')
+                      ctx.add_cookies([{'name':'fixture','value':identity,'url':origin}])
+                      writes=[]
+                      def route(r):
+                          if r.request.method not in ('GET','HEAD'):
+                              writes.append(r.request.method);return r.abort()
+                          return r.continue_() if r.request.url.startswith((origin+'/','blob:'+origin+'/')) else r.abort()
+                      ctx.route('**/*',route)
+                      page=ctx.new_page()
+                      page.clock.set_fixed_time(datetime.fromisoformat('2027-01-18T18:00:00+10:00'))
+                      assert page.goto(origin+'/?collection=1').status==200
+                      page.locator('html[data-stage-open]').wait_for(state='attached')
+                      account=ctx.request.get(origin+'/session').json()['account']
+                      headers={'x-stage-account':account}
+                      before=ctx.request.get(origin+'/saved-revision',headers=headers).json()
+                      page.evaluate("form=>{data.pokemon=[{id:'synthetic-wishi',name:'Wishiwashi',form}];}",recorded_form)
+                      page.locator('[data-tab="Pokémon"]').dispatch_event('click')
+                      page.locator('#pokemonOpenDex').dispatch_event('click')
+                      search=page.get_by_role('searchbox')
+                      expect(search).to_be_visible()
+                      page.get_by_label('Include species with unverified release',exact=False).check()
+                      search.fill('Wishiwashi')
+                      school=page.locator('button.dex-result').filter(has_text='Wishiwashi')
+                      expect(school).to_have_count(1)
+                      expect(school).to_be_visible()
+                      # Generic search retains the species-level collected indicator.
+                      expect(school.locator('.dex-collected')).to_have_count(1)
+                      search.fill('Wishiwashi School')
+                      expect(school).to_have_count(1)
+                      expect(school).to_be_visible()
+                      expect(school.locator('.dex-collected')).to_have_count(0)
+                      school.click()
+                      detail=page.locator('.dex-detail')
+                      expect(detail.get_by_role('combobox',name='Pokémon form')).to_have_value('school')
+                      expect(detail.locator('.dex-collected')).to_have_count(0)
+                      expect(detail).to_contain_text('this exact form isn’t recorded')
+                      expect(detail).to_contain_text('25% HP or higher')
+                      expect(detail).to_contain_text('below 25%')
+                      expect(detail).to_contain_text('catch CP are not yet confirmed')
+                      page.get_by_role('combobox',name='Pokémon form').select_option('solo')
+                      expect(detail.locator('.dex-collected')).to_have_count(1 if recorded_form else 0)
+                      page.get_by_role('button',name='Back to results',exact=False).click()
+                      search.fill('Wishiwashi')
+                      page.get_by_role('combobox',name='Collection status').select_option('missing-forms')
+                      expect(page.locator('.dex-result')).to_have_count(0)
+                      assert page.evaluate('document.documentElement.scrollWidth <= innerWidth')
+                      assert ctx.request.get(origin+'/saved-revision',headers=headers).json()==before
+                      assert not writes,writes
+                      ctx.close()
+                  browser.close()
+              print('Generic and explicit Wishiwashi ownership through actual mobile Dex, no missing battle-state catches or account writes.')
+          finally:
+              server.terminate()
+              server.wait(timeout=12)
+          PYWISHIWASHICOLLECTIONMOBILETEST
