@@ -156,7 +156,7 @@ jobs:
                         node.innerHTML=eventInfographic({title:'Tornadus (Therian Forme), Thundurus (Therian Forme), and Landorus (Therian Forme) Raid Hour',
                          category:'Raid Hour',start:Date.parse('2026-12-30T18:00:00+10:00'),end:Date.parse('2026-12-30T19:00:00+10:00'),
                          timeZone:'Australia/Brisbane',pokemon:[]},'https://leekduck.com/events/raidhour20261230/');
-                        document.body.append(node);
+                        document.getElementById('view').prepend(node);
                       }""")
                       page.locator('#fixture-poster button[data-pc-infographic]:not([data-pc-infographic-action])').tap()
                       page.wait_for_function('fixturePoster.png',timeout=12000)
