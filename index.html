@@ -552,8 +552,21 @@ function eventSafeDetail(value){
    url:'https://www.pokemongo.com/news/monthly-content-update-jan2027',feedPath:'/events/pokemonspotlighthour'+date,
    pokemon,weekendFeature:false,infographicBonuses:['2× '+bonus]};
  }));
+ // Publisher's January Raid Hours graphic confirms these sessions and Shiny eligibility.
+ const januaryRaidHours=Object.freeze([
+  ['06','Mega Latios',['Mega Latios'],'Mega'],
+  ['13','Mega Latias',['Mega Latias'],'Mega'],
+  ['20','Raikou, Entei, and Suicune',['Raikou','Entei','Suicune'],'5★'],
+  ['27','Reshiram',['Reshiram'],'5★']
+ ].map(([day,name,pokemon,raidType])=>{
+  const date='2027-01-'+day,id='raid-hour-'+date;
+  return {id,feedKind:id,title:name+' Raid Hour',category:'Raid Hour',previewDays:14,
+   start:Date.parse(date+'T18:00:00+10:00'),end:Date.parse(date+'T19:00:00+10:00'),
+   url:'https://www.pokemongo.com/news/monthly-content-update-jan2027',feedPath:'/events/raidhour202701'+day,
+   pokemon,weekendFeature:false,infographicBonuses:[raidType+' raids featuring '+pokemon.join(', ')+'.','Shiny possible; exact event rate unconfirmed.']};
+ }));
  const verifiedPlayWindows=Object.freeze([
-  ...januarySpotlights,
+  ...januarySpotlights,...januaryRaidHours,
   {id:adidasResearchEventId,title:'adidas × Pokémon Timed Research',feedKind:'adidas-research',
    category:'Timed Research',newsOnly:true,weekendFeature:false,pokemon:['Lucario'],claimPokemon:['Lucario'],searchTags:['adidas shoes','ADIDASxPOKEMON','Lucario Mega Energy'],
    start:Date.parse('2026-09-25T10:00:00+10:00'),end:Date.parse('2027-01-15T20:00:00+10:00'),
@@ -703,6 +716,9 @@ function eventSafeDetail(value){
   const spotlight=januarySpotlights.find(e=>path===e.feedPath&&title===newsEventNorm(e.title)&&
    start===e.start&&Number(event?.end)===e.end);
   if(spotlight)return spotlight.feedKind;
+  const raidHour=januaryRaidHours.find(e=>path===e.feedPath&&title===newsEventNorm(e.title)&&
+   start===e.start&&Number(event?.end)===e.end);
+  if(raidHour)return raidHour.feedKind;
   const near=id=>Number.isFinite(start)&&Math.abs(start-verifiedPlayWindows.find(e=>e.id===id).start)<3*86400000;
   if((path==='/events/pokemon-x-adidas-2026'||/^\/(?:en\/)?news\/pokemon-x-adidas-2026$/.test(path)||
      /^(?:adidas (?:x )?pokemon|pokemon (?:x )?adidas)(?: timed research)?(?: 2026)?$/.test(title))&&near(adidasResearchEventId))return 'adidas-research';
@@ -1591,6 +1607,17 @@ function holidayGiftResearchCard(event){
   note:'Log in on Friday 25 December to receive this research. Complete it and claim your rewards by 8:00 pm local time on Monday 28 December.',
   pokemon:['Rolycoly','Delibird wearing a holiday ribbon','Sudowoodo wearing holiday attire']};
 }
+// Exact dated community Max Monday guides are useful even without the event feed.
+function offlineMaxMondayCards(feed,now){
+ if(typeof RaidSchedule==='undefined'||typeof RaidSchedule.maxMondayHuntWindows!=='function')return [];
+ const source=Array.isArray(feed?.events)?feed.events:[];
+ return RaidSchedule.maxMondayHuntWindows(now).map(row=>({title:row.name+' during Max Monday',category:'Max Mondays',
+  start:row.start,end:row.end,url:row.url,weekendLocal:true,timeZone:'Australia/Brisbane',timeLabel:'AEST',
+  pokemon:[row.name],note:'Reviewed community schedule. Check local Power Spots for availability.'}))
+  // Keep the actual feed card and its expanded metadata if this exact reviewed session is already listed.
+  .filter(row=>!source.some(e=>e?.title===row.title&&e.url===row.url&&e.start===row.start&&e.end===row.end&&
+   e.category===row.category&&e.weekendLocal===true&&e.timeZone===row.timeZone));
+}
 function renderLiveEvents(){
  const now=Date.now(),dashboard=tab==='Today';
  showWeekendHighlight(now);
@@ -1602,7 +1629,7 @@ function renderLiveEvents(){
   ...e,companionOpen:!!(terms.length&&e.companion&&!newsMatches({...e,pokemon:[]},terms,group))
  }));
  const featuredTitles=new Set(verified.map(e=>e.feedTitle.toLowerCase()));
- const items=[...(Array.isArray(eventFeed?.events)?newsWithToxtricityProvenance(eventFeed.events.filter(e=>!verifiedPlayFeedKind(e)&&!cloneRaidUmbrella(e))).map(holidayGiftResearchCard):[]),...verifiedPlayEvents(eventFeed,now),...(dashboard?[]:verifiedCommunityBonusRows(now)),newsCloneBonusOnly(now)]
+ const items=[...(Array.isArray(eventFeed?.events)?newsWithToxtricityProvenance(eventFeed.events.filter(e=>!verifiedPlayFeedKind(e)&&!cloneRaidUmbrella(e))).map(holidayGiftResearchCard):[]),...verifiedPlayEvents(eventFeed,now),...offlineMaxMondayCards(eventFeed,now),...(dashboard?[]:verifiedCommunityBonusRows(now)),newsCloneBonusOnly(now)]
   .filter(e=>e&&typeof e.title==='string'&&Number.isFinite(new Date(e.end).getTime())&&e.end>now&&Number.isFinite(new Date(e.start).getTime())&&e.start<e.end&&(!dashboard||(!e.newsOnly&&isDashboardEvent(e))))
   .filter(e=>!featuredTitles.has(e.title.trim().toLowerCase())&&newsMatches(e,terms,group)&&newsMatchesWindow(e,now,window,timingRange))
   .sort((a,b)=>(a.start<=now?0:1)-(b.start<=now?0:1)||a.start-b.start);
