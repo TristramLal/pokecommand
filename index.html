@@ -1507,23 +1507,34 @@ const newsEventGroups=Object.freeze({all:'All event types',raids:'Raids & Max Ba
   const now=Date.now();
   syncWeekendPopup(weekendHighlights(now,eventFeed,featuredRaidEvents(now)),now,true);
  }
+ function foregroundCommunityRows(feed){
+  return newsWithToxtricityProvenance((Array.isArray(feed?.events)?feed.events:[]).filter(e=>e&&typeof e.title==='string'&&!verifiedPlayFeedKind(e)&&!cloneRaidUmbrella(e)));
+ }
+ function foregroundEventFeedNeedsRefresh(now,feed,feedError=''){
+  // A cached session can justify revalidation, never a stale countdown.
+  const checked=Number(feed?.checked),age=now-checked;
+  if(!Number.isFinite(now)||!Number.isFinite(checked)||checked<=0||age < -60000||age>=86400000||(!feedError&&age<eventFeedFreshMs))return false;
+  return foregroundCommunityRows(feed).some(e=>!e.newsOnly&&isDashboardEvent(e)&&e.start<=now+60000&&now<e.end&&
+   eventSessionEligible(e,eventDisplayType(e),true)&&!(typeof RaidSchedule!=='undefined'&&RaidSchedule.maxMondayGuide?.(e)));
+ }
  function foregroundEventStatus(now,feed,feedError=''){
   if(!Number.isFinite(now))return null;
   const checked=Number(feed?.checked),fresh=Number.isFinite(checked)&&checked>0&&checked<=now+60000&&now-checked<eventFeedFreshMs&&!feedError;
   const official=[...featuredRaidEvents(now),...verifiedPlayEvents(feed,now)].map(e=>({event:e,timing:true}));
   const fallback=offlineMaxMondayCards(feed,now).map(e=>({event:e,timing:!!RaidSchedule.maxMondayGuide?.(e)}));
-  const community=newsWithToxtricityProvenance((Array.isArray(feed?.events)?feed.events:[]).filter(e=>e&&typeof e.title==='string'&&!verifiedPlayFeedKind(e)&&!cloneRaidUmbrella(e)))
+  const community=foregroundCommunityRows(feed)
    .map(e=>({event:e,timing:fresh||(typeof RaidSchedule!=='undefined'&&!!RaidSchedule.maxMondayGuide?.(e))}));
   const candidates=[...official,...fallback,...community].filter(({event:e,timing})=>!e.newsOnly&&isDashboardEvent(e)&&
    e.start<=now&&now<e.end&&eventSessionEligible(e,eventDisplayType(e),timing))
    .sort((a,b)=>a.event.end-b.event.end||a.event.start-b.event.start||a.event.title.localeCompare(b.event.title));
   return candidates[0]?.event||null;
  }
- function paintForegroundEventStrip(now,weekendShowing=false){
+ function paintForegroundEventStrip(now,weekendCountdownKey=''){
   const strip=document.getElementById('foregroundEventStrip');if(!strip)return;
   const gated=document.getElementById('stage-gate')&&!document.documentElement.hasAttribute('data-stage-open');
-  const event=tab==='Today'||weekendShowing||gated?null:foregroundEventStatus(now,eventFeed,eventFeedError);
-  if(!event){
+  const event=tab==='Today'||gated?null:foregroundEventStatus(now,eventFeed,eventFeedError);
+  // A weekend banner may advertise a different event. Suppress only the same visible countdown.
+  if(!event||eventCardKey(event)===weekendCountdownKey){
    if(!strip.hidden&&document.activeElement===strip)document.querySelector?.('#nav [aria-current="page"]')?.focus({preventScroll:true});
    strip.hidden=true;return;
   }
@@ -1571,14 +1582,16 @@ const newsEventGroups=Object.freeze({all:'All event types',raids:'Raids & Max Ba
    if(wasFocused)document.getElementById('weekendOpenNews')?.focus({preventScroll:true});
   }
   const timer=slot.querySelector?.('.weekend-live-timer');
+  let weekendCountdownKey='';
   if(timer){
    const age=eventFeedAge(now);
    const exact=event.featured===true||age!==null&&age<eventFeedFreshMs&&!eventFeedError;
    const remaining=live&&eventSessionEligible(event,eventDisplayType(event),exact)?eventSessionCountdown(event.start,event.end,now):'';
    if(timer.textContent!==remaining)timer.textContent=remaining;
    timer.hidden=!remaining;
+   if(remaining)weekendCountdownKey=eventCardKey(event);
   }
-  paintForegroundEventStrip(now,true);
+  paintForegroundEventStrip(now,weekendCountdownKey);
   syncWeekendPopup(rows,now);
  }
  function openWeekendHighlights(shown){
@@ -1645,10 +1658,17 @@ const newsEventGroups=Object.freeze({all:'All event types',raids:'Raids & Max Ba
   const format=new Intl.DateTimeFormat('en-AU',{weekday:'short',day:'numeric',month:'short',hour:'numeric',minute:'2-digit'});
   return ' · Last updated <time datetime="'+when.toISOString()+'">'+esc(format.format(when))+'</time>';
  }
+ function refreshForegroundEventFeed(now=Date.now()){
+  if(document.hidden||eventFeedPending||!foregroundEventFeedNeedsRefresh(now,eventFeed,eventFeedError))return;
+  if(document.getElementById('stage-gate')&&!document.documentElement.hasAttribute('data-stage-open'))return;
+  // Use the existing retry limit and never reset it on repeated foreground/resume events.
+  if(eventFeedAttemptedAt!==null&&now>=eventFeedAttemptedAt&&now-eventFeedAttemptedAt<eventFeedRetryMs)return;
+  void refreshLiveEvents();
+ }
  function resumeEventFeed(){
   if(document.hidden)return;
  const now=Date.now();
- if(!['Today','News','Hunts'].includes(tab)&&!weekendBounds(now)&&!weekendBounds(now,true)){showWeekendHighlight(now);return;}
+ if(!['Today','News','Hunts'].includes(tab)&&!weekendBounds(now)&&!weekendBounds(now,true)){showWeekendHighlight(now);refreshForegroundEventFeed(now);return;}
   if(eventFeedError)eventFeedAttemptedAt=null;
   renderLiveEvents();paintHuntSuggestions();refreshLiveEvents();
  }
@@ -1814,7 +1834,7 @@ function pokemonSectionNav(){
  return '<div class="dex-entry-nav" role="group" aria-label="Pokémon sections">'+
  ['collection','dex'].map(key=>'<button type="button" aria-pressed="'+(key===pokemonSection)+'" id="'+(key==='dex'?'pokemonOpenDex':'pokemonOpenCollection')+'" onclick="setPokemonSection(&quot;'+key+'&quot;)">'+(key==='dex'?'Pokédex':'My collection')+'</button>').join('')+'</div>';
 }
-function render(){let regions={Today:['kanto','Kanto'],Raids:['johto','Johto'],Pokémon:['hoenn','Hoenn'],Hunts:['sinnoh','Sinnoh'],Community:['unova','Unova'],News:['kalos','Kalos']};let region=regions[tab]||regions.Today;document.body.dataset.region=region[0];showWeekendHighlight();if(tab==='Today'||tab==='News'||weekendBounds(Date.now())||weekendBounds(Date.now(),true))queueMicrotask(()=>{renderLiveEvents();refreshLiveEvents()});try{sessionStorage.setItem(TAB_KEY,tab)}catch(e){}document.getElementById('headerRegion').textContent=region[1].toUpperCase();renderNav();let out='';if(tab==='Today'){const trainer=readTrainerProfile();out='<section id="todayEvent"><h2>Events</h2><p class="muted">Loading event feed…</p></section><div class="event-feed-foot"><button type="button" class="secondary" id="todayWeekendNews" onclick="openBrisbaneWeekendNews()">See this weekend’s events</button></div><section id="liveEvents" hidden></section>'+card('Welcome back, '+esc(trainer.name||'Trainer')+' ✨','<p>Manage your raids, collection and shiny hunts in one place.</p><div class="row"><button type="button" class="secondary" onclick="openTrainerProfile()">Trainer profile</button>'+(trainer.level===null?'':'<span class="pill">Trainer level '+trainer.level+'</span>')+'</div><div class="stats"><div class="stat"><b>'+data.pokemon.length+'</b><small>Pokémon</small></div><div class="stat"><b>'+data.hunts.filter(h=>!huntCompleted(h)).length+'</b><small>Active hunts</small></div><div class="stat"><b>'+data.hunts.filter(h=>huntCompleted(h)).length+'</b><small>Achievements</small></div><div class="stat"><b>'+huntTotals(data.hunts).raids+'</b><small>Encounters logged</small></div></div>','hero')+'<p><a href="https://pokemongo.com/en/news" target="_blank" rel="noopener">Official Pokémon GO news</a> · <a href="https://pokemongohub.net/" target="_blank" rel="noopener">GO Hub</a></p>'}
+function render(){let regions={Today:['kanto','Kanto'],Raids:['johto','Johto'],Pokémon:['hoenn','Hoenn'],Hunts:['sinnoh','Sinnoh'],Community:['unova','Unova'],News:['kalos','Kalos']};let region=regions[tab]||regions.Today;document.body.dataset.region=region[0];showWeekendHighlight();if(tab==='Today'||tab==='News'||weekendBounds(Date.now())||weekendBounds(Date.now(),true))queueMicrotask(()=>{renderLiveEvents();refreshLiveEvents()});else if(tab!=='Hunts')queueMicrotask(()=>refreshForegroundEventFeed());try{sessionStorage.setItem(TAB_KEY,tab)}catch(e){}document.getElementById('headerRegion').textContent=region[1].toUpperCase();renderNav();let out='';if(tab==='Today'){const trainer=readTrainerProfile();out='<section id="todayEvent"><h2>Events</h2><p class="muted">Loading event feed…</p></section><div class="event-feed-foot"><button type="button" class="secondary" id="todayWeekendNews" onclick="openBrisbaneWeekendNews()">See this weekend’s events</button></div><section id="liveEvents" hidden></section>'+card('Welcome back, '+esc(trainer.name||'Trainer')+' ✨','<p>Manage your raids, collection and shiny hunts in one place.</p><div class="row"><button type="button" class="secondary" onclick="openTrainerProfile()">Trainer profile</button>'+(trainer.level===null?'':'<span class="pill">Trainer level '+trainer.level+'</span>')+'</div><div class="stats"><div class="stat"><b>'+data.pokemon.length+'</b><small>Pokémon</small></div><div class="stat"><b>'+data.hunts.filter(h=>!huntCompleted(h)).length+'</b><small>Active hunts</small></div><div class="stat"><b>'+data.hunts.filter(h=>huntCompleted(h)).length+'</b><small>Achievements</small></div><div class="stat"><b>'+huntTotals(data.hunts).raids+'</b><small>Encounters logged</small></div></div>','hero')+'<p><a href="https://pokemongo.com/en/news" target="_blank" rel="noopener">Official Pokémon GO news</a> · <a href="https://pokemongohub.net/" target="_blank" rel="noopener">GO Hub</a></p>'}
 if(tab==='Hunts'){
  const active=data.hunts.filter(h=>!huntCompleted(h)),completed=data.hunts.filter(h=>huntCompleted(h)).sort((a,b)=>new Date(b.completedAt)-new Date(a.completedAt));
  const openLogs=new Set(typeof document==='undefined'?[]:Array.from(document.querySelectorAll('#activeHuntRows details[open][data-hunt-log]'),d=>d.dataset.huntLog));
@@ -4294,5 +4314,5 @@ function resumeRaidSchedule(){
 }
 window.addEventListener('online',resumeRaidSchedule);
 setInterval(refreshVisibleRaids,60000);document.addEventListener('visibilitychange',refreshVisibleRaids);
-render();if(!Object.keys(dexMap).length)refreshDexNumbers();setInterval(()=>{if(document.hidden)return;const now=Date.now();if(['Today','News','Hunts'].includes(tab)||weekendBounds(now)||weekendBounds(now,true)){renderLiveEvents();paintHuntSuggestions();refreshLiveEvents()}else showWeekendHighlight(now)},60000);document.addEventListener('visibilitychange',handleWeekendVisibility);window.addEventListener('pageshow',e=>{if(e.persisted&&!document.hidden){weekendWasBackgrounded=false;reopenWeekendVisit()}});window.addEventListener('online',resumeEventFeed);if('serviceWorker'in navigator)navigator.serviceWorker.register('./sw.js').catch(()=>{});
+render();if(!Object.keys(dexMap).length)refreshDexNumbers();setInterval(()=>{if(document.hidden)return;const now=Date.now();if(['Today','News','Hunts'].includes(tab)||weekendBounds(now)||weekendBounds(now,true)){renderLiveEvents();paintHuntSuggestions();refreshLiveEvents()}else{showWeekendHighlight(now);refreshForegroundEventFeed(now)}},60000);document.addEventListener('visibilitychange',handleWeekendVisibility);window.addEventListener('pageshow',e=>{if(e.persisted&&!document.hidden){weekendWasBackgrounded=false;reopenWeekendVisit()}});window.addEventListener('online',resumeEventFeed);if('serviceWorker'in navigator)navigator.serviceWorker.register('./sw.js').catch(()=>{});
 </script><script src="./appraisal-scanner.js?v=130" defer></script><script src="./bulk-import.js?v=136" defer></script></body></html>

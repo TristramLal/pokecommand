@@ -28,7 +28,7 @@ test('foreground strip updates existing elements and avoids duplicates on Today 
  ctx.paintForegroundEventStrip(now+60000);assert.equal(timer.textContent,'39m left');
  ctx.tab='Today';ctx.paintForegroundEventStrip(now);assert.equal(strip.hidden,true);
  ctx.tab='Hunts';ctx.paintForegroundEventStrip(now);assert.equal(strip.hidden,false);
- ctx.document.activeElement=strip;ctx.paintForegroundEventStrip(now,true);assert.equal(strip.hidden,true);assert.equal(restored,1);
+ ctx.document.activeElement=strip;ctx.paintForegroundEventStrip(now,ctx.eventCardKey(ctx.foregroundEventStatus(now,null)));assert.equal(strip.hidden,true);assert.equal(restored,1);
  ctx.document.activeElement=null;ctx.paintForegroundEventStrip(now);assert.equal(strip.hidden,false);
  ctx.paintForegroundEventStrip(at('2027-01-06T19:00:00'));assert.equal(strip.hidden,true);
 });
@@ -44,4 +44,59 @@ test('weekend banner retains its controls and independently updates only the exi
  assert.equal(slot.innerHTML,html);assert.equal(timer.textContent,'Live · 2h 29m left');
  ctx.showWeekendHighlight(at('2027-01-02T17:00:00'));
  assert.ok(slot.hidden||timer.hidden);
+});
+
+test('a different weekend highlight does not hide an exact active session',()=>{
+ const now=at('2027-01-02T14:30:00'),bannerTime={textContent:'',hidden:true},text={textContent:''},timer={textContent:''};
+ const weekend={dataset:{},hidden:true,querySelector:s=>s==='.weekend-live-timer'?bannerTime:null};
+ const strip={hidden:true,querySelector:s=>s==='.foreground-event-name'?text:timer};
+ ctx.document={body:{dataset:{}},getElementById:id=>id==='weekendHighlight'?weekend:id==='foregroundEventStrip'?strip:null,activeElement:null};
+ ctx.eventFeedError='';ctx.tab='Raids';
+ const other={title:'Synthetic Raid Day',category:'Raid Day',start:at('2027-01-02T14:00:00'),end:at('2027-01-02T15:00:00'),timeZone:'Australia/Brisbane',url:'https://leekduck.com/events/synthetic-raid-day/'};
+ ctx.eventFeed={checked:now,events:[other]};
+ ctx.showWeekendHighlight(now);
+ assert.match(weekend.innerHTML,/Treecko/);
+ assert.equal(bannerTime.textContent,'Live · 2h 30m left');
+ assert.equal(strip.hidden,false);assert.equal(text.textContent,'Raid Day · Synthetic');assert.equal(timer.textContent,'30m left');
+ ctx.showWeekendHighlight(at('2027-01-02T15:00:00'));
+ assert.equal(strip.hidden,true);assert.equal(bannerTime.hidden,false);
+ ctx.eventFeed=null;
+});
+
+test('cached known weekday session can trigger bounded revalidation without showing stale time',()=>{
+ const date=at('2027-03-03T18:10:00'),base={title:'Synthetic Raid Hour',category:'Raid Hour',start:date-600000,end:date+3000000,timeZone:'Australia/Brisbane',url:'https://leekduck.com/events/synthetic-raid-hour/'};
+ const feed=(row,checked=date-3600000)=>({checked,events:[row]});
+ assert.equal(ctx.foregroundEventFeedNeedsRefresh(date,feed(base)),true);
+ assert.equal(ctx.foregroundEventStatus(date,feed(base)),null);
+ assert.equal(ctx.foregroundEventFeedNeedsRefresh(date,feed(base,date-3599999)),false);
+ assert.equal(ctx.foregroundEventFeedNeedsRefresh(date,feed(base,date),'Offline'),true);
+ assert.equal(ctx.foregroundEventFeedNeedsRefresh(date,feed({...base,start:date+60000})),true);
+ assert.equal(ctx.foregroundEventFeedNeedsRefresh(date,feed({...base,start:date+60001})),false);
+ assert.equal(ctx.foregroundEventFeedNeedsRefresh(date,feed({...base,end:date})),false);
+ assert.equal(ctx.foregroundEventFeedNeedsRefresh(date,feed(base,date-86400000)),false);
+ assert.equal(ctx.foregroundEventFeedNeedsRefresh(date,feed(base,date+60001),'Offline'),false);
+ assert.equal(ctx.foregroundEventFeedNeedsRefresh(date,null),false);
+ for(const flags of [{newsOnly:true},{communityTiming:true},{dateOnly:true},{approximate:true},{claimOnly:true},{bonusOnly:true},{category:'Event',title:'Season'},{timeZone:'Europe/London'},{end:date+86400000}]){
+  assert.equal(ctx.foregroundEventFeedNeedsRefresh(date,feed({...base,...flags})),false);
+ }
+ const maxDate=at('2027-01-04T07:05:00'),max={title:'Dynamax Roggenrola during Max Monday',category:'Max Mondays',start:at('2027-01-04T06:00:00'),end:at('2027-01-04T21:00:00'),timeZone:'Australia/Brisbane',weekendLocal:true,url:'https://leekduck.com/events/max-mondays-2027-01-04/'};
+ assert.equal(ctx.foregroundEventFeedNeedsRefresh(maxDate,feed(max,maxDate-3600000)),false);
+ const toxDate=at('2027-01-23T14:05:00'),tox={title:'Gigantamax Toxtricity Max Battle Day',category:'Max Battles',start:at('2027-01-23T14:00:00'),end:at('2027-01-23T17:00:00'),url:'https://leekduck.com/events/gigantamax-toxtricity-max-battle-day-2027/',timeZone:'Australia/Brisbane',weekendLocal:true};
+ assert.equal(ctx.foregroundEventFeedNeedsRefresh(toxDate,feed(tox,toxDate-3600000)),false);
+});
+test('passive refresh coalesces pending requests, retains existing cooldown and never polls hidden or unrelated views',()=>{
+ const now=at('2027-03-03T18:10:00'),base={title:'Synthetic Raid Hour',category:'Raid Hour',start:now-600000,end:now+3000000,timeZone:'Australia/Brisbane'};
+ ctx.eventFeed={checked:now-3600000,events:[base]};ctx.eventFeedError='';
+ ctx.document={hidden:false,getElementById:()=>null};
+ let requests=0;ctx.refreshLiveEvents=()=>requests++;
+ const set=(pending,attempt)=>vm.runInContext('eventFeedPending='+pending+';eventFeedAttemptedAt='+attempt,ctx);
+ set(false,null);ctx.refreshForegroundEventFeed(now);assert.equal(requests,1);
+ set(true,null);ctx.refreshForegroundEventFeed(now);assert.equal(requests,1);
+ set(false,now-119999);ctx.refreshForegroundEventFeed(now);assert.equal(requests,1);
+ set(false,now-120000);ctx.refreshForegroundEventFeed(now);assert.equal(requests,2);
+ ctx.document.hidden=true;ctx.refreshForegroundEventFeed(now);assert.equal(requests,2);
+ ctx.document.hidden=false;ctx.eventFeed.checked=now;ctx.refreshForegroundEventFeed(now);assert.equal(requests,2);
+ ctx.eventFeed.checked=now-3600000;ctx.document.getElementById=id=>id==='stage-gate'?{}:null;ctx.document.documentElement={hasAttribute:()=>false};
+ ctx.refreshForegroundEventFeed(now);assert.equal(requests,2);
+ ctx.eventFeed=null;set(false,null);
 });
