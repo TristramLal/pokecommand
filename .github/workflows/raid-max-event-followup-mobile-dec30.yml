@@ -149,7 +149,7 @@ jobs:
                         };
                         const click=HTMLAnchorElement.prototype.click;
                         HTMLAnchorElement.prototype.click=function(){
-                          if(this.download&&this.href.startsWith('data:image/png;base64,')){fixturePoster.png=true;return}
+                          if(this.download&&this.href.startsWith('data:image/png;base64,')){fixturePoster.png=true;document.getElementById('fixture-poster').dataset.png='ready';return}
                           return click.call(this);
                         };
                         const node=document.createElement('div');node.id='fixture-poster';
@@ -159,7 +159,7 @@ jobs:
                         document.getElementById('view').prepend(node);
                       }""")
                       page.locator('#fixture-poster button[data-pc-infographic]:not([data-pc-infographic-action])').tap()
-                      page.wait_for_function('fixturePoster.png',timeout=12000)
+                      expect(page.locator('#fixture-poster')).to_have_attribute('data-png','ready',timeout=12000)
                       assert set(page.evaluate('fixturePoster.draws')) >= {'10019.png','10020.png','10021.png'}
                       assert set(art) >= {'10019.png','10020.png','10021.png'}
                       page.evaluate("document.getElementById('fixture-poster').remove()")
