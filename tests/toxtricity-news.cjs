@@ -83,3 +83,16 @@ test('January 30 community hours are clearly provisional and date-only offline f
  c.eventFeed=null;c.tab='News';c.renderLiveEvents();
  assert.match(nodes.liveEvents.innerHTML,/<b>Super Mega Raid Day<\/b> · 30 January/);
 });
+
+test('community-source link has full text-column width on narrow News cards without changing compact Today',()=>{
+ const {context:c}=make(), reviewed=c.newsWithToxtricityProvenance([event])[0];
+ const html=c.renderEventTile(reviewed,false,true);
+ assert.match(html,/data-event-community-timing="true"/);
+ assert.match(html,/class="event-link"[^>]+aria-label="Details: Gigantamax Toxtricity Max Battle Day"[\s\S]*?Community listing/);
+ assert.match(src,/\.event-tile\[data-event-community-timing\]:not\(\[data-event-compact\]\)\{grid-template-columns:46px minmax\(0,1fr\)/);
+ assert.match(src,/\.event-tile\[data-event-community-timing\]:not\(\[data-event-compact\]\)>\.event-link\{grid-column:2\/-1;width:auto;min-width:0;max-width:100%;flex-direction:row;justify-content:flex-start;gap:\.35em;white-space:normal;overflow-wrap:anywhere\}/);
+ c.tab='Today';const compact=c.renderEventTile(reviewed,true);
+ assert.match(compact,/data-event-compact="true" data-event-community-timing="true"/);
+ assert.match(compact,/class="event-compact-actions"/);
+ c.tab='News';assert.doesNotMatch(c.renderEventTile({...reviewed,communityTiming:false},false,true),/data-event-community-timing=/);
+});

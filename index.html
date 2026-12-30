@@ -105,6 +105,11 @@ body[data-region="kalos"]{--region-a:#6195f0;--region-b:#f08dad;--region-c:#3349
  .event-tile{grid-template-columns:46px minmax(0,1fr) 46px;gap:8px;padding:8px}
  .event-art{width:46px}
  .event-link{padding:3px;width:46px;flex-direction:column;gap:1px;font-size:.67rem}
+ /* A full source label needs the width of the text column, not the 46px shortcut. */
+ .event-tile[data-event-community-timing]:not([data-event-compact]){grid-template-columns:46px minmax(0,1fr);align-items:start}
+ .event-tile[data-event-community-timing]:not([data-event-compact])>.event-link{grid-column:2/-1;width:auto;min-width:0;max-width:100%;flex-direction:row;justify-content:flex-start;gap:.35em;white-space:normal;overflow-wrap:anywhere}
+ .event-tile[data-event-community-timing]:not([data-event-compact])>.event-link .event-link-text{min-width:0;overflow-wrap:anywhere}
+ .event-tile[data-event-community-timing]:not([data-event-compact])>.event-link .event-link-arrow{flex:none}
  #liveEvents + .card.hero .stats{grid-template-columns:repeat(2,minmax(0,1fr))}
  #liveEvents + .card.hero .stat{min-width:0;overflow-wrap:anywhere}
  .event-highlight{grid-template-columns:57px minmax(0,1fr) 46px;padding:11px;gap:9px}
@@ -1090,7 +1095,7 @@ function eventSafeDetail(value){
   (includeNewsTools?newYearGoSearch(e):'')+
   (e.companion?'<details class="event-companion" data-event-disclosure="'+esc(e.id)+'"'+(e.companionOpen?' open':'')+'><summary>Other Clone raids</summary><p>'+esc(e.companion.windows)+'</p><p>'+esc(e.companion.tiers)+'</p><p>'+esc(e.companion.shiny)+'</p></details>':'');
  const heading='<div><p class="event-meta event-type-badge">'+esc(type.label)+'</p><h3 class="event-title"'+(compact?' aria-label="'+esc(e.title)+'"':'')+'>'+esc(title)+'</h3><p class="event-when">'+when+(e.communityTiming?' · Community hours, unconfirmed':'')+'</p>';
- return '<article class="event-tile'+(highlight?' event-highlight':'')+(official?' event-official':'')+'" data-event-art="'+art.kind+'" data-event-type="'+type.kind+'"'+(compact?' data-event-compact="true"':'')+' data-event-card-key="'+esc(eventCardKey(e))+'"><div class="event-art" aria-hidden="true">'+art.svg+'</div>'+
+ return '<article class="event-tile'+(highlight?' event-highlight':'')+(official?' event-official':'')+'" data-event-art="'+art.kind+'" data-event-type="'+type.kind+'"'+(compact?' data-event-compact="true"':'')+(e.communityTiming?' data-event-community-timing="true"':'')+' data-event-card-key="'+esc(eventCardKey(e))+'"><div class="event-art" aria-hidden="true">'+art.svg+'</div>'+
   (compact?heading+'</div><details class="event-compact-actions" data-event-disclosure="'+esc(eventCardKey(e)+':actions')+'"><summary aria-label="'+esc('Details & actions: '+e.title)+'">Details &amp; actions</summary>'+body+(official?'':link)+'</details>':heading+body+'</div>'+(official?'':link))+'</article>';
 }
 function paintEventRegion(node,html){
