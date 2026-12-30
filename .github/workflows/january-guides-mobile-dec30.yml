@@ -923,7 +923,7 @@ jobs:
                           expect(row).to_have_count(1)
                           compact=row.locator('.event-compact-actions')
                           expect(compact).not_to_have_attribute('open','')
-                          compact.locator('summary').tap()
+                          compact.locator(':scope > summary').tap()
                           detail=row.locator('details.event-companion');expect(detail).not_to_have_attribute('open','')
                           expect(detail.locator('summary')).to_have_text(title);detail.locator('summary').tap()
                           return detail
