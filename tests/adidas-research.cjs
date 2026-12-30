@@ -15,7 +15,7 @@ test('adidas acquisition guide is one News-only event with exact source, pickup 
  assert.equal(ctx.verifiedRewardClaimRows(pickup-1).some(e=>e.id===id),false);
  const claim=ctx.verifiedRewardClaimRows(pickup).find(e=>e.id===id);
  assert.equal(claim.claimOnly,true);assert.equal(claim.category,'Timed Research rewards');assert.equal(claim.end,end);
- assert.match(claim.note,/Only if you already picked up.*13 Feb.*offer have ended/);
+ assert.match(claim.note,/Only if you already picked up.*13 Feb.*Store pickup has ended.*no exact cutoff hour/);
  assert.equal(ctx.eventCalendarRecord(claim,pickup),null);
  assert.equal(ctx.verifiedRewardClaimRows(end).some(e=>e.id===id),false);
 });
@@ -30,4 +30,17 @@ test('adidas event and claim-only posters preserve the Lucario reward and concis
   assert.match(html,/<summary>Research tasks and rewards<\/summary>/);
   if(row.claimOnly){assert.doesNotMatch(html,/Add to calendar:/);assert.equal(payload.claimOnly,true);}
  }
+});
+
+test('adidas actions follow separate acquisition and date-only code boundaries',()=>{
+ ctx.tab='News'; const shoeDateEnd=Date.parse('2027-01-16T00:00:00+10:00');
+ const active=ctx.verifiedPlayEvents(null,pickup-1).find(e=>e.id===id);
+ const claim=now=>ctx.verifiedRewardClaimRows(now).find(e=>e.id===id);
+ const map=/www\.google\.com\/maps\/d\/viewer\?mid=/,shoe=/store\.pokemongo\.com\/offer-redemption\?passcode=ADIDASxPOKEMON/;
+ const before=ctx.renderEventTile(active,false,true);assert.match(before,map);assert.match(before,shoe);
+ const after=ctx.renderEventTile(claim(pickup),false,true);assert.doesNotMatch(after,map);assert.match(after,shoe);assert.match(after,/no exact cutoff hour/);
+ assert.match(ctx.adidasResearchActions(claim(shoeDateEnd-1)),shoe);
+ assert.equal(ctx.adidasResearchActions(claim(shoeDateEnd)), '');
+ assert.equal(ctx.adidasResearchActions({id:'other',adidasShoeDateOpen:true}), '');
+ assert.match(active.infographicBonuses[3],/200 Lucario Mega Energy/);assert.match(active.guideNote,/No raid is required/);
 });

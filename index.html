@@ -176,6 +176,7 @@ body[data-region="kalos"]{--region-a:#6195f0;--region-b:#f08dad;--region-c:#3349
 .event-feature-actions .event-link{flex-direction:row;gap:.35em;padding:5px 7px}
 .event-feature-actions .event-link-arrow{flex:none}
 .event-calendar-button{display:block;margin:.45rem 0;min-height:44px;max-width:100%;white-space:normal}
+.event-actions[data-adidas-research-actions]{display:grid;gap:6px;margin:8px 0;min-width:0}.event-actions[data-adidas-research-actions] a{display:block;padding:7px 9px;border:1px solid #40536d;border-radius:8px;color:var(--text,#e6edf8);font-size:.78rem;overflow-wrap:anywhere;white-space:normal}
 .event-companion{margin:7px 0 0;padding:0 2px;color:#dbe7fd;font-size:.8rem;line-height:1.4}
 .event-companion summary{cursor:pointer;padding:8px 2px;font-weight:650}
 .event-companion p{margin:3px 0 7px;overflow-wrap:anywhere}
@@ -491,6 +492,7 @@ function eventSafeDetail(value){
  // Official play windows override only these exact community listings. Do not
  // treat one continuous feed interval as continuous event gameplay overnight.
  const chinglingEventId='chingling-hatch-day-2026';
+ const decemberPassEventId='go-pass-december-2026';
  const januaryPassEventId='go-pass-january-2027';
  const duolingoEventId='duolingo-2026';
  const marathonEventId='winter-marathon-warming-up-2027';
@@ -526,6 +528,7 @@ function eventSafeDetail(value){
  const newYearLuckyStart=Date.parse('2026-12-29T18:00:00Z');
  const goneFishingEventId='gone-fishing-2027';
  const adidasResearchEventId='adidas-research-2026';
+ const adidasShoeDateEnd=Date.parse('2027-01-16T00:00:00+10:00');
  const adidasResearchTasks=[
   'Page 1: 10 PokéStop/Gym spins, 20 catches and 5 km of exploration.',
   'Page 2: 10 Egg hatches, 50 catches and 20 km of exploration.',
@@ -554,9 +557,9 @@ function eventSafeDetail(value){
    claimUntil:Date.parse('2027-02-13T20:00:00+10:00'),claimCategory:'Timed Research rewards',claimGuide:true,
    url:'https://www.pokemongo.com/en/news/pokemon-x-adidas-2026',
    note:'Pick up this Timed Research by 8 pm AEST on 15 Jan by opening GO at a participating store. Check the official store map; a Queensland location is not assumed. Global avatar shoe code ADIDASxPOKEMON is redeemable until 15 Jan (no exact cutoff hour announced). Finish and claim the research by 8 pm AEST on 13 Feb.',
-   claimNote:'Only if you already picked up this Timed Research: finish tasks and claim all rewards before 8 pm AEST on 13 Feb. The store pickup and global shoe code offer have ended.',
-   guideTitle:'Research tasks and rewards',infographicBonuses:[...adidasResearchTasks,'Rewards include the avatar cap and jacket, XP, Stardust, Lucario Mega Energy and a possible Shiny Lucario.'],
-   guideNote:'Task and Shiny details: Leek Duck event guide. Complete each page in order.'},
+   claimNote:'Only if you already picked up this Timed Research: finish tasks and claim all rewards before 8 pm AEST on 13 Feb. Store pickup has ended. The global shoe code was advertised through 15 Jan; no exact cutoff hour was announced.',
+   guideTitle:'Research tasks and rewards',infographicBonuses:[...adidasResearchTasks,'Rewards include the cap, jacket, XP, Stardust, 200 Lucario Mega Energy (5 × 40 on page 3) and a possible Shiny Lucario.'],
+   guideNote:'Task and Shiny details: Leek Duck event guide. Complete the three pages in order. No raid is required for the 200 Mega Energy, but there are sequential hatch and exploration tasks.'},
 
   {id:chinglingEventId,title:'Chingling Hatch Day',category:'Hatch Day',planKind:'hatch',pokemon:['Chingling'],
    start:Date.parse('2026-12-26T11:00:00+10:00'),end:Date.parse('2026-12-26T17:00:00+10:00'),
@@ -650,6 +653,13 @@ function eventSafeDetail(value){
    ],
    guideNote:'Rainy Lures: Slowpoke, Shellder, Staryu, Magikarp, Gyarados (rare), Lapras, Feraligatr, Sharpedo, Wailmer, Dewpider and Arrokuda; Wailord is a rare addition from 22 Jan. Field Research may award Slowbro Mega Energy; individual tasks are not announced.',
    note:'Wishiwashi debuts in Party Play, and Shiny Tatsugiri debuts in its respective region. Queensland’s raids are detailed below. Rank up the free or Deluxe GO Pass until 25 Jan, 8 pm AEST; claim earned rewards by 27 Jan, 8 pm AEST.'},
+  {id:decemberPassEventId,title:'GO Pass: December',feedKind:'december-go-pass',category:'GO Pass',
+   weekendFeature:false,newsOnly:true,pokemon:['Kyurem'],claimPokemon:['Kyurem'],
+   start:Date.parse('2026-12-01T10:00:00+10:00'),end:Date.parse('2027-01-05T10:00:00+10:00'),
+   claimUntil:Date.parse('2027-01-07T10:00:00+10:00'),
+   claimNote:'If you unlocked the free Kyurem encounter or other December rewards, claim them before 7 Jan at 10 am AEST. If you already claimed the Rank 20 Deluxe Timed Incubator, it expires 12 Jan at 10 am AEST; an egg already incubating will continue in a temporary single-use Incubator.',
+   url:'https://www.pokemongo.com/news/go-pass-december-2026',
+   note:'The free track includes Kyurem (Shiny possible), Rare Candy XL and a Premium Battle Pass. No daily GO Points cap on 2–3 Jan. Rank up until 5 Jan at 10 am AEST and claim unlocked rewards before 7 Jan at 10 am AEST. The Rank 20 Deluxe Timed Incubator expires 12 Jan at 10 am AEST.'},
   {id:januaryPassEventId,title:'GO Pass: January',feedKind:'january-go-pass',previewDays:45,category:'GO Pass',
    weekendFeature:false,newsOnly:true,pokemon:['Reshiram'],claimPokemon:['Reshiram'],
    start:Date.parse('2027-01-05T10:00:00+10:00'),end:Date.parse('2027-02-02T10:00:00+10:00'),
@@ -710,6 +720,7 @@ function eventSafeDetail(value){
   if((/^\/(?:en\/)?(?:events|news)\/new-years?-2027$/.test(path)||/^new year ?s? 2027$/.test(title))&&near(newYearEventId))return 'new-year';
   if((/^\/(?:en\/)?(?:events|news)\/gone-fishing(?:-2027)?$/.test(path)||/^gone fishing(?: 2027)?$/.test(title))&&near(goneFishingEventId))return 'gone-fishing';
   if((/^\/(?:en\/)?(?:events|news)\/winter-marathon-warming-up-2027$/.test(path)||title==='winter marathon warming up')&&near(marathonEventId))return 'marathon';
+  if((/^\/(?:en\/)?(?:events|news)\/go-pass-december(?:-2026)?$/.test(path)||/^(?:pokemon go )?go pass december(?: 2026)?$/.test(title))&&near(decemberPassEventId))return 'december-go-pass';
   if((/^\/(?:en\/)?(?:events|news)\/go-pass-january(?:-2027)?$/.test(path)||/^(?:pokemon go )?go pass january(?: 2027)?$/.test(title))&&near(januaryPassEventId))return 'january-go-pass';
   // This crossover spans several deadlines; match a known title only within its official window.
   if(path==='/events/duolingo-timed-research-2026'||/^(?:pokemon go (?:x|and) duolingo(?: timed research)?|duolingo (?:x|and) pokemon go|duo s pokemon party|catch a new language(?: with pokemon go and duolingo)?)$/.test(title)){
@@ -723,7 +734,7 @@ function eventSafeDetail(value){
   const kinds=new Set((Array.isArray(feed?.events)?feed.events:[]).map(verifiedPlayFeedKind));
   const global=verifiedPlayWindows.filter(e=>e.end>now&&(!e.activeOnly||e.start<=now)&&(kinds.has(e.feedKind||(e.planKind==='hatch'?'hatch':'alola'))||e.start-now<=(e.previewDays||7)*86400000))
    .map(e=>({...e,note:e.id===summerSplashEventId?summerSplashResearchNote(e,now):e.note,
-    luckyTradeStarted:e.id===newYearEventId&&now>=newYearLuckyStart,timeZone:'Australia/Brisbane',timeLabel:'AEST',planKind:e.planKind||'',infoOnly:e.planKind!=='hatch'}));
+    luckyTradeStarted:e.id===newYearEventId&&now>=newYearLuckyStart,adidasShoeDateOpen:e.id===adidasResearchEventId&&now<adidasShoeDateEnd,timeZone:'Australia/Brisbane',timeLabel:'AEST',planKind:e.planKind||'',infoOnly:e.planKind!=='hatch'}));
   const regional=regionalInteleonEvent(now);
   return regional?[...global,regional]:global;
  }
@@ -747,7 +758,7 @@ function eventSafeDetail(value){
   return verifiedPlayWindows.filter(e=>Number.isFinite(e.claimUntil)&&e.end<=now&&now<e.claimUntil)
    .map(e=>({id:e.id,title:e.title,category:e.claimCategory||'GO Pass rewards',url:e.url,timeZone:'Australia/Brisbane',
     start:e.end,end:e.claimUntil,pokemon:e.claimPokemon||[],claimOnly:true,infoOnly:true,newsOnly:true,
-    ...(e.claimGuide?{guideTitle:e.guideTitle,infographicBonuses:e.infographicBonuses,guideNote:e.guideNote,searchTags:['Lucario Mega Energy']}:{}),
+    ...(e.claimGuide?{guideTitle:e.guideTitle,infographicBonuses:e.infographicBonuses,guideNote:e.guideNote,searchTags:['Lucario Mega Energy'],adidasShoeDateOpen:e.id===adidasResearchEventId&&now<adidasShoeDateEnd}:{}),
     note:e.claimNote||'The event has ended. If you earned GO Pass rewards, claim them in Pokémon GO before the deadline.'}));
  }
  function openVerifiedHatchPlan(event){
@@ -982,6 +993,12 @@ function eventSafeDetail(value){
   return infographicButton({kind:'event',title:e.title,category:e.category,when,claimOnly:e.claimOnly,note:[e.note,e.guideNote].filter(Boolean).join(' '),pokemon:e.pokemon,
    bonuses:e.infographicBonuses,related:e.companion?[e.companion.windows,e.companion.tiers,e.companion.shiny]:[],url});
  }
+ function adidasResearchActions(event){
+  if(event.id!==adidasResearchEventId)return '';
+  const pickup=event.claimOnly?'':'<a class="event-inline-link" href="https://www.google.com/maps/d/viewer?mid=19w5-ATT1vG5vc3fiqBJupegP9rDD6Zg" target="_blank" rel="noopener noreferrer">Official participating store map</a>';
+  const shoes=event.adidasShoeDateOpen?'<a class="event-inline-link" href="https://store.pokemongo.com/offer-redemption?passcode=ADIDASxPOKEMON" target="_blank" rel="noopener noreferrer">Check free avatar shoe code</a>':'';
+  return pickup||shoes?'<div class="event-actions" data-adidas-research-actions>'+pickup+shoes+'</div>':'';
+ }
  function newYearGoSearch(event){
   if(event.id!==newYearEventId||event.claimOnly)return '';
   const phase=event.luckyTradeStarted?'The new age rule is in effect.':'The new age rule starts 30 Dec at 4:00 am AEST.';
@@ -1092,7 +1109,7 @@ function eventSafeDetail(value){
   (e.guideTitle&&Array.isArray(e.infographicBonuses)&&e.infographicBonuses.length?
    '<details class="event-companion" data-event-disclosure="'+esc(e.guideKey||e.id+':guide')+'"><summary>'+esc(e.guideTitle)+'</summary><ul>'+
    e.infographicBonuses.map(line=>'<li>'+esc(line)+'</li>').join('')+'</ul>'+(e.guideNote?'<p class="event-feature-note">'+esc(e.guideNote)+'</p>':'')+'</details>':'')+
-  (includeNewsTools?newYearGoSearch(e):'')+
+  (includeNewsTools?newYearGoSearch(e)+adidasResearchActions(e):'')+
   (e.companion?'<details class="event-companion" data-event-disclosure="'+esc(e.id)+'"'+(e.companionOpen?' open':'')+'><summary>Other Clone raids</summary><p>'+esc(e.companion.windows)+'</p><p>'+esc(e.companion.tiers)+'</p><p>'+esc(e.companion.shiny)+'</p></details>':'');
  const heading='<div><p class="event-meta event-type-badge">'+esc(type.label)+'</p><h3 class="event-title"'+(compact?' aria-label="'+esc(e.title)+'"':'')+'>'+esc(title)+'</h3><p class="event-when">'+when+(e.communityTiming?' · Community hours, unconfirmed':'')+'</p>';
  return '<article class="event-tile'+(highlight?' event-highlight':'')+(official?' event-official':'')+'" data-event-art="'+art.kind+'" data-event-type="'+type.kind+'"'+(compact?' data-event-compact="true"':'')+(e.communityTiming?' data-event-community-timing="true"':'')+' data-event-card-key="'+esc(eventCardKey(e))+'"><div class="event-art" aria-hidden="true">'+art.svg+'</div>'+
