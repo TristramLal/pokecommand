@@ -674,6 +674,8 @@ const RaidSchedule=(()=>{
   return {normal:encounterCP(stats,15,0.5974),boosted:encounterCP(stats,15,0.667934),weather:[...weather],...(encounter?{encounter}:{})};
  }
  function weak(boss){return Object.hasOwn(weaknesses,boss)?[...weaknesses[boss]]:[]}
+ // Reviewed offline presets, not an assertion that these bosses are active.
+ function maxBossPresets(){return Object.keys(weaknesses).filter(name=>/^(?:Dynamax|Gigantamax) /.test(name)).sort((a,b)=>a.localeCompare(b,'en-AU'))}
  // Net double weaknesses from the confirmed GO types of these exact forms.
  // Do not infer them for unknown forms or from a user's manual list.
  function doubleWeak(boss){
@@ -816,6 +818,6 @@ const RaidSchedule=(()=>{
   };
   walk(0,[],[],0);return best;
  }
- return {lookahead,lookaheadOwned,lookaheadFormProgress,lookaheadHundoOdds,lookaheadSuggestion,lookaheadReason,lookaheadShinyLabel,lookaheadMaxCP,maxMondayGuide,maxMondayHuntWindows,lookaheadEntryHint,maxResourceGuide,lookaheadEventBonuses,lookaheadShinyBenchmark,maxQuickPicks,kinds,normalize,visible,hasShiny,rotations,rotationMemberShiny,eventLineups,plannerKey,plannerChoices,catchCP,weak,time,doubleWeak,goWeaknessSearch,counterProfile,compareCounters,maxProfile,maxRoleRows};
+ return {lookahead,lookaheadOwned,lookaheadFormProgress,lookaheadHundoOdds,lookaheadSuggestion,lookaheadReason,lookaheadShinyLabel,lookaheadMaxCP,maxMondayGuide,maxMondayHuntWindows,lookaheadEntryHint,maxResourceGuide,lookaheadEventBonuses,lookaheadShinyBenchmark,maxQuickPicks,kinds,normalize,visible,hasShiny,rotations,rotationMemberShiny,eventLineups,plannerKey,plannerChoices,catchCP,weak,maxBossPresets,time,doubleWeak,goWeaknessSearch,counterProfile,compareCounters,maxProfile,maxRoleRows};
 })();
 if(typeof module!=='undefined')module.exports=RaidSchedule;

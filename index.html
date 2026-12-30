@@ -3382,7 +3382,7 @@ function raidWorkspace(){
   '<div data-raid-panel id="raidView-build" hidden><div class="row raid-mode-tabs" role="group" aria-label="Battle type">'+
   ['standard','max'].map(key=>'<button class="secondary" type="button" data-raid-mode="'+key+'" aria-controls="raidMode-'+key+'" onclick="showRaidView(&quot;build&quot;,this.dataset.raidMode)">'+(key==='standard'?'Standard':'Max Battle')+'</button>').join('')+'</div>'+
   '<div data-raid-panel id="raidMode-standard">'+card('Standard raid planner',back+'<div data-trainer-raid-note>'+trainerRaidNote()+'</div><label>Choose boss<select id="boss" onchange="selectRaidBoss()" aria-describedby="raidPickerHelp"></select></label><small id="raidPickerHelp">Presets work offline and are not current bosses.</small><div id="scheduledRaidPlanner"></div><div id="team"></div><details class="raid-team-tools"><summary>Manage saved teams</summary><div class="row"><button id="editRaidParty" type="button" class="secondary">Build or edit default team</button><button id="newRaidLineup" type="button" class="secondary">New named lineup</button></div></details>','','standardPlannerHeading')+ '</div>'+
-  '<div data-raid-panel id="raidMode-max" hidden>'+card('Max Battle planner',back+'<div data-trainer-raid-note>'+trainerRaidNote()+'</div><button type="button" class="secondary" onclick="showMaxLookahead()">See upcoming Max Battles</button><p class="raid-small" id="maxEventEntry" hidden aria-live="polite"></p>'+maxResourceGuideHTML()+'<details id="maxBossSetup" open><summary>Boss &amp; weaknesses</summary><label>Boss name (optional)<input id="maxBossName" placeholder="e.g. current Max Battle boss" oninput="storeMaxPlan();maxReadiness()"></label><label>Boss weaknesses (comma-separated types)<input id="maxWeaknesses" placeholder="e.g. Fighting, Ground" oninput="storeMaxPlan();maxReadiness()"></label><label>Add a weakness<select id="maxWeaknessPicker" onchange="addMaxWeakness(this.value)"><option value="">Choose type</option></select></label><div id="maxWeaknessChips"></div></details><p class="raid-small" id="maxCatchReference" hidden aria-live="polite"></p><div id="maxTeam"></div>','','maxPlannerHeading')+ '</div></div>'+
+  '<div data-raid-panel id="raidMode-max" hidden>'+card('Max Battle planner',back+'<div data-trainer-raid-note>'+trainerRaidNote()+'</div><button type="button" class="secondary" onclick="showMaxLookahead()">See upcoming Max Battles</button><p class="raid-small" id="maxEventEntry" hidden aria-live="polite"></p>'+maxResourceGuideHTML()+'<details id="maxBossSetup" open><summary>Boss &amp; weaknesses</summary><label>Choose a known Max boss<select id="maxBossPreset" onchange="chooseMaxBossPreset(this.value)"><option value="">Choose boss</option>'+RaidSchedule.maxBossPresets().map(name=>'<option>'+esc(name)+'</option>').join('')+'</select></label><small>Offline presets, not current listings. Changing the boss resets weaknesses to the reviewed list, or clears them if unknown.</small><label>Boss name (optional)<input id="maxBossName" placeholder="e.g. current Max Battle boss" oninput="storeMaxPlan();maxReadiness()"></label><label>Boss weaknesses (comma-separated types)<input id="maxWeaknesses" placeholder="e.g. Fighting, Ground" oninput="storeMaxPlan();maxReadiness()"></label><label>Add a weakness<select id="maxWeaknessPicker" onchange="addMaxWeakness(this.value)"><option value="">Choose type</option></select></label><div id="maxWeaknessChips"></div></details><p class="raid-small" id="maxCatchReference" hidden aria-live="polite"></p><div id="maxTeam"></div>','','maxPlannerHeading')+ '</div></div>'+
   '<div data-raid-panel id="raidView-saved" hidden>'+card('Saved raid teams','<div id="savedRaidParties"></div>')+ '</div>';
 }
 function showRaidView(view,mode=raidMode){
@@ -3449,10 +3449,19 @@ function addMaxWeakness(type){
  if(!parts.some(t=>t.toLowerCase()===type.toLowerCase()))input.value=[...parts,type].join(', ');
  storeMaxPlan();maxReadiness();document.getElementById('maxWeaknessPicker')?.focus({preventScroll:true});
 }
+function chooseMaxBossPreset(name){
+ if(!RaidSchedule.maxBossPresets().includes(name))return;
+ document.getElementById('maxBossName').value=name;
+ storeMaxPlan();maxReadiness();
+}
 function storeMaxPlan(){
- const name=document.getElementById('maxBossName').value,weaknesses=document.getElementById('maxWeaknesses').value;
- // A manually changed boss must not carry another event's entry requirements.
- maxPlan=name===maxPlan.name?{...maxPlan,weaknesses}:{name,weaknesses};
+ const name=document.getElementById('maxBossName').value,weak=document.getElementById('maxWeaknesses');
+ // A changed boss must not inherit stale weaknesses or entry requirements.
+ // Leave custom weakness edits intact when the selected boss hasn't changed.
+ if(name!==maxPlan.name){
+  weak.value=RaidSchedule.maxBossPresets().includes(name)?RaidSchedule.weak(name).join(', '):'';
+  maxPlan={name,weaknesses:weak.value};
+ }else maxPlan={...maxPlan,weaknesses:weak.value};
 }
 function makeRaidPlan(raid){
  return {name:raid.name,kind:raid.kind,tier:raid.tier,start:raid.start,end:raid.end,url:raid.url,title:raid.title,rotation:raid.rotation,shiny:RaidSchedule.hasShiny(raid),shinyUnavailable:raid.shinyUnavailable,
@@ -3850,6 +3859,8 @@ function maxReadiness(){
  const valid=POKEMON_TYPES.filter(t=>raw.some(x=>t.toLowerCase()===x.toLowerCase()));
  const invalid=raw.filter(x=>!valid.some(t=>t.toLowerCase()===x.toLowerCase()));
  const bossName=document.getElementById('maxBossName')?.value||'';
+ const preset=document.getElementById('maxBossPreset');
+ if(preset)preset.value=RaidSchedule.maxBossPresets().includes(bossName)?bossName:'';
  const eventEntry=document.getElementById('maxEventEntry');
  if(eventEntry){
   const label=maxPlan.name===bossName&&maxPlan.entry&&Number.isFinite(maxPlan.end)&&maxPlan.end>Date.now()?'Battle entry: '+maxPlan.entry:'';

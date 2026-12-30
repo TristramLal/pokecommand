@@ -458,7 +458,7 @@ for(const file of ['index.html','beta/index.html']){
  let options=[replaced];
  const root={querySelectorAll:()=>options};
  const context=vm.createContext({
-  RaidSchedule:{weak:()=>['Fighting']},esc:String,
+  RaidSchedule:{weak:()=>['Fighting'],maxBossPresets:()=>['Dynamax Eevee']},esc:String,
   makeRaidPlan:raid=>raid,syncRaidBossPicker:()=>{},paintScheduledPlanner:()=>{},team:()=>{},
   restoreMaxPlan:()=>{},maxReadiness:()=>{},trainerRaidNote:()=>'',card:(title,body)=>title+body,
   document:{getElementById:id=>id==='raidSchedule'?root:panels[id],
@@ -467,6 +467,7 @@ for(const file of ['index.html','beta/index.html']){
  vm.runInContext(src.slice(src.indexOf('function raidControlKey('),src.indexOf('function renderRaidSchedule()')),context);
  vm.runInContext(src.slice(src.indexOf('const raidViews='),src.indexOf('function restoreMaxPlan(')),context);
  assert.equal((context.raidWorkspace().match(/Back to raid schedule/g)||[]).length,2);
+ if(file==="index.html")assert.match(context.raidWorkspace(),/id="maxBossPreset"[^>]*>[\s\S]*<option>Dynamax Eevee<\/option>/);
  for(const kind of ['Standard','Max']){
   inner.open=outer.open=false;
   context.openScheduledRaid({kind,name:'Eevee'},true,button);

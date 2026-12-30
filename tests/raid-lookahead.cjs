@@ -272,7 +272,7 @@ test('Toxtricity Plan battle prefills both weaknesses and identifies double-weak
   {id:'tox',name:'Toxtricity',nickname:'Electric Max sample',form:'Gigantamax · Low Key',fast:'Poison Jab',cp:2000,maxAttack:2}
  ];
  const stages=[],buttons=[],make=()=>({value:'',dataset:{},querySelectorAll:()=>[],querySelector:()=>({}),focus(){},scrollIntoView(){}});
- const fields=Object.fromEntries(['raidLookahead','maxTeam','maxWeaknesses','maxBossName','maxWeaknessPicker','maxWeaknessChips','maxBossSetup','maxPlannerHeading','maxCatchReference','maxEventEntry'].map(k=>[k,make()]));
+ const fields=Object.fromEntries(['raidLookahead','maxTeam','maxWeaknesses','maxBossName','maxBossPreset','maxWeaknessPicker','maxWeaknessChips','maxBossSetup','maxPlannerHeading','maxCatchReference','maxEventEntry'].map(k=>[k,make()]));
  fields.raidLookahead.querySelectorAll=selector=>{
   if(selector!=='[data-look-plan]')return [];
   return Array.from(fields.raidLookahead.innerHTML.matchAll(/data-look-plan="([^"]+)"/g),m=>{
@@ -305,6 +305,12 @@ test('Toxtricity Plan battle prefills both weaknesses and identifies double-weak
  // A different manually entered boss cannot retain Toxtricity's event info,
  // and going back to the same name manually must not resurrect the old event.
  fields.maxBossName.value='Dynamax Beldum';run.storeMaxPlan();run.maxReadiness();assert.equal(fields.maxEventEntry.hidden,true);
+ assert.equal(fields.maxWeaknesses.value,'Fire, Ground, Ghost, Dark');assert.equal(fields.maxBossPreset.value,'Dynamax Beldum');
+ assert.doesNotMatch(fields.maxTeam.innerHTML,/Psychic · Weakness match/);
+ run.chooseMaxBossPreset('Gigantamax Inteleon');assert.equal(fields.maxBossName.value,'Gigantamax Inteleon');assert.equal(fields.maxWeaknesses.value,'Electric, Grass');assert.equal(fields.maxBossPreset.value,'Gigantamax Inteleon');
+ fields.maxWeaknesses.value='Electric';run.storeMaxPlan();run.maxReadiness();assert.equal(fields.maxWeaknesses.value,'Electric');
+ fields.maxBossName.value='Unknown Max Boss';run.storeMaxPlan();run.maxReadiness();assert.equal(fields.maxWeaknesses.value,'');assert.equal(fields.maxBossPreset.value,'');
+ fields.maxWeaknesses.value='Ground';run.storeMaxPlan();run.maxReadiness();assert.equal(fields.maxWeaknesses.value,'Ground');
  fields.maxBossName.value='Gigantamax Toxtricity';run.storeMaxPlan();run.maxReadiness();assert.equal(fields.maxEventEntry.hidden,true);
  const makeup=raid.lookahead(null,clock,{goal:'hundo',resource:'max',inteleonWindow:{start:Date.parse('2027-01-17T04:00:00Z'),end:Date.parse('2027-01-17T07:00:00Z')}}).find(r=>r.name==='Gigantamax Inteleon');
  // Test the real regional hint before its end, plus the expired guard.
@@ -1001,4 +1007,12 @@ test('Super Mega entry guidance stays visible when opening the team planner, ord
  assert.match(c.raidPlanEntryHTML(superMega),/Battle entry:.*Link Charges.*Link Holder.*Team shield raid/);
  assert.equal(c.raidPlanEntryHTML(c.makeRaidPlan(rows.find(r=>r.name==='Mega Latios'))),'');
  assert.match(html,/raidShinyBadge\(plannedRaid,plannedRaid.shiny\)\+raidPlanEntryHTML\(plannedRaid\)\+/);
+});
+
+test('Max boss presets contain only explicitly reviewed Max forms and are not a live schedule',()=>{
+ const names=raid.maxBossPresets();
+ assert.ok(names.includes('Gigantamax Inteleon'));assert.ok(names.includes('Dynamax Beldum'));
+ assert.ok(names.every(name=>/^(?:Dynamax|Gigantamax) /.test(name)&&raid.weak(name).length>0));
+ assert.equal(names.includes('Rillaboom'),false);
+ assert.notEqual(raid.maxBossPresets(),names);
 });
