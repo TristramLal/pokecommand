@@ -159,6 +159,7 @@ jobs:
                       calendar=card.get_by_role('button',name='Add to calendar: '+title,exact=True).evaluate(
                         "(b)=>JSON.parse(b.dataset.eventCalendar)")
                       assert 'awaiting official confirmation' in calendar['note']
+                      print('January News layout diagnostic:',page.evaluate("() => { const vw=innerWidth; return {inner:vw,client:document.documentElement.clientWidth,scroll:document.documentElement.scrollWidth,offenders:[...document.querySelectorAll('body *')].map(e=>{const r=e.getBoundingClientRect(),style=getComputedStyle(e);return {tag:e.tagName,id:e.id,cls:typeof e.className==='string'?e.className:'',left:r.left,right:r.right,width:r.width,scroll:e.scrollWidth,client:e.clientWidth,overflow:style.overflowX,text:(e.innerText||'').slice(0,65)};}).filter(e=>e.width>0&&(e.right>vw+1||e.left< -1||e.scroll>e.client+3&&e.overflow==='visible')).sort((a,b)=>Math.max(b.right-vw,b.scroll-b.client)-Math.max(a.right-vw,a.scroll-a.client)).slice(0,16)};}"))
                       assert page.evaluate('document.documentElement.scrollWidth <= innerWidth')
                       assert ctx.request.get(origin+'/saved-revision',headers=headers).json()==before
                       assert not writes,writes
