@@ -79,7 +79,7 @@ assert.equal(hit.match,true);
 assert.equal(hit.guard,2);
 const gmax=makeProfile({name:'Lapras',flags:'Dynamax, Shiny Gigantamax',maxAttack:3,maxSpirit:2,cp:2500});
 assert.equal(gmax.mode,'Gigantamax');
-assert.equal(gmax.type,null,'Never derive a G-Max signature type from Fast Attack');
+assert.equal(gmax.type,'Ice','Lapras uses the verified G-Max Resonance, not its recorded Fast Attack');
 assert.equal(gmax.match,false);
 assert.equal(gmax.spirit,2);
 const zac=makeProfile({name:'Zacian (Crowned Sword)',maxAttack:2});

@@ -245,6 +245,9 @@ body[data-weekend-variant=clone],#weekendHighlight[data-weekend-variant=clone],#
  .raid-lookahead-callouts p{margin:.2rem 0 0;font-weight:700}
  .raid-lookahead-callouts small{display:block;margin-top:.15rem}
  .raid-lookahead-row{margin:.45rem 0}
+ .raid-lookahead-pool{margin:.5rem 0;padding:.55rem .65rem;border:1px solid rgba(211,166,255,.3);border-radius:10px;background:rgba(128,151,196,.045);min-width:0;overflow-wrap:anywhere}
+ .raid-lookahead-pool>summary{min-height:44px;align-content:center;color:#d3a6ff;font-weight:700;cursor:pointer}
+ .raid-lookahead-pool>p{margin:.15rem 0 .45rem}
  .raid-lookahead-card-head{display:flex;align-items:baseline;justify-content:space-between;gap:.25rem .45rem;flex-wrap:wrap}
  .raid-lookahead-row h4,.raid-lookahead-row p{margin:.13rem 0}
  .raid-lookahead-type{font-size:.72rem;color:var(--raid-edge);font-weight:800}
@@ -690,6 +693,22 @@ function eventSafeDetail(value){
   const regional=regionalInteleonEvent(now);
   return regional?[...global,regional]:global;
  }
+ // News reference only: the Community Day itself and its main calendar
+ // window end at 5 pm. Do not feed these late bonuses to Today or popups.
+ function verifiedCommunityBonusRows(now){
+  const plans={
+   'treecko-community-day-classic-2027':{
+    end:Date.parse('2027-01-02T21:00:00+10:00'),
+    note:'The main Community Day Classic has ended. Until 9 pm AEST, regular Lures last one hour and can attract Treecko with boosted Shiny odds and possible Special Backgrounds. Evolve Grovyle to get Frenzy Plant Sceptile.'},
+   'charcadet-community-day-2027':{
+    end:Date.parse('2027-01-16T21:00:00+10:00'),
+    note:'The main Community Day has ended. Until 9 pm AEST, regular Lures last one hour and may attract Charcadet with boosted Shiny odds and possible Special Backgrounds. With Charcadet as buddy, defeat 3 Psychic types for Armor Cannon Armarouge or 3 Ghost types for Bitter Blade Ceruledge. Trade for half the Stardust cost, with up to two Special Trades today.'}
+  };
+  return verifiedPlayWindows.filter(e=>Object.hasOwn(plans,e.id)&&e.end<=now&&now<plans[e.id].end)
+   .map(e=>({id:e.id,title:e.title,feedTitle:e.feedTitle,category:e.category,pokemon:e.pokemon,url:e.url,
+    start:e.end,end:plans[e.id].end,timeZone:'Australia/Brisbane',timeLabel:'AEST',
+    note:plans[e.id].note,bonusOnly:true,infoOnly:true,newsOnly:true,weekendFeature:false}));
+ }
  function verifiedRewardClaimRows(now){
   return verifiedPlayWindows.filter(e=>Number.isFinite(e.claimUntil)&&e.end<=now&&now<e.claimUntil)
    .map(e=>({id:e.id,title:e.title,category:e.claimCategory||'GO Pass rewards',url:e.url,timeZone:'Australia/Brisbane',
@@ -766,7 +785,7 @@ function eventSafeDetail(value){
    'SUMMARY:'+text(event.title),'DESCRIPTION:'+text(event.description),'URL:'+event.source,'END:VEVENT','END:VCALENDAR'].map(fold).join('\r\n')+'\r\n';
  }
  function eventCalendarRecord(event,now=Date.now()){
-  if(!event||event.approximate||event.dateOnly||event.allDay||event.claimOnly||typeof event.title!=='string'||
+  if(!event||event.approximate||event.dateOnly||event.allDay||event.claimOnly||event.bonusOnly||typeof event.title!=='string'||
     !event.title.trim()||event.timeZone!=='Australia/Brisbane'||
     ![event.start,event.end,now].every(t=>Number.isFinite(t)&&Math.abs(t)<=8640000000000000)||
     event.start>=event.end||now>=event.end)return null;
@@ -925,7 +944,7 @@ function eventSafeDetail(value){
  }
  function eventInfographic(e,url){
   const date=value=>infographicDate(value,e.timeZone);
-  const when=e.claimOnly?'Ends '+date(e.end):(e.approximate?'Approx. ':'')+date(e.start)+' to '+date(e.end);
+  const when=e.claimOnly?'Ends '+date(e.end):e.bonusOnly?'Remaining bonuses until '+date(e.end):(e.approximate?'Approx. ':'')+date(e.start)+' to '+date(e.end);
   return infographicButton({kind:'event',title:e.title,category:e.category,when,claimOnly:e.claimOnly,note:[e.note,e.guideNote].filter(Boolean).join(' '),pokemon:e.pokemon,
    bonuses:e.infographicBonuses,related:e.companion?[e.companion.windows,e.companion.tiers,e.companion.shiny]:[],url});
  }
@@ -960,6 +979,7 @@ function eventSafeDetail(value){
   const norm=newsEventNorm(raw);
   const title=newsEventNorm(e.title);
   if(e.claimOnly)return {kind:'pass',label:'Reward claim'};
+  if(e.bonusOnly)return {kind:'community',label:'Community Day bonuses'};
   // Broad feed categories can contain a more specific scheduled raid or Max day.
   // Only use explicit session labels; a research or pass category remains authoritative.
   const generic=/^(?:|event|events|pokemon go event|special event|weekend event)$/.test(norm);
@@ -1007,6 +1027,16 @@ function eventSafeDetail(value){
     .replace(new RegExp('^[A-Za-z]+\\s+20[0-9]{2}\\s+'+escaped+'\\s*[:–—-]\\s*','i'),'');
   return short.trim()||full;
  }
+ function spotlightBonusLine(e,type){
+  if(type.kind!=='spotlight'||e.guideTitle||!/^Pok[eé]mon Spotlight Hours?$/i.test(String(e.category||'').trim())||
+   !Array.isArray(e.infographicBonuses))return '';
+  const canonical={'catch xp':'Catch XP','catch candy':'Catch Candy','transfer candy':'Transfer Candy','catch stardust':'Catch Stardust','evolution xp':'Evolution XP'};
+  const recognized=new Set(e.infographicBonuses.map(line=>{
+   const match=typeof line==='string'&&line.trim().match(/^([2-5])\s*[×x]\s*(Catch XP|Catch Candy|Transfer Candy|Catch Stardust|Evolution XP)[.!]?$/i);
+   return match?match[1]+'× '+canonical[match[2].toLowerCase()]:'';
+  }).filter(Boolean));
+  return recognized.size===1?[...recognized][0]:'';
+ }
  function renderEventTile(e,highlight=false,includeNewsTools=false){
  const reviewed=typeof RaidSchedule!=='undefined'?RaidSchedule.maxMondayGuide?.(e):null;
  if(reviewed)e={...e,guideTitle:'Max Monday guide',guideKey:eventCardKey(e)+':guide',
@@ -1018,10 +1048,11 @@ function eventSafeDetail(value){
  const link=url?'<a class="event-link" href="'+esc(url)+'" target="_blank" rel="noopener noreferrer" aria-label="Details: '+esc(e.title)+'"><span class="event-link-text">'+(official?'Official details':e.communityTiming?'Community listing':'Details')+'</span><svg class="event-link-arrow" width="13" height="13" viewBox="0 0 16 16" aria-hidden="true" focusable="false"><path d="M4 12 12 4M6.5 4H12v5.5" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></svg></a>':'';
  const when=e.claimOnly?'Claim rewards before '+new Intl.DateTimeFormat('en-AU',{
   timeZone:e.timeZone,weekday:'short',day:'numeric',month:'short',hour:'numeric',minute:'2-digit',hour12:true
- }).format(e.end)+' AEST':(e.approximate?'About ':'')+eventRange(e.start,e.end,e.timeZone)+(e.timeLabel?' '+esc(e.timeLabel):'');
+ }).format(e.end)+' AEST':e.bonusOnly?'Lures &amp; evolution until '+new Intl.DateTimeFormat('en-AU',{timeZone:e.timeZone,hour:'numeric',minute:'2-digit',hour12:true}).format(e.end)+' AEST':(e.approximate?'About ':'')+eventRange(e.start,e.end,e.timeZone)+(e.timeLabel?' '+esc(e.timeLabel):'');
  const actions=official?'<div class="event-feature-actions">'+(e.infoOnly?'':'<button type="button" class="secondary event-feature-plan" data-event-plan-key="'+esc(e.id)+'" onclick="openEventPlan('+esc(JSON.stringify(e.id))+')">Plan this event</button>')+link+'</div>':'';
  const type=eventDisplayType(e),title=compact?compactEventTitle(e,type):e.title;
- const body=(e.note?'<p class="event-feature-note">'+esc(e.note)+'</p>':'')+actions+eventInfographic(e,url)+eventCalendarButton(e)+
+ const bonus=spotlightBonusLine(e,type);
+ const body=(bonus?'<p class="event-feature-note event-spotlight-bonus"><strong>Bonus:</strong> '+esc(bonus)+'</p>':'')+(e.note?'<p class="event-feature-note">'+esc(e.note)+'</p>':'')+actions+eventInfographic(e,url)+eventCalendarButton(e)+
   (e.guideTitle&&Array.isArray(e.infographicBonuses)&&e.infographicBonuses.length?
    '<details class="event-companion" data-event-disclosure="'+esc(e.guideKey||e.id+':guide')+'"><summary>'+esc(e.guideTitle)+'</summary><ul>'+
    e.infographicBonuses.map(line=>'<li>'+esc(line)+'</li>').join('')+'</ul>'+(e.guideNote?'<p class="event-feature-note">'+esc(e.guideNote)+'</p>':'')+'</details>':'')+
@@ -1481,7 +1512,7 @@ function renderLiveEvents(){
   ...e,companionOpen:!!(terms.length&&e.companion&&!newsMatches({...e,pokemon:[]},terms,group))
  }));
  const featuredTitles=new Set(verified.map(e=>e.feedTitle.toLowerCase()));
- const items=[...(Array.isArray(eventFeed?.events)?newsWithToxtricityProvenance(eventFeed.events.filter(e=>!verifiedPlayFeedKind(e)&&!cloneRaidUmbrella(e))).map(holidayGiftResearchCard):[]),...verifiedPlayEvents(eventFeed,now),newsCloneBonusOnly(now)]
+ const items=[...(Array.isArray(eventFeed?.events)?newsWithToxtricityProvenance(eventFeed.events.filter(e=>!verifiedPlayFeedKind(e)&&!cloneRaidUmbrella(e))).map(holidayGiftResearchCard):[]),...verifiedPlayEvents(eventFeed,now),...(dashboard?[]:verifiedCommunityBonusRows(now)),newsCloneBonusOnly(now)]
   .filter(e=>e&&typeof e.title==='string'&&Number.isFinite(new Date(e.end).getTime())&&e.end>now&&Number.isFinite(new Date(e.start).getTime())&&e.start<e.end&&(!dashboard||(!e.newsOnly&&isDashboardEvent(e))))
   .filter(e=>!featuredTitles.has(e.title.trim().toLowerCase())&&newsMatches(e,terms,group)&&newsMatchesWindow(e,now,window,timingRange))
   .sort((a,b)=>(a.start<=now?0:1)-(b.start<=now?0:1)||a.start-b.start);
@@ -1506,7 +1537,7 @@ function renderLiveEvents(){
   paintEventRegion(node,section('Also happening now',rest.filter(e=>e.start<=now))+section('Coming up',rest.filter(e=>e.start>now)));
  }else{
   node.hidden=false;
-  const active=items.filter(e=>e.start<=now),upcoming=items.filter(e=>e.start>now);
+  const active=items.filter(e=>e.start<=now&&!e.bonusOnly),bonuses=items.filter(e=>e.bonusOnly),upcoming=items.filter(e=>e.start>now);
   const dateNotices=januaryDateNoticeRows(now,terms,group,window,items);
   const claimRows=verifiedRewardClaimRows(now).filter(e=>newsMatches(e,terms,group)&&newsMatchesWindow(e,now,window,timingRange));
   const matches=items.length+official.length+dateNotices.length+claimRows.length;
@@ -1516,7 +1547,7 @@ function renderLiveEvents(){
   const timingDates=timingRange?new Intl.DateTimeFormat('en-AU',{timeZone:'Australia/Brisbane',weekday:'short',day:'numeric',month:'short'}):null;
   const timingNote=timingDates?'<p class="event-meta">'+(window==='weekend'?'Weekend in Brisbane: ':'Today and the next six days: ')+esc(timingDates.format(timingRange.start)+' to '+timingDates.format(timingRange.end-1))+' (AEST).</p>':'';
   const endingNote=window==='ending'?'<p class="event-meta">Running events and reward claims that close in the next 24 hours. Upcoming and date-only notices are hidden.</p>':'';
-  paintEventRegion(node,timingNote+endingNote+count+officialCards+error+section('Claim rewards',claimRows)+section('Happening now',active)+section('Coming up',upcoming)+renderJanuaryDateNotices(dateNotices)+empty+notice);
+  paintEventRegion(node,timingNote+endingNote+count+officialCards+error+section('Claim rewards',claimRows)+section('Remaining bonuses',bonuses)+section('Happening now',active)+section('Coming up',upcoming)+renderJanuaryDateNotices(dateNotices)+empty+notice);
  }
 }
 async function refreshLiveEvents(force=false){
@@ -1901,9 +1932,9 @@ function huntSpotlight(event){
 function huntSuggestionData(schedule,feed,now,goal,nowOnly=false,order='rare'){
  if(!['shiny','hundo'].includes(goal)||!Number.isFinite(now)||!schedule)return [];
  const list=[],day=86400000;
- function add(name,start,end,kind,den,odds,note,source,url,rotation=false,cp=null){
+ function add(name,start,end,kind,den,odds,note,source,url,rotation=false,cp=null,conditional=false){
   if(typeof name!=='string'||!name.trim()||name.length>80||!Number.isFinite(start)||!Number.isFinite(end)||end<=now||start>=now+14*day||start>=end||!Number.isInteger(den)||den<2)return;
-  list.push({key:JSON.stringify([goal,name,kind,start]),goal,name,start,end,kind,den,odds,note,source,url,rotation,cp});
+  list.push({key:JSON.stringify([goal,name,kind,start]),goal,name,start,end,kind,den,odds,note,source,url,rotation,cp,...(conditional?{conditional:true}:{})});
  }
  const checked=Number(feed?.checked),fresh=Number.isFinite(checked)&&checked<=now+60000&&now-checked<day;
  if(fresh)for(const event of Array.isArray(feed?.events)?feed.events:[]){
@@ -1928,6 +1959,10 @@ function huntSuggestionData(schedule,feed,now,goal,nowOnly=false,order='rare'){
     if(!catchInfo?.floor||!catchInfo.source)continue;
     const den=(16-catchInfo.floor)**3;
     add(e.name,e.start,e.end,'Shadow raid',den,'1 in '+den.toLocaleString('en-AU'),'IV floor '+Array(3).fill(catchInfo.floor).join('/')+'; assumes equally likely rolls. Check Nearby for the daily boss.',catchInfo.source,e.url,true,catchInfo);
+   }else if(e.kind==='Max'){
+    const max=schedule.lookaheadMaxCP?.(e.name,e.kind);
+    if(!max||max.level!==20||max.floor!==10||!max.source||e.community)continue;
+    add(e.name,e.start,e.end,'Max Battle',216,'1 in 216 if usual Max IV floor applies','Typical 10/10/10 Max catch floor, not confirmed for this event. No weather-boosted catch CP.',max.source,e.url,!!e.rotation,max,true);
    }else if(e.kind==='Standard'||e.kind==='Mega'){
     if(e.kind==='Mega'&&!catchInfo?.encounter)continue;
     const target=catchInfo?.encounter||e.name;
@@ -1936,7 +1971,7 @@ function huntSuggestionData(schedule,feed,now,goal,nowOnly=false,order='rare'){
   }
  }
  const rank=r=>huntSuggestionIsCurrent(r,now)?0:1;
- const ties=(a,b)=>rank(a)-rank(b)||a.start-b.start||a.name.localeCompare(b.name,'en-AU')||a.kind.localeCompare(b.kind);
+ const ties=(a,b)=>Number(!!a.conditional)-Number(!!b.conditional)||rank(a)-rank(b)||a.start-b.start||a.name.localeCompare(b.name,'en-AU')||a.kind.localeCompare(b.kind);
  list.sort((a,b)=>b.den-a.den||ties(a,b));
  const seen=new Set();
  const rows=list.filter(r=>{if(nowOnly&&!huntSuggestionIsCurrent(r,now))return false;const key=r.name.toLowerCase()+'|'+r.kind;if(seen.has(key))return false;seen.add(key);return true;});
@@ -1944,7 +1979,8 @@ function huntSuggestionData(schedule,feed,now,goal,nowOnly=false,order='rare'){
  return rows;
 }
 function huntSuggestionLink(url){
- try{const u=new URL(url);return u.protocol==='https:'&&!u.username&&!u.password&&['pokemongo.com','www.pokemongo.com','leekduck.com','www.leekduck.com','www.reddit.com','pokemongohub.net','db.pokemongohub.net'].includes(u.hostname)?u.href:'';}catch{return ''}
+ try{const u=new URL(url);const reviewedMaxSource=['https://www.dittobase.com/pokemon-go/pokedex/slowpoke-dynamax/cp-iv-chart','https://snacknap.com/events/1661/dynamax-mareanie-in-max-battles-january-2027'].includes(u.href);
+  return u.protocol==='https:'&&!u.username&&!u.password&&(['pokemongo.com','www.pokemongo.com','leekduck.com','www.leekduck.com','www.reddit.com','pokemongohub.net','db.pokemongohub.net'].includes(u.hostname)||reviewedMaxSource)?u.href:'';}catch{return ''}
 }
 function huntSuggestionActive(hunts,option){
  return hunts.find(h=>!huntCompleted(h)&&huntGoal(h)===option.goal&&newsEventNorm(h.name)===newsEventNorm(option.name));
@@ -1993,6 +2029,11 @@ function setHuntSuggestionOrder(order){
  try{sessionStorage.setItem(KEY+':suggestion-order',order)}catch{}
  paintHuntSuggestions();
 }
+function huntSuggestionCPLabel(option){
+ if(option.goal!=='hundo'||!Number.isInteger(option.cp?.normal))return '';
+ if(option.kind==='Max Battle'&&option.cp.level===20)return 'Hundo CP: '+option.cp.normal+' · Level 20 Max catch';
+ return Number.isInteger(option.cp.boosted)?'Hundo CP: '+option.cp.normal+' · '+option.cp.boosted+' weather boosted':'Hundo CP: '+option.cp.normal;
+}
 function paintHuntSuggestions(){
  const slot=document.getElementById('huntSuggestions');
  if(tab!=='Hunts'||!slot)return;
@@ -2002,7 +2043,9 @@ function paintHuntSuggestions(){
  const rows=filtered.slice(0,huntSuggestionLimit).map(option=>{
   const title=esc(option.name),when=(option.rotation?(option.kind==='Shadow raid'?'Check Nearby for daily availability':'Rotation window; check Nearby'):(huntSuggestionIsCurrent(option,now)?'Current window':'Upcoming'))+' · '+huntSuggestionRange(option);
   const cp=option.goal==='hundo'&&option.cp?.normal?'<p class="muted">Hundo CP: '+option.cp.normal+' · '+option.cp.boosted+' weather boosted</p>':'';
-  return '<article class="hunt-suggestion"><div><h4>'+title+'</h4><p class="muted">'+esc(option.kind)+' · <strong>'+esc(option.odds)+'</strong></p><p class="muted">'+when+'</p>'+cp+'</div>'+
+  const maxLabel=option.kind==='Max Battle'?huntSuggestionCPLabel(option):'';
+  const cpMarkup=maxLabel?'<p class="muted" data-hunt-catch-cp>'+esc(maxLabel)+'</p>':cp;
+  return '<article class="hunt-suggestion"><div><h4>'+title+'</h4><p class="muted">'+esc(option.kind)+' · <strong>'+esc(option.odds)+'</strong></p><p class="muted">'+when+'</p>'+cpMarkup+'</div>'+
    '<button type="button" class="secondary" data-start-suggested-hunt="'+esc(option.key)+'" aria-label="Start '+title+' '+huntGoals[option.goal]+' hunt">Start hunt</button>'+
    '<details><summary>Odds and sources</summary><p>'+esc(option.note)+'</p><p>'+[huntSuggestionSourceLink('Odds reference',option.source),huntSuggestionSourceLink('Event source',option.url)].filter(Boolean).join(' · ')+'</p></details></article>';
  }).join('');
@@ -2683,7 +2726,7 @@ function raidInfographic(raid,name=raid.name,rotation=false){
   weaknesses:RaidSchedule.weak(name),doubleWeak:RaidSchedule.doubleWeak(name),url:raid.url});
 }
 function raidShinyBadge(row,verified=RaidSchedule.hasShiny(row)){
- if(verified)return ' <span class="pill">Shiny possible</span>';
+ if(verified)return ' <span class="pill">'+(row.communityShiny?'Community-listed shiny possible':'Shiny possible')+'</span>';
  return row.shinyUnavailable===true?' <span class="pill">Shiny unavailable for this event</span>':'';
 }
 function raidRotationPhase(row,now){
@@ -2786,6 +2829,7 @@ function lookaheadControlKey(node){
  if(!node)return '';
  if(node.id==='refreshRaidLookahead')return 'refresh';
  if(node.dataset?.lookFilter)return JSON.stringify(['filter',node.dataset.lookFilter,node.dataset.lookValue]);
+ if(node.tagName==='SUMMARY'&&node.parentElement?.dataset?.lookPoolKey)return JSON.stringify(['max-pool',node.parentElement.dataset.lookPoolKey]);
  const key=node.closest?.('[data-look-row-key]')?.dataset.lookRowKey;
  if(!key)return '';
  if(node.tagName==='SUMMARY')return JSON.stringify([key,'summary']);
@@ -2795,6 +2839,43 @@ function lookaheadControlKey(node){
  if(node.dataset?.pcInfographic)return JSON.stringify([key,'infographic',node.dataset.pcInfographicAction||'download']);
  return '';
 }
+function lookaheadSuggestionTiming(row,now){
+ if(!row||!Number.isFinite(row.start)||!Number.isFinite(row.end)||row.end<=now)return '';
+ const session=row.session;
+ if(session&&!row.community&&Number.isFinite(session.start)&&Number.isFinite(session.end)&&session.end>now){
+  const label=row.special?'Battle day':'Raid Hour';
+  return label+' · '+raidCompactWindow(session.start,session.end)+' AEST';
+ }
+ return (row.community?'Community-listed ':'Listed ')+(row.start<=now?'through ':'from ')+
+  raidRotationDate.format(row.start<=now?row.end-1:row.start);
+}
+function renderLookaheadTargetCards(listed,render,openedPools,focusedRow,suggestedKey){
+ // Avoid flooding the compact planner with an optional community Max pool.
+ // Preserve the two highest-listed targets, any highlighted recommendation,
+ // and every individual plan/infographic action inside an explicit disclosure.
+ const pools=new Map();
+ for(const r of listed){
+  if(r.kind!=='Max'||r.tier!=='3'||!r.community||!r.rotation||r.special)continue;
+  const key=JSON.stringify([r.start,r.end,r.url]);
+  if(!pools.has(key))pools.set(key,[]);
+  pools.get(key).push(r);
+ }
+ const hidden=new Set(),groups=[];
+ for(const [key,rows] of pools){
+  if(rows.length<5)continue;
+  const other=rows.slice(2).filter(r=>r.key!==suggestedKey);
+  if(!other.length)continue;
+  other.forEach(r=>hidden.add(r.key));groups.push({key,rows:other});
+ }
+ const visible=listed.map((r,i)=>hidden.has(r.key)?'':render(r,i)).join('');
+ const optional=groups.map(g=>{
+  const open=openedPools.has(g.key)||g.rows.some(r=>r.key===focusedRow);
+  return '<details class="raid-lookahead-pool" data-look-pool-key="'+esc(g.key)+'"'+(open?' open':'')+'><summary>Other 3★ Max targets ('+g.rows.length+')</summary>'+
+   '<p class="raid-small">'+esc(raidCompactWindow(g.rows[0].start,g.rows[0].end))+' AEST · Community pool, check local Power Spots.</p>'+
+   g.rows.map(r=>render(r,listed.indexOf(r))).join('')+'</details>';
+ }).join('');
+ return visible+optional;
+}
 function renderRaidLookahead(now=Date.now()){
  const root=document.getElementById('raidLookahead');if(!root)return;
  const rows=raidLookaheadRows(now);
@@ -2803,9 +2884,12 @@ function renderRaidLookahead(now=Date.now()){
   return {...r,formProgress,owned:formProgress?formProgress.complete:data.pokemon.some(p=>RaidSchedule.lookaheadOwned(r,p,lookaheadView.goal))};
  });
  const status=raidScheduleStatus({busy:raidScheduleBusy,error:raidScheduleError,snapshot:raidScheduleCache,now,hasAnnouncements:rows.length>0,hasSavedListings:rows.length>0}).replace('official announcements only','reviewed fallback listings').replace('official announcements while','reviewed fallback listings while');
- const key=JSON.stringify([lookaheadView,status,listed]);if(root.dataset.renderKey===key)return;
+ const key=JSON.stringify([lookaheadView,status,listed,raidRotationDate.format(now),listed.map(r=>lookaheadSuggestionTiming(r,now))]);if(root.dataset.renderKey===key)return;
  const focused=root.contains?.(document.activeElement)?lookaheadControlKey(document.activeElement):'';
  const opened=new Set([...root.querySelectorAll('.raid-lookahead-source[open]')].map(d=>d.dataset.lookKey));
+ const openedPools=new Set([...root.querySelectorAll('.raid-lookahead-pool[open]')].map(d=>d.dataset.lookPoolKey));
+ const focusedRow=root.contains?.(document.activeElement)?document.activeElement?.closest?.('[data-look-row-key]')?.dataset?.lookRowKey:'';
+ const suggestedMax=RaidSchedule.lookaheadSuggestion(listed,lookaheadView.goal,'max')?.key;
  root.dataset.renderKey=key;
  const from=now+lookaheadView.week*7*86400000,to=from+7*86400000-1;
  const labels={raid:'Raid Passes',max:'Max Particles'};
@@ -2816,9 +2900,11 @@ function renderRaidLookahead(now=Date.now()){
   '<div class="raid-lookahead-headingline"><strong>Suggested targets</strong><p class="raid-small">'+raidRotationDate.format(from)+' to '+raidRotationDate.format(to)+' AEST</p></div>'+
   '<div class="raid-lookahead-callouts">'+Object.entries(labels).filter(([kind])=>lookaheadView.resource==='all'||lookaheadView.resource===kind).map(([kind,label])=>{
    const first=RaidSchedule.lookaheadSuggestion(listed,lookaheadView.goal,kind);
-   return '<div data-resource="'+kind+'"><strong>'+label+'</strong><p>'+esc(first?first.name:'No new target')+'</p>'+(first?'<small class="raid-small">'+esc(reason(first))+'</small>':'')+'</div>';
+   const timing=lookaheadSuggestionTiming(first,now);
+   return '<div data-resource="'+kind+'"><strong>'+label+'</strong><p>'+esc(first?first.name:'No new target')+'</p>'+(first?'<small class="raid-small">'+esc(reason(first))+'</small>':'')+
+    (timing?'<small class="raid-small" data-look-suggestion-timing>'+esc(timing)+'</small>':'')+'</div>';
   }).join('')+'</div>'+
-  (listed.length?listed.map((r,i)=>{
+  (listed.length?renderLookaheadTargetCards(listed,(r,i)=>{
    const sessionKey=r.session&&JSON.stringify([r.session.url,r.session.start,r.session.end]);
    const sharedEarlier=sessionKey&&listed.slice(0,i).some(x=>x.session&&!x.community&&JSON.stringify([x.session.url,x.session.start,x.session.end])===sessionKey);
    const session=r.session&&!r.community&&!sharedEarlier&&eventCalendarButton({...r.session,timeZone:'Australia/Brisbane'});
@@ -2830,9 +2916,9 @@ function renderRaidLookahead(now=Date.now()){
    const odds=lookaheadView.goal==='hundo'?RaidSchedule.lookaheadHundoOdds(r):null;
    return '<article class="raid-lookahead-row" data-resource="'+resource(r)+'" data-look-row-key="'+esc(r.key)+'"><div class="raid-lookahead-card-head"><h4>'+esc(r.name)+'</h4>'+
     '<span class="raid-lookahead-type">'+esc(r.kind+(r.tier?' · '+r.tier+'★':''))+'</span></div>'+
-    '<p class="raid-small raid-lookahead-statusline"><span>'+esc(r.kind==='Shadow'&&r.community?raidRotationDate.format(r.start)+' – '+raidRotationDate.format(r.end)+' (approx.)':raidCompactWindow(r.start,r.end))+' AEST</span><span>'+esc(r.boosted?'Boosted shiny chance':r.shiny?'Shiny possible':'Shiny not confirmed')+'</span></p>'+
+    '<p class="raid-small raid-lookahead-statusline"><span>'+esc(r.kind==='Shadow'&&r.community?raidRotationDate.format(r.start)+' – '+raidRotationDate.format(r.end)+' (approx.)':raidCompactWindow(r.start,r.end))+' AEST</span><span>'+esc(r.boosted?'Boosted shiny chance':r.shiny?(r.communityShiny?'Community-listed shiny possible':'Shiny possible'):'Shiny not confirmed')+'</span></p>'+
     (r.battleMode==='max-community-day'?'<p class="raid-small">Community-listed timing and tier; awaiting official confirmation.</p>':'')+
-    (r.rotation?'<p class="raid-small">'+(r.community?'Community-reported rotation. ':'')+(r.kind==='Max'?'Check Power Spots.':'Check Nearby for local availability.')+'</p>':'')+
+    ((r.rotation||r.communityShiny)?'<p class="raid-small">'+(r.community?'Community-reported rotation. ':'')+(r.kind==='Max'?'Check Power Spots.':'Check Nearby for local availability.')+'</p>':'')+
     (lookaheadView.goal==='hundo'?'<p class="raid-small">'+esc(cp)+' · '+esc(reason(r))+'</p>':'')+
     (lookaheadView.goal==='shiny'&&shinyBenchmark?'<p class="raid-small">'+esc(reason(r))+'</p>':'')+
     (entryHint?'<p class="raid-small">'+esc(entryHint)+'</p>':'')+
@@ -2841,8 +2927,8 @@ function renderRaidLookahead(now=Date.now()){
      (r.owned?'<p class="raid-small"><strong>'+ (lookaheadView.goal==='hundo'?'Hundo':'Shiny')+' already in My Pokémon</strong></p>':''))+
     (r.session?'<p class="raid-small raid-lookahead-session">'+esc(r.session.title+' · '+raidCompactWindow(r.session.start,r.session.end))+' AEST</p>':'')+
     '<div class="raid-lookahead-actions"><button class="secondary" type="button" data-look-plan="'+esc(r.key)+'">Plan battle</button>'+(session||'')+
-    '<details class="raid-lookahead-source" data-look-key="'+esc(r.key)+'"'+(opened.has(r.key)?' open':'')+'><summary>Details &amp; source</summary>'+(bonuses?'<ul>'+bonuses.bullets.map(line=>'<li>'+esc(line)+'</li>').join('')+'</ul><p><a href="'+esc(bonuses.source)+'" target="_blank" rel="noopener noreferrer">Official event bonuses</a></p>':'')+(shinyBenchmark?'<p><a href="'+esc(shinyBenchmark.source)+'" target="_blank" rel="noopener noreferrer">Historical shiny estimate</a></p>':'')+'<a href="'+esc(r.url)+'" target="_blank" rel="noopener noreferrer">'+(r.community?'Community listing':'View announcement')+'</a>'+(entryHint&&entrySource?' · <a href="'+esc(entrySource)+'" target="_blank" rel="noopener noreferrer">Entry requirements</a>':'')+((r.kind==='Max'||(r.kind==='Shadow'&&r.community))&&r.cp?.source? ' · <a href="'+esc(r.cp.source)+'" target="_blank" rel="noopener noreferrer">Catch CP basis</a>':'')+(odds?' · <a href="'+esc(odds.source)+'" target="_blank" rel="noopener noreferrer">IV odds basis</a>':'')+raidInfographic(r)+'</details></div></article>';
-  }).join(''):'<p class="muted">No qualifying announcements for these filters yet.</p>')+
+    '<details class="raid-lookahead-source" data-look-key="'+esc(r.key)+'"'+(opened.has(r.key)?' open':'')+'><summary>Details &amp; source</summary>'+(bonuses?'<ul>'+bonuses.bullets.map(line=>'<li>'+esc(line)+'</li>').join('')+'</ul><p><a href="'+esc(bonuses.source)+'" target="_blank" rel="noopener noreferrer">'+esc(bonuses.community?'Community-listed bonuses (unconfirmed)':'Official event bonuses')+'</a></p>':'')+(shinyBenchmark?'<p><a href="'+esc(shinyBenchmark.source)+'" target="_blank" rel="noopener noreferrer">Historical shiny estimate</a></p>':'')+'<a href="'+esc(r.url)+'" target="_blank" rel="noopener noreferrer">'+(r.community?'Community listing':'View announcement')+'</a>'+(entryHint&&entrySource?' · <a href="'+esc(entrySource)+'" target="_blank" rel="noopener noreferrer">Entry requirements</a>':'')+((r.kind==='Max'||(r.kind==='Shadow'&&r.community))&&r.cp?.source? ' · <a href="'+esc(r.cp.source)+'" target="_blank" rel="noopener noreferrer">Catch CP basis</a>':'')+(odds?' · <a href="'+esc(odds.source)+'" target="_blank" rel="noopener noreferrer">IV odds basis</a>':'')+raidInfographic(r)+'</details></div></article>';
+  },openedPools,focusedRow,suggestedMax):'<p class="muted">No qualifying announcements for these filters yet.</p>')+
   '<div class="raid-lookahead-footer">'+(lookaheadView.goal==='hundo'?'<p class="raid-small">Usual natural hundo odds assume equally likely independent IVs per encounter, not per pass. Event exceptions may differ.</p>':'')+'<p class="raid-small" role="status">'+esc(status)+'</p><button id="refreshRaidLookahead" class="secondary" type="button"'+(raidScheduleBusy?' aria-disabled="true"':'')+'>Refresh lookahead</button></div>';
  root.querySelectorAll('[data-look-filter]').forEach(b=>b.onclick=()=>{
   const {lookFilter:k,lookValue:v}=b.dataset;lookaheadView={...lookaheadView,[k]:k==='week'?Number(v):v};
@@ -2949,7 +3035,7 @@ function renderRaidSchedule(){
    const bosses=r.names.map(name=>'<article class="raid-slot"><div class="raid-slot-top"><div><h5>'+esc(name)+'</h5>'+raidShinyBadge(r)+'</div>'+
     '<button type="button" class="secondary raid-slot-action" data-lineup-id="'+esc(r.id)+'" data-lineup-boss="'+esc(name)+'">Plan vs '+esc(name)+'</button></div>'+
     (r.featuredAttack||RaidSchedule.catchCP(name,r.kind)?raidDisclosure('boss:'+r.id+':'+name,'Catch details',raidFeaturedAttack(r)+raidCatchHTML(name,r.kind),expanded):'')+raidInfographic(r,name)+'</article>').join('');
-   return raidDisclosure('lineup:'+r.id,info,'<p class="raid-small"><a href="'+esc(r.url)+'" target="_blank" rel="noopener">Official announcement</a></p><div class="raid-slots">'+bosses+'</div>',expanded);
+   return raidDisclosure('lineup:'+r.id,info,'<p class="raid-small"><a href="'+esc(r.url)+'" target="_blank" rel="noopener">'+(r.community?'Community listing · check Nearby':'Official announcement')+'</a></p><div class="raid-slots">'+bosses+'</div>',expanded);
   }).join('');
   root.append(section);
  }
@@ -3041,7 +3127,7 @@ function raidWorkspace(){
   '<div data-raid-panel id="raidView-build" hidden><div class="row raid-mode-tabs" role="group" aria-label="Battle type">'+
   ['standard','max'].map(key=>'<button class="secondary" type="button" data-raid-mode="'+key+'" aria-controls="raidMode-'+key+'" onclick="showRaidView(&quot;build&quot;,this.dataset.raidMode)">'+(key==='standard'?'Standard':'Max Battle')+'</button>').join('')+'</div>'+
   '<div data-raid-panel id="raidMode-standard">'+card('Standard raid planner',back+'<div data-trainer-raid-note>'+trainerRaidNote()+'</div><label>Choose boss<select id="boss" onchange="selectRaidBoss()" aria-describedby="raidPickerHelp"></select></label><small id="raidPickerHelp">Presets work offline and are not current bosses.</small><div id="scheduledRaidPlanner"></div><div id="team"></div><details class="raid-team-tools"><summary>Manage saved teams</summary><div class="row"><button id="editRaidParty" type="button" class="secondary">Build or edit default team</button><button id="newRaidLineup" type="button" class="secondary">New named lineup</button></div></details>','','standardPlannerHeading')+ '</div>'+
-  '<div data-raid-panel id="raidMode-max" hidden>'+card('Max Battle planner',back+'<div data-trainer-raid-note>'+trainerRaidNote()+'</div><button type="button" class="secondary" onclick="showMaxLookahead()">See upcoming Max Battles</button><details id="maxBossSetup" open><summary>Boss &amp; weaknesses</summary><label>Boss name (optional)<input id="maxBossName" placeholder="e.g. current Max Battle boss" oninput="storeMaxPlan();maxReadiness()"></label><label>Boss weaknesses (comma-separated types)<input id="maxWeaknesses" placeholder="e.g. Fighting, Ground" oninput="storeMaxPlan();maxReadiness()"></label><label>Add a weakness<select id="maxWeaknessPicker" onchange="addMaxWeakness(this.value)"><option value="">Choose type</option></select></label><div id="maxWeaknessChips"></div></details><div id="maxTeam"></div>','','maxPlannerHeading')+ '</div></div>'+
+  '<div data-raid-panel id="raidMode-max" hidden>'+card('Max Battle planner',back+'<div data-trainer-raid-note>'+trainerRaidNote()+'</div><button type="button" class="secondary" onclick="showMaxLookahead()">See upcoming Max Battles</button><details id="maxBossSetup" open><summary>Boss &amp; weaknesses</summary><label>Boss name (optional)<input id="maxBossName" placeholder="e.g. current Max Battle boss" oninput="storeMaxPlan();maxReadiness()"></label><label>Boss weaknesses (comma-separated types)<input id="maxWeaknesses" placeholder="e.g. Fighting, Ground" oninput="storeMaxPlan();maxReadiness()"></label><label>Add a weakness<select id="maxWeaknessPicker" onchange="addMaxWeakness(this.value)"><option value="">Choose type</option></select></label><div id="maxWeaknessChips"></div></details><p class="raid-small" id="maxCatchReference" hidden aria-live="polite"></p><div id="maxTeam"></div>','','maxPlannerHeading')+ '</div></div>'+
   '<div data-raid-panel id="raidView-saved" hidden>'+card('Saved raid teams','<div id="savedRaidParties"></div>')+ '</div>';
 }
 function showRaidView(view,mode=raidMode){
@@ -3070,8 +3156,9 @@ function returnToRaidSchedule(){
   .find(button=>raidControlKey(button)===key));
  // A refreshed schedule may have rebuilt or folded the same raid.
  if(original){
-  let disclosure=original.closest('details[data-raid-disclosure]');
-  while(disclosure){disclosure.open=true;disclosure=disclosure.parentElement?.closest('details[data-raid-disclosure]')}
+  const selector='details[data-raid-disclosure],details[data-look-pool-key]';
+  let disclosure=original.closest(selector);
+  while(disclosure){disclosure.open=true;disclosure=disclosure.parentElement?.closest(selector)}
  }
  const target=original||(lookKey&&document.getElementById('raidLookaheadHeading'))||document.querySelector('[data-raid-view="schedule"]');
  target?.focus({preventScroll:true});
@@ -3496,6 +3583,13 @@ function maxReadiness(){
  const valid=POKEMON_TYPES.filter(t=>raw.some(x=>t.toLowerCase()===x.toLowerCase()));
  const invalid=raw.filter(x=>!valid.some(t=>t.toLowerCase()===x.toLowerCase()));
  const bossName=document.getElementById('maxBossName')?.value||'';
+ const catchRef=document.getElementById('maxCatchReference'),catchInfo=RaidSchedule.lookaheadMaxCP?.(bossName.trim(),'Max');
+ if(catchRef){
+  const label=catchInfo?.level===20?'Hundo catch CP: '+catchInfo.normal.toLocaleString('en-AU')+' · Level 20 Max catch; no weather-boosted CP.':'';
+  if(catchRef.textContent!==label)catchRef.textContent=label;
+  catchRef.hidden=!label;
+ }
+
  const doubles=/^(?:Dynamax|Gigantamax) /.test(bossName)?RaidSchedule.doubleWeak(bossName).filter(t=>valid.includes(t)):[];
  const picker=document.getElementById('maxWeaknessPicker'),chips=document.getElementById('maxWeaknessChips');
  if(picker)picker.innerHTML='<option value="">Choose type</option>'+POKEMON_TYPES.map(t=>'<option'+(valid.includes(t)?' disabled':'')+'>'+esc(t)+'</option>').join('');
@@ -3508,17 +3602,17 @@ function maxReadiness(){
   });
  }
  const entries=data.pokemon.flatMap(p=>{
-  const max=RaidSchedule.maxProfile(p,moveType(p,'fast'),valid);
+  const max=RaidSchedule.maxProfile(p,moveType(p,'fast'),valid,doubles);
   return max?[{p,max}]:[];
  });
  if(!entries.length){root.innerHTML='<p>No Max-capable entries found. Add the Dynamax or Gigantamax flag, or record the Pokémon’s eligible form, in your collection.</p>';return}
  const roles={all:'All',attack:'Attack',guard:'Guard',spirit:'Spirit'};
  const rows=RaidSchedule.maxRoleRows(entries,maxRole,valid.length>0);
  const picks=RaidSchedule.maxQuickPicks(entries,valid.length>0);
- const label=(name,level)=>name+(level?' Lv '+level:' level not recorded');
+ const label=(name,level,locked=false)=>name+(level?' Lv '+level+(level===4?' (temporary boost only)':''):locked?' locked':' level not recorded');
  const description={
   all:'Browse Max-capable Pokémon in your collection. Unknown types are not counted as matches.',
-  attack:valid.length?'Shows known Max Attack types that hit an entered weakness, ordered by recorded Max Attack level.':'No weaknesses entered. Showing Pokémon with known Max Attack types, ordered by recorded Max Attack level.',
+  attack:valid.length?'Shows known Max Attack types that hit an entered weakness, ordered by recorded Max Attack level with double-weakness matches first at equal level.':'No weaknesses entered. Showing Pokémon with known Max Attack types, ordered by recorded Max Attack level.',
   guard:'Shows Pokémon with a recorded Max Guard level. Max Guard reduces incoming damage; this is not a durability ranking.',
   spirit:'Shows Pokémon with a recorded Max Spirit level. Max Spirit heals the user and allies; this is not a healing-output ranking.'
  };
@@ -3526,16 +3620,17 @@ function maxReadiness(){
   (valid.length?'<p>Entered weaknesses: <b>'+valid.map(esc).join(', ')+'</b></p>':'')+
   (doubles.length?'<p class="raid-small">Double weakness: <b>'+doubles.map(esc).join(', ')+'</b>. Prioritise these Max Attack types when practical.</p>':'')+
   '<p class="raid-small">'+entries.filter(e=>e.max.match).length+' weakness matches · '+entries.filter(e=>!e.max.type).length+' unknown attack types</p>'+
-  (picks.length?'<section><h4>Quick role picks</h4><ul>'+picks.map(({role,p,max})=>'<li><strong>'+roles[role]+'</strong>: '+esc(p.nickname||p.name)+' · Lv '+max[role]+'</li>').join('')+'</ul><p class="raid-small">Uses recorded moves. Does not save a team.</p></section>':'')+
+  (picks.length?'<section><h4>Quick role picks</h4><ul>'+picks.map(({role,p,max})=>'<li><strong>'+roles[role]+'</strong>: '+esc(p.nickname||p.name)+' · Lv '+max[role]+(max[role]===4?' (temporary boost only)':'')+(role==='attack'&&max.type?' · '+esc(max.type)+(max.edge===2?' (double weakness)':''):'')+'</li>').join('')+'</ul><p class="raid-small">Uses recorded moves. Does not save a team.</p></section>':'')+
   '<div class="raid-schedule-filters" role="group" aria-label="Max Battle role">'+Object.entries(roles).map(([key,title])=>'<button type="button" class="secondary" data-max-role="'+key+'" aria-pressed="'+(key===maxRole)+'">'+title+' ('+RaidSchedule.maxRoleRows(entries,key,valid.length>0).length+')</button>').join('')+'</div>'+
   '<p class="muted">'+description[maxRole]+'</p>'+
   (rows.length?rows.map(({p,max},i)=>{
    const attack=label(max.attackName,max.attack)+' · '+(max.type||'Type unknown');
-   const lead=maxRole==='guard'?label('Max Guard',max.guard):maxRole==='spirit'?label('Max Spirit',max.spirit):'';
+   const lead=maxRole==='guard'?label('Max Guard',max.guard,max.guardLocked):maxRole==='spirit'?label('Max Spirit',max.spirit,max.spiritLocked):'';
    const matchup=max.type&&valid.length?(max.match?(doubles.includes(max.type)?' · Double weakness match':' · Weakness match'):' · No entered weakness match'):'';
-   return '<article class="raid-slot"><div class="raid-slot-top"><div><p class="raid-slot-kind">'+esc(max.mode)+'</p><h5>'+esc(p.nickname||p.name)+'</h5><p class="raid-small">CP '+esc(p.cp||'?')+' · '+esc(lead||attack+matchup)+'</p></div></div>'+
+   return '<article class="raid-slot"><div class="raid-slot-top"><div><p class="raid-slot-kind">'+esc(max.conflict?'Check recorded form':max.mode)+'</p><h5>'+esc(p.nickname||p.name)+'</h5><p class="raid-small">CP '+esc(p.cp||'?')+' · '+esc(lead||attack+matchup)+'</p></div></div>'+
+    (max.conflict?'<p class="raid-small">Check recorded Max/form details before choosing a battle role.</p>':'')+
     (lead?'<p class="raid-small">'+esc(attack+matchup)+'</p>':'')+
-    '<details class="raid-saved-more"><summary>Guard, Spirit &amp; edit</summary><p class="raid-small">'+esc(label('Max Guard',max.guard)+' · '+label('Max Spirit',max.spirit))+'</p>'+
+    '<details class="raid-saved-more"><summary>Guard, Spirit &amp; edit</summary><p class="raid-small">'+esc(label('Max Guard',max.guard,max.guardLocked)+' · '+label('Max Spirit',max.spirit,max.spiritLocked))+'</p>'+
     (max.note?'<p class="raid-small">'+esc(max.note)+(max.reference?' · <a href="'+esc(max.reference)+'" target="_blank" rel="noopener">Move reference</a>':'')+'</p>':'')+
     '<button type="button" class="secondary raid-slot-action" data-max-edit="'+i+'">Edit Max moves</button></details></article>';
   }).join(''):'<p class="muted">No entries with the recorded information needed for this view. Check All for incomplete entries.</p>')+

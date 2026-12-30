@@ -21,13 +21,20 @@
   const suffix=title.match(new RegExp('^(.+?)\\s+(?:(?:during|in)\\s+)?'+format+'$','i'))||
    title.match(/^(.+?)\s+in\s+(?:[1-6]-star Raid Battles|(?:Mega|Shadow|Super Mega) Raids|Max Battles)$/i);
   let exact=prefix?.[1]||suffix?.[1];if(!exact)return [];
-  const shared=exact.match(/\s*\((Therian|Incarnate) Forms?e?s?\)$/i);
-  if(shared)exact=exact.slice(0,shared.index);
+  if(title==='Therian trio Raid Hour'&&data.url==='https://leekduck.com/events/raidhour20261230/'){
+   const names=['Tornadus (Therian)','Thundurus (Therian)','Landorus (Therian)'];
+   return names.every(name=>resolve({name}))?names:[];
+  }
   const parts=exact.replace(/,?\s+and\s+/gi,',').split(/\s*[,/&+]\s*/).map(name=>name.trim()).filter(Boolean);
   if(!parts.length||parts.length>8)return [];
-  const names=parts.map(name=>{
-   if(shared)return name+' ('+shared[1]+')';
-   return name.replace(/\((Therian|Incarnate) Forme?\)$/i,'($1)');
+  const formMarker=/\s*\((Therian|Incarnate)(?: Forme?s?)?\)$/i;
+  const shared=parts.at(-1).match(formMarker);
+  // A repeated per-boss form is not a shared suffix. Preserve the
+  // explicitly listed form on every named boss and never append it twice.
+  const shareForm=parts.length>1&&shared&&parts.slice(0,-1).every(name=>!formMarker.test(name)&&!/[()]/.test(name)&&!/^(?:Therian|Incarnate)\s/i.test(name));
+  const names=parts.map((name,i)=>{
+   if(shareForm)return (i===parts.length-1?name.slice(0,shared.index):name)+' ('+shared[1]+')';
+   return name.replace(formMarker,' ($1)');
   });
   return names.every(name=>resolve({name}))?[...new Set(names)]:[];
  }
@@ -36,7 +43,8 @@
   const bullets=list(data.bonuses,6);
   if(data.note)parts.push(label('What to know',data.note));
   if(bullets.length)parts.push(label('Highlights',bullets.map(t=>'• '+t).join('\n')));
-  const pokemon=list([...(Array.isArray(data.pokemon)?data.pokemon:[]),...headlinePokemon(data)],10);
+  const pokemon=list([...(Array.isArray(data.pokemon)?data.pokemon:[]),...headlinePokemon(data)].map(name=>
+   typeof name==='string'?name.replace(/\s*\((Therian|Incarnate) Forme?s?\)$/i,' ($1)'):name),10);
   if(pokemon.length)parts.push(label('Featured Pokémon',pokemon.join(' · ')));
   const related=list(data.related,3);
   if(related.length)parts.push(label('Related raids',related.join('\n')));

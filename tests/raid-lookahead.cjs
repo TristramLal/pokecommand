@@ -7,7 +7,9 @@ test('separates raid passes and particles and only includes confirmed qualifying
  assert.ok(raidRows.some(r=>r.name==='Lugia'&&r.cp.normal===2115&&r.cp.boosted===2645));
  assert.ok(raidRows.every(r=>r.kind!=='Max'));
  const max=raid.lookahead(null,now,{resource:'max'});
- assert.equal(max.length,13);
+ assert.equal(max.length,26);
+ assert.equal(new Set(max.map(r=>r.name)).size,13);
+ assert.equal(new Set(max.map(r=>r.key)).size,26);
  assert.ok(max.every(r=>r.kind==='Max'&&r.tier==='3'&&r.community));
  assert.ok(max.some(r=>r.name==='Dynamax Chansey'));
  const next=raid.lookahead(null,now,{week:1,resource:'raid'});
@@ -121,7 +123,7 @@ test('hundo callouts prefer known natural encounter odds without hiding rarity',
  assert.equal(raid.lookaheadHundoOdds(shadow).denominator,1000);
  assert.equal(raid.lookaheadHundoOdds(lugia).denominator,216);
  assert.equal(raid.lookaheadSuggestion(rows,'hundo','raid').name,'Lugia');
- assert.equal(raid.lookaheadSuggestion(rows,'shiny','raid').name,'Shadow Dialga');
+ assert.equal(raid.lookaheadSuggestion(rows,'shiny','raid').name,'Lugia','Prefer the reviewed benchmark, without inventing Shadow odds');
  assert.ok(raid.lookaheadSuggestion(rows.map(r=>({...r,owned:r.name==='Lugia'})),'hundo','raid').name!=='Lugia');
  assert.equal(raid.lookaheadHundoOdds({...lugia,special:true}),null);
  assert.equal(raid.lookaheadHundoOdds({...lugia,hundoFloor:undefined}),null);
@@ -161,7 +163,7 @@ test('rendered Hundo lookahead shows odds-based suggestion, retains owned rows a
  assert.match(root.innerHTML,/Hundo already in My Pokémon/);
  env.lookaheadView={week:0,goal:'shiny',resource:'raid'};
  run.renderRaidLookahead(clock);
- assert.match(root.innerHTML,/<strong>Raid Passes<\/strong><p>Shadow Dialga<\/p>/);
+ assert.match(root.innerHTML,/<strong>Raid Passes<\/strong><p>Lugia<\/p>/);
  assert.doesNotMatch(root.innerHTML,/IV odds basis|not per pass/);
 });
 test('precise Max catch CP references do not imply weather boost or encounter odds',()=>{
@@ -270,7 +272,7 @@ test('Toxtricity Plan battle prefills both weaknesses and identifies double-weak
   {id:'tox',name:'Toxtricity',nickname:'Electric Max sample',form:'Gigantamax · Low Key',fast:'Poison Jab',cp:2000,maxAttack:2}
  ];
  const stages=[],buttons=[],make=()=>({value:'',dataset:{},querySelectorAll:()=>[],querySelector:()=>({}),focus(){},scrollIntoView(){}});
- const fields=Object.fromEntries(['raidLookahead','maxTeam','maxWeaknesses','maxBossName','maxWeaknessPicker','maxWeaknessChips','maxBossSetup','maxPlannerHeading'].map(k=>[k,make()]));
+ const fields=Object.fromEntries(['raidLookahead','maxTeam','maxWeaknesses','maxBossName','maxWeaknessPicker','maxWeaknessChips','maxBossSetup','maxPlannerHeading','maxCatchReference'].map(k=>[k,make()]));
  fields.raidLookahead.querySelectorAll=selector=>{
   if(selector!=='[data-look-plan]')return [];
   return Array.from(fields.raidLookahead.innerHTML.matchAll(/data-look-plan="([^"]+)"/g),m=>{
@@ -291,6 +293,7 @@ test('Toxtricity Plan battle prefills both weaknesses and identifies double-weak
  assert.deepEqual(stages.at(-1),['build','max']);
  assert.equal(fields.maxBossName.value,'Gigantamax Toxtricity');assert.equal(fields.maxWeaknesses.value,'Ground, Psychic');
  assert.equal(fields.maxBossSetup.open,false);
+ assert.equal(fields.maxCatchReference.hidden,false);assert.match(fields.maxCatchReference.textContent,/1,486 · Level 20 Max catch; no weather-boosted CP/);
  assert.match(fields.maxTeam.innerHTML,/Double weakness: <b>Ground<\/b>/);
  assert.match(fields.maxTeam.innerHTML,/Ground Max sample<\/h5>[^<]*<p[^>]*>[^<]*Ground · Double weakness match/);
  assert.match(fields.maxTeam.innerHTML,/Psychic Max sample<\/h5>[^<]*<p[^>]*>[^<]*Psychic · Weakness match/);
@@ -298,11 +301,15 @@ test('Toxtricity Plan battle prefills both weaknesses and identifies double-weak
  assert.equal(raid.maxProfile(fixtures[2],'Ground',['Ground','Psychic']),null);
  run.openScheduledRaid({name:'Gigantamax Inteleon',kind:'Max'},true,{});
  assert.equal(fields.maxWeaknesses.value,'Electric, Grass');assert.doesNotMatch(fields.maxTeam.innerHTML,/Double weakness/);
+ assert.match(fields.maxCatchReference.textContent,/1,693/);
  assert.match(fields.maxTeam.innerHTML,/Quick role picks[\s\S]*<strong>Attack<\/strong>: Electric Max sample/);
  assert.match(fields.maxTeam.innerHTML,/Electric Max sample<\/h5>[^<]*<p[^>]*>[^<]*G-Max Stun Shock Lv 2 · Electric · Weakness match/);
  assert.match(fields.maxTeam.innerHTML,/Attack \(1\)/);
  run.openScheduledRaid({name:'Gigantamax Unverified',kind:'Max'},true,{});
  assert.equal(fields.maxWeaknesses.value,'');assert.equal(fields.maxBossSetup.open,true);assert.doesNotMatch(fields.maxTeam.innerHTML,/Double weakness/);
+ assert.equal(fields.maxCatchReference.hidden,true);assert.equal(fields.maxCatchReference.textContent,'');
+ env.data.pokemon=[];run.openScheduledRaid({name:'Dynamax Roggenrola',kind:'Max'},true,{});
+ assert.match(fields.maxCatchReference.textContent,/688/);assert.match(fields.maxTeam.innerHTML,/No Max-capable entries/);env.data.pokemon=fixtures;
  fields.maxBossName.value='Gigantamax Toxtricity';fields.maxWeaknesses.value='Psychic';run.maxReadiness();
  assert.doesNotMatch(fields.maxTeam.innerHTML,/Double weakness/);
 });
@@ -717,6 +724,9 @@ test('reviewed event resource guidance and historical shiny estimate remain exac
  const inteleon=future.find(r=>r.name==='Gigantamax Inteleon');
  assert.match(raid.lookaheadReason(inteleon,'hundo'),/if usual Max IV floor applies/);
  assert.match(raid.lookaheadEventBonuses(inteleon).bullets.join(' '),/collection limit 1,600.*3 Special Trades/);
+ assert.match(raid.lookaheadEventBonuses(inteleon).bullets.join(' '),/every active Power Spot hosts Gigantamax.*20 from 10 am to 7 pm AEST on 17 Jan.*No new event tickets are sold.*original ticket buyers/);
+ assert.equal(Date.parse('2027-01-16T16:00:00-08:00'),Date.parse('2027-01-17T10:00:00+10:00'));
+ assert.equal(Date.parse('2027-01-17T01:00:00-08:00'),Date.parse('2027-01-17T19:00:00+10:00'));
  assert.equal(raid.lookaheadHundoOdds(inteleon),null);
  const froslass=raid.lookahead(null,today,{week:1}).find(r=>r.name==='Mega Froslass');
  assert.match(raid.lookaheadEventBonuses(froslass).bullets.join(' '),/6 free Raid Passes.*14 total.*Premium Battle Pass/);
@@ -743,4 +753,223 @@ test('Lookahead refresh retains exact focused row and open details even if match
  assert.deepEqual(calls,['correct','heading']);
  refresh.onclick();assert.equal(refreshCalls,1);
  assert.notEqual(ctx.lookaheadControlKey({tagName:'BUTTON',dataset:{pcInfographic:'payload',pcInfographicAction:'share'},closest:()=>({dataset:{lookRowKey:key}})}),ctx.lookaheadControlKey({tagName:'BUTTON',dataset:{pcInfographic:'payload'},closest:()=>({dataset:{lookRowKey:key}})}));
+});
+
+
+test('shiny suggestion prioritises verified boost then historical rate evidence, not unsupported odds or already-owned forms',()=>{
+ const current=raid.lookahead(null,Date.parse('2026-12-30T06:01:00+10:00'),{goal:'shiny',resource:'raid'});
+ const shadow=current.find(r=>r.name==='Shadow Dialga'),therian=current.filter(r=>r.name.includes('(Therian)'));
+ assert.ok(therian.includes(raid.lookaheadSuggestion(current,'shiny','raid')));
+ const next=raid.lookahead(null,Date.parse('2026-12-30T06:01:00+10:00'),{goal:'shiny',resource:'raid',week:1});
+ const froslass=next.find(r=>r.name==='Mega Froslass');
+ assert.equal(raid.lookaheadSuggestion([shadow,...therian,froslass],'shiny','raid'),froslass);
+ assert.equal(raid.lookaheadSuggestion([shadow,...therian,{...froslass,url:'https://leekduck.com/events/unverified/'}],'shiny','raid'),therian[0]);
+ assert.equal(raid.lookaheadSuggestion([shadow,...therian.map(r=>({...r,owned:true})),{...froslass,owned:true}],'shiny','raid'),shadow);
+ const max={name:'Gigantamax Toxtricity',kind:'Max',community:true,shiny:true};
+ assert.equal(raid.lookaheadSuggestion([...therian,max],'shiny','max'),max);
+ assert.ok(current.some(r=>r.name==='Shadow Dialga'),'Do not hide the rarer unquantified target');
+});
+
+
+test('raid pass callouts show reviewed session timing or listed dates without implying live local availability',()=>{
+ const fs=require('node:fs'),vm=require('node:vm'),src=fs.readFileSync('index.html','utf8');
+ const ctx=vm.createContext({raidCompactWindow:(start,end)=>start+'–'+end,raidRotationDate:{format:t=>String(t)}});
+ vm.runInContext(src.slice(src.indexOf('function lookaheadSuggestionTiming('),src.indexOf('function renderRaidLookahead(')),ctx);
+ const row={start:100,end:400,session:{start:200,end:300}};
+ assert.equal(ctx.lookaheadSuggestionTiming(row,150),'Raid Hour · 200–300 AEST');
+ assert.equal(ctx.lookaheadSuggestionTiming({...row,special:true},150),'Battle day · 200–300 AEST');
+ assert.equal(ctx.lookaheadSuggestionTiming({...row,session:null},50),'Listed from 100');
+ assert.equal(ctx.lookaheadSuggestionTiming({...row,session:null},150),'Listed through 399');
+ assert.equal(ctx.lookaheadSuggestionTiming({...row,community:true},150),'Community-listed through 399');
+ assert.equal(ctx.lookaheadSuggestionTiming({...row,community:true},50),'Community-listed from 100');
+ assert.equal(ctx.lookaheadSuggestionTiming(row,400),'');
+ assert.equal(ctx.lookaheadSuggestionTiming(null,0),'');
+ assert.match(src,/listed\.map\(r=>lookaheadSuggestionTiming\(r,now\)\)/);
+ assert.match(src,/data-look-suggestion-timing/);
+});
+
+
+test('Max planner honours explicit mode in collection form or names without relying on nickname or unverified G-Max attack',()=>{
+ for(const p of [{name:'Machamp',form:'Dynamax'},{name:'Dynamax Machamp'},{name:'Machamp (Dynamax)',form:'Standard'}]){
+  const max=raid.maxProfile({...p,maxAttack:2},'Fighting',['Fighting']);
+  assert.equal(max.mode,'Dynamax');assert.equal(max.type,'Fighting');
+ }
+ for(const p of [{name:'Sample',form:'Gigantamax'},{name:'Gigantamax Sample'},{name:'Sample (Gigantamax)'}]){
+  const max=raid.maxProfile(p,'Fire',['Fire']);assert.equal(max.mode,'Gigantamax');assert.equal(max.type,null);
+ }
+ for(const p of [{name:'Machamp',nickname:'Dynamax Machamp'},{name:'Machamp',form:'Not Dynamax'},{name:'Machamp',flags:'No Dynamax'},
+  {name:'Dynamax Machamp',form:'Unknown'},{name:'Dynamax Machamp',form:'Gigantamax'},{name:'Machamp',form:'Dynamax',flags:'Shadow'}])
+  assert.equal(raid.maxProfile(p,'Fighting',['Fighting']),null);
+});
+
+
+test('all available G-Max signature attack types are independent of Fast Attack and exact form-aware',()=>{
+ const signatures=[['Venusaur','G-Max Vine Lash','Grass'],['Charizard','G-Max Wildfire','Fire'],['Blastoise','G-Max Cannonade','Water'],
+ ['Butterfree','G-Max Befuddle','Bug'],['Meowth','G-Max Gold Rush','Normal'],['Machamp','G-Max Chi Strike','Fighting'],['Gengar','G-Max Terror','Ghost'],
+ ['Kingler','G-Max Foam Burst','Water'],['Lapras','G-Max Resonance','Ice'],['Snorlax','G-Max Replenish','Normal'],['Garbodor','G-Max Malodor','Poison'],
+ ['Melmetal','G-Max Meltdown','Steel'],['Rillaboom','G-Max Drum Solo','Grass'],['Cinderace','G-Max Fireball','Fire'],['Inteleon','G-Max Hydrosnipe','Water'],
+ ['Toxtricity','G-Max Stun Shock','Electric'],['Grimmsnarl','G-Max Snooze','Dark'],['Duraludon','G-Max Depletion','Dragon']];
+ for(const [name,move,type] of signatures){
+  const fast=type==='Psychic'?'Normal':'Psychic';
+  for(const p of [{name,flags:'Gigantamax'}, {name,form:'Gigantamax'}, {name:'Gigantamax '+name,form:'Standard'}]){
+   // Toxtricity's two-form resolver intentionally requires its named/base-form compatibility.
+   if(name==='Toxtricity'&&p.name.startsWith('Gigantamax'))continue;
+   const max=raid.maxProfile(p,fast,[type]);assert.equal(max.mode,'Gigantamax',name);
+   assert.equal(max.type,type,name);assert.equal(max.attackName,move,name);assert.equal(max.match,true,name);
+   assert.match(max.reference,/https:\/\/db\.pokemongohub\.net\/move\/\d+/);
+  }
+  assert.equal(raid.maxProfile({name,flags:'Dynamax'},fast,[type]).type,fast,name);
+  assert.equal(raid.maxProfile({name,nickname:'Gigantamax '+name},fast,[type]),null,name);
+ }
+ assert.notEqual(raid.maxProfile({name:'Inteleon',form:'Gigantamax',flags:'Dynamax'},'Grass',['Water'])?.attackName,'G-Max Hydrosnipe');
+ assert.notEqual(raid.maxProfile({name:'Inteleon',flags:'Gigantamax, Shadow'},'Grass',['Water'])?.attackName,'G-Max Hydrosnipe');
+});
+
+test('Max role picks distinguish double weaknesses at equal recorded attack levels without changing guard/spirit ordering',()=>{
+ const rows=[
+  {p:{id:'single'},max:raid.maxProfile({name:'Dynamax Charmander',maxAttack:2,maxGuard:3,cp:1800},'Fire',['Fire','Ground'],['Ground'])},
+  {p:{id:'double'},max:raid.maxProfile({name:'Dynamax Drilbur',maxAttack:2,maxGuard:1,cp:900},'Ground',['Fire','Ground'],['Ground'])},
+  {p:{id:'high'},max:raid.maxProfile({name:'Dynamax Charizard',maxAttack:3,maxSpirit:2,cp:1000},'Fire',['Fire','Ground'],['Ground'])},
+  {p:{id:'unmatched'},max:raid.maxProfile({name:'Dynamax Psyduck',maxAttack:3},'Water',['Fire','Ground'],['Water'])}
+ ];
+ assert.deepEqual(rows.map(x=>x.max.edge),[1,2,1,0]);
+ assert.deepEqual(raid.maxRoleRows(rows,'attack',true).map(x=>x.p.id),['high','double','single']);
+ assert.deepEqual(raid.maxRoleRows(rows,'guard',true).map(x=>x.p.id),['single','double']);
+ assert.deepEqual(raid.maxQuickPicks(rows,true).map(x=>[x.role,x.p.id]),[['attack','double'],['guard','single'],['spirit','high']]);
+ const html=require('node:fs').readFileSync(require('node:path').join(__dirname,'../index.html'),'utf8');
+ assert.match(html,/maxProfile\(p,moveType\(p,'fast'\),valid,doubles\)/);
+ assert.match(html,/double-weakness matches first at equal level/);
+ assert.match(html,/role==='attack'&&max\.type/);
+});
+
+test('Toxtricity preparation distinguishes community-listed bonuses from confirmed events and unconfirmed ticket tasks',()=>{
+ const now=Date.parse('2027-01-11T07:00:00+10:00');
+ const raw={'Max Battles':[{title:'Gigantamax Toxtricity Max Battle Day',category:'Max Battles',article_url:'https://leekduck.com/events/gigantamax-toxtricity-max-battle-day-2027/',is_local_time:true,start_time:'2027-01-23T14:00:00',end_time:'2027-01-23T17:00:00'}]};
+ const row=raid.lookahead({checked:now,rows:raid.normalize(raw)},now,{week:1,resource:'max'}).find(r=>r.name==='Gigantamax Toxtricity');
+ assert.ok(row?.community);
+ const info=raid.lookaheadEventBonuses(row);
+ assert.equal(info.community,true);
+ assert.match(info.bullets.join(' '),/not yet confirmed.*8× Max Particles.*1,600.*3 Special Trades.*Individual tasks are not confirmed/);
+ assert.equal(Date.parse('2027-01-22T16:00:00-08:00'),Date.parse('2027-01-23T10:00:00+10:00'));
+ assert.equal(Date.parse('2027-01-23T20:00:00-08:00'),Date.parse('2027-01-24T14:00:00+10:00'));
+ for(const change of [{community:false},{start:row.start-1},{url:'https://leekduck.com/events/unrelated/'},{name:'Gigantamax Inteleon'}])assert.equal(raid.lookaheadEventBonuses({...row,...change}),null);
+ const html=require('node:fs').readFileSync('index.html','utf8');
+ assert.match(html,/bonuses.community\?'Community-listed bonuses \(unconfirmed\)':'Official event bonuses'/);
+});
+
+test('Max planner distinguishes locked, missing and temporary levels without ranking invalid values or editing records',()=>{
+ const p={id:'synthetic',name:'Dynamax Drilbur',maxAttack:'4',maxGuard:0,maxSpirit:'',cp:1000};
+ const before=JSON.stringify(p);
+ const max=raid.maxProfile(p,'Ground',['Ground']);
+ assert.equal(max.attack,4);assert.equal(max.guard,null);assert.equal(max.guardLocked,true);assert.equal(max.spiritLocked,false);
+ const bad=raid.maxProfile({...p,maxAttack:12,maxGuard:true,maxSpirit:'0'},'Ground',['Ground']);
+ assert.equal(bad.attack,null);assert.equal(bad.guard,null);assert.equal(bad.guardLocked,false);assert.equal(bad.spiritLocked,true);
+ assert.deepEqual(raid.maxRoleRows([{p,max}],'guard',true),[]);
+ assert.deepEqual(raid.maxQuickPicks([{p,max}],true).map(x=>x.role),['attack']);
+ assert.equal(JSON.stringify(p),before);
+ const html=require('node:fs').readFileSync('index.html','utf8');
+ assert.match(html,/level===4\?' \(temporary boost only\)'/);
+ assert.match(html,/locked\?' locked':' level not recorded'/);
+});
+
+test('conflicting Max collection metadata remains visible for correction but is excluded from role recommendations',()=>{
+ const bad=[
+  {id:'shadow',name:'Inteleon',flags:'Gigantamax, Shadow'},
+  {id:'mixed',name:'Inteleon',form:'Gigantamax',flags:'Dynamax'},
+  {id:'mega',name:'Charizard',form:'Mega X',flags:'Gigantamax'},
+  {id:'purified',name:'Machamp',flags:'Dynamax, Purified'}
+ ].map(p=>({...p,maxAttack:3,maxGuard:3,maxSpirit:3,cp:4000}));
+ const good={id:'valid',name:'Drilbur',flags:'Dynamax',maxAttack:1,maxGuard:1,maxSpirit:1};
+ const rows=[...bad,good].map(p=>({p,max:raid.maxProfile(p,'Ground',['Ground'])}));
+ assert.ok(rows.slice(0,4).every(x=>x.max.conflict&&!x.max.match&&x.max.type===null));
+ assert.equal(rows[4].max.conflict,false);
+ assert.equal(raid.maxRoleRows(rows,'all',true).length,5);
+ for(const role of ['attack','guard','spirit'])assert.deepEqual(raid.maxRoleRows(rows,role,true).map(x=>x.p.id),['valid']);
+ assert.deepEqual(raid.maxQuickPicks(rows,true).map(x=>x.p.id),['valid']);
+ const legacy=raid.maxProfile({name:'Lapras',flags:'Dynamax, Shiny Gigantamax'},'Water',['Ice']);
+ assert.equal(legacy.conflict,false);assert.equal(legacy.type,'Ice');
+ assert.match(require('node:fs').readFileSync('index.html','utf8'),/max.conflict\?'Check recorded form'/);
+});
+
+test('New Year three-star community pool is exact, time-bounded, labelled and separate from official costumes',()=>{
+ const start=Date.parse('2026-12-30T06:00:00+10:00'),end=Date.parse('2027-01-04T20:00:00+10:00');
+ const names=['Mr. Mime (Galarian)','Aggron','Avalugg (Hisuian)'];
+ const lineup=raid.eventLineups(start,'Standard').find(r=>r.id==='new-years-community-3star-2027');
+ assert.deepEqual(lineup.names,names);assert.equal(lineup.community,true);assert.equal(lineup.communityShiny,true);
+ assert.equal(lineup.start,start);assert.equal(lineup.end,end);
+ assert.equal(raid.eventLineups(end,'Standard').some(r=>r.id===lineup.id),false);
+ assert.equal(raid.eventLineups(start,'Shadow').some(r=>r.id===lineup.id),false);
+ assert.deepEqual(names.map(n=>{const cp=raid.catchCP(n);return [cp.normal,cp.boosted]}),[[1181,1477],[1714,2143],[1975,2469]]);
+ assert.deepEqual(raid.doubleWeak('Aggron'),['Fighting','Ground']);
+ assert.deepEqual(raid.doubleWeak('Avalugg (Hisuian)'),['Fighting','Steel']);
+ assert.ok(!raid.weak('Mr. Mime (Galarian)').includes('Fighting'));
+ for(const goal of ['shiny','hundo']){
+  const rows=raid.lookahead(null,start,{goal,resource:'raid'}).filter(r=>names.includes(r.name));
+  assert.equal(rows.length,3);assert.ok(rows.every(r=>r.community&&r.tier==='3'&&raid.lookaheadHundoOdds(r)===null));
+  assert.ok(rows.every(r=>/Community-listed/.test(raid.lookaheadReason(r,goal))));
+  assert.equal(raid.lookahead(null,start,{goal,resource:'raid',week:1}).filter(r=>names.includes(r.name)).length,0);
+ }
+ const feedRows=['Galarian Mr. Mime','Aggron','Hisuian Avalugg'].map((name,i)=>({id:'feed'+i,name,kind:'Standard',tier:'3',start,end,url:'https://leekduck.com/events/new-years-2027/',shiny:true}));
+ assert.equal(raid.visible({checked:start,rows:feedRows},start,'Standard').filter(r=>r.id.startsWith('feed')).length,0);
+ const shiny={flags:'Shiny'};
+ assert.equal(raid.lookaheadOwned({...lineup,name:names[0]},{name:'Galarian Mr. Mime',...shiny},'shiny'),true);
+ assert.equal(raid.lookaheadOwned({...lineup,name:names[0]},{name:'Mr. Mime',form:'Galarian',...shiny},'shiny'),true);
+ assert.equal(raid.lookaheadOwned({...lineup,name:names[0]},{name:'Mr. Mime',...shiny},'shiny'),false);
+ assert.equal(raid.lookaheadOwned({...lineup,name:names[2]},{name:'Avalugg (Hisuian)',form:'Hisuian',...shiny},'shiny'),true);
+ assert.equal(raid.lookaheadOwned({...lineup,name:names[2]},{name:'Avalugg',...shiny},'shiny'),false);
+ assert.match(require('node:fs').readFileSync('index.html','utf8'),/Community listing · check Nearby/);
+});
+
+test('New Year community Tier 3 Max pool lists 13 exact forms with level 20 CP, no promised local spawn or numeric odds',()=>{
+ const now=Date.parse('2026-12-30T10:00:00+10:00');
+ const expected={Cryogonal:1598,Beldum:558,Sableye:843,Hitmontop:1232,Falinks:1347,Magmar:1367,Drampa:1665,Deino:606,Hitmonlee:1472,Electabuzz:1333,Passimian:1733,Chansey:717,Hitmonchan:1332};
+ for(const goal of ['shiny','hundo']){
+  const rows=raid.lookahead(null,now,{goal,resource:'max'}).filter(r=>r.community&&r.tier==='3');
+  assert.equal(rows.length,13);
+  for(const r of rows){
+   assert.equal(r.name.startsWith('Dynamax '),true);
+   assert.equal(r.start,Date.parse('2026-12-29T10:00:00+10:00'));
+   assert.equal(r.end,Date.parse('2027-01-04T20:00:00+10:00'));
+   assert.equal(r.cp.normal,expected[r.name.slice(8)]);
+   assert.equal(r.cp.level,20);assert.equal(r.cp.boosted,undefined);
+   assert.equal(raid.lookaheadHundoOdds(r),null);
+   assert.doesNotMatch(r.name,/Moltres|Inteleon/);
+  }
+ }
+ assert.equal(raid.lookahead(null,Date.parse('2027-01-04T20:00:00+10:00'),{goal:'hundo',resource:'max'}).some(r=>r.community&&r.tier==='3'),false);
+ assert.equal(raid.lookahead(null,now,{goal:'hundo',resource:'raid'}).some(r=>r.kind==='Max'),false);
+});
+
+test('community 3-star Max pool is compact without dropping individual targets or focused controls',()=>{
+ const vm=require('node:vm'),fs=require('node:fs'),html=fs.readFileSync('index.html','utf8');
+ const now=Date.parse('2026-12-30T10:00:00+10:00');
+ const rows=raid.lookahead(null,now,{goal:'hundo',resource:'max'});
+ const ctx=vm.createContext({esc:s=>String(s).replace(/&/g,'&amp;').replace(/"/g,'&quot;'),raidCompactWindow:()=> '29 Dec–4 Jan'});
+ vm.runInContext(html.slice(html.indexOf('function renderLookaheadTargetCards('),html.indexOf('function renderRaidLookahead(')),ctx);
+ const render=(r,i)=>'<article data-look-row-key="'+ctx.esc(r.key)+'"><button data-look-plan="'+ctx.esc(r.key)+'">Plan '+r.name+'</button></article>';
+ const renderPool=(opened,focused,suggested)=>ctx.renderLookaheadTargetCards(rows,render,opened,focused,suggested);
+ const actual=renderPool(new Set(),'','');
+ const [visible,hiddenSection]=actual.split('<details class="raid-lookahead-pool"');
+ assert.ok(hiddenSection);assert.match(hiddenSection,/^ data-look-pool-key="[^"]+"><summary>Other 3★ Max targets \(11\)<\/summary>/);
+ const count=markup=>(markup.match(/<article /g)||[]).length;
+ assert.equal(count(actual),13);assert.equal(count(visible),2);assert.equal(count(hiddenSection),11);
+ const key=JSON.stringify([rows[0].start,rows[0].end,rows[0].url]),hidden=rows[2].key;
+ assert.match(renderPool(new Set([key]),'',''),/data-look-pool-key="[^"]+" open>/);
+ assert.match(renderPool(new Set(),hidden,''),/data-look-pool-key="[^"]+" open>/);
+ const suggested=renderPool(new Set(),'',hidden).split('<details class="raid-lookahead-pool"');
+ assert.equal(count(suggested[0]),3);assert.equal(count(suggested[1]),10);
+ assert.equal((suggested.join('').match(/data-look-plan=/g)||[]).length,13);
+ const future=raid.lookahead(null,Date.parse('2027-01-12T08:00:00+10:00'),{goal:'hundo',resource:'max'});
+ assert.doesNotMatch(ctx.renderLookaheadTargetCards(future,render,new Set(),'',''),/raid-lookahead-pool/);
+});
+
+test('return from Max planner reopens a folded community pool before restoring the exact plan button',()=>{
+ const vm=require('node:vm'),fs=require('node:fs'),html=fs.readFileSync('index.html','utf8');
+ const calls=[],pool={open:false,parentElement:{closest:()=>null}};
+ const button={dataset:{lookPlan:'max-fixture'},closest:selector=>selector.includes('data-look-pool-key')?pool:null,
+  focus:()=>{assert.equal(pool.open,true);calls.push('focus')},scrollIntoView:()=>calls.push('scroll')};
+ const context=vm.createContext({raidScheduleOrigin:'',raidLookaheadOrigin:'max-fixture',showRaidView:v=>calls.push(v),
+  raidLookaheadRows:()=>[{key:'max-fixture'}],document:{getElementById:id=>id==='raidLookahead'?{querySelectorAll:()=>[button]}:null,querySelector:()=>null}});
+ vm.runInContext(html.slice(html.indexOf('function returnToRaidSchedule('),html.indexOf('function openScheduledRaid(')),context);
+ context.returnToRaidSchedule();assert.deepEqual(calls,['schedule','focus','scroll']);
 });
