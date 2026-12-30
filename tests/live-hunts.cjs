@@ -73,6 +73,25 @@ fail=false;
 assert.equal(ctx.undoRaid(hunt.id),true,'Original boolean-only history still undoes the right counter');
 assert.equal(hunt.shiny,5);
 assert.deepEqual(stored.pokemon,collection);
+// Imported unknown outcomes must not be interpreted as normal or shiny,
+ // even if an obsolete boolean value exists next to the unknown outcome.
+const invalidOutcomes=[null,{}, {outcome:'unknown',shiny:true}, {outcome:'',shiny:false}, {shiny:'false'}, {outcome:'constructor'}];
+for(const [i,entry] of invalidOutcomes.entries()){
+ const imported={id:'malformed-'+i,name:'Fixture',normal:2,shiny:2,hundo:1,history:[{outcome:'normal'},entry]};
+ data.hunts.push(imported);
+ const before=structuredClone(imported),beforeWrites=writes;
+ assert.equal(ctx.undoRaid(imported.id),false);
+ assert.deepEqual(imported,before);assert.equal(writes,beforeWrites);
+ // A freshly logged known result may still be undone; old records stay intact.
+ assert.equal(ctx.addRaid(imported.id,'hundo'),true);
+ assert.equal(ctx.undoRaid(imported.id),true);
+ assert.deepEqual(plain(imported),before);
+ assert.equal(ctx.undoRaid(imported.id),false);
+ data.hunts.pop();
+}
+const legacyNormal={id:'legacy-normal',name:'Fixture',normal:2,history:[{shiny:false}]};
+data.hunts.push(legacyNormal);assert.equal(ctx.undoRaid(legacyNormal.id),true);assert.equal(legacyNormal.normal,1);assert.deepEqual(plain(legacyNormal.history),[]);data.hunts.pop();
+
 assert.match(html,/<h3 id="activeHuntsHeading" tabindex="-1">Active hunts<\/h3>/);
 assert.match(html,/Completed hunts/);
 assert.match(html,/Complete hunt/);
@@ -105,6 +124,16 @@ for(const file of ['index.html','beta/index.html']){
  assert.ok(output.indexOf('Shadow Tornadus')<output.indexOf('Kyurem'));
  assert.deepEqual(data,input,'Rendering does not change stored records or order');
  if(file==='index.html'){
+  assert.equal((output.match(/Goal logged · complete when ready/g)||[]).length,1);
+  assert.match(output,/<h3>Reshiram<\/h3>.*?Goal logged · complete when ready/);
+  assert.doesNotMatch(output.split('Completed hunts (3)')[1],/Goal logged · complete when ready/);
+  const beforeGoal=structuredClone(active);
+  active.goal='shundo';
+  assert.doesNotMatch(render(),/Goal logged · complete when ready/,'Separate shiny and hundo do not meet a shundo goal');
+  active.shundo=1;
+  assert.match(render(),/Goal logged · complete when ready/);
+  assert.equal(active.completedAt,undefined,'A reached goal is not automatically completed');
+  delete active.shundo;Object.assign(active,beforeGoal);
   h.goal='shundo';
   vm.runInContext("completedHuntGoal='shundo'",context);
   output=render();

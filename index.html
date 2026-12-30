@@ -19,7 +19,7 @@ body[data-region="kalos"]{--region-a:#6195f0;--region-b:#f08dad;--region-c:#3349
 .planner-shortcuts button{min-height:44px}
 #standardPlannerHeading,#maxPlannerHeading{scroll-margin-top:16px}.raid-back-to-schedule{min-height:44px;margin-block:4px 10px}.raid-back-to-schedule:focus-visible{outline:2px solid var(--region-glow);outline-offset:2px}
 .raid-readiness{margin:8px 0;padding:9px 11px;border:1px solid #ffffff26;border-radius:12px}.raid-readiness p{margin:0 0 4px;overflow-wrap:anywhere}.raid-readiness p:last-child{margin-bottom:0}.raid-readiness button{min-height:44px;white-space:normal;max-width:100%}
-.hunt-history{margin:8px 0;padding:8px 11px;border:1px solid #ffffff26;border-radius:12px;overflow-wrap:anywhere}.hunt-history p{margin:0 0 5px}.hunt-history p:last-child{margin-bottom:0}.hunt-history summary{min-height:44px;align-content:center}.hunt-history ul{padding-inline-start:20px;margin:5px 0}
+.hunt-history{margin:8px 0;padding:8px 11px;border:1px solid #ffffff26;border-radius:12px;overflow-wrap:anywhere}.hunt-history p{margin:0 0 5px}.hunt-history p:last-child{margin-bottom:0}.hunt-history summary{min-height:44px;align-content:center}.hunt-goal-ready{display:inline-block;margin:8px 0;padding:6px 9px;border:1px solid #96dfab;border-radius:8px;color:#d1ffe0;background:#1b3d32;font-size:.82rem;font-weight:650;overflow-wrap:anywhere}.hunt-history ul{padding-inline-start:20px;margin:5px 0}
 .raid-view-tabs{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:5px;padding:4px;border-radius:15px;background:#15192e}.raid-view-tabs button{min-height:44px;padding:7px 3px;font-size:clamp(12px,3.6vw,15px);overflow-wrap:anywhere}.raid-view-tabs button:not([aria-pressed=true]),.raid-mode-tabs button:not([aria-pressed=true]){background:transparent;box-shadow:none;color:#c3c6e1}.raid-view-tabs button[aria-pressed=true],.raid-mode-tabs button[aria-pressed=true]{border:1px solid var(--region-glow);font-weight:650}.raid-mode-tabs{margin:10px 0}.raid-mode-tabs button{min-height:44px}.raid-search-actions{display:flex;flex-wrap:wrap;align-items:flex-start;gap:8px;margin-bottom:8px}.raid-search-actions>[role=status]:empty{display:none}.raid-search-actions>[role=status],.raid-search-actions>div:not(.row){flex-basis:100%;margin:0}.raid-search-actions textarea{min-width:0}.raid-lineup-preview{padding-left:24px;margin:10px 0}.raid-lineup-preview li{padding:5px 0;overflow-wrap:anywhere}.raid-all-counters{margin:14px 0}.raid-all-counters summary{cursor:pointer;font-weight:650}
 
 #savedRaidParties button[hidden]{display:none}#savedRaidParties .row>button{max-width:100%;min-width:0;white-space:normal;overflow-wrap:anywhere}
@@ -1876,10 +1876,11 @@ if(tab==='Hunts'){
  const active=data.hunts.filter(h=>!huntCompleted(h)),completed=data.hunts.filter(h=>huntCompleted(h)).sort((a,b)=>new Date(b.completedAt)-new Date(a.completedAt));
  const openLogs=new Set(typeof document==='undefined'?[]:Array.from(document.querySelectorAll('#activeHuntRows details[open][data-hunt-log]'),d=>d.dataset.huntLog));
  const renderHunt=(h,done)=>{
-  const id=esc(JSON.stringify(String(h.id))),goal=huntGoal(h),label=huntGoals[goal];
+  const id=esc(JSON.stringify(String(h.id))),goal=huntGoal(h),label=huntGoals[goal],totals=huntTotals([h]);
+  const ready=!done&&huntGoalHits(totals,goal)>0?'<p class="hunt-goal-ready" role="status">✓ Goal logged · complete when ready</p>':'';
   const actions=done?'<p class="muted">Completed '+esc(new Date(h.completedAt).toLocaleDateString('en-AU',{day:'numeric',month:'short',year:'numeric'}))+'</p>'+btn('Reopen hunt','reopenHunt('+id+')','secondary'):
    '<div class="row hunt-log">'+[['+1 Normal','normal'],['+1 Shiny','shiny'],['+1 Hundo','hundo'],['+1 Shundo','shundo']].map(([name,outcome])=>huntTallyButton(name,outcome,"addRaid("+id+",'"+outcome+"',this)",outcome===goal?'':'secondary')).join(' ')+'</div><small>Log just one result per encounter.</small><div class="row">'+huntTallyButton('Undo','undo','undoRaid('+id+',this)','secondary')+' '+btn('Edit','editHunt('+id+')','secondary')+' '+btn('✓ Complete hunt','completeHunt('+id+')','secondary')+'</div>';
-  return card(esc(h.name),'<p class="muted">'+label+' hunt'+(h.suggestedEncounter?' · '+esc(String(h.suggestedEncounter).slice(0,80)):'')+'</p>'+huntStats(huntTotals([h]),goal)+(done?completedHuntHistory(h):activeHuntHistory(h,openLogs.has(String(h.id))))+actions+renderOriginalHuntSuggestion(h.originalSuggestion),done?'':'active-hunt',done?'':huntHeadingId(h.id));
+  return card(esc(h.name),'<p class="muted">'+label+' hunt'+(h.suggestedEncounter?' · '+esc(String(h.suggestedEncounter).slice(0,80)):'')+'</p>'+huntStats(totals,goal)+ready+(done?completedHuntHistory(h):activeHuntHistory(h,openLogs.has(String(h.id))))+actions+renderOriginalHuntSuggestion(h.originalSuggestion),done?'':'active-hunt',done?'':huntHeadingId(h.id));
  };
  const historyGoal=completedHuntGoal,shownHistory=completed.filter(h=>(historyGoal==='all'||huntGoal(h)===historyGoal)&&completedHuntResultMatches(h,completedHuntResultFilter));
  const completedFilter='<div class="hunt-order"><label for="completedHuntGoalFilter">Show completed goals</label><select id="completedHuntGoalFilter" onchange="setCompletedHuntGoal(this.value)">'+
@@ -2505,9 +2506,9 @@ function activeHuntHistory(h,open=false){
   const label=huntOutcomeLabels[loggedHuntOutcome(entry)],stamp=huntLogDate(loggedHuntTime(entry));
   return label?'<li>'+label+(stamp?' · '+esc(stamp):'')+'</li>':'';
  }).filter(Boolean).join('');
- if(!rows)return '';
+ if(!log.length)return '';
  return '<details class="hunt-history" data-hunt-log="'+esc(String(h.id))+'"'+(open?' open':'')+
-  '><summary>Recent encounters</summary><p class="muted">Latest logged results. Undo removes the most recent entry.</p><ul>'+rows+'</ul></details>';
+  '><summary>Recent encounters</summary><p class="muted">'+(loggedHuntOutcome(log[0])?'Latest logged results. Undo removes the most recent entry.':'The latest imported result is unknown. Undo is unavailable for that entry. You can still log new results or edit totals.')+'</p><ul>'+rows+'</ul></details>';
 }
 function huntGoalHits(totals,goal){
  return goal==='hundo'?totals.hundos:goal==='shundo'?totals.shundos:totals.shinies;
@@ -2611,7 +2612,11 @@ function undoRaid(id,trigger){
  if(!h||huntCompleted(h))return false;
  const history=Array.isArray(h.history)?h.history:[];
  if(!history.length){alert('No new encounter to undo.');return false}
- const last=history[history.length-1],key=huntCountKeys.includes(last?.outcome)?last.outcome:last?.shiny?'shiny':'normal',count=Number(h[key]);
+ const last=history[history.length-1],key=loggedHuntOutcome(last);
+ // Unknown or malformed imported history must never silently decrement a
+ // normal/shiny count. Preserve existing history and let the user correct totals.
+ if(!key){alert('The latest encounter has an unknown result. Nothing was changed. You can still log new results or edit totals.');return false}
+ const count=Number(h[key]);
  if(!Number.isSafeInteger(count)||count<=0){alert('Encounter count does not match recent history. Edit the hunt to correct it.');return false}
  return persistHuntRaidChange(h,()=>{h[key]=count-1;h.history=history.slice(0,-1)},trigger);
 }

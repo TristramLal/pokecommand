@@ -21,3 +21,9 @@ test('active hunt history shows just recent logged outcomes and supports legacy 
  assert.deepEqual(hunt,initial);
  assert.match(src,/details\[open\]\[data-hunt-log\]/);
 });
+
+test('an unrecognised latest imported history entry is not advertised as undoable',()=>{
+ const hunt={id:'sample',normal:2,history:[{outcome:'normal'},{outcome:'unknown',shiny:true}]};
+ const html=ctx.activeHuntHistory(hunt);assert.match(html,/latest imported result is unknown/);assert.doesNotMatch(html,/Undo removes the most recent entry/);assert.match(html,/<li>Normal<\/li>/);
+ assert.match(ctx.activeHuntHistory({id:'bad',history:[{outcome:'unknown'}]}),/latest imported result is unknown/);
+});
