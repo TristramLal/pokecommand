@@ -2,7 +2,8 @@ const test=require('node:test');
 const assert=require('node:assert/strict');
 const fs=require('node:fs'),vm=require('node:vm'),path=require('node:path');
 const src=fs.readFileSync(path.join(__dirname,'../index.html'),'utf8');
-const ctx=vm.createContext({URL,esc:s=>String(s).replace(/&/g,'&amp;').replace(/"/g,'&quot;').replace(/</g,'&lt;').replace(/>/g,'&gt;'),Date});
+class FixtureDate extends Date{static now(){return Date.parse('2026-12-29T00:00:00Z')}}
+const ctx=vm.createContext({URL,esc:s=>String(s).replace(/&/g,'&amp;').replace(/"/g,'&quot;').replace(/</g,'&lt;').replace(/>/g,'&gt;'),Date:FixtureDate});
 vm.runInContext(src.slice(src.indexOf('function isDashboardEvent('),src.indexOf('async function refreshLiveEvents(')),ctx);
 const examples=[
  ['Raid Hour','Tornadus (Therian Forme), Thundurus (Therian Forme), and Landorus (Therian Forme) Raid Hour','raid','Raid Hour','Tornadus, Thundurus & Landorus (Therian)'],
@@ -149,4 +150,40 @@ test('overseas in-person GO Tour and Manila references stay in News, not local T
  const global={...base,title:'Pokémon GO Tour: Alola - Global 2027',weekendLocal:true};
  assert.equal(ctx.isDashboardEvent(global),true);assert.equal(ctx.isWeekendPlayEvent(global),true);
  assert.doesNotMatch(ctx.renderEventTile(global,false,true),/not a local Queensland event/);
+});
+
+
+test('Today session countdown is concise, changes at boundaries, and hides when ended or distant',()=>{
+ const start=Date.parse('2027-01-02T14:00:00+10:00'),end=Date.parse('2027-01-02T17:00:00+10:00');
+ const label=now=>ctx.eventSessionCountdown(start,end,now);
+ assert.equal(label(start-3600001),'');assert.equal(label(start-3600000),'Starts in 1h');
+ assert.equal(label(start-30_000),'Starts in under 1 min');assert.equal(label(start),'Live · 3h left');
+ assert.equal(label(start+31*60_000),'Live · 2h 29m left');assert.equal(label(end-30_000),'Live · under 1 min left');
+ assert.equal(label(end),'');assert.equal(label(end+1),'');
+ assert.equal(ctx.eventSessionCountdown(start,end,NaN),'');assert.equal(ctx.eventSessionCountdown(end,start,start),'');
+ assert.equal(ctx.eventSessionCountdown(start,start+2*86400000,start),'');
+});
+
+test('compact countdown only attaches to exact scheduled gameplay, never claims, unresolved events, or stale generic feed',()=>{
+ const e={title:'Treecko Community Day Classic',category:'Community Day Classic',start:Date.parse('2027-01-02T14:00:00+10:00'),end:Date.parse('2027-01-02T17:00:00+10:00'),timeZone:'Australia/Brisbane',url:'https://leekduck.com/events/treecko-community-day-classic-january-2027/'};
+ ctx.tab='Today';ctx.eventFeed={checked:FixtureDate.now()};ctx.eventFeedError='';const html=ctx.renderEventTile(e,true);
+ assert.match(html,/data-event-countdown-start="\d+" data-event-countdown-end="\d+"/);
+ for(const flags of [{communityTiming:true},{approximate:true},{bonusOnly:true},{claimOnly:true},{dateOnly:true},{category:'Event',title:'Season'},{end:e.start+86400000}]){
+  assert.doesNotMatch(ctx.renderEventTile({...e,...flags},true),/data-event-countdown-start/);
+ }
+ ctx.eventFeed.checked=FixtureDate.now()-3600000;assert.doesNotMatch(ctx.renderEventTile(e,true),/data-event-countdown-start/);
+ ctx.eventFeed.checked=FixtureDate.now();ctx.eventFeedError='Feed unavailable';assert.doesNotMatch(ctx.renderEventTile(e,true),/data-event-countdown-start/);
+ ctx.eventFeedError='';ctx.tab='News';assert.doesNotMatch(ctx.renderEventTile(e,true,true),/data-event-countdown-start/);
+ delete ctx.eventFeed;delete ctx.eventFeedError;
+});
+
+test('minute updates change only timer text and visibility rather than replacing a card',()=>{
+ const start=Date.parse('2027-01-02T14:00:00+10:00'),end=start+3*3600000;
+ let writes=0,value='';
+ const node={dataset:{eventCountdownStart:String(start),eventCountdownEnd:String(end)},hidden:true,get textContent(){return value},set textContent(v){writes++;value=v}};
+ const root={querySelectorAll(selector){assert.equal(selector,'[data-event-countdown-start]');return [node]},set innerHTML(v){throw Error('card replaced')}};
+ ctx.updateTodayEventCountdowns(root,start-30_000);assert.equal(node.hidden,false);assert.equal(value,'Starts in under 1 min');
+ ctx.updateTodayEventCountdowns(root,start-29_000);assert.equal(writes,1);
+ ctx.updateTodayEventCountdowns(root,start);assert.equal(value,'Live · 3h left');
+ ctx.updateTodayEventCountdowns(root,end);assert.equal(node.hidden,true);assert.equal(value,'');
 });
