@@ -375,7 +375,7 @@ test('rendered community Shadow targets show date-only window, correct CP and lo
  for(const [name,normal,boosted] of [['Shadow Onix',629,787],['Shadow Lapras',1509,1886],['Shadow Stantler',1236,1546]]){
   const card=root.innerHTML.split('<article').find(s=>s.includes('<h4>'+name+'</h4>'));assert.ok(card);
   assert.match(card,/Shadow · 3★/);assert.match(card,/2 Dec – 5 Jan \(approx\.\) AEST/);
-  assert.match(card,/Shiny possible/);assert.match(card,/Community-reported rotation\. Check Nearby/);
+  assert.match(card,/Community-listed shiny possible/);assert.match(card,/Community-reported rotation\. Check Nearby/);
   assert.ok(card.includes(normal+' normal · '+boosted+' weather-boosted'));
   assert.match(card,/Community listing/);assert.match(card,/Catch CP basis/);assert.doesNotMatch(card,/Save event calendar|Boosted shiny chance|timed window/);
  }
@@ -668,7 +668,7 @@ test('rendered synthetic lookahead retains sole target when notes are not explic
  assert.doesNotMatch(root.innerHTML,/Shiny recorded:/);
  env.data.pokemon=[{...amped,flags:'Shiny'},{...low,flags:'Favorite, Shiny'}];run.renderRaidLookahead(clock);
  assert.match(root.innerHTML,/Shiny recorded: Amped and Low Key/);
- assert.match(root.innerHTML,/<div data-resource="max"><strong>Max Particles<\/strong><p>No new target<\/p>/);
+ assert.match(root.innerHTML,/<div data-resource="max"><strong>Max Particles<\/strong><p>All listed targets recorded<\/p>/);
 });
 
 test('Gone Fishing three-star raids appear a week in advance with exact hundo CP and shiny eligibility',()=>{

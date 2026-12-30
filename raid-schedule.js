@@ -364,7 +364,7 @@ const RaidSchedule=(()=>{
    rows.push({...r,key:[group,r.start,r.end].join('|')});
    groups.set(group,rows);
   }
-  return [...groups.values()].flat().filter(r=>goal==='hundo'||r.shiny===true).map(r=>{
+  return [...groups.values()].flat().filter(r=>goal==='hundo'||(r.shiny===true&&!r.shinyUnavailable)).map(r=>{
    const session=lookaheadSession(r,now);
    return {...r,session:session&&session.start<to&&session.end>from?session:null,
     cp:r.kind==='Max'?lookaheadMaxCP(r.name,r.kind):catchCP(r.name,r.kind)};
@@ -397,8 +397,12 @@ const RaidSchedule=(()=>{
    'Shiny possible; exact shiny rate is unconfirmed.',
    '100% IV CP: '+cp.normal.toLocaleString('en-AU')+' at the usual level 20 Max catch. No weather-boosted catch CP.',
    'Weak to: '+weak(boss).join(', ')+'.',
-   'Hundo odds: 1 in 216 if the usual 10/10/10 IV floor applies. Event-specific odds are unconfirmed.'
-  ]};
+   'Hundo odds: 1 in 216 if the usual 10/10/10 IV floor applies. Event-specific odds are unconfirmed.',
+   ...(boss==='Dynamax Roggenrola'?['Budget prep: evolve Roggenrola to Boldore for 50 Candy. An eligible traded Boldore can waive the usual 200-Candy Gigalith evolution.']:[])
+  ],...(boss==='Dynamax Roggenrola'?{
+   note:'Dynamax Gigalith can use Mud-Slap for Ground-type Max Quake. This is an optional Ground attacker for Toxtricity’s double weakness; January 23 is community-listed, not officially confirmed. Check the trade evolution icon, reappraise after trading and train Max Moves afterwards.',
+   links:[{label:'Trade Evolution details',url:'https://pokemongo.com/news/trade-evolution'},{label:'Dynamax Gigalith move reference',url:'https://db.pokemongohub.net/pokemon/526-Dynamax'}]
+  }:{})};
  }
  function lookaheadEntryHint(row){
   if(row.battleMode==='super-mega'&&row.kind==='Mega')return 'Remote Raid Pass + Link Charges (Item Bag → Link Holder). In person: free pass first if held. Team shield raid.';
@@ -446,42 +450,60 @@ const RaidSchedule=(()=>{
  }
  // Explicit reviewed encounter floors only; no inference from CP or shiny boosts.
  function lookaheadHundoOdds(row){
-  if(row.special||row.community||row.kind==='Max'||!Number.isInteger(row.hundoFloor))return null;
+  if(row.special||communityLookahead(row)||row.kind==='Max'||!Number.isInteger(row.hundoFloor))return null;
   if(row.kind==='Shadow'&&(!row.cp?.source||row.hundoFloor!==row.cp.floor))return null;
   if(!['Standard','Mega','Shadow'].includes(row.kind)||![6,10].includes(row.hundoFloor))return null;
   return {denominator:(16-row.hundoFloor)**3,floor:row.hundoFloor,
    source:row.kind==='Shadow'?row.cp.source:'https://pokemongohub.net/post/featured/researching-iv-mechanics-distribution-pokemon-go/'};
  }
+ // The callout must not present uncertain community listings as an official
+ // rate or boost. Keep lesser-known targets available as a fallback.
+ function communityLookahead(row){return !!(row.community||row.communityShiny||row.battleMode==='max-community-day');}
+ function exactReviewedLookahead(row){
+  if(communityLookahead(row))return null;
+  return reviewedLookahead.find(r=>r.name===row.name&&r.kind===row.kind&&r.url===row.url&&
+   (r.start===row.start&&r.end===row.end||r.battleMode==='max-makeup'&&row.battleMode==='max-makeup'&&row.regionalLocal===true&&row.end-row.start===3*3600000&&row.start>=r.start-4*3600000&&row.start<=r.start+2*3600000))||null;
+ }
+ function verifiedLookaheadShinyBoost(row){
+  const reference=exactReviewedLookahead(row);
+  return !!(reference?.shiny&&reference.boosted&&row.shiny===true&&row.boosted===true&&!row.shinyUnavailable);
+ }
+ function lookaheadShinyLabel(row){
+  if(row.shinyUnavailable)return 'Shiny unavailable';
+  if(communityLookahead(row))return row.shiny===true?'Community-listed shiny possible':'Shiny not confirmed';
+  return verifiedLookaheadShinyBoost(row)?'Boosted shiny chance':row.shiny===true?'Shiny possible':'Shiny not confirmed';
+ }
  function lookaheadSuggestion(rows,goal,resource){
-  const eligible=rows.filter(r=>(r.kind==='Max'?'max':'raid')===resource&&!r.owned);
+  const eligible=rows.filter(r=>(r.kind==='Max'?'max':'raid')===resource&&!r.owned&&(goal!=='shiny'||(!r.shinyUnavailable&&r.shiny!==false)));
   if(goal==='hundo'){
    const ranked=eligible.filter(r=>lookaheadHundoOdds(r)).sort((a,b)=>lookaheadHundoOdds(a).denominator-lookaheadHundoOdds(b).denominator);
    if(ranked.length)return ranked[0];
   }else if(goal==='shiny'){
    // Prefer verified event boosts, then the reviewed historical benchmark,
    // before an unquantified rotation. This ranks evidence, not guaranteed odds.
-   const boosted=eligible.find(r=>r.shiny===true&&r.boosted===true&&!r.community&&!r.shinyUnavailable&&
-    reviewedLookahead.some(x=>x.shiny&&x.boosted&&x.name===r.name&&x.kind===r.kind&&x.start===r.start&&x.end===r.end&&x.url===r.url));
+   const boosted=eligible.find(verifiedLookaheadShinyBoost);
    if(boosted)return boosted;
    const benchmark=eligible.find(r=>lookaheadShinyBenchmark(r));
    if(benchmark)return benchmark;
   }
-  return eligible[0]||null;
+  // With no comparable rate, put an exact reviewed listing before an
+  // unconfirmed community listing, without claiming better odds.
+  return eligible.find(exactReviewedLookahead)||eligible[0]||null;
  }
  function lookaheadShinyBenchmark(row){
-  if(!row||row.kind!=='Standard'||String(row.tier)!=='5'||row.shiny!==true||row.special||row.boosted||row.community||row.shinyUnavailable)return null;
+  if(!row||row.kind!=='Standard'||String(row.tier)!=='5'||row.shiny!==true||row.special||row.boosted||communityLookahead(row)||row.shinyUnavailable)return null;
   if(!reviewedLookahead.some(r=>r.kind==='Standard'&&r.tier==='5'&&r.name===row.name&&r.start===row.start&&r.end===row.end&&r.url===row.url&&r.shiny&&!r.special&&!r.boosted&&!r.community))return null;
   return {denominator:20,source:'https://www.reddit.com/r/TheSilphRoad/comments/btum0y/cresselia_shiny_rate/'};
  }
  function lookaheadReason(row,goal){
-  if(row.communityShiny||row.battleMode==='max-community-day'||(row.kind==='Shadow'&&row.community&&shadowDecemberNames.includes(row.name)))return goal==='hundo'?'Community-listed · hundo odds unverified':'Community-listed · shiny possible';
+  if(communityLookahead(row))return goal==='hundo'?'Community-listed · hundo odds unverified':row.shiny===true&&!row.shinyUnavailable?'Community-listed · shiny possible':'Community-listed · shiny unverified';
   if(goal==='hundo'){
-   if(row.kind==='Max'&&row.name==='Gigantamax Inteleon'&&row.battleMode==='max-makeup'&&row.cp?.floor===10&&row.cp?.source===maxCatchReference['Gigantamax Inteleon'].source)return '1 in 216 if usual Max IV floor applies';
+   if(row.kind==='Max'&&row.name==='Gigantamax Inteleon'&&row.battleMode==='max-makeup'&&exactReviewedLookahead(row)&&row.cp?.floor===10&&row.cp?.source===maxCatchReference['Gigantamax Inteleon'].source)return '1 in 216 if usual Max IV floor applies';
    const odds=lookaheadHundoOdds(row);
    return odds?'1 in '+odds.denominator.toLocaleString('en-AU')+' per encounter · usual IV floor':'Featured target · hundo odds unverified';
   }
   if(lookaheadShinyBenchmark(row))return '~1 in 20 · historical Legendary benchmark';
-  return row.boosted?'Boosted shiny chance':row.special?'Limited battle session':row.kind==='Max'?'Useful Max Battle target':row.tier==='5'?'Five-star target':'Featured rotation';
+  return verifiedLookaheadShinyBoost(row)?'Boosted shiny chance':row.special?'Limited battle session':row.kind==='Max'?'Useful Max Battle target':row.tier==='5'?'Five-star target':'Featured rotation';
  }
  function toxtricityGmaxForm(p,flags){
   const plain=value=>String(value??'').trim().toLowerCase().replace(/[()]/g,' ').replace(/\s+/g,' ').trim();
@@ -786,6 +808,6 @@ const RaidSchedule=(()=>{
   };
   walk(0,[],[],0);return best;
  }
- return {lookahead,lookaheadOwned,lookaheadFormProgress,lookaheadHundoOdds,lookaheadSuggestion,lookaheadReason,lookaheadMaxCP,maxMondayGuide,lookaheadEntryHint,maxResourceGuide,lookaheadEventBonuses,lookaheadShinyBenchmark,maxQuickPicks,kinds,normalize,visible,hasShiny,rotations,rotationMemberShiny,eventLineups,plannerKey,plannerChoices,catchCP,weak,time,doubleWeak,goWeaknessSearch,counterProfile,compareCounters,maxProfile,maxRoleRows};
+ return {lookahead,lookaheadOwned,lookaheadFormProgress,lookaheadHundoOdds,lookaheadSuggestion,lookaheadReason,lookaheadShinyLabel,lookaheadMaxCP,maxMondayGuide,lookaheadEntryHint,maxResourceGuide,lookaheadEventBonuses,lookaheadShinyBenchmark,maxQuickPicks,kinds,normalize,visible,hasShiny,rotations,rotationMemberShiny,eventLineups,plannerKey,plannerChoices,catchCP,weak,time,doubleWeak,goWeaknessSearch,counterProfile,compareCounters,maxProfile,maxRoleRows};
 })();
 if(typeof module!=='undefined')module.exports=RaidSchedule;

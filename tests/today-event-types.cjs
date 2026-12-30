@@ -121,7 +121,9 @@ test('exact January Max Monday cards keep the prep guide collapsed and share the
   assert.ok(today.includes('data-event-disclosure="'+ctx.esc(ctx.eventCardKey(event)+':guide')+'"'));
   ctx.tab='News';const news=ctx.renderEventTile(event,false,true);
   const payload=JSON.parse(news.match(/data-pc-infographic="([^"]+)"/)[1].replace(/&quot;/g,'"').replace(/&amp;/g,'&'));
-  assert.deepEqual(payload.pokemon,['Dynamax '+species]);assert.equal(payload.bonuses.length,5);assert.match(payload.bonuses[2],new RegExp(String(cp)));
+  assert.deepEqual(payload.pokemon,['Dynamax '+species]);assert.equal(payload.bonuses.length,species==='Roggenrola'?6:5);assert.match(payload.bonuses[2],new RegExp(String(cp)));
+  if(species==='Roggenrola'){assert.match(payload.bonuses[5],/eligible traded Boldore.*200-Candy/);assert.match(payload.note,/Mud-Slap.*Max Quake.*not officially confirmed/);assert.match(news,/https:\/\/pokemongo.com\/news\/trade-evolution/);assert.match(news,/https:\/\/db.pokemongohub.net\/pokemon\/526-Dynamax/);}else{assert.doesNotMatch(news,/Trade Evolution details/);}
+
   assert.equal(event.infographicBonuses.length,0);
   assert.doesNotMatch(ctx.renderEventTile({...event,weekendLocal:false}),/Max Monday guide/);
   assert.doesNotMatch(ctx.renderEventTile({...event,end:event.end-60000}),/Max Monday guide/);

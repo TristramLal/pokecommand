@@ -1095,7 +1095,7 @@ function eventSafeDetail(value){
  const reviewed=typeof RaidSchedule!=='undefined'?RaidSchedule.maxMondayGuide?.(e):null;
  if(reviewed)e={...e,guideTitle:'Max Monday guide',guideKey:eventCardKey(e)+':guide',
   pokemon:[...new Set([reviewed.pokemon,...(Array.isArray(e.pokemon)?e.pokemon:[])])],
-  infographicBonuses:reviewed.bullets};
+  infographicBonuses:reviewed.bullets,...(reviewed.note?{guideNote:reviewed.note}:{})};
  const compact=typeof tab!=='undefined'&&tab==='Today';
  const art=eventArtwork(e.category,e.title),official=Boolean(e.timeZone&&(featuredRaidDayIds.has(e.id)||e.id===cloneMorningFeatureId||e.id===cloneEveningFeatureId||verifiedPlayIds.has(e.id)));
  const url=official?e.url:eventSafeDetail(e.url);
@@ -1109,7 +1109,7 @@ function eventSafeDetail(value){
  const body=(bonus?'<p class="event-feature-note event-spotlight-bonus"><strong>Bonus:</strong> '+esc(bonus)+'</p>':'')+(e.note?'<p class="event-feature-note">'+esc(e.note)+'</p>':'')+actions+eventInfographic(e,url)+eventCalendarButton(e)+
   (e.guideTitle&&Array.isArray(e.infographicBonuses)&&e.infographicBonuses.length?
    '<details class="event-companion" data-event-disclosure="'+esc(e.guideKey||e.id+':guide')+'"><summary>'+esc(e.guideTitle)+'</summary><ul>'+
-   e.infographicBonuses.map(line=>'<li>'+esc(line)+'</li>').join('')+'</ul>'+(e.guideNote?'<p class="event-feature-note">'+esc(e.guideNote)+'</p>':'')+'</details>':'')+
+   e.infographicBonuses.map(line=>'<li>'+esc(line)+'</li>').join('')+'</ul>'+(e.guideNote?'<p class="event-feature-note">'+esc(e.guideNote)+'</p>':'')+(reviewed?.links?.length?'<p class="event-feature-note">'+reviewed.links.map(l=>'<a href="'+esc(l.url)+'" target="_blank" rel="noopener noreferrer">'+esc(l.label)+'</a>').join(' · ')+'</p>':'')+'</details>':'')+
   (includeNewsTools?newYearGoSearch(e)+adidasResearchActions(e):'')+
   (e.companion?'<details class="event-companion" data-event-disclosure="'+esc(e.id)+'"'+(e.companionOpen?' open':'')+'><summary>Other Clone raids</summary><p>'+esc(e.companion.windows)+'</p><p>'+esc(e.companion.tiers)+'</p><p>'+esc(e.companion.shiny)+'</p></details>':'');
  const heading='<div><p class="event-meta event-type-badge">'+esc(type.label)+'</p><h3 class="event-title"'+(compact?' aria-label="'+esc(e.title)+'"':'')+'>'+esc(title)+'</h3><p class="event-when">'+when+(e.communityTiming?' · Community hours, unconfirmed':'')+'</p>';
@@ -2975,7 +2975,8 @@ function renderRaidLookahead(now=Date.now()){
   '<div class="raid-lookahead-callouts">'+Object.entries(labels).filter(([kind])=>lookaheadView.resource==='all'||lookaheadView.resource===kind).map(([kind,label])=>{
    const first=RaidSchedule.lookaheadSuggestion(listed,lookaheadView.goal,kind);
    const timing=lookaheadSuggestionTiming(first,now);
-   return '<div data-resource="'+kind+'"><strong>'+label+'</strong><p>'+esc(first?first.name:'No new target')+'</p>'+(first?'<small class="raid-small">'+esc(reason(first))+'</small>':'')+
+   const empty=listed.some(r=>resource(r)===kind)?'All listed targets recorded':'No qualifying listings yet';
+   return '<div data-resource="'+kind+'"><strong>'+label+'</strong><p>'+esc(first?first.name:empty)+'</p>'+(first?'<small class="raid-small">'+esc(reason(first))+'</small>':'')+
     (timing?'<small class="raid-small" data-look-suggestion-timing>'+esc(timing)+'</small>':'')+'</div>';
   }).join('')+'</div>'+
   (listed.length?renderLookaheadTargetCards(listed,(r,i)=>{
@@ -2990,7 +2991,7 @@ function renderRaidLookahead(now=Date.now()){
    const odds=lookaheadView.goal==='hundo'?RaidSchedule.lookaheadHundoOdds(r):null;
    return '<article class="raid-lookahead-row" data-resource="'+resource(r)+'" data-look-row-key="'+esc(r.key)+'"><div class="raid-lookahead-card-head"><h4>'+esc(r.name)+'</h4>'+
     '<span class="raid-lookahead-type">'+esc(r.kind+(r.tier?' · '+r.tier+'★':''))+'</span></div>'+
-    '<p class="raid-small raid-lookahead-statusline"><span>'+esc(r.kind==='Shadow'&&r.community?raidRotationDate.format(r.start)+' – '+raidRotationDate.format(r.end)+' (approx.)':raidCompactWindow(r.start,r.end))+' AEST</span><span>'+esc(r.boosted?'Boosted shiny chance':r.shiny?(r.communityShiny?'Community-listed shiny possible':'Shiny possible'):'Shiny not confirmed')+'</span></p>'+
+    '<p class="raid-small raid-lookahead-statusline"><span>'+esc(r.kind==='Shadow'&&r.community?raidRotationDate.format(r.start)+' – '+raidRotationDate.format(r.end)+' (approx.)':raidCompactWindow(r.start,r.end))+' AEST</span><span>'+esc(RaidSchedule.lookaheadShinyLabel(r))+'</span></p>'+
     (r.battleMode==='max-community-day'?'<p class="raid-small">Community-listed timing and tier; awaiting official confirmation.</p>':'')+
     ((r.rotation||r.communityShiny)?'<p class="raid-small">'+(r.community?'Community-reported rotation. ':'')+(r.kind==='Max'?'Check Power Spots.':'Check Nearby for local availability.')+'</p>':'')+
     (lookaheadView.goal==='hundo'?'<p class="raid-small">'+esc(cp)+' · '+esc(reason(r))+'</p>':'')+
