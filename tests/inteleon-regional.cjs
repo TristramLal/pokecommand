@@ -2,7 +2,7 @@ const assert=require('node:assert/strict'),fs=require('node:fs'),path=require('n
 for(const file of ['index.html']){
  const html=fs.readFileSync(path.join(__dirname,'..',file),'utf8');
  const extract=(a,b)=>{const x=html.indexOf(a),y=html.indexOf(b,x+1);assert.ok(x>=0&&y>x);return html.slice(x,y)};
- const scripts=extract(" const chinglingEventId="," function openVerifiedHatchPlan(")+extract(" function weekendBounds("," const weekendPopupSeen=");
+ const scripts=extract("function knownOverseasEventLocation(","function eventArtwork(")+extract(" function toxtricityJanuaryNews("," function januaryDateNoticeRows(")+extract(" const chinglingEventId="," function openVerifiedHatchPlan(")+extract(" function weekendBounds("," const weekendPopupSeen=");
  const ctx=vm.createContext({URL,eventSafeDetail:x=>x,cloneRaidUmbrella:()=>false,
    newsEventNorm:x=>String(x||'').toLowerCase().replace(/[^a-z0-9]+/g,' ').trim()});
  vm.runInContext(scripts,ctx);

@@ -558,7 +558,7 @@ console.log('Weekend popups focus their exact News card after rendering, includi
   const c=vm.createContext({RaidSchedule:require('./raid-schedule.js'),esc:String,TextEncoder,URL,
    newsEventNorm:s=>String(s??'').toLowerCase().replace(/[^a-z0-9]+/g,' ').trim(),
    huntSuggestionLink:s=>s});
-  vm.runInContext(pull('function eventRange(',' function eventCardKey(')+pull(' function weekendBounds(',' const weekendPopupSeen='),c);
+  vm.runInContext((source.includes('function knownOverseasEventLocation(')?pull('function knownOverseasEventLocation(','function eventArtwork('):'')+(source.includes('function january30CommunityNews(')?pull(' function toxtricityJanuaryNews(',' function januaryDateNoticeRows('):'')+pull('function eventRange(',' function eventCardKey(')+pull(' function weekendBounds(',' const weekendPopupSeen='),c);
   const now=Date.parse('2026-12-18T22:30:00Z');
   const local={title:'Synthetic Community Day',category:'Community Day',start:now-300000,end:now+300000};
   const feed={checked:now,events:[local]};

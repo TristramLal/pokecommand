@@ -46,3 +46,31 @@ test('structured exact bonus normalised once, conflicting/ambiguous/absent/non-S
  const withGuide={...event(date,name,bonus),guideTitle:'Existing guide'};
  assert.equal(count(render(withGuide,'News')),0);
 });
+
+test('official January Spotlight events work with no feed, dedupe exact feed rows and retain exact bonus artwork payload',()=>{
+ const now=Date.parse('2027-01-01T09:00:00+10:00');
+ const first=ctx.verifiedPlayEvents(null,now).filter(e=>e.category==='Pokémon Spotlight Hour');
+ assert.deepEqual(Array.from(first,e=>e.title),['Machop Spotlight Hour','Shroomish Spotlight Hour']);
+ for(const [date,name,bonus] of rows.slice(1)){
+  const start=Date.parse(date+'T18:00:00+10:00'),end=start+3600000;
+  const exact=event(date,name,bonus);
+  const offline=ctx.verifiedPlayEvents(null,start-86400000).find(e=>e.start===start&&e.category==='Pokémon Spotlight Hour');
+  assert.ok(offline,date);assert.equal(offline.end,end);
+  assert.deepEqual(Array.from(offline.infographicBonuses),['2× '+bonus]);
+  assert.equal(offline.url,'https://www.pokemongo.com/news/monthly-content-update-jan2027');
+  assert.equal(ctx.isDashboardEvent(offline),true);assert.equal(offline.weekendFeature,false);
+  assert.equal(ctx.verifiedPlayFeedKind(exact),offline.feedKind);
+  assert.equal(ctx.verifiedPlayFeedKind({...exact,end:exact.end-60000}),'');
+  assert.equal(ctx.verifiedPlayFeedKind({...exact,url:'https://leekduck.com/events/irrelevant/'}),'');
+  assert.equal(ctx.verifiedPlayFeedKind({...exact,title:'Other Pokémon Spotlight Hour'}),'');
+  const matches=ctx.verifiedPlayEvents({events:[exact,exact]},start-86400000).filter(e=>e.id===offline.id);
+  assert.equal(matches.length,1);
+  const markup=render(offline,'Today');assert.equal(count(markup),1);
+  assert.match(markup,new RegExp('Bonus:<\\/strong> 2× '+bonus));
+  assert.match(markup,/Official details/);
+  assert.equal(ctx.verifiedPlayEvents(null,end).some(e=>e.id===offline.id),false);
+  const poster=JSON.parse(render(offline,'News').match(/data-pc-infographic="([^"]+)"/)[1].replace(/&quot;/g,'"').replace(/&amp;/g,'&'));
+  assert.deepEqual(poster.bonuses,['2× '+bonus]);
+  assert.equal(poster.pokemon.length,date==='2027-01-21'?3:1);
+ }
+});

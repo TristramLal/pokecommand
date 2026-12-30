@@ -43,7 +43,10 @@
    const requested=a||b||max, speciesKey=formKey(p.name);
    const forms=p.forms.filter(f=>{
     if(f.s==='boss'||bad)return false;
-    if(baseAliases.has(requested))return f.id===p.base;
+    // Wishiwashi's data defaults to School for battle reference. The
+    // announced Party Play catch form is not confirmed; a plain record only
+    // proves species ownership, not that a battle-state form was caught.
+    if(baseAliases.has(requested))return p.n!==746&&f.id===p.base;
     const label=formKey(f.l),key=formKey(f.id);
     return [key,label,key+speciesKey,speciesKey+key,label+speciesKey,speciesKey+label].includes(requested)||
       (f.c==='Regional'&&formKey(f.l.split(' · ')[0])===requested);
@@ -177,7 +180,11 @@
   if(p?.n===870)return {...falinksMegaAttack,upcoming:false};
   return null;
  }
- const Core={norm,categories,status,weather,defensives,cp,dataOf,attacks,search,shadowFormEvidence,shinyBenchmarks,shinySamples,shinyInterval,atLeastOne,observationFor,exceptionFor,additionalMegaAttack};
+ function wishiwashiBattleNote(p){
+  if(p?.n!==746)return null;
+  return {text:'Announced Party Play debut: 19 January 2027. In Trainer Battles, School Form applies at 25% HP or higher (+1 Attack and Defense stage); below 25%, Solo Form loses those boosts. The encounter form label and catch CP are not yet confirmed. Do not treat battle states as separate required catches.',source:'https://pokemongo.com/news/gone-fishing-2027'};
+ }
+ const Core={norm,categories,status,weather,defensives,cp,dataOf,attacks,search,collectionIndex,wishiwashiBattleNote,shadowFormEvidence,shinyBenchmarks,shinySamples,shinyInterval,atLeastOne,observationFor,exceptionFor,additionalMegaAttack};
  if(typeof module==='object'&&module.exports){module.exports=Core;return}
  const path=new URL('pokedex-data.json?v=1',document.currentScript.src);
  const el=(name,props,...children)=>{
@@ -323,7 +330,8 @@
   const exactForms=filters.collection==='missing-forms';
   const rows=search(bundle,filters.q,filters.type,filters.category,filters.include,filters.shiny,exactForms).map(row=>{
    const {p,form,variants}=row,kind=variantFor(variants);
-   const speciesRow=!exactForms&&form.id===p.base&&!filters.category&&!filters.type&&!variants;
+   const explicitWishiwashiSchool=p.n===746&&norm(filters.q).split(' ').includes('school');
+   const speciesRow=!exactForms&&form.id===p.base&&!filters.category&&!filters.type&&!variants&&!explicitWishiwashiSchool;
    return {...row,kind,collected:hasCollection(p,speciesRow?null:form,kind)};
   }).filter(row=>!ownership||!filters.collection||(filters.collection==='collected'?row.collected:!row.collected&&row.form.s!=='boss'));
   count.textContent=rows.length+' '+(rows.length===1?'result':'results');
@@ -415,6 +423,8 @@
     paragraph(hasCollection(p,null,kind)?'You have this species, but this exact form isn’t recorded.':'Not recorded in My Pokémon.'),
     kind==='any'?el('div',{class:'dex-chips'},['shiny','shadow','purified'].filter(v=>hasCollection(p,form,v)).map(collectedBadge)):null));
   }
+  const battleNote=wishiwashiBattleNote(p);
+  if(battleNote)detail.append(el('section',{class:'dex-panel dex-form-note'},heading('Battle forms and encounter'),paragraph(battleNote.text),link('Official Gone Fishing details',battleNote.source)));
   if(form.n||form.u)detail.append(el('section',{class:'dex-panel dex-form-note'},
     form.n?paragraph(form.n):null,form.u?link(form.s==='reported'?'Max roster source':'Official form details',form.u):null));
   if(d.stats&&form.s!=='boss'){

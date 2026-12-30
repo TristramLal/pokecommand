@@ -127,3 +127,24 @@ test('exact January Max Monday cards keep the prep guide collapsed and share the
   assert.doesNotMatch(ctx.renderEventTile({...event,end:event.end-60000}),/Max Monday guide/);
  }
 });
+
+test('overseas in-person GO Tour and Manila references stay in News, not local Today or weekend highlights',()=>{
+ const base={category:'Pokémon GO Tour',start:Date.parse('2027-02-20T03:00:00+10:00'),end:Date.parse('2027-02-22T11:00:00+10:00'),timeZone:'Australia/Brisbane',timeLabel:'AEST',weekendLocal:false};
+ for(const [city,place] of [['Los Angeles','Los Angeles, USA'],['Kaohsiung','Kaohsiung, Taiwan']]){
+  for(const prefix of ['','Ultra Night at ']){
+   const event={...base,title:prefix+'Pokémon GO Tour: Alola - '+city+' 2027',url:'https://leekduck.com/events/pokemon-go-tour-alola-'+city.toLowerCase().replace(' ','-')+'-2027/'};
+   assert.equal(ctx.knownOverseasEventLocation(event),place);
+   assert.equal(ctx.isDashboardEvent(event),false);assert.equal(ctx.isWeekendPlayEvent(event),false);
+   assert.equal(ctx.isWeekendPlayEvent({...event,weekendLocal:true}),false);
+   ctx.tab='News';const card=ctx.renderEventTile(event,false,true);
+   assert.match(card,/On-site event in .*not a local Queensland event/);assert.ok(card.includes(place));
+   assert.match(card,/Download infographic|Add to calendar/);
+  }
+ }
+ const manila={...base,category:'Event',title:'PokéXciting! in Manila',weekendLocal:true,url:'https://pokemongo.com/news/event-manila-30th-anniversary-2027'};
+ assert.equal(ctx.isDashboardEvent(manila),false);assert.equal(ctx.isWeekendPlayEvent(manila),false);
+ assert.match(ctx.renderEventTile(manila,false,true),/SM Mall of Asia, Manila/);
+ const global={...base,title:'Pokémon GO Tour: Alola - Global 2027',weekendLocal:true};
+ assert.equal(ctx.isDashboardEvent(global),true);assert.equal(ctx.isWeekendPlayEvent(global),true);
+ assert.doesNotMatch(ctx.renderEventTile(global,false,true),/not a local Queensland event/);
+});

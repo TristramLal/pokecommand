@@ -381,7 +381,16 @@ function eventTimestamp(value,isLocal){
  if(!Number.isFinite(+check)||check.toISOString().slice(0,19)!==wall)return NaN;
  return Date.parse(wall+(match[4]||'')+(match[5]||'+10:00'));
 }
-function isDashboardEvent(e){let t=(e.title+' '+e.category).toLowerCase();if(/spotlight\s*hour|raid\s*hour/.test(t))return true;if(/adidas|collab|merch|fashion|partnership|collection|store|product launch|sponsored/.test(t))return false;if(eventDisplayType(e).label==='Max Monday')return true;let d=e.timeZone==='Australia/Brisbane'?new Date(e.start+36000000).getUTCDay():new Date(e.start).getDay();return(d===0||d===6)&&(/community day|research day|hatch day|raid day|max battle day|gigantamax|go fest|go tour|safari|weekend|special event|event day|wild area/.test(t)||/^(event|weekend event|special event|community day|raid day)$/i.test(e.category))}
+function isDashboardEvent(e){if(knownOverseasEventLocation(e))return false;let t=(e.title+' '+e.category).toLowerCase();if(/spotlight\s*hour|raid\s*hour/.test(t))return true;if(/adidas|collab|merch|fashion|partnership|collection|store|product launch|sponsored/.test(t))return false;if(eventDisplayType(e).label==='Max Monday')return true;let d=e.timeZone==='Australia/Brisbane'?new Date(e.start+36000000).getUTCDay():new Date(e.start).getDay();return(d===0||d===6)&&(/community day|research day|hatch day|raid day|max battle day|gigantamax|go fest|go tour|safari|weekend|special event|event day|wild area/.test(t)||/^(event|weekend event|special event|community day|raid day)$/i.test(e.category))}
+// Only independently identified overseas venues: leave other events and
+// the global Alola Tour unchanged. News still includes these travel references.
+function knownOverseasEventLocation(e){
+ const title=String(e?.title||'').trim();
+ if(/^(?:ultra night at )?pok[eé]mon go tour:\s*alola\s*[-–—]\s*kaohsiung(?: 2027)?$/i.test(title))return 'Kaohsiung, Taiwan';
+ if(/^(?:ultra night at )?pok[eé]mon go tour:\s*alola\s*[-–—]\s*los angeles(?: 2027)?$/i.test(title))return 'Los Angeles, USA';
+ if(/pok[eé]xciting/i.test(title)&&/\b(?:manila|sm mall of asia)\b/i.test(title))return 'SM Mall of Asia, Manila';
+ return '';
+}
 function eventArtwork(category,title){
  const name=String(category||'').toLowerCase();
  const kind=/winter holiday|snow|frost/i.test(String(title))?'winter':/go pass/.test(name)?'pass':/spotlight/.test(name)?'spotlight':/raid|max battle|max monday/.test(name)?'raid':/research|choose your path/.test(name)?'research':/league|battle/.test(name)?'battle':/community|hatch|go fest|go tour|safari/.test(name)?'community':'season';
@@ -518,7 +527,22 @@ function eventSafeDetail(value){
   'Page 3: earn 3 buddy Candy by exploring, make 20 Great Throws, spin 100 PokéStops/Gyms, use 30 catch Berries and explore 30 km.'
  ];
  const alolaGlobalTitle='Pokémon GO Tour: Alola – Global';
+ // The publisher's January graphic confirms these four Brisbane-local
+ // hours and bonuses. Cached/community feed rows can be missing or delayed.
+ const januarySpotlights=Object.freeze([
+  ['07','Machop',['Machop'],'Transfer Candy'],
+  ['14','Shroomish',['Shroomish'],'Catch Stardust'],
+  ['21','Goldeen, Remoraid, and Finneon',['Goldeen','Remoraid','Finneon'],'Evolution XP'],
+  ['28','Stunky',['Stunky'],'Catch XP']
+ ].map(([day,name,pokemon,bonus])=>{
+  const date='2027-01-'+day,id='spotlight-'+date;
+  return {id,feedKind:id,title:name+' Spotlight Hour',category:'Pokémon Spotlight Hour',previewDays:14,
+   start:Date.parse(date+'T18:00:00+10:00'),end:Date.parse(date+'T19:00:00+10:00'),
+   url:'https://www.pokemongo.com/news/monthly-content-update-jan2027',feedPath:'/events/pokemonspotlighthour'+date,
+   pokemon,weekendFeature:false,infographicBonuses:['2× '+bonus]};
+ }));
  const verifiedPlayWindows=Object.freeze([
+  ...januarySpotlights,
   {id:adidasResearchEventId,title:'adidas × Pokémon Timed Research',feedKind:'adidas-research',
    category:'Timed Research',newsOnly:true,weekendFeature:false,pokemon:['Lucario'],claimPokemon:['Lucario'],searchTags:['adidas shoes','ADIDASxPOKEMON','Lucario Mega Energy'],
    start:Date.parse('2026-09-25T10:00:00+10:00'),end:Date.parse('2027-01-15T20:00:00+10:00'),
@@ -656,6 +680,11 @@ function eventSafeDetail(value){
   try{path=new URL(eventSafeDetail(event?.url)).pathname.replace(/\/+$/,'')}catch{}
   // Slugs encode the year; a title alone is only matched near this event.
   const start=Number(event?.start);
+  // Deduplicate only the known source, exact local window and named lineup.
+  // An altered time or different event must not suppress the reviewed card.
+  const spotlight=januarySpotlights.find(e=>path===e.feedPath&&title===newsEventNorm(e.title)&&
+   start===e.start&&Number(event?.end)===e.end);
+  if(spotlight)return spotlight.feedKind;
   const near=id=>Number.isFinite(start)&&Math.abs(start-verifiedPlayWindows.find(e=>e.id===id).start)<3*86400000;
   if((path==='/events/pokemon-x-adidas-2026'||/^\/(?:en\/)?news\/pokemon-x-adidas-2026$/.test(path)||
      /^(?:adidas (?:x )?pokemon|pokemon (?:x )?adidas)(?: timed research)?(?: 2026)?$/.test(title))&&near(adidasResearchEventId))return 'adidas-research';
@@ -944,7 +973,7 @@ function eventSafeDetail(value){
  }
  function eventInfographic(e,url){
   const date=value=>infographicDate(value,e.timeZone);
-  const when=e.claimOnly?'Ends '+date(e.end):e.bonusOnly?'Remaining bonuses until '+date(e.end):(e.approximate?'Approx. ':'')+date(e.start)+' to '+date(e.end);
+  const when=e.claimOnly?'Ends '+date(e.end):e.bonusOnly?'Remaining bonuses until '+date(e.end):(e.approximate?'Approx. ':'')+date(e.start)+' to '+date(e.end)+(e.communityTiming?' · Community hours, unconfirmed':'');
   return infographicButton({kind:'event',title:e.title,category:e.category,when,claimOnly:e.claimOnly,note:[e.note,e.guideNote].filter(Boolean).join(' '),pokemon:e.pokemon,
    bonuses:e.infographicBonuses,related:e.companion?[e.companion.windows,e.companion.tiers,e.companion.shiny]:[],url});
  }
@@ -1038,6 +1067,8 @@ function eventSafeDetail(value){
   return recognized.size===1?[...recognized][0]:'';
  }
  function renderEventTile(e,highlight=false,includeNewsTools=false){
+ const venue=knownOverseasEventLocation(e);
+ if(venue)e={...e,note:'On-site event in '+venue+'; not a local Queensland event.'+(e.note?' '+e.note:'')};
  const reviewed=typeof RaidSchedule!=='undefined'?RaidSchedule.maxMondayGuide?.(e):null;
  if(reviewed)e={...e,guideTitle:'Max Monday guide',guideKey:eventCardKey(e)+':guide',
   pokemon:[...new Set([reviewed.pokemon,...(Array.isArray(e.pokemon)?e.pokemon:[])])],
@@ -1058,7 +1089,7 @@ function eventSafeDetail(value){
    e.infographicBonuses.map(line=>'<li>'+esc(line)+'</li>').join('')+'</ul>'+(e.guideNote?'<p class="event-feature-note">'+esc(e.guideNote)+'</p>':'')+'</details>':'')+
   (includeNewsTools?newYearGoSearch(e):'')+
   (e.companion?'<details class="event-companion" data-event-disclosure="'+esc(e.id)+'"'+(e.companionOpen?' open':'')+'><summary>Other Clone raids</summary><p>'+esc(e.companion.windows)+'</p><p>'+esc(e.companion.tiers)+'</p><p>'+esc(e.companion.shiny)+'</p></details>':'');
- const heading='<div><p class="event-meta event-type-badge">'+esc(type.label)+'</p><h3 class="event-title"'+(compact?' aria-label="'+esc(e.title)+'"':'')+'>'+esc(title)+'</h3><p class="event-when">'+when+'</p>';
+ const heading='<div><p class="event-meta event-type-badge">'+esc(type.label)+'</p><h3 class="event-title"'+(compact?' aria-label="'+esc(e.title)+'"':'')+'>'+esc(title)+'</h3><p class="event-when">'+when+(e.communityTiming?' · Community hours, unconfirmed':'')+'</p>';
  return '<article class="event-tile'+(highlight?' event-highlight':'')+(official?' event-official':'')+'" data-event-art="'+art.kind+'" data-event-type="'+type.kind+'"'+(compact?' data-event-compact="true"':'')+' data-event-card-key="'+esc(eventCardKey(e))+'"><div class="event-art" aria-hidden="true">'+art.svg+'</div>'+
   (compact?heading+'</div><details class="event-compact-actions" data-event-disclosure="'+esc(eventCardKey(e)+':actions')+'"><summary aria-label="'+esc('Details & actions: '+e.title)+'">Details &amp; actions</summary>'+body+(official?'':link)+'</details>':heading+body+'</div>'+(official?'':link))+'</article>';
 }
@@ -1171,14 +1202,21 @@ const newsEventGroups=Object.freeze({all:'All event types',raids:'Raids & Max Ba
    ['https://leekduck.com/events/gigantamax-toxtricity-max-battle-day-2027/','https://leekduck.com/events/max-battle-day-january-2027/'].includes(row.url)&&
    row.start===Date.parse('2027-01-23T14:00:00+10:00')&&row.end===Date.parse('2027-01-23T17:00:00+10:00');
  }
+ function january30CommunityNews(row){
+  return row?.title==='Super Mega Raid Day'&&row.category==='Raid Day'&&
+   row.url==='https://leekduck.com/events/super-mega-raid-day-january-30-2027/'&&
+   row.start===Date.parse('2027-01-30T14:00:00+10:00')&&row.end===Date.parse('2027-01-30T17:00:00+10:00');
+ }
  function newsWithToxtricityProvenance(rows){
-  let seen=false;
+  const seen=new Set();
   return rows.flatMap(row=>{
-   if(!toxtricityJanuaryNews(row))return [row];
-   if(seen)return [];
-   seen=true;
-   return [{...row,url:'https://leekduck.com/events/gigantamax-toxtricity-max-battle-day-2027/',
-    communityTiming:true,note:'Date: official January calendar. Boss and hours: community listing, awaiting official details.'}];
+   const key=toxtricityJanuaryNews(row)?'toxtricity':january30CommunityNews(row)?'jan30':'';
+   if(!key)return [row];
+   if(seen.has(key))return [];
+   seen.add(key);
+   return [{...row,url:key==='toxtricity'?'https://leekduck.com/events/gigantamax-toxtricity-max-battle-day-2027/':row.url,
+    communityTiming:true,note:key==='toxtricity'?'Date: official January calendar. Boss and hours: community listing, awaiting official details.':
+     'Date: official January calendar. Hours: community listing, awaiting official confirmation. Featured boss and bonuses are not announced.'}];
   });
  }
  function januaryDateNoticeRows(now,terms,group,window,scheduled=[]){
@@ -1189,7 +1227,8 @@ const newsEventGroups=Object.freeze({all:'All event types',raids:'Raids & Max Ba
    if(now>=(window==='upcoming'?first:last)||!newsMatches(e,terms,group))return false;
    if((window==='weekend'||window==='week')&&!newsMatchesWeekend(first,last,now,newsBrisbaneRange(now,window)))return false;
    return !scheduled.some(row=>Number.isFinite(row.start)&&Number.isFinite(row.end)&&row.start>=first&&row.start<last&&row.end>row.start&&
-    (row.start-day(1))%86400000!==0&&(newsEventNorm(row.title)===title||(e.startDay===23&&toxtricityJanuaryNews(row))));
+    (row.start-day(1))%86400000!==0&&(e.startDay===30?january30CommunityNews(row):
+     newsEventNorm(row.title)===title||(e.startDay===23&&toxtricityJanuaryNews(row))));
   });
  }
  function renderJanuaryDateNotices(rows){
@@ -1235,6 +1274,7 @@ const newsEventGroups=Object.freeze({all:'All event types',raids:'Raids & Max Ba
   return {next:new Date(d.getFullYear(),d.getMonth(),d.getDate()+1).getTime()};
  }
  function isWeekendPlayEvent(e){
+  if(knownOverseasEventLocation(e))return false;
   const title=newsEventNorm(e.title),kind=newsEventNorm(e.category),words=title+' '+kind;
   if(!title||/\b(go battle league|go pass|season|merchandise|apparel|adidas|fashion|store|sponsored|partnership|choose your path)\b/.test(kind)||/\b(merchandise|apparel|adidas|fashion|in person)\b/.test(title))return false;
   if(/^(raid battles|max mondays|pokemon spotlight hour|raid hour|go battle league|season)$/.test(kind))return false;
@@ -1249,7 +1289,7 @@ const newsEventGroups=Object.freeze({all:'All event types',raids:'Raids & Max Ba
   const currentOfficial=[...verified,...verifiedPlayEvents(feed,now).filter(e=>e.weekendFeature!==false)].map(e=>({...e,featured:true,search:e.feedTitle||e.title}));
   const officialTitles=new Set(currentOfficial.map(e=>newsEventNorm(e.feedTitle)));
   const fresh=Number.isFinite(feed?.checked)&&feed.checked<=now+60000&&now-feed.checked<86400000;
-  const community=fresh&&Array.isArray(feed.events)?feed.events.filter(e=>e&&typeof e.title==='string'&&!officialTitles.has(newsEventNorm(e.title))&&!cloneRaidUmbrella(e)&&!verifiedPlayFeedKind(e)&&isWeekendPlayEvent(e)):[];
+  const community=fresh&&Array.isArray(feed.events)?newsWithToxtricityProvenance(feed.events).filter(e=>e&&typeof e.title==='string'&&!officialTitles.has(newsEventNorm(e.title))&&!cloneRaidUmbrella(e)&&!verifiedPlayFeedKind(e)&&isWeekendPlayEvent(e)):[];
   const seen=new Set();
   return [...currentOfficial,...community].filter(e=>{
    const day=!e.localPlayWindow&&(e.featured||e.timeZone==='Australia/Brisbane')?aest:local;
@@ -1325,7 +1365,7 @@ const newsEventGroups=Object.freeze({all:'All event types',raids:'Raids & Max Ba
  }
  function weekendPopupWindow(event){
   if(event.end-event.start>86400000)return '';
-  return (event.approximate?'About ':'')+eventRange(event.start,event.end,event.timeZone)+(event.timeLabel?' '+esc(event.timeLabel):'');
+  return (event.approximate?'About ':'')+eventRange(event.start,event.end,event.timeZone)+(event.timeLabel?' '+esc(event.timeLabel):'')+(event.communityTiming?' · Community hours, unconfirmed':'');
  }
  function syncWeekendPopup(rows,now,replay=false){
   const dialog=document.getElementById('weekendEventPopup');
@@ -1342,7 +1382,7 @@ const newsEventGroups=Object.freeze({all:'All event types',raids:'Raids & Max Ba
   const local=document.querySelector('meta[name="pokecommand-clone-art"]')?.content;
   const localArt=['./weekend-clone.svg?v=1','../weekend-clone.svg?v=1'].includes(local)?local:'';
   const image=variant==='psychic'||variant==='clone'?localArt:safeWeekendArt(event.banner);
-  const status=live?(event.approximate||event.end-event.start>86400000?'Weekend special':'Weekend event · live'):'Weekend event · later today';
+  const status=event.communityTiming?'Weekend listing · unconfirmed hours':live?(event.approximate||event.end-event.start>86400000?'Weekend special':'Weekend event · live'):'Weekend event · later today';
   const note=variant==='psychic'?'Five-star raid · Catches know Psystrike · No shiny':variant==='clone'?cloneCompanion.tiers+' '+cloneCompanion.shiny:'';
   const extraEvents=rows.slice(1,4);
   const others=extraEvents.map((e,i)=>'<li><button type="button" class="weekend-popup-extra" data-weekend-extra="'+i+'">'+
@@ -1405,12 +1445,12 @@ const newsEventGroups=Object.freeze({all:'All event types',raids:'Raids & Max Ba
   const art=eventArtwork(event.category,event.title);
   const live=event.start<=now;
   const variant=weekendVariant(event,art.kind);
-  if(live){document.body.dataset.weekendTheme=art.kind;document.body.dataset.weekendVariant=variant}
+  if(live&&!event.communityTiming){document.body.dataset.weekendTheme=art.kind;document.body.dataset.weekendVariant=variant}
   else{delete document.body.dataset.weekendTheme;delete document.body.dataset.weekendVariant}
   slot.hidden=false;
   slot.dataset.weekendColor=art.kind;
   slot.dataset.weekendVariant=variant;
-  let status=live?(event.approximate||event.end-event.start>86400000?'This weekend':'On now'):'Later today';
+  let status=event.communityTiming?'Unconfirmed hours':live?(event.approximate||event.end-event.start>86400000?'This weekend':'On now'):'Later today';
   const markup='<div class="weekend-art" aria-hidden="true">'+art.svg+'</div><div class="weekend-copy"><span class="weekend-status">Weekend event · '+status+'</span>'+
    '<strong>'+esc(event.title)+'</strong>'+(rows.length>1?'<small>+'+(rows.length-1)+' more today</small>':'')+
    '</div><button id="weekendOpenNews" class="secondary" type="button" onclick="replayWeekendPopup()">Event pop-up</button>';

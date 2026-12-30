@@ -10,6 +10,7 @@ function load(start,end){
  assert.ok(i>=0&&j>i);
  vm.runInContext(src.slice(i,j),scope);
 }
+load('function knownOverseasEventLocation(', 'function eventArtwork(');
 load(' const chinglingEventId=',' function openVerifiedHatchPlan(');
 load(' function eventCalendarStamp(', ' function eventPlanHunt(');
 load(' function infographicButton(', 'function paintEventRegion(');

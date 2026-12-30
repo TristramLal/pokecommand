@@ -53,3 +53,33 @@ test('actual News rendering shows a single source-labelled timed card and retain
  assert.match(nodes.liveEvents.innerHTML,/<b>Super Mega Raid Day<\/b> · 30 January/);
  assert.doesNotMatch(nodes.liveEvents.innerHTML,/Add to calendar: Gigantamax Toxtricity/);
 });
+
+test('January 30 community hours are clearly provisional and date-only offline fallback remains',()=>{
+ const {context:c,nodes}=make();
+ const jan30={title:'Super Mega Raid Day',category:'Raid Day',url:'https://leekduck.com/events/super-mega-raid-day-january-30-2027/',
+  start:Date.parse('2027-01-30T14:00:00+10:00'),end:Date.parse('2027-01-30T17:00:00+10:00'),
+  timeZone:'Australia/Brisbane',timeLabel:'AEST',weekendLocal:true};
+ const ids=rows=>Array.from(c.januaryDateNoticeRows(now,[],'raids','all',rows),x=>x.startDay);
+ assert.deepEqual(ids([]),[23,30]);assert.deepEqual(ids([jan30]),[23]);
+ assert.deepEqual(ids([{...jan30,end:jan30.end-60000}]),[23,30]);
+ const reviewed=c.newsWithToxtricityProvenance([jan30,jan30,event]);
+ assert.equal(reviewed.length,2);assert.equal(reviewed[0].communityTiming,true);
+ assert.match(reviewed[0].note,/Hours: community listing.*Featured boss and bonuses are not announced/);
+ c.eventFeed={checked:now,events:[jan30,jan30,event]};c.renderLiveEvents();
+ const html=nodes.liveEvents.innerHTML;
+ assert.equal((html.match(/<h3 class="event-title">Super Mega Raid Day<\/h3>/g)||[]).length,1);
+ const card=html.match(/<h3 class="event-title">Super Mega Raid Day<\/h3>[\s\S]*?<\/article>/)[0];
+ assert.match(card,/<p class="event-when">[\s\S]*?Community hours, unconfirmed<\/p>/);
+ assert.match(html,/Featured boss and bonuses are not announced/);
+ assert.doesNotMatch(html,/<b>Super Mega Raid Day<\/b> · 30 January/);
+ assert.match(html,/Add to calendar: Super Mega Raid Day/);
+ assert.match(c.eventCalendarRecord(reviewed[0],now).description,/Hours: community listing.*Featured boss and bonuses are not announced/);
+ c.tab='Today';const compact=c.renderEventTile(reviewed[0],true);
+ assert.match(compact,/<p class="event-when">[\s\S]*?Community hours, unconfirmed<\/p>/);
+ const at=jan30.start+60000;
+ const highlights=c.weekendHighlights(at,{checked:at,events:[jan30,jan30]},[]);
+ assert.equal(highlights.length,1);assert.equal(highlights[0].communityTiming,true);
+ assert.match(c.weekendPopupWindow(highlights[0]),/Community hours, unconfirmed/);
+ c.eventFeed=null;c.tab='News';c.renderLiveEvents();
+ assert.match(nodes.liveEvents.innerHTML,/<b>Super Mega Raid Day<\/b> · 30 January/);
+});

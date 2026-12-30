@@ -102,3 +102,33 @@ assert.deepEqual(exactForms('Necrozma',800),['normal','dawnwings','duskmane']);
 assert.deepEqual(exactForms('800',800),['normal','dawnwings','duskmane']);
 assert.deepEqual(exactForms('Zacian',888),['hero','crownedsword']);
 assert.ok(GO.search(dex,'','','',false,false,true).every(row=>row.form.s!=='boss'));
+
+require('node:test').test('Wishiwashi battle-state default is not evidence of a captured exact form',()=>{
+ const species=p(746);
+ assert.equal(species.base,'school');
+ for(const record of [{name:'Wishiwashi'},{name:'Wishiwashi',form:'Standard'},{name:'Wishiwashi',form:'Normal'},{name:'Wishiwashi',flags:'Shiny'}]){
+  const before=JSON.stringify(record);
+  const got=GO.collectionIndex(dex,[record]).get(746);
+  assert.deepEqual([...got.keys()],['species']);
+  assert.equal(JSON.stringify(record),before);
+ }
+ const explicitSchool=GO.collectionIndex(dex,[{name:'Wishiwashi',form:'School'}]).get(746);
+ assert.deepEqual([...explicitSchool.keys()],['species','school']);
+ const explicitSolo=GO.collectionIndex(dex,[{name:'Wishiwashi (Solo)'}]).get(746);
+ assert.deepEqual([...explicitSolo.keys()],['species','solo']);
+ const conflicting=GO.collectionIndex(dex,[{name:'Wishiwashi (Solo)',form:'School'}]).get(746);
+ assert.deepEqual([...conflicting.keys()],['species']);
+ const normal=GO.collectionIndex(dex,[{name:'Pikachu'}]).get(25);
+ assert.deepEqual([...normal.keys()],['species',p(25).base]);
+ // Even when the species is confirmed at debut, neither form is a required
+ // exact-form catch until independent encounter evidence is established.
+ assert.equal(GO.search(dex,'Wishiwashi','','',true,false,true).length,0);
+ const future={...dex,species:[{...species,released:'listed'}]};
+ assert.equal(GO.search(future,'Wishiwashi','','',false,false,true).length,0);
+ assert.match(GO.wishiwashiBattleNote(species).text,/25% HP or higher.*below 25%.*catch CP are not yet confirmed/);
+ assert.equal(GO.wishiwashiBattleNote(p(25)),null);
+ assert.match(GO.wishiwashiBattleNote(species).source,/pokemongo\.com\/news\/gone-fishing-2027/);
+ const src=fs.readFileSync('pokedex.js','utf8');
+ assert.match(src,/const speciesRow=[^;]*!explicitWishiwashiSchool/);
+ assert.match(src,/heading\('Battle forms and encounter'\)/);
+});
