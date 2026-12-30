@@ -165,6 +165,7 @@ body[data-region="kalos"]{--region-a:#6195f0;--region-b:#f08dad;--region-c:#3349
  .raid-muted-tag{font-size:.68rem}
 }
 .active-hunt-row[hidden],.completed-hunt-row[hidden],#activeHuntGoalEmpty[hidden],#completedHuntSearchStatus[hidden]{display:none} .hunt-completed{margin-top:16px}.hunt-completed>summary{cursor:pointer;padding:12px 0;min-height:44px;color:#f4efff}.hunt-completed>.card:first-of-type{margin-top:8px}.hunt-log{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));margin:12px 0 4px}.hunt-log button{min-height:44px}
+.raid-max-resource-guide{min-width:0;margin:8px 0;padding:6px 8px;border-radius:8px;border:1px solid #40536d}.raid-max-resource-guide summary{cursor:pointer;white-space:normal;overflow-wrap:anywhere;font-size:.82rem;font-weight:650}.raid-max-resource-guide .raid-small{white-space:normal;overflow-wrap:anywhere}
 .event-feature-note{font-size:.78rem;margin:.35rem 0;color:#e6edf8}.event-tile.event-official{grid-template-columns:68px minmax(0,1fr);align-items:start}
 .event-plan-card{display:grid;gap:10px;margin:10px 0;min-width:0}
 .event-plan-block{border:1px solid #ffffff26;border-radius:14px;padding:12px;min-width:0}
@@ -2891,10 +2892,16 @@ let lookaheadView={week:0,goal:'shiny',resource:'all'};
 function raidLookaheadRows(now=Date.now()){
  return RaidSchedule.lookahead(raidScheduleCache,now,{...lookaheadView,inteleonWindow:regionalInteleonEvent(now)});
 }
+function maxResourceGuideHTML(open=false){
+ const rows=RaidSchedule.maxResourceGuide?.()||[];
+ if(!rows.length)return '';
+ return '<details class="raid-max-resource-guide" data-max-resource-guide'+(open?' open':'')+'><summary>Max Particles, remote passes &amp; trading</summary>'+rows.map(r=>'<p class="raid-small"><strong>'+esc(r.label)+':</strong> '+esc(r.text)+' <a href="'+esc(r.source)+'" target="_blank" rel="noopener noreferrer">Official help</a></p>').join('')+'</details>';
+}
 function lookaheadControlKey(node){
  if(!node)return '';
  if(node.id==='refreshRaidLookahead')return 'refresh';
  if(node.dataset?.lookFilter)return JSON.stringify(['filter',node.dataset.lookFilter,node.dataset.lookValue]);
+ if(node.closest?.('[data-max-resource-guide]')?.dataset?.maxResourceGuide!==undefined)return node.tagName==='SUMMARY'?'max-resource-summary':node.tagName==='A'?JSON.stringify(['max-resource-link',node.getAttribute('href')]):'';
  if(node.tagName==='SUMMARY'&&node.parentElement?.dataset?.lookPoolKey)return JSON.stringify(['max-pool',node.parentElement.dataset.lookPoolKey]);
  const key=node.closest?.('[data-look-row-key]')?.dataset.lookRowKey;
  if(!key)return '';
@@ -2954,6 +2961,7 @@ function renderRaidLookahead(now=Date.now()){
  const focused=root.contains?.(document.activeElement)?lookaheadControlKey(document.activeElement):'';
  const opened=new Set([...root.querySelectorAll('.raid-lookahead-source[open]')].map(d=>d.dataset.lookKey));
  const openedPools=new Set([...root.querySelectorAll('.raid-lookahead-pool[open]')].map(d=>d.dataset.lookPoolKey));
+ const resourceGuideOpen=!!root.querySelector?.('[data-max-resource-guide][open]');
  const focusedRow=root.contains?.(document.activeElement)?document.activeElement?.closest?.('[data-look-row-key]')?.dataset?.lookRowKey:'';
  const suggestedMax=RaidSchedule.lookaheadSuggestion(listed,lookaheadView.goal,'max')?.key;
  root.dataset.renderKey=key;
@@ -2995,7 +3003,7 @@ function renderRaidLookahead(now=Date.now()){
     '<div class="raid-lookahead-actions"><button class="secondary" type="button" data-look-plan="'+esc(r.key)+'">Plan battle</button>'+(session||'')+
     '<details class="raid-lookahead-source" data-look-key="'+esc(r.key)+'"'+(opened.has(r.key)?' open':'')+'><summary>Details &amp; source</summary>'+(bonuses?'<ul>'+bonuses.bullets.map(line=>'<li>'+esc(line)+'</li>').join('')+'</ul><p><a href="'+esc(bonuses.source)+'" target="_blank" rel="noopener noreferrer">'+esc(bonuses.community?'Community-listed bonuses (unconfirmed)':'Official event bonuses')+'</a></p>':'')+(shinyBenchmark?'<p><a href="'+esc(shinyBenchmark.source)+'" target="_blank" rel="noopener noreferrer">Historical shiny estimate</a></p>':'')+'<a href="'+esc(r.url)+'" target="_blank" rel="noopener noreferrer">'+(r.community?'Community listing':'View announcement')+'</a>'+(entryHint&&entrySource?' · <a href="'+esc(entrySource)+'" target="_blank" rel="noopener noreferrer">Entry requirements</a>':'')+((r.kind==='Max'||(r.kind==='Shadow'&&r.community))&&r.cp?.source? ' · <a href="'+esc(r.cp.source)+'" target="_blank" rel="noopener noreferrer">Catch CP basis</a>':'')+(odds?' · <a href="'+esc(odds.source)+'" target="_blank" rel="noopener noreferrer">IV odds basis</a>':'')+raidInfographic(r)+'</details></div></article>';
   },openedPools,focusedRow,suggestedMax):'<p class="muted">No qualifying announcements for these filters yet.</p>')+
-  '<div class="raid-lookahead-footer">'+(lookaheadView.goal==='hundo'?'<p class="raid-small">Usual natural hundo odds assume equally likely independent IVs per encounter, not per pass. Event exceptions may differ.</p>':'')+'<p class="raid-small" role="status">'+esc(status)+'</p><button id="refreshRaidLookahead" class="secondary" type="button"'+(raidScheduleBusy?' aria-disabled="true"':'')+'>Refresh lookahead</button></div>';
+  '<div class="raid-lookahead-footer">'+((lookaheadView.resource==='max'||listed.some(r=>r.kind==='Max'))?maxResourceGuideHTML(resourceGuideOpen):'')+(lookaheadView.goal==='hundo'?'<p class="raid-small">Usual natural hundo odds assume equally likely independent IVs per encounter, not per pass. Event exceptions may differ.</p>':'')+'<p class="raid-small" role="status">'+esc(status)+'</p><button id="refreshRaidLookahead" class="secondary" type="button"'+(raidScheduleBusy?' aria-disabled="true"':'')+'>Refresh lookahead</button></div>';
  root.querySelectorAll('[data-look-filter]').forEach(b=>b.onclick=()=>{
   const {lookFilter:k,lookValue:v}=b.dataset;lookaheadView={...lookaheadView,[k]:k==='week'?Number(v):v};
   renderRaidLookahead();root.querySelector('[data-look-filter="'+k+'"][data-look-value="'+v+'"]')?.focus({preventScroll:true});
@@ -3193,7 +3201,7 @@ function raidWorkspace(){
   '<div data-raid-panel id="raidView-build" hidden><div class="row raid-mode-tabs" role="group" aria-label="Battle type">'+
   ['standard','max'].map(key=>'<button class="secondary" type="button" data-raid-mode="'+key+'" aria-controls="raidMode-'+key+'" onclick="showRaidView(&quot;build&quot;,this.dataset.raidMode)">'+(key==='standard'?'Standard':'Max Battle')+'</button>').join('')+'</div>'+
   '<div data-raid-panel id="raidMode-standard">'+card('Standard raid planner',back+'<div data-trainer-raid-note>'+trainerRaidNote()+'</div><label>Choose boss<select id="boss" onchange="selectRaidBoss()" aria-describedby="raidPickerHelp"></select></label><small id="raidPickerHelp">Presets work offline and are not current bosses.</small><div id="scheduledRaidPlanner"></div><div id="team"></div><details class="raid-team-tools"><summary>Manage saved teams</summary><div class="row"><button id="editRaidParty" type="button" class="secondary">Build or edit default team</button><button id="newRaidLineup" type="button" class="secondary">New named lineup</button></div></details>','','standardPlannerHeading')+ '</div>'+
-  '<div data-raid-panel id="raidMode-max" hidden>'+card('Max Battle planner',back+'<div data-trainer-raid-note>'+trainerRaidNote()+'</div><button type="button" class="secondary" onclick="showMaxLookahead()">See upcoming Max Battles</button><p class="raid-small" id="maxEventEntry" hidden aria-live="polite"></p><details id="maxBossSetup" open><summary>Boss &amp; weaknesses</summary><label>Boss name (optional)<input id="maxBossName" placeholder="e.g. current Max Battle boss" oninput="storeMaxPlan();maxReadiness()"></label><label>Boss weaknesses (comma-separated types)<input id="maxWeaknesses" placeholder="e.g. Fighting, Ground" oninput="storeMaxPlan();maxReadiness()"></label><label>Add a weakness<select id="maxWeaknessPicker" onchange="addMaxWeakness(this.value)"><option value="">Choose type</option></select></label><div id="maxWeaknessChips"></div></details><p class="raid-small" id="maxCatchReference" hidden aria-live="polite"></p><div id="maxTeam"></div>','','maxPlannerHeading')+ '</div></div>'+
+  '<div data-raid-panel id="raidMode-max" hidden>'+card('Max Battle planner',back+'<div data-trainer-raid-note>'+trainerRaidNote()+'</div><button type="button" class="secondary" onclick="showMaxLookahead()">See upcoming Max Battles</button><p class="raid-small" id="maxEventEntry" hidden aria-live="polite"></p>'+maxResourceGuideHTML()+'<details id="maxBossSetup" open><summary>Boss &amp; weaknesses</summary><label>Boss name (optional)<input id="maxBossName" placeholder="e.g. current Max Battle boss" oninput="storeMaxPlan();maxReadiness()"></label><label>Boss weaknesses (comma-separated types)<input id="maxWeaknesses" placeholder="e.g. Fighting, Ground" oninput="storeMaxPlan();maxReadiness()"></label><label>Add a weakness<select id="maxWeaknessPicker" onchange="addMaxWeakness(this.value)"><option value="">Choose type</option></select></label><div id="maxWeaknessChips"></div></details><p class="raid-small" id="maxCatchReference" hidden aria-live="polite"></p><div id="maxTeam"></div>','','maxPlannerHeading')+ '</div></div>'+
   '<div data-raid-panel id="raidView-saved" hidden>'+card('Saved raid teams','<div id="savedRaidParties"></div>')+ '</div>';
 }
 function showRaidView(view,mode=raidMode){

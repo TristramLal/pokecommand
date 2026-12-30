@@ -406,6 +406,13 @@ const RaidSchedule=(()=>{
   if(row.battleMode==='max-makeup'&&row.kind==='Max')return (row.regionalLocal?'Local event: 2–5 pm. ':'')+'Max Particles locally; remote joins, where eligible, also need a Remote Raid Pass.';
   return '';
  }
+ // General resource rules are independent of bonus announcements and do not
+ // imply a specific event changes storage capacity or that a trade is free.
+ function maxResourceGuide(){return [
+  {label:'Particle budget',text:'Normally collect up to 800 Max Particles per day and carry up to 1,500. An event collection limit is not the same as the carry limit. Training Max Moves also spends particles and Candy.',source:'https://scopelyexplore.helpshift.com/hc/en/5-pokemon-go/faq/1213-collecting-max-particles-and-dynamaxing-or-gigantamaxing-pokemon/'},
+  {label:'Local versus remote',text:'Max Particles are spent on a successful battle. Remote entry also uses a Remote Raid Pass once the battle starts; if you lose, retry the same boss at the same Power Spot without another pass. Remote battles miss the in-person bonus rewards.',source:'https://scopelyexplore.helpshift.com/hc/en/5-pokemon-go/faq/1176-joining-battles-remotely/'},
+  {label:'Trade before training',text:'Gigantamax trades always count as Special Trades. Trading any Max Pokémon resets trained Max Move levels. Trade eligible untrained spares first, reappraise after trading and keep at least one Max Pokémon in storage.',source:'https://scopelyexplore.helpshift.com/hc/en/5-pokemon-go/faq/1211-what-are-max-pokemon/'}
+ ];}
  function lookaheadEventBonuses(row){
   if(row.kind==='Mega'&&row.battleMode==='super-mega'&&row.name==='Mega Froslass')return {
    source:'https://pokemongo.com/news/froslass-super-mega-raid-day-2027',
@@ -779,6 +786,6 @@ const RaidSchedule=(()=>{
   };
   walk(0,[],[],0);return best;
  }
- return {lookahead,lookaheadOwned,lookaheadFormProgress,lookaheadHundoOdds,lookaheadSuggestion,lookaheadReason,lookaheadMaxCP,maxMondayGuide,lookaheadEntryHint,lookaheadEventBonuses,lookaheadShinyBenchmark,maxQuickPicks,kinds,normalize,visible,hasShiny,rotations,rotationMemberShiny,eventLineups,plannerKey,plannerChoices,catchCP,weak,time,doubleWeak,goWeaknessSearch,counterProfile,compareCounters,maxProfile,maxRoleRows};
+ return {lookahead,lookaheadOwned,lookaheadFormProgress,lookaheadHundoOdds,lookaheadSuggestion,lookaheadReason,lookaheadMaxCP,maxMondayGuide,lookaheadEntryHint,maxResourceGuide,lookaheadEventBonuses,lookaheadShinyBenchmark,maxQuickPicks,kinds,normalize,visible,hasShiny,rotations,rotationMemberShiny,eventLineups,plannerKey,plannerChoices,catchCP,weak,time,doubleWeak,goWeaknessSearch,counterProfile,compareCounters,maxProfile,maxRoleRows};
 })();
 if(typeof module!=='undefined')module.exports=RaidSchedule;
