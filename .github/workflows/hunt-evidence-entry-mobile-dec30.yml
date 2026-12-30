@@ -1,0 +1,245 @@
+name: Raid and Max planning, odds posters and hunt evidence validation
+on:
+  push:
+    branches: [hunt-evidence-entry-mobile-dec30]
+permissions:
+  contents: read
+jobs:
+  mobile:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    strategy:
+      fail-fast: false
+      matrix:
+        browser: [chromium, webkit]
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Verify exact source and test both shared builds
+        shell: bash
+        run: |
+          set -euo pipefail
+          git update-index --force-remove .github/workflows/hunt-evidence-entry-mobile-dec30.yml
+          test "$(git write-tree)" = 4f9e2fa18273ef7ce22c2e8151c27d54346b1428
+          git reset -- .github/workflows/hunt-evidence-entry-mobile-dec30.yml
+          git fetch --no-tags --depth=1 origin 3ec2b85d4050f9dea5770aa89292384b9b74b6c6
+          test "$(git rev-parse FETCH_HEAD^{tree})" = 263ca1b94576cc3e8900b62e8fd38bc8b1f87efa
+          git worktree add --detach "$RUNNER_TEMP/pc-rollback" FETCH_HEAD
+          (cd "$RUNNER_TEMP/pc-rollback" && node account-staging/build-account-canary.mjs)
+          node account-staging/build-account-canary.mjs
+          node --input-type=module -e "import {ACCOUNT_APP_BUILD_ID as id} from './account-staging/bundle.mjs'; if(id !== '92a564a8439a47ddd5f34da8b0779f34') throw Error('candidate build mismatch: '+id)"
+          (cd "$RUNNER_TEMP/pc-rollback" && node --input-type=module -e "import {ACCOUNT_APP_BUILD_ID as id} from './account-staging/bundle.mjs'; if(id !== '40978f1bfbc67747744e31384ef959bc') throw Error('rollback build mismatch: '+id)")
+          node --test tests/*.cjs account-staging/*.test.mjs account-staging/*.test.cjs account-staging/friends/*.test.mjs account-staging/importer/*.test.mjs
+      - name: Install test browser
+        run: |
+          python -m pip install playwright==1.62.0
+          python -m playwright install --with-deps ${{ matrix.browser }}
+      - name: Verify isolated accounts, rollback and focused mobile changes
+        shell: bash
+        env:
+          PC_TEST_ENGINE: ${{ matrix.browser }}
+          PC_EXPECT_CANDIDATE_BUILD: 92a564a8439a47ddd5f34da8b0779f34
+          PC_EXPECT_ROLLBACK_BUILD: 40978f1bfbc67747744e31384ef959bc
+          PC_ROLLBACK_SAME_INSTALL: '1'
+          PC_EXPECT_HEADER_BUILD: '1'
+        run: |
+          set -euo pipefail
+          export PC_PAIRED_ROLLBACK_ENTRY="$RUNNER_TEMP/pc-rollback/account-staging/account-canary-entry.mjs"
+          binary=$(python - <<'PY'
+          from playwright.sync_api import sync_playwright
+          import os
+          with sync_playwright() as p:
+              print(getattr(p, os.environ['PC_TEST_ENGINE']).executable_path)
+          PY
+          )
+          export PC_BROWSER_BINARY="$binary"
+          if [ "$PC_TEST_ENGINE" = webkit ]; then
+            export PC_CARD_WEBKIT=1 PC_WEBKIT="$binary"
+          else
+            export PC_CHROMIUM="$binary"
+          fi
+          python account-staging/paired-posters-browser-test.py
+          python - <<'PYPOSTER'
+          """Mobile rendering and download regression, isolated sample accounts only."""
+          import os
+          import time
+          import subprocess
+          from datetime import datetime
+          from urllib.request import urlopen
+          from urllib.error import HTTPError
+          from playwright.sync_api import expect, sync_playwright
+          
+          port='8956'
+          origin='http://127.0.0.1:'+port
+          server=subprocess.Popen(['node','account-staging/browser-server.mjs'],env={
+              **os.environ,'PC_ACCOUNT_BETA_FIXTURE':'1','PC_PAIRED_RELEASE_FIXTURE':'1','PC_BROWSER_FIXTURE_PORT':port})
+          try:
+              for _ in range(180):
+                  try: urlopen(origin+'/',timeout=.4)
+                  except HTTPError as err:
+                      assert err.code==403
+                      break
+                  except OSError: time.sleep(.1)
+              else: raise AssertionError('Fixture server not ready')
+              with sync_playwright() as p:
+                  browser=getattr(p,os.environ['PC_TEST_ENGINE']).launch(executable_path=os.environ['PC_BROWSER_BINARY'])
+                  for identity in ('A','B'):
+                      ctx=browser.new_context(viewport={'width':320,'height':790},is_mobile=True,has_touch=True,timezone_id='Australia/Brisbane')
+                      ctx.add_cookies([{'name':'fixture','value':identity,'url':origin}])
+                      writes=[]
+                      def route(r):
+                          if r.request.method not in ('GET','HEAD'):
+                              writes.append(r.request.method)
+                              return r.abort()
+                          if r.request.url.startswith(origin+'/'): return r.continue_()
+                          return r.abort()
+                      ctx.route('**/*',route)
+                      page=ctx.new_page()
+                      page.clock.set_fixed_time(datetime.fromisoformat('2026-12-30T10:00:00+10:00'))
+                      assert page.goto(origin+'/?collection=1').status==200
+                      page.locator('html[data-stage-open]').wait_for(state='attached')
+                      account=ctx.request.get(origin+'/session').json()['account']
+                      headers={'x-stage-account':account}
+                      before=ctx.request.get(origin+'/saved-revision',headers=headers).json()
+                      page.get_by_role('button',name='Raids',exact=True).tap()
+                      page.evaluate("""() => {
+                        raidScheduleCache=null;
+                        lookaheadView={week:0,goal:'hundo',resource:'raid'};
+                        renderRaidLookahead();
+                        globalThis.posterProof={draws:[],filename:''};
+                        const fill=CanvasRenderingContext2D.prototype.fillText;
+                        CanvasRenderingContext2D.prototype.fillText=function(text,...args){
+                          if(this.canvas.width===1080)posterProof.draws.push(String(text));
+                          return fill.call(this,text,...args);
+                        };
+                        const click=HTMLAnchorElement.prototype.click;
+                        HTMLAnchorElement.prototype.click=function(){
+                          if(this.download&&this.href.startsWith('data:image/png;base64,iVBORw0KGgo')){
+                            posterProof.filename=this.download;
+                            document.documentElement.dataset.posterProof='ready';return;
+                          }
+                          return click.call(this);
+                        };
+                      }""")
+                      def verify_download(download,name,cp,boosted,community=False,special=False):
+                          payload=download.evaluate("(node) => JSON.parse(node.dataset.pcInfographic)")
+                          assert payload['community']==community and payload['special']==special,(name,payload)
+                          unverified=community or special
+                          page.evaluate("""() => {
+                            posterProof.draws=[];posterProof.filename='';
+                            delete document.documentElement.dataset.posterProof;
+                          }""")
+                          download.tap()
+                          expect(page.locator('html')).to_have_attribute('data-poster-proof','ready',timeout=12000)
+                          proof=page.evaluate('posterProof')
+                          assert proof['filename'].startswith('pokecommand-raid-') and proof['filename'].endswith('.png')
+                          draws=proof['draws']
+                          assert cp in draws and boosted in draws, (name,draws)
+                          assert 'HUNDO RATE' in draws
+                          tile=draws[draws.index('HUNDO RATE')+1]
+                          assert tile==('Not verified' if unverified else '1 in 216'), (name,tile)
+                          if unverified:
+                              assert not any('10/10/10 IV floor' in x or '1 in 216' in x for x in draws), (name,draws)
+                          else:
+                              assert any('10/10/10 IV floor' in x for x in draws),draws
+                          assert page.evaluate('document.documentElement.scrollWidth <= innerWidth')
+                      look=page.locator('#raidLookahead')
+                      tests=[('Mr. Mime (Galarian)','1,181','1,477',True),('Aggron','1,714','2,143',True),
+                             ('Avalugg (Hisuian)','1,975','2,469',True),('Landorus (Therian)','2,241','2,801',False)]
+                      for name,cp,boosted,community in tests:
+                          card=look.locator('article.raid-lookahead-row').filter(has=page.get_by_role('heading',name=name,exact=True))
+                          expect(card).to_have_count(1)
+                          expect(card).to_contain_text('hundo odds unverified' if community else '1 in 216')
+                          card.get_by_text('Details & source',exact=True).tap()
+                          verify_download(card.get_by_role('button',name='Download infographic: '+name,exact=True),name,cp,boosted,community)
+                      # Confirm the exact future Super Mega event retains its evidence flag
+                      # even after opening Build Team, not only in the initial Lookahead.
+                      page.clock.set_fixed_time(datetime.fromisoformat('2027-01-08T12:00:00+10:00'))
+                      page.evaluate("renderRaidLookahead()")
+                      name='Mega Froslass'
+                      card=look.locator('article.raid-lookahead-row').filter(has=page.get_by_role('heading',name=name,exact=True))
+                      expect(card).to_have_count(1)
+                      expect(card).to_contain_text('hundo odds unverified')
+                      card.get_by_text('Details & source',exact=True).tap()
+                      verify_download(card.get_by_role('button',name='Download infographic: '+name,exact=True),name,'1,166','1,457',special=True)
+                      card.get_by_role('button',name='Plan battle',exact=True).tap()
+                      planner=page.locator('#scheduledRaidPlanner')
+                      expect(planner.get_by_role('heading',name='Planning: Mega Froslass',exact=True)).to_be_visible()
+                      expect(planner.locator('.raid-plan-entry')).to_be_visible()
+                      expect(planner.locator('.raid-plan-entry')).to_contain_text('Link Charges')
+                      expect(planner.locator('.raid-plan-entry')).to_contain_text('Team shield raid')
+                      details=planner.locator('details.raid-plan-options')
+                      if details.get_attribute('open') is None: details.locator('summary').tap()
+                      verify_download(planner.get_by_role('button',name='Download infographic: '+name,exact=True),name,'1,166','1,457',special=True)
+                      # Max event guidance survives planner navigation, not a manual boss change.
+                      page.get_by_role('button',name='Back to raid schedule',exact=False).tap()
+                      page.clock.set_fixed_time(datetime.fromisoformat('2027-01-17T12:00:00+10:00'))
+                      page.evaluate("""() => {
+                        const event={category:'Max Battles',title:'Gigantamax Toxtricity Max Battle Day',
+                          article_url:'https://leekduck.com/events/gigantamax-toxtricity-max-battle-day-2027/',
+                          start_time:'2027-01-23T14:00:00',end_time:'2027-01-23T17:00:00',is_local_time:true};
+                        raidScheduleCache={checked:Date.now(),rows:RaidSchedule.normalize({'Max Battles':[event]})};
+                        lookaheadView={week:0,goal:'hundo',resource:'max'};
+                        renderRaidLookahead();
+                      }""")
+                      target=look.locator('article.raid-lookahead-row').filter(has=page.get_by_role('heading',name='Gigantamax Toxtricity',exact=True))
+                      expect(target).to_have_count(1)
+                      target.get_by_role('button',name='Plan battle',exact=True).tap()
+                      entry=page.locator('#maxEventEntry')
+                      expect(entry).to_be_visible()
+                      expect(entry).to_contain_text('Community-listed; check official updates')
+                      expect(entry).to_contain_text('Amped or Low Key')
+                      expect(entry).to_contain_text('Remote Raid Pass')
+                      setup=page.locator('#maxBossSetup')
+                      if setup.get_attribute('open') is None: setup.locator('summary').tap()
+                      page.locator('#maxWeaknesses').fill('Ground')
+                      expect(entry).to_be_visible()
+                      page.locator('#maxBossName').fill('Dynamax Beldum')
+                      expect(entry).to_be_hidden()
+                      page.locator('#maxBossName').fill('Gigantamax Toxtricity')
+                      expect(entry).to_be_hidden()
+                      page.get_by_role('button',name='Back to raid schedule',exact=False).tap()
+                      target=look.locator('article.raid-lookahead-row').filter(has=page.get_by_role('heading',name='Gigantamax Inteleon',exact=True))
+                      expect(target).to_have_count(1)
+                      target.get_by_role('button',name='Plan battle',exact=True).tap()
+                      expect(entry).to_be_visible()
+                      expect(entry).to_contain_text('Local event: 2–5 pm')
+                      expect(entry).to_contain_text('Remote Raid Pass')
+                      expect(entry).not_to_contain_text('Community-listed')
+                      page.clock.set_fixed_time(datetime.fromisoformat('2027-01-17T17:01:00+10:00'))
+                      page.evaluate('maxReadiness()')
+                      expect(entry).to_be_hidden()
+                      assert page.evaluate('document.documentElement.scrollWidth <= innerWidth')
+                      page.clock.set_fixed_time(datetime.fromisoformat('2026-12-30T10:00:00+10:00'))
+                      page.get_by_role('button',name='Hunts',exact=True).tap()
+                      page.evaluate("""() => {
+                        const now=Date.now();
+                        eventFeed={checked:now,events:[],huntRaidRows:[
+                          {name:'Lugia',kind:'Standard',tier:'5',start:now-1,end:now+60000,url:'https://leekduck.com/events/fixture-lugia/',shiny:true},
+                          {name:'Regice',kind:'Standard',tier:'5',start:now-1,end:now+60000,url:'https://leekduck.com/events/fixture-community/',shiny:true,community:true}
+                        ]};
+                        suggestionGoal='hundo';huntSuggestionsNowOnly=false;huntSuggestionLimit=100;
+                        paintHuntSuggestions();
+                      }""")
+                      suggestions=page.locator('#huntSuggestions')
+                      expect(suggestions.get_by_role('heading',name='Lugia',exact=True)).to_be_visible()
+                      expect(suggestions.locator('article.hunt-suggestion').filter(has=page.get_by_role('heading',name='Lugia',exact=True))).to_contain_text('1 in 216')
+                      for name in ['Mr. Mime (Galarian)','Aggron','Avalugg (Hisuian)','Regice']:
+                          expect(suggestions.get_by_role('heading',name=name,exact=True)).to_have_count(0)
+                      assert page.evaluate('document.documentElement.scrollWidth <= innerWidth')
+                      assert ctx.request.get(origin+'/saved-revision',headers=headers).json()==before
+                      assert not writes,writes
+                      ctx.close()
+                  browser.close()
+              print('Both accounts: actual 320px Lookahead buttons download PNGs; unverified community and Super Mega odds, known Landorus odds, Super Mega and Max planner entry requirements, exact CPs and evidence-ranked hunts, no account writes.')
+          finally:
+              server.terminate()
+              server.wait(timeout=12)
+          PYPOSTER
