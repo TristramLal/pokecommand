@@ -1146,10 +1146,17 @@ function eventSafeDetail(value){
   const duration=(hours?hours+'h':'')+(hours&&rest?' ':'')+(rest?rest+'m':'');
   return running?'Live · '+duration+' left':'Starts in '+duration;
  }
+ function regionalInteleonCountdown(e){
+  // The makeup event is verified in eligible device-local zones, not on a universal Brisbane clock.
+  if(e?.localPlayWindow!==true||e.id!=='gigantamax-inteleon-makeup-2027'||typeof regionalInteleonEvent!=='function')return false;
+  const expected=regionalInteleonEvent(e.start);
+  return !!(expected&&e.url===expected.url&&e.category===expected.category&&e.title===expected.title&&e.start===expected.start&&e.end===expected.end);
+ }
  function eventSessionEligible(e,type,verifiedTiming){
   const labels=['Raid Hour','Raid Day','Super Mega Raid Day','Spotlight Hour','Community Day','Community Day Classic','Max Battle Day','Max Monday','Hatch Day','Research Day'];
-  return !!(verifiedTiming&&labels.includes(type.label)&&!e.claimOnly&&!e.bonusOnly&&!e.approximate&&!e.communityTiming&&!e.dateOnly&&
-   e.timeZone==='Australia/Brisbane'&&Number.isFinite(e.start)&&Number.isFinite(e.end)&&e.start<e.end&&e.end-e.start<86400000);
+  const regional=regionalInteleonCountdown(e);
+  return !!(verifiedTiming&&(labels.includes(type.label)||regional&&type.label==='Max Battle')&&!e.claimOnly&&!e.bonusOnly&&!e.approximate&&!e.communityTiming&&!e.dateOnly&&
+   (e.timeZone==='Australia/Brisbane'||regional)&&Number.isFinite(e.start)&&Number.isFinite(e.end)&&e.start<e.end&&e.end-e.start<86400000);
  }
  function eventSessionCountdownMarkup(e,type,verifiedTiming){
   if(!eventSessionEligible(e,type,verifiedTiming))return '';
@@ -1189,7 +1196,7 @@ function eventSafeDetail(value){
   (includeNewsTools?newYearGoSearch(e)+adidasResearchActions(e):'')+
   (e.companion?'<details class="event-companion" data-event-disclosure="'+esc(e.id)+'"'+(e.companionOpen?' open':'')+'><summary>Other Clone raids</summary><p>'+esc(e.companion.windows)+'</p><p>'+esc(e.companion.tiers)+'</p><p>'+esc(e.companion.shiny)+'</p></details>':'');
  const heading='<div><p class="event-meta event-type-badge">'+esc(type.label)+'</p><h3 class="event-title"'+(compact?' aria-label="'+esc(e.title)+'"':'')+'>'+esc(title)+'</h3><p class="event-when">'+when+(e.communityTiming?' · Community hours, unconfirmed':'')+'</p>'+
-  (compact&&!venue?eventSessionCountdownMarkup(e,type,official||!!reviewed||freshTiming):'');
+  (compact&&!venue?eventSessionCountdownMarkup(e,type,official||!!reviewed||freshTiming||regionalInteleonCountdown(e)):'');
  return '<article class="event-tile'+(highlight?' event-highlight':'')+(official?' event-official':'')+'" data-event-art="'+art.kind+'" data-event-type="'+type.kind+'"'+(compact?' data-event-compact="true"':'')+(e.communityTiming?' data-event-community-timing="true"':'')+' data-event-card-key="'+esc(eventCardKey(e))+'"><div class="event-art" aria-hidden="true">'+art.svg+'</div>'+
   (compact?heading+'</div><details class="event-compact-actions" data-event-disclosure="'+esc(eventCardKey(e)+':actions')+'"><summary aria-label="'+esc('Details & actions: '+e.title)+'">Details &amp; actions</summary>'+body+(official?'':link)+'</details>':heading+body+'</div>'+(official?'':link))+'</article>';
 }
@@ -1552,6 +1559,7 @@ const newsEventGroups=Object.freeze({all:'All event types',raids:'Raids & Max Ba
    .sort((a,b)=>a.event.end-b.event.end||a.event.start-b.event.start||a.event.title.localeCompare(b.event.title));
   return candidates[0]?.event||null;
  }
+ function foregroundEventIdentity(event){return JSON.stringify([eventCardKey(event),event.start,event.end])}
  function paintForegroundEventStrip(now,weekendCountdownKey=''){
   const strip=document.getElementById('foregroundEventStrip');if(!strip)return;
   const gated=document.getElementById('stage-gate')&&!document.documentElement.hasAttribute('data-stage-open');
@@ -1559,20 +1567,26 @@ const newsEventGroups=Object.freeze({all:'All event types',raids:'Raids & Max Ba
   // A weekend banner may advertise a different event. Suppress only the same visible countdown.
   if(!event||eventCardKey(event)===weekendCountdownKey){
    if(!strip.hidden&&document.activeElement===strip)document.querySelector?.('#nav [aria-current="page"]')?.focus({preventScroll:true});
-   strip.hidden=true;return;
+   strip.hidden=true;delete strip.dataset.foregroundEventIdentity;return;
   }
   const type=eventDisplayType(event),name=strip.querySelector('.foreground-event-name'),timer=strip.querySelector('.foreground-event-time');
   const title=type.label+' · '+compactEventTitle(event,type),remaining=eventSessionCountdown(event.start,event.end,now).replace(/^Live · /,'');
   if(name.textContent!==title)name.textContent=title;
   if(timer.textContent!==remaining)timer.textContent=remaining;
+  strip.dataset.foregroundEventIdentity=foregroundEventIdentity(event);
   strip.hidden=false;
  }
  function openForegroundEvent(){
-  const event=foregroundEventStatus(Date.now(),eventFeed,eventFeedError);if(!event){paintForegroundEventStrip(Date.now());return}
+  const strip=document.getElementById('foregroundEventStrip');if(!strip||strip.hidden)return;
+  const now=Date.now(),event=foregroundEventStatus(now,eventFeed,eventFeedError);
+  // The next minute tick or a refreshed feed may have changed the active session.
+  // Refresh the displayed action instead of navigating to an event the user did not tap.
+  if(!event||strip.dataset.foregroundEventIdentity!==foregroundEventIdentity(event)){showWeekendHighlight(now);return}
   tab='Today';render();renderLiveEvents();
   const key=eventCardKey(event),primary=document.getElementById('todayEvent'),rest=document.getElementById('liveEvents');
-  const target=revealEventHeading(eventCardHeading(primary,key)||eventCardHeading(rest,key))||primary?.querySelector('.event-heading');
-  if(target){target.tabIndex=-1;target.focus({preventScroll:true});target.scrollIntoView({block:'start'})}
+  const target=revealEventHeading(eventCardHeading(primary,key)||eventCardHeading(rest,key));
+  if(target){target.focus({preventScroll:true});target.scrollIntoView({block:'start'})}
+  else document.querySelector?.('#nav [aria-current="page"]')?.focus({preventScroll:true});
  }
  function showWeekendHighlight(now=Date.now()){
   const slot=document.getElementById('weekendHighlight');

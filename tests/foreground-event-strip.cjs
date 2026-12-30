@@ -21,7 +21,7 @@ test('foreground status selects exact current event and rejects unconfirmed, exp
 test('foreground strip updates existing elements and avoids duplicates on Today and weekends',()=>{
  const now=at('2027-01-06T18:20:00'),text={textContent:''},timer={textContent:''};
  let restored=0;
- const strip={hidden:true,querySelector:s=>s==='.foreground-event-name'?text:timer,set innerHTML(v){throw Error('strip rebuilt')}};
+ const strip={hidden:true,dataset:{},querySelector:s=>s==='.foreground-event-name'?text:timer,set innerHTML(v){throw Error('strip rebuilt')}};
  ctx.document={getElementById:id=>id==='foregroundEventStrip'?strip:null,querySelector:()=>({focus(){restored++}}),activeElement:null};
  ctx.eventFeed=null;ctx.eventFeedError='Offline';ctx.tab='Raids';
  ctx.paintForegroundEventStrip(now);assert.equal(strip.hidden,false);assert.equal(text.textContent,'Raid Hour · Mega Latios');assert.equal(timer.textContent,'40m left');
@@ -49,7 +49,7 @@ test('weekend banner retains its controls and independently updates only the exi
 test('a different weekend highlight does not hide an exact active session',()=>{
  const now=at('2027-01-02T14:30:00'),bannerTime={textContent:'',hidden:true},text={textContent:''},timer={textContent:''};
  const weekend={dataset:{},hidden:true,querySelector:s=>s==='.weekend-live-timer'?bannerTime:null};
- const strip={hidden:true,querySelector:s=>s==='.foreground-event-name'?text:timer};
+ const strip={hidden:true,dataset:{},querySelector:s=>s==='.foreground-event-name'?text:timer};
  ctx.document={body:{dataset:{}},getElementById:id=>id==='weekendHighlight'?weekend:id==='foregroundEventStrip'?strip:null,activeElement:null};
  ctx.eventFeedError='';ctx.tab='Raids';
  const other={title:'Synthetic Raid Day',category:'Raid Day',start:at('2027-01-02T14:00:00'),end:at('2027-01-02T15:00:00'),timeZone:'Australia/Brisbane',url:'https://leekduck.com/events/synthetic-raid-day/'};
