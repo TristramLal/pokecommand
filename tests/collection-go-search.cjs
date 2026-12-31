@@ -211,3 +211,43 @@ test('family search composes with appraisal filters and recorded special attacks
  assert.equal(ctx.matchesCollectionSearch({...p,atk:null},9,'+Squirtle&!4attack&@2special'),false);
  assert.equal(ctx.matchesCollectionSearch(p,9,'!+Pikachu&4attack&@special'),true);
 });
+
+test('tappable search examples keep extra filters and can restore the exact original long query',()=>{
+ const ids=['#search','#clearCollectionSearch','#collectionSearchExampleUndo','#collectionExtraFilterHint','#pokeSort','#pokeType','#pokeFlag','#pokeIV','#pokeMinCP','#pokeMaxCP','.filter-panel summary'];
+ const controls=Object.fromEntries(ids.map(id=>[id,{hidden:true,value:'',focus(){}}]));
+ const root={querySelector:id=>controls[id]};
+ const rendered=[],state=vm.createContext({document:{querySelector:id=>root.querySelector(id),getElementById:id=>root.querySelector('#'+id)},filterPokemon:q=>rendered.push(q)});
+ vm.runInContext(html.slice(html.indexOf('const collectionFilterDefaults='),html.indexOf('function collectionFormLabel(')),state);
+ const q=Array.from({length:100},(_,i)=>i+500).join(',')+',471&@1Frost Breath&@Avalanche';
+ state.setCollectionQuery(q);state.setPokeFilter('sort','cpHigh');state.setPokeFilter('type','Ice');state.mountCollectionFilters(root);
+ const undo=controls['#collectionSearchExampleUndo'];assert.equal(undo.hidden,true);
+ state.useCollectionSearchExample('4*');assert.equal(undo.hidden,false);assert.equal(controls['#search'].value,'4*');
+ state.useCollectionSearchExample('@special');assert.equal(controls['#search'].value,'@special');
+ state.mountCollectionFilters(root);assert.equal(undo.hidden,false);state.restoreCollectionSearchExample();
+ assert.equal(controls['#search'].value,q);assert.equal(rendered.at(-1),q);assert.equal(undo.hidden,true);
+ assert.equal(controls['#pokeType'].value,'Ice');assert.equal(controls['#pokeSort'].value,'cpHigh');
+ state.useCollectionSearchExample('+Pikachu');state.setCollectionQuery('25');assert.equal(undo.hidden,true);
+ assert.match(html,/data-search-example="0-1attack&amp;3-4defense&amp;3-4hp"/);
+ assert.match(html,/Tap an example|tap an example/);
+ assert.match(html,/collectionSearchExampleUndo=null;collectionQuery=result.text/);
+});
+
+test('copy current search copies exactly on explicit request, with safe manual selection fallback',async()=>{
+ const controls=Object.fromEntries(['#search','#clearCollectionSearch','#collectionSearchExampleUndo','#collectionSearchCopy','#collectionSearchCopyStatus','#collectionExtraFilterHint'].map(id=>[id,{hidden:true,value:'',textContent:'',isConnected:true,focus(){this.focused=true},select(){this.selected=true}}]));
+ const root={querySelector:id=>controls[id]};
+ const copies=[],clipboard={writeText:async t=>{copies.push(t)}};
+ const state=vm.createContext({document:{querySelector:id=>root.querySelector(id),getElementById:id=>root.querySelector('#'+id)},navigator:{clipboard},filterPokemon:()=>{}});
+ vm.runInContext(html.slice(html.indexOf('const collectionFilterDefaults='),html.indexOf('function collectionFormLabel(')),state);
+ const q=Array.from({length:100},(_,i)=>i+500).join(',')+',471&@1Frost Breath&@Avalanche';
+ state.setCollectionQuery(q);assert.deepEqual(copies,[]);
+ assert.equal(controls['#collectionSearchCopy'].hidden,false);
+ await state.copyCollectionSearch();assert.deepEqual(copies,[q]);assert.equal(controls['#collectionSearchCopyStatus'].textContent,'Search copied.');
+ state.setCollectionQuery('25');assert.equal(controls['#collectionSearchCopyStatus'].hidden,true);
+ clipboard.writeText=async()=>{throw Error('Permission denied')};controls['#search'].selected=false;
+ await state.copyCollectionSearch();assert.equal(controls['#search'].selected,true);assert.match(controls['#collectionSearchCopyStatus'].textContent,/Use Copy/);
+ let settle;clipboard.writeText=()=>new Promise(r=>{settle=r});
+ const pending=state.copyCollectionSearch();state.setCollectionQuery('94');settle();await pending;
+ assert.equal(controls['#collectionSearchCopyStatus'].hidden,true);
+ state.setCollectionQuery('');assert.equal(controls['#collectionSearchCopy'].hidden,true);await state.copyCollectionSearch();
+ assert.deepEqual(copies,[q]);
+});

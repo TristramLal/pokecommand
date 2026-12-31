@@ -131,6 +131,7 @@ body[data-region="kalos"]{--region-a:#6195f0;--region-b:#f08dad;--region-c:#3349
 .raid-boss-search{display:grid;grid-template-columns:minmax(0,1fr) auto;column-gap:6px;align-items:end;margin-bottom:7px}
 .raid-boss-search label{min-width:0;margin:0}.raid-boss-search input{width:100%;min-width:0;font-size:16px}
 #raidClearBossSearch{min-height:44px;font-size:.77rem;padding:6px 8px}#raidClearBossSearch[hidden]{display:none}
+.collection-search-examples{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px;margin:8px 0}.collection-search-examples button{min-height:44px;min-width:0;white-space:normal;overflow-wrap:anywhere;font-size:.78rem;padding:7px}.collection-search-example-undo{min-height:44px;width:100%;margin:0 0 8px}.collection-search-example-undo[hidden]{display:none}
 .collection-extra-filter-hint{display:flex;align-items:center;flex-wrap:wrap;gap:4px 8px;margin:4px 0 8px}.collection-extra-filter-hint[hidden]{display:none}.collection-extra-filter-hint span{flex:1 1 150px;min-width:0}.collection-extra-filter-hint button{min-height:44px;font-size:.77rem;padding:6px 8px;max-width:100%;white-space:normal}
 #raidBossSearchStatus{margin:0 0 6px}#raidBossSearchStatus:empty{margin:0}
 .raid-schedule-at-a-glance{display:flex;gap:4px 10px;justify-content:space-between;flex-wrap:wrap;margin:0 0 8px}
@@ -1942,7 +1943,7 @@ function collectionWorkspace(){
   '<button type="button" class="secondary" onclick="refreshCollectionImages(this)">Refresh images</button></div>'+
   '<p id="collectionImageStatus" class="muted" role="status" hidden></p>'+
   '<p id="collectionCloudStatus" class="muted" role="status" hidden></p>'+
-  '<div class="raid-boss-search collection-search"><label><span class="event-link-text-accessible">Search collection</span><input id="search" type="search" maxlength="8192" autocomplete="off" placeholder="Search name, #, @move, CP…" aria-describedby="collectionSearchHint" oninput="setCollectionQuery(this.value)"></label><button id="clearCollectionSearch" type="button" class="secondary" onclick="clearCollectionSearch()"'+(collectionQuery?'':' hidden')+'>Clear search</button></div><details id="collectionSearchHint" class="raid-team-tools"><summary>Pokémon GO search tips</summary><p class="raid-small">Paste a GO search string. Use <b>@ice,@water</b> for either recorded attack type; <b>@1Bubble</b> for a Fast Attack; <b>699,584&amp;cp2000-</b> for either Pokédex number with CP 2,000 or more. Use <b>@special</b> for recorded special moves supported by the bundled reference. Use <b>+Pikachu</b> to find recorded Pokémon in its evolution family. Use <b>4attack</b> for a perfect Attack IV or <b>0-1attack&amp;3-4defense&amp;3-4hp</b> for low Attack and high Defense/HP IVs. Use commas for alternatives, &amp; for combinations, ! to exclude. Filters use recorded data only.</p></details><p id="collectionSearchReferenceStatus" class="raid-small" role="status" hidden></p>'+
+  '<div class="raid-boss-search collection-search"><label><span class="event-link-text-accessible">Search collection</span><input id="search" type="search" maxlength="8192" autocomplete="off" placeholder="Search name, #, @move, CP…" aria-describedby="collectionSearchHint" oninput="setCollectionQuery(this.value)"></label><button id="clearCollectionSearch" type="button" class="secondary" onclick="clearCollectionSearch()"'+(collectionQuery?'':' hidden')+'>Clear search</button></div><details id="collectionSearchHint" class="raid-team-tools"><summary>Pokémon GO search tips</summary><p class="raid-small">Paste a GO search string, or tap an example to replace your search.</p><div class="collection-search-examples" role="group" aria-label="Example collection searches"><button type="button" class="secondary" data-search-example="4*" onclick="useCollectionSearchExample(this.dataset.searchExample)">Hundos</button><button type="button" class="secondary" data-search-example="@special" onclick="useCollectionSearchExample(this.dataset.searchExample)">Special moves</button><button type="button" class="secondary" data-search-example="4attack" onclick="useCollectionSearchExample(this.dataset.searchExample)">Perfect Attack IV</button><button type="button" class="secondary" data-search-example="0-1attack&amp;3-4defense&amp;3-4hp" onclick="useCollectionSearchExample(this.dataset.searchExample)">Low Attack / high bulk</button><button type="button" class="secondary" data-search-example="+Pikachu" onclick="useCollectionSearchExample(this.dataset.searchExample)">Pikachu family</button><button type="button" class="secondary" data-search-example="@ice,@water" onclick="useCollectionSearchExample(this.dataset.searchExample)">Ice or Water moves</button></div><button id="collectionSearchExampleUndo" type="button" class="secondary collection-search-example-undo" onclick="restoreCollectionSearchExample()" hidden>Restore previous search</button><button id="collectionSearchCopy" type="button" class="secondary collection-search-example-undo" onclick="copyCollectionSearch()" hidden>Copy current search</button><p id="collectionSearchCopyStatus" class="raid-small" role="status" hidden></p><p class="raid-small">Use <b>@1Bubble</b> for a Fast Attack, <b>699,584&amp;cp2000-</b> for either Pokédex number with CP 2,000 or more. Use commas for alternatives, &amp; for combinations, ! to exclude. Results use recorded data only.</p></details><p id="collectionSearchReferenceStatus" class="raid-small" role="status" hidden></p>'+
   '<div id="collectionExtraFilterHint" class="collection-extra-filter-hint" hidden><span class="raid-small" role="status">Your existing filters also apply to this search.</span><button type="button" class="secondary" onclick="clearCollectionExtraFilters()">Clear extra filters</button></div>'+filterOptions()+
   '<div class="collection-layout" role="group" aria-label="Collection layout">'+options+'</div>'+
   '<div id="pokeList"'+(collectionLayout==='list'?' class="collection-compact"':'')+'></div>';
@@ -1956,7 +1957,7 @@ function setCollectionLayout(mode){
 }
 const collectionFilterDefaults=Object.freeze({sort:'dex',type:'',flag:'',minIV:'',minCP:'',maxCP:''});
 const collectionFilterControls=Object.freeze({sort:'pokeSort',type:'pokeType',flag:'pokeFlag',minIV:'pokeIV',minCP:'pokeMinCP',maxCP:'pokeMaxCP'});
-let pokemonFilters={...collectionFilterDefaults},collectionQuery='',collectionFiltersOpen=false;
+let pokemonFilters={...collectionFilterDefaults},collectionQuery='',collectionFiltersOpen=false,collectionSearchExampleUndo=null;
 let collectionSearchReference=null,collectionSearchReferencePending=null;
 function filterOptions(){return '<details class="filter-panel"><summary>⚲ Filters & sorting</summary><div class="filter-grid"><label>Sort by<select id="pokeSort" onchange="setPokeFilter('+"'sort'"+',this.value)"><option value="dex" selected>Pokédex number</option><option value="name">Name A–Z</option><option value="cpHigh">CP highest first</option><option value="cpLow">CP lowest first</option><option value="ivHigh">IV total highest first</option></select></label><label>Pokémon type<select id="pokeType" onchange="setPokeFilter('+"'type'"+',this.value)"><option value="">All types</option>'+POKEMON_TYPES.map(t=>'<option>'+t+'</option>').join('')+'</select></label><label>Special status<select id="pokeFlag" onchange="setPokeFilter('+"'flag'"+',this.value)"><option value="">All Pokémon</option><option>Shiny</option><option>Shundo</option><option>Shadow</option><option>Purified</option><option>Dynamax</option><option>Gigantamax</option><option>Legendary</option><option>Mythical</option></select></label><label>IVs<select id="pokeIV" onchange="setPokeFilter('+"'minIV'"+',this.value)"><option value="">All IVs</option><option value="45">Perfect (15/15/15)</option><option value="42">93% or better</option><option value="36">80% or better</option></select></label><label>Minimum CP<input type="number" min="0" id="pokeMinCP" placeholder="Any" oninput="setPokeFilter('+"'minCP'"+',this.value)"></label><label>Maximum CP<input type="number" min="0" id="pokeMaxCP" placeholder="Any" oninput="setPokeFilter('+"'maxCP'"+',this.value)"></label></div><button type="button" class="secondary" onclick="clearPokeFilters()">Clear filters</button></details>'}
 function paintCollectionFilters(root){
@@ -1986,16 +1987,55 @@ function mountCollectionFilters(root){
   panel.addEventListener('toggle',()=>{if(panel.isConnected)collectionFiltersOpen=panel.open});
  }
  paintCollectionFilters(root);
+ paintCollectionSearchExampleUndo(root);
  filterPokemon(collectionQuery);
  if(/[@+]/.test(collectionQuery))void loadCollectionSearchReference();
 }
-function setCollectionQuery(value){
+function setCollectionQuery(value,preserveExampleUndo=false){
+ if(!preserveExampleUndo)collectionSearchExampleUndo=null;
  collectionQuery=String(value??'').slice(0,8192);
  const clear=document.getElementById('clearCollectionSearch');
  if(clear)clear.hidden=!collectionQuery;
  paintCollectionFilterHint();
+ paintCollectionSearchExampleUndo();
  filterPokemon(collectionQuery);
  if(/[@+]/.test(collectionQuery))void loadCollectionSearchReference();
+}
+// These buttons are read-only search examples, never recorded or saved.
+function paintCollectionSearchExampleUndo(root=document){
+ const control=root.querySelector('#collectionSearchExampleUndo');
+ if(control)control.hidden=collectionSearchExampleUndo===null;
+ const copy=root.querySelector('#collectionSearchCopy');
+ if(copy)copy.hidden=!collectionQuery.trim();
+ const status=root.querySelector('#collectionSearchCopyStatus');
+ if(status){status.hidden=true;status.textContent='';}
+}
+function useCollectionSearchExample(value){
+ const input=document.getElementById('search');
+ if(!input||typeof value!=='string'||!value||value===collectionQuery)return;
+ if(collectionSearchExampleUndo===null)collectionSearchExampleUndo=collectionQuery;
+ input.value=value;setCollectionQuery(value,true);
+}
+function restoreCollectionSearchExample(){
+ const input=document.getElementById('search');
+ if(!input||collectionSearchExampleUndo===null)return;
+ const previous=collectionSearchExampleUndo;collectionSearchExampleUndo=null;
+ input.value=previous;setCollectionQuery(previous,true);
+}
+async function copyCollectionSearch(){
+ const input=document.getElementById('search'),status=document.getElementById('collectionSearchCopyStatus');
+ const exact=collectionQuery;
+ if(!input||!status||!exact.trim())return;
+ let copied=false;
+ try{
+  if(typeof navigator.clipboard?.writeText==='function'){await navigator.clipboard.writeText(exact);copied=true;}
+ }catch{}
+ if(collectionQuery!==exact||!status.isConnected)return;
+ status.hidden=false;
+ if(copied){status.textContent='Search copied.';return;}
+ // No fallback clipboard write; make manual copying available on iPhone.
+ input.focus({preventScroll:true});try{input.select?.();}catch{}
+ status.textContent='Use Copy in the search field’s text menu.';
 }
 // The same locally bundled reference powers the Pokédex. Missing or
 // ambiguous type data remains unknown rather than inventing an attack type.
@@ -3983,7 +4023,7 @@ function team(){
     catch{field.focus();field.select();status.textContent='Select and copy the search string above.';}
    };
    root.querySelector('#useSimilarRaidSearch').onclick=()=>{
-    collectionSearchReference=reference;collectionQuery=result.text;pokemonSection='collection';tab='Pokémon';render();document.getElementById('search')?.focus({preventScroll:true});
+    collectionSearchReference=reference;collectionSearchExampleUndo=null;collectionQuery=result.text;pokemonSection='collection';tab='Pokémon';render();document.getElementById('search')?.focus({preventScroll:true});
    };
   }catch{if(similar.isConnected)status.textContent='Reference unavailable. Copy weakness filter still works.';}
   finally{if(similar.isConnected)similar.disabled=false;}
