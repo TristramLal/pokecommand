@@ -1270,7 +1270,9 @@ jobs:
                           {id:'mewtwo-special-fixture',name:'Mewtwo',dexNumber:150,charged:'Shadow Ball',fast:'Psycho Cut',cp:3000},
                           {id:'armored-ordinary-fixture',name:'Armored Mewtwo',dexNumber:150,charged:'Shadow Ball',fast:'Confusion',cp:1500});render();""")
                       search=page.get_by_role('searchbox',name='Search collection');lst=page.locator('#pokeList')
-                      search.fill('@special');expect(lst).to_contain_text('2 of 6 Pokémon')
+                      search.fill('@special');expect(lst).to_contain_text('3 of 6 Pokémon')
+                      # Blastoise Hydro Cannon is a Community Day exclusive charged attack.
+                      expect(lst.locator('[data-tile-id="water-fixture"]')).to_be_visible()
                       expect(lst.locator('[data-tile-id="ghost-fixture"]')).to_be_visible()
                       expect(lst.locator('[data-tile-id="mewtwo-special-fixture"]')).to_be_visible()
                       expect(lst.locator('[data-tile-id="armored-ordinary-fixture"]')).to_have_count(0)
