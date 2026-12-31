@@ -2307,12 +2307,12 @@ jobs:
                       assert page.evaluate("appraisalDraft.file===fixtureReviewFile&&appraisalDraft.file.name==='synthetic-b.png'")
                       assert page.evaluate("fixtureRevoked.length===2&&fixtureRevoked[1]===fixturePreviews[1]")
                       page.locator("#modal").get_by_role("button",name="Cancel",exact=True).tap()
-                      page.wait_for_function("appraisalDraft===null")
+                      page.wait_for_function("()=>appraisalDraft===null")
                       page.evaluate("importAppraisal()");select("synthetic-c.png","green")
                       page.evaluate("document.getElementById('modal').dispatchEvent(new Event('close'))")
                       assert page.evaluate("appraisalDraft.file.name==='synthetic-c.png'&&fixtureRevoked.length===2")
                       page.locator("#modal").get_by_role("button",name="Cancel",exact=True).tap()
-                      page.wait_for_function("appraisalDraft===null&&fixtureRevoked.length===3&&fixtureRevoked[2]===fixturePreviews[2]")
+                      page.wait_for_function("()=>appraisalDraft===null&&fixtureRevoked.length===3&&fixtureRevoked[2]===fixturePreviews[2]")
                       assert page.evaluate("JSON.stringify(data.pokemon)")==original
                       assert ctx.request.get(origin+"/state",headers=headers).json()==before
                       assert not writes,writes
