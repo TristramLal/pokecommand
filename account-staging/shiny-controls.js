@@ -37,7 +37,7 @@ function accountBindShinyDetail(dialog,pokemon,editing){
   if(!collectionCanWrite())return;
   const previous=pokemon.flags,next=accountSetShiny(previous,!accountHasShiny(previous));
   pokemon.flags=next;
-  if(!save()){
+  if(!save(true)){
    if(previous===undefined)delete pokemon.flags;
    else pokemon.flags=previous;
    paint();
@@ -45,7 +45,7 @@ function accountBindShinyDetail(dialog,pokemon,editing){
   }
   field.value=next;
   dialog.querySelector('[data-value="flags"]').textContent=next||'—';
-  dialog.querySelector('#detailNotice').textContent=(accountHasShiny(next)?'Marked as Shiny.':'Shiny mark removed.')+' Close this window and tap Save to account to sync.';
+  dialog.querySelector('#detailNotice').textContent=(accountHasShiny(next)?'Marked as Shiny.':'Shiny mark removed.')+' Keep the app open for automatic account save, or use Save to account.';
   paint();
  });
  paint();

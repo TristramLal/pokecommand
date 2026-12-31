@@ -1,0 +1,62 @@
+const {test}=require('node:test');
+const assert=require('node:assert/strict');
+const fs=require('node:fs'),vm=require('node:vm');
+const source=fs.readFileSync(__dirname+'/client.js','utf8');
+const extract=(a,b)=>source.slice(source.indexOf(a),source.indexOf(b,source.indexOf(a)+1));
+function fixture(){
+ let now=0,seq=0,tasks=new Map(),saves=0;
+ const indicator={textContent:''},button={disabled:false,click(){saves++;vm.runInContext('stageSaving=true;stageCancelAutoSave()',ctx)}};
+ const ctx=vm.createContext({
+  document:{hidden:false,getElementById:id=>id==='stage-save'?button:id==='stage-status'?indicator:null},
+  navigator:{onLine:true},stageAccountToggle:{},stageBoot:{chunked:true,snapshot:{collection:null,profile:null,teams:[]}},
+  stageCollectionKey:'collection',stageProfileKey:'profile',stageTeamPrefix:'team:',
+  stageClosed:false,stageValid:true,stageDraft:0,stageSaved:0,stageSaving:false,stageImportPending:false,
+  stagePendingPhotoSave:null,stageReadingPhoto:0,stageNewerSave:false,stageSaveUnconfirmed:false,
+  stageClearExport(){},stagePaintCollectionSync(){},stageSetPanel(){},
+  stageIsAccountKey:k=>['collection','profile'].includes(k)||k.startsWith('team:'),
+  stageAssertActive(){assert.ok(ctx.stageValid&&!ctx.stageClosed&&!ctx.document.hidden)},
+  setTimeout(fn,ms){tasks.set(++seq,{when:now+ms,fn});return seq},
+  clearTimeout:id=>tasks.delete(id)
+ });
+ vm.runInContext(extract('let stageAutoIntent=','function stagePaintCollectionSync()')+extract('function stageDirty(','const localStorage = stageMemory(true);')+';const storage=stageMemory(true);',ctx);
+ const run=code=>vm.runInContext(code,ctx);
+ const tick=ms=>{
+  const target=now+ms;
+  for(;;){const next=[...tasks.entries()].sort((a,b)=>a[1].when-b[1].when)[0];if(!next||next[1].when>target)break;now=next[1].when;tasks.delete(next[0]);next[1].fn()}
+  now=target;
+ };
+ const store=(value,auto=true)=>{ctx.next=JSON.stringify(value);run(auto?"stageWithPokemonEdit(()=>storage.setItem('collection',next))":"storage.setItem('collection',next)")};
+ const done=(draft,ok=true)=>{ctx.confirmed=draft;run(ok?'stageSaved=confirmed;stageAutoFailed=false;stageSaving=false;stageQueueAutoSave()':'stageAutoFailed=true;stageSaving=false;stageQueueAutoSave()')};
+ return {ctx,run,tick,store,done,get saves(){return saves},get timers(){return tasks.size}};
+}
+const collection=pokemon=>({version:1,trainer:'Trainer',hunts:[],pokemon,community:[]});
+const a={id:'test-a',name:'Eevee'},b={id:'test-b',name:'Chansey'};
+test('explicit Pokémon additions/edits debounce three seconds and no-op or later edits do not duplicate saves',()=>{
+ const f=fixture();f.store(collection([a]));assert.equal(f.timers,1);f.tick(2999);assert.equal(f.saves,0);
+ f.store(collection([{...a,cp:500}]));f.tick(2999);assert.equal(f.saves,0);f.tick(1);assert.equal(f.saves,1);
+ f.store(collection([{...a,cp:500},b]));f.tick(4000);assert.equal(f.saves,1,'no overlap');
+ f.done(2);f.tick(3000);assert.equal(f.saves,2,'new edit after in-flight save');
+ f.done(3);f.store(collection([{...a,cp:500},b]));f.tick(4000);assert.equal(f.saves,2);
+});
+test('manual dirtiness, deletion and other account edits cannot be silently saved',()=>{
+ const f=fixture();f.store(collection([a]),false);f.store(collection([a,b]));f.tick(4000);assert.equal(f.saves,0);
+ f.done(2);f.store(collection([b]));f.tick(4000);assert.equal(f.saves,0,'deletion excluded even if marked by caller');
+ f.done(3);f.store(collection([b,a]));f.run("storage.setItem('profile','{}')");f.tick(4000);assert.equal(f.saves,0);
+});
+test('background/offline gates, acknowledgement failure and photo validation delay fail safely',()=>{
+ const f=fixture();f.store(collection([a]));f.ctx.document.hidden=true;f.run('stageCancelAutoSave()');f.tick(4000);assert.equal(f.saves,0);
+ f.ctx.document.hidden=false;f.ctx.navigator.onLine=false;f.run('stageQueueAutoSave()');f.tick(4000);assert.equal(f.saves,0);
+ f.ctx.navigator.onLine=true;f.ctx.stageReadingPhoto=1;f.run('stageQueueAutoSave()');f.tick(3000);assert.equal(f.saves,0);
+ f.ctx.stageReadingPhoto=0;f.tick(3000);assert.equal(f.saves,1);
+ f.done(1,false);f.store(collection([a,b]));f.tick(10000);assert.equal(f.saves,1,'failure blocks unattended retry');
+ f.done(2);f.store(collection([a,{...b,cp:100}]));f.ctx.stageClosed=true;f.tick(4000);assert.equal(f.saves,1);
+});
+test('only a pure recorded addition or edit is eligible',()=>{
+ const f=fixture();
+ const check=(before,after)=>{f.ctx.before=JSON.stringify(before);f.ctx.after=JSON.stringify(after);return f.run('stagePokemonOnlyChange(before,after)')};
+ assert.equal(check(collection([a]),collection([{...a,cp:101}])),true);
+ assert.equal(check(collection([a]),collection([a,b])),true);
+ assert.equal(check(collection([a]),collection([b])),false);
+ assert.equal(check(collection([a]),{...collection([a,b]),hunts:[{}]}),false);
+ assert.equal(check(collection([a]),collection([a,a])),false);
+});

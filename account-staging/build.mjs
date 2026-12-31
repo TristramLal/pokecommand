@@ -290,6 +290,10 @@ replace(/(<script src="\.\/pokemon-artwork[^>]*><\/script>)/,'$1<script id="stag
 replace(/<body>/,'<body><section id="stage-gate"><p id="stage-gate-text" role="status">Checking this staging sign-in…</p><button type="button" id="stage-retry">Try again</button> <a href="/">Reopen staging</a></section><aside id="stage-panel"><strong>Private staging · synthetic data only</strong><p>Use test Pokémon only. This copy is separate from the live app. Save a test snapshot before leaving. To see changes saved on another device, check for saved changes.</p><button type="button" id="stage-save">Save test snapshot</button> <button type="button" id="stage-check-saved">Check for saved changes</button> <button type="button" id="stage-export" hidden>Prepare staging backup</button> <a id="stage-export-link" hidden>Download staging JSON</a> <button type="button" id="stage-sample-preview">Preview sample backup</button> <button type="button" id="stage-batch-preview">Preview 42-photo sample</button> <button type="button" id="stage-mixed-preview">Preview mixed photo sample</button> <button type="button" id="stage-destination-preview">Try read-only destination preview</button> <a href="/rehearsal/">Large backup rehearsal</a> <a href="/import-lab/">Large backup import lab</a> <a href="/compare/">Compare your backup (read only)</a> <a id="stage-signout" href="/cdn-cgi/access/logout">Sign out</a><p id="stage-status" role="status"></p></aside>');
 replace('</body>','<dialog id="stage-sample-dialog"><h2>Generated sample backup</h2><p>Only the built-in test file is used. This does not open a live backup.</p><p id="stage-sample-detail" role="status"></p><ul id="stage-sample-issues"></ul><button type="button" id="stage-sample-apply" hidden>Add sample items</button> <button type="button" id="stage-sample-close">Close</button></dialog><dialog id="stage-destination-dialog" aria-labelledby="stage-destination-title"><h2 id="stage-destination-title">Read-only destination preview</h2><p>Both sides use generated examples, not your backup or account. Nothing can be imported from this preview.</p><label for="stage-destination-scenario">Sample destination</label> <select id="stage-destination-scenario"><option value="overlap">Has some saved Pokémon</option><option value="empty">No saved Pokémon</option></select><dl id="stage-destination-report" aria-live="polite"><dt>Would add</dt><dd data-additions></dd><dt>Pokémon already present</dt><dd data-already></dd><dt>Conflicts with saved items (kept as-is)</dt><dd data-conflicts></dd><dt>Possible repeat scans (still counted as additions)</dt><dd data-matches></dd></dl><p>Matching appraisal stats don’t prove two Pokémon are the same. The destination trainer profile and meetups stay as they are.</p><button type="button" id="stage-destination-close">Close</button></dialog><script src="/stage-sample-import.js"></script><script src="/stage-photo-fixtures.js"></script><script src="/stage-sample-ui.js"></script><script src="/stage-destination-preview.js"></script></body>');
 replace('</style>','\nhtml:not([data-stage-open]) body>*:not(#stage-gate):not(script){display:none!important} html[data-stage-open] #stage-gate{display:none} #stage-panel,#stage-gate{margin:0 auto;padding:12px;max-width:900px;color:#eefcff;background:#172f48} #stage-panel a,#stage-gate a{color:#a6ecff} #stage-status{min-height:20px;margin:4px 0}.stage-photo-issue{display:flex!important;flex-direction:column;justify-content:center;gap:.5rem;padding:.8rem;text-align:center;font-size:1rem!important} #stage-destination-dialog{box-sizing:border-box;width:min(92vw,34rem);max-height:85vh;overflow:auto} #stage-destination-report dt{margin-top:10px;font-weight:700} #stage-destination-report dd{margin:2px 0 0}\n</style>');
+// Only explicit, successfully validated Pokémon editor actions opt into auto-save.
+replace('function save(){','function save(autoPokemon=false){');
+replace('try{writeCollection()}catch(error){','try{if(autoPokemon)stageWithPokemonEdit(()=>writeCollection());else writeCollection()}catch(error){');
+replace("if(save()&&typeof after==='function')after()","if(save(['Add Pokémon','Edit Pokémon','Review appraisal import'].includes(title))&&typeof after==='function')after()");
 replace('return \'<h2>My Pokémon</h2><div class="collection-toolbar">\'', 'return \'<h2>My Pokémon</h2><div id="myPokemonSync" class="collection-sync" hidden><p id="myPokemonSyncStatus" role="status"></p><button type="button" class="secondary" onclick="stageOpenCollectionSync()">Account sync</button></div><div class="collection-toolbar">\'');
 replace("view.innerHTML=pokemonSectionNav()+(pokemonSection==='dex'?'<div id=\"goPokedex\"></div>':collectionWorkspace());", "$&stagePaintCollectionSync();");
 replace('</style>','[hidden].collection-sync{display:none} .collection-sync{margin:0 0 .7rem;padding:.55rem .7rem;border:1px solid currentColor;border-radius:.6rem;display:flex;align-items:center;justify-content:space-between;gap:.35rem .65rem;flex-wrap:wrap} .collection-sync p{margin:0;flex:1 1 10rem} .collection-sync button{min-height:44px}</style>');
@@ -310,7 +314,7 @@ async function validatePokemonPhoto(file){
 async function savePokemonPhoto(id,file){
  await validatePokemonPhoto(file);
  stageAssertActive();
- stagePhotos.set(id,file);stageDirty();
+ stagePhotos.set(id,file);stageDirty('pokemon');
 }
 async function showPokemonPhotos(){`);
 replace(/ let db;\s*try\{\s*db=await photoDatabase\(\);\s*const images=new Map\(\);[\s\S]*?const photo=images.get\(id\),art=node.dataset.pokeArt;/, ` try{
@@ -373,14 +377,14 @@ replace(/^function showPokemonDetail\(id\)\{[^\n]+/m,line=>{
    return;
   }finally{detailSave.disabled=false;}
  }
- Object.assign(p,saveAutomaticTyping({...p,...changes},p));if(!save())return;
+ Object.assign(p,saveAutomaticTyping({...p,...changes},p));if(!save(true))return;
  if(file){
-  stagePhotos.set(id,file);stageDirty();
+  stagePhotos.set(id,file);stageDirty('pokemon');
   d.querySelector('#detailPhoto').innerHTML=pokemonPhotoTile(p);
   render();
  }
  `);
- line=replaceOnce(line,"toggle(false)});d.querySelector('#detailDelete')","toggle(false);if(picker)d.querySelector('#detailNotice').textContent='Changes aren’t synced yet. Close this window, then tap Save to account.'});d.querySelector('#detailDelete')");
+ line=replaceOnce(line,"toggle(false)});d.querySelector('#detailDelete')","toggle(false);if(picker)d.querySelector('#detailNotice').textContent='Changes saved in this tab. Keep the app open for automatic account save, or use Save to account.'});d.querySelector('#detailDelete')");
  return line;
 });
 // One toggle in add/edit, appraisal review, and the Pokémon detail dialog.
@@ -454,7 +458,7 @@ assets['/bulk-import.js']=replaceOnce(assets['/bulk-import.js'],
 const accountBulkDraft="typeof stageAccountToggle!=='undefined'&&Boolean(stageAccountToggle)";
 assets['/bulk-import.js']=replaceOnce(assets['/bulk-import.js'],
  'No existing Pokémon will be overwritten.</p>',
- "No existing Pokémon will be overwritten.</p>'+("+accountBulkDraft+"?'<p class=\"notice\">Imports are added as unsaved changes. Tap Save to account to sync them to your other devices.</p>':'')+'");
+ "No existing Pokémon will be overwritten.</p>'+("+accountBulkDraft+"?'<p class=\"notice\">Imports are prepared in this tab. Keep the app open for automatic account save, or use Save to account.</p>':'')+'");
 assets['/bulk-import.js']=replaceOnce(assets['/bulk-import.js'],
  "alert('Imported '+added.length+' Pokémon.'",
  "alert(("+accountBulkDraft+"?'Added to your unsaved account changes: ':'Imported ')+added.length+' Pokémon.'");
@@ -608,11 +612,12 @@ assets['/bulk-import.js']=replaceOnce(assets['/bulk-import.js'],
    }
   }
   data.pokemon.push(...added);`);
+assets['/bulk-import.js']=replaceOnce(assets['/bulk-import.js'],'try{persisted=save()===true}','try{persisted=save(signedInBulk)===true}');
 assets['/bulk-import.js']=replaceOnce(assets['/bulk-import.js'],
  "  for(let i=0;i<added.length;i++){\n   try{await savePokemonPhoto(added[i].id,rows[i].frame)}\n   catch(e){photoFailures++;bulkLog('import-photo-error',{index:i,error:String(e?.message||e)})}\n  }",
  `  if(signedInBulk){
    for(let i=0;i<added.length;i++)stagePhotos.set(added[i].id,rows[i].frame);
-   stageDirty();
+   stageDirty('pokemon');
   }else for(let i=0;i<added.length;i++){
    try{await savePokemonPhoto(added[i].id,rows[i].frame)}
    catch(e){photoFailures++;bulkLog('import-photo-error',{index:i,error:String(e?.message||e)})}
@@ -623,7 +628,7 @@ assets['/bulk-import.js']=replaceOnce(assets['/bulk-import.js'],
  `  if(signedInBulk){
    const sync=document.getElementById('myPokemonSync');
    const notice=document.createElement('p');notice.id='bulkImportDone';notice.className='notice';notice.setAttribute('role','status');
-   notice.textContent='Added '+added.length+' Pokémon to this tab. Tap Save to account to keep them.';
+   notice.textContent='Added '+added.length+' Pokémon to this tab. Keep the app open until saved to account.';
    if(sync)sync.after(notice);else document.getElementById('view')?.prepend(notice);
    notice.scrollIntoView({block:'nearest'});
    return;
