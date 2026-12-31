@@ -6,7 +6,7 @@ const path=require('node:path');
 const ref=require('../pokedex-data.json');
 const parties=require('../raid-parties.js');
 const html=fs.readFileSync(path.join(__dirname,'../index.html'),'utf8');
-const ctx=vm.createContext({GoPokedex:require('../pokedex.js'),collectionSearchReference:ref,collectionFormLabel:p=>p.form||'',resolvedPokemonTypes:p=>({types:p.types||[]})});
+const ctx=vm.createContext({GoPokedex:require('../pokedex.js'),RaidSchedule:require('../raid-schedule.js'),collectionSearchReference:ref,collectionFormLabel:p=>p.form||'',resolvedPokemonTypes:p=>({types:p.types||[]})});
 vm.runInContext(html.split('\n').find(x=>x.startsWith('function pokeIVTotal(')),ctx);
 vm.runInContext(html.slice(html.indexOf('function matchesCollectionSearch('),html.indexOf('function filterPokemon(')),ctx);
 const records=[
@@ -250,4 +250,88 @@ test('copy current search copies exactly on explicit request, with safe manual s
  assert.equal(controls['#collectionSearchCopyStatus'].hidden,true);
  state.setCollectionQuery('');assert.equal(controls['#collectionSearchCopy'].hidden,true);await state.copyCollectionSearch();
  assert.deepEqual(copies,[q]);
+});
+
+test('Max move search uses the planner eligibility and known levels without guessing unknown or stale values',()=>{
+ const rows=[
+  {name:'Blastoise',flags:'Dynamax',maxAttack:2,maxGuard:2,maxSpirit:1},
+  {name:'Gengar',flags:'Gigantamax',maxAttack:3,maxGuard:'0',maxSpirit:''},
+  {name:'Zacian',form:'Crowned Sword',maxAttack:4,maxGuard:3,maxSpirit:2},
+  {name:'Zamazenta',form:'Crowned Shield'},
+  {name:'Eternatus',maxAttack:1,maxGuard:1,maxSpirit:0},
+  {name:'Pikachu',maxAttack:3,maxGuard:3,maxSpirit:3},
+  {name:'Charizard',flags:'Dynamax, Shadow',maxAttack:3,maxGuard:3,maxSpirit:3},
+  {name:'Eternatus',form:'Eternamax',maxAttack:3,maxGuard:3,maxSpirit:3},
+  {name:'Machamp',flags:'Dynamax',maxAttack:'not recorded',maxGuard:'',maxSpirit:null},
+ ];
+ const saved=structuredClone(rows),found=q=>rows.filter(p=>ctx.matchesCollectionSearch(p,0,q)).map(p=>p.name);
+ assert.deepEqual(found('maxmove2'),['Blastoise']);
+ assert.deepEqual(found('maxguard2-'),['Blastoise','Zacian']);
+ assert.deepEqual(found('maxspirit1'),['Blastoise']);
+ assert.deepEqual(found('maxmove1-'),['Blastoise','Gengar','Zacian','Zamazenta','Eternatus','Machamp']);
+ assert.deepEqual(found('maxmove4'),['Zacian']);
+ assert.deepEqual(found('maxguard0'),['Gengar']);
+ assert.deepEqual(found('maxspirit0'),['Eternatus']);
+ assert.deepEqual(found('!maxguard1-'),['Gengar']);
+ assert.deepEqual(found('!maxguard2-'),['Gengar','Eternatus']);
+ assert.deepEqual(found('!maxspirit1'),['Zacian','Eternatus']);
+ assert.deepEqual(found('dynamax&maxguard2-'),['Blastoise']);
+ assert.deepEqual(found('maxmove2-4&maxguard2-3'),['Blastoise','Zacian']);
+ assert.deepEqual(found('maxguard4-2'),[]);
+ assert.deepEqual(found('!maxguard5'),[]);
+ assert.deepEqual(rows,saved);
+});
+
+test('Dynamax and Gigantamax unlocked-move searches recognise recorded forms and do not invent locked status',()=>{
+ const rows=[
+  {name:'Blastoise',form:'Dynamax',maxAttack:2,maxGuard:2,maxSpirit:1},
+  {name:'Gengar',form:'Gigantamax',maxAttack:3,maxGuard:'0',maxSpirit:''},
+  {name:'Charizard',flags:'Gigantamax',maxGuard:1,maxSpirit:0},
+  {name:'Machamp',flags:'Dynamax',maxGuard:1,maxSpirit:null},
+  {name:'Pikachu',flags:'Dynamax',maxGuard:0,maxSpirit:0},
+  {name:'Eternatus',maxAttack:3,maxGuard:3,maxSpirit:3},
+  {name:'Zacian',form:'Crowned Sword',maxGuard:3,maxSpirit:3},
+  {name:'Oddish',maxAttack:3,maxGuard:3,maxSpirit:3},
+  {name:'Snorlax',flags:'Gigantamax, Shadow',maxGuard:3,maxSpirit:3}
+ ];
+ const saved=structuredClone(rows),found=q=>rows.filter(p=>ctx.matchesCollectionSearch(p,0,q)).map(p=>p.name);
+ assert.deepEqual(found('dynamax'),['Blastoise','Machamp','Pikachu']);
+ assert.deepEqual(found('gigantamax'),['Gengar','Charizard']);
+ assert.deepEqual(found('dynamax3'),['Blastoise']);
+ assert.deepEqual(found('dynamax2-'),['Blastoise','Machamp']);
+ assert.deepEqual(found('dynamax1'),['Pikachu']);
+ assert.deepEqual(found('gigantamax2-'),['Charizard']);
+ assert.deepEqual(found('gigantamax1-2'),['Gengar','Charizard']);
+ assert.deepEqual(found('gigantamax1'),[]);
+ assert.deepEqual(found('!dynamax3'),['Pikachu']);
+ assert.deepEqual(found('!gigantamax3'),['Gengar','Charizard']);
+ assert.deepEqual(found('dynamax&maxguard2-'),['Blastoise']);
+ assert.deepEqual(found('dynamax3-1'),[]);
+ assert.deepEqual(found('!dynamax4'),[]);
+ assert.deepEqual(rows,saved);
+});
+
+test('appraisal star ranges use complete recorded IVs, including exclusions and boundary totals',()=>{
+ const fixtures=[
+  {name:'Zero',atk:0,def:0,hp:0},{name:'22',atk:10,def:7,hp:5},
+  {name:'23',atk:10,def:7,hp:6},{name:'29',atk:15,def:14,hp:0},
+  {name:'30',atk:15,def:15,hp:0},{name:'36',atk:15,def:15,hp:6},
+  {name:'37',atk:15,def:15,hp:7},{name:'44',atk:'15',def:'15',hp:'14'},
+  {name:'45',atk:'15',def:'15',hp:'15',flags:'Shiny'},
+  {name:'Unknown',atk:15,def:15},{name:'Malformed 4*',atk:15,def:15,hp:' '},
+  {name:'Invalid',atk:16,def:14,hp:15},{name:'Boolean',atk:true,def:15,hp:15},
+  {name:'Array',atk:[],def:15,hp:15},{name:'Decimal',atk:1.5,def:15,hp:15}
+ ];
+ const before=structuredClone(fixtures),find=q=>fixtures.filter(p=>ctx.matchesCollectionSearch(p,25,q)).map(p=>p.name);
+ assert.deepEqual(find('0-2*'),['Zero','22','23','29','30','36']);
+ assert.deepEqual(find('3-4*'),['37','44','45']);
+ assert.deepEqual(find('0-4*'),fixtures.slice(0,9).map(p=>p.name));
+ assert.deepEqual(find('!3-4*'),['Zero','22','23','29','30','36']);
+ assert.deepEqual(find('!4*'),fixtures.slice(0,8).map(p=>p.name));
+ assert.deepEqual(find('!!4*'),['45']);
+ assert.deepEqual(find('3-4*&shiny'),['45']);
+ assert.deepEqual(find('0*,4*'),['Zero','22','45']);
+ for(const q of ['4-0*','0-5*','5*','!4-0*','!5*','-*','!0-5*'])assert.deepEqual(find(q),[],q);
+ assert.deepEqual(fixtures,before);
+ assert.match(html,/<b>3-4\*<\/b> finds three- or four-star Pokémon; incomplete appraisals are excluded\./);
 });

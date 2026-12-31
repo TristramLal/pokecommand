@@ -606,7 +606,8 @@ function eventSafeDetail(value){
    start:Date.parse('2027-01-02T14:00:00+10:00'),end:Date.parse('2027-01-02T17:00:00+10:00'),
    url:'https://www.pokemongo.com/news/communitydayclassic-treecko-jan-2027',
    note:'3× catch XP during the event. Evolve Grovyle into Sceptile for Frenzy Plant by 9:00 pm AEST. Regular Lures can attract Treecko with boosted Shiny odds and possible Special Background until 9:00 pm AEST. Research Treecko hundo: 451 CP.',
-   guideTitle:'Treecko catch guide',infographicBonuses:['Main event: 2–5 pm AEST; 3× catch XP.','Regular Lures: boosted Shiny chance and possible Special Background until 9 pm.','Research hundo: 451 CP (Lv 15).','Evolve Grovyle for Frenzy Plant by 9 pm.']},
+   guideTitle:'Treecko catch guide',infographicBonuses:['Main event: 2–5 pm AEST; 3× catch XP.','Regular Lures: boosted Shiny chance and possible Special Background until 9 pm.','Research hundo: 451 CP (Lv 15).','Evolve Grovyle for Frenzy Plant by 9 pm.'],
+   guideNote:'Free Special Background Field Research (community-reported, not yet confirmed in Queensland): look for 5 Pokémon catches in a Party, or 50 catches without a Party requirement. Treecko: 417–451 CP. Check PokéStops during the main event; no ticket or meetup check-in required.'},
   {id:froslassEventId,title:'Froslass Super Mega Raid Day',feedKind:'froslass',previewDays:45,
    category:'Super Mega Raid Day',pokemon:['Mega Froslass','Froslass','Houndoom'],
    start:Date.parse('2027-01-09T14:00:00+10:00'),end:Date.parse('2027-01-09T17:00:00+10:00'),
@@ -1943,7 +1944,7 @@ function collectionWorkspace(){
   '<button type="button" class="secondary" onclick="refreshCollectionImages(this)">Refresh images</button></div>'+
   '<p id="collectionImageStatus" class="muted" role="status" hidden></p>'+
   '<p id="collectionCloudStatus" class="muted" role="status" hidden></p>'+
-  '<div class="raid-boss-search collection-search"><label><span class="event-link-text-accessible">Search collection</span><input id="search" type="search" maxlength="8192" autocomplete="off" placeholder="Search name, #, @move, CP…" aria-describedby="collectionSearchHint" oninput="setCollectionQuery(this.value)"></label><button id="clearCollectionSearch" type="button" class="secondary" onclick="clearCollectionSearch()"'+(collectionQuery?'':' hidden')+'>Clear search</button></div><details id="collectionSearchHint" class="raid-team-tools"><summary>Pokémon GO search tips</summary><p class="raid-small">Paste a GO search string, or tap an example to replace your search.</p><div class="collection-search-examples" role="group" aria-label="Example collection searches"><button type="button" class="secondary" data-search-example="4*" onclick="useCollectionSearchExample(this.dataset.searchExample)">Hundos</button><button type="button" class="secondary" data-search-example="@special" onclick="useCollectionSearchExample(this.dataset.searchExample)">Special moves</button><button type="button" class="secondary" data-search-example="4attack" onclick="useCollectionSearchExample(this.dataset.searchExample)">Perfect Attack IV</button><button type="button" class="secondary" data-search-example="0-1attack&amp;3-4defense&amp;3-4hp" onclick="useCollectionSearchExample(this.dataset.searchExample)">Low Attack / high bulk</button><button type="button" class="secondary" data-search-example="+Pikachu" onclick="useCollectionSearchExample(this.dataset.searchExample)">Pikachu family</button><button type="button" class="secondary" data-search-example="@ice,@water" onclick="useCollectionSearchExample(this.dataset.searchExample)">Ice or Water moves</button></div><button id="collectionSearchExampleUndo" type="button" class="secondary collection-search-example-undo" onclick="restoreCollectionSearchExample()" hidden>Restore previous search</button><button id="collectionSearchCopy" type="button" class="secondary collection-search-example-undo" onclick="copyCollectionSearch()" hidden>Copy current search</button><p id="collectionSearchCopyStatus" class="raid-small" role="status" hidden></p><p class="raid-small">Use <b>@1Bubble</b> for a Fast Attack, <b>699,584&amp;cp2000-</b> for either Pokédex number with CP 2,000 or more. Use commas for alternatives, &amp; for combinations, ! to exclude. Results use recorded data only.</p></details><p id="collectionSearchReferenceStatus" class="raid-small" role="status" hidden></p>'+
+  '<div class="raid-boss-search collection-search"><label><span class="event-link-text-accessible">Search collection</span><input id="search" type="search" maxlength="8192" autocomplete="off" placeholder="Search name, #, @move, CP…" aria-describedby="collectionSearchHint" oninput="setCollectionQuery(this.value)"></label><button id="clearCollectionSearch" type="button" class="secondary" onclick="clearCollectionSearch()"'+(collectionQuery?'':' hidden')+'>Clear search</button></div><details id="collectionSearchHint" class="raid-team-tools"><summary>Pokémon GO search tips</summary><p class="raid-small">Paste a GO search string, or tap an example to replace your search.</p><div class="collection-search-examples" role="group" aria-label="Example collection searches"><button type="button" class="secondary" data-search-example="4*" onclick="useCollectionSearchExample(this.dataset.searchExample)">Hundos</button><button type="button" class="secondary" data-search-example="@special" onclick="useCollectionSearchExample(this.dataset.searchExample)">Special moves</button><button type="button" class="secondary" data-search-example="4attack" onclick="useCollectionSearchExample(this.dataset.searchExample)">Perfect Attack IV</button><button type="button" class="secondary" data-search-example="0-1attack&amp;3-4defense&amp;3-4hp" onclick="useCollectionSearchExample(this.dataset.searchExample)">Low Attack / high bulk</button><button type="button" class="secondary" data-search-example="+Pikachu" onclick="useCollectionSearchExample(this.dataset.searchExample)">Pikachu family</button><button type="button" class="secondary" data-search-example="@ice,@water" onclick="useCollectionSearchExample(this.dataset.searchExample)">Ice or Water moves</button></div><button id="collectionSearchExampleUndo" type="button" class="secondary collection-search-example-undo" onclick="restoreCollectionSearchExample()" hidden>Restore previous search</button><button id="collectionSearchCopy" type="button" class="secondary collection-search-example-undo" onclick="copyCollectionSearch()" hidden>Copy current search</button><p id="collectionSearchCopyStatus" class="raid-small" role="status" hidden></p><p class="raid-small">Use <b>@1Bubble</b> for a Fast Attack, <b>699,584&amp;cp2000-</b> for either Pokédex number with CP 2,000 or more. Use commas for alternatives, &amp; for combinations, ! to exclude. <b>3-4*</b> finds three- or four-star Pokémon; incomplete appraisals are excluded. <b>maxmove1-</b> finds Max-eligible Pokémon; <b>maxguard2-</b> finds recorded Guard level 2 or higher; <b>maxspirit1</b> finds recorded Spirit level 1. Unknown levels are excluded. <b>dynamax3</b> finds Dynamax with all three moves unlocked; <b>gigantamax2-</b> finds Gigantamax with at least two moves known unlocked.</p></details><p id="collectionSearchReferenceStatus" class="raid-small" role="status" hidden></p>'+
   '<div id="collectionExtraFilterHint" class="collection-extra-filter-hint" hidden><span class="raid-small" role="status">Your existing filters also apply to this search.</span><button type="button" class="secondary" onclick="clearCollectionExtraFilters()">Clear extra filters</button></div>'+filterOptions()+
   '<div class="collection-layout" role="group" aria-label="Collection layout">'+options+'</div>'+
   '<div id="pokeList"'+(collectionLayout==='list'?' class="collection-compact"':'')+'></div>';
@@ -2270,7 +2271,69 @@ function collectionAppraisalStat(p,token){
  const found=collectionSearchNumber(bar,range);
  return prefix.length%2===1?!found:found;
 }
+// Reuse the Max planner's eligibility and recorded level rules. Unknown levels
+// and conflicting records cannot satisfy either a positive or negated level.
+function collectionMaxMoveStat(p,token){
+ const match=/^(!*)\s*(maxmove|maxguard|maxspirit)\s*([0-9-]+)$/.exec(token);
+ if(!match)return null;
+ const [,prefix,kind,range]=match,span=/^([0-4])?-([0-4])?$/.exec(range);
+ if(!/^[0-4]$/.test(range)&&(!span||!(span[1]||span[2])||(span[1]&&span[2]&&Number(span[1])>Number(span[2]))))return false;
+ if(typeof RaidSchedule==='undefined'||typeof RaidSchedule.maxProfile!=='function')return false;
+ const max=RaidSchedule.maxProfile(p,null,[]);
+ if(max?.conflict)return false;
+ const negate=prefix.length%2===1;
+ // GO's all-Max-eligible query includes Crowned forms and Eternatus, even
+ // before the player has recorded their individual Max Attack level here.
+ if(kind==='maxmove'&&range==='1-')return negate?!max:!!max;
+ if(!max)return false;
+ const value=kind==='maxmove'?max.attack:kind==='maxguard'?(max.guardLocked?0:max.guard):(max.spiritLocked?0:max.spirit);
+ if(value===null)return false;
+ const found=collectionSearchNumber(value,range);
+ return negate?!found:found;
+}
+// Count unlocked Max moves from recorded status. The Max Attack is
+// unlocked by eligibility; unknown Guard/Spirit can only widen the possible
+// count, not masquerade as locked. Only definite matches survive negation.
+function collectionMaxUnlocked(p,token){
+ const match=/^(!*)\s*(dynamax|gigantamax)\s*([0-9-]*)$/.exec(token);
+ if(!match)return null;
+ const [,prefix,kind,range]=match,span=/^([1-3])?-([1-3])?$/.exec(range);
+ if(range&&!/^[1-3]$/.test(range)&&(!span||!(span[1]||span[2])||(span[1]&&span[2]&&Number(span[1])>Number(span[2]))))return false;
+ if(typeof RaidSchedule==='undefined'||typeof RaidSchedule.maxProfile!=='function')return false;
+ const max=RaidSchedule.maxProfile(p,null,[]);
+ if(max?.conflict)return false;
+ const isMode=max?.mode.toLowerCase()===kind,negate=prefix.length%2===1;
+ if(!range)return negate?!isMode:isMode;
+ if(!isMode)return false;
+ const minimum=1+Number(max.guard!==null)+Number(max.spirit!==null);
+ const maximum=minimum+Number(max.guard===null&&!max.guardLocked)+Number(max.spirit===null&&!max.spiritLocked);
+ for(let count=minimum;count<=maximum;count++){
+  const found=collectionSearchNumber(count,range);
+  if(negate?found:!found)return false;
+ }
+ return true;
+}
+// Match recorded appraisal quality, including GO's star ranges. Incomplete
+// or malformed appraisal records cannot prove a positive or excluded range.
+function collectionAppraisalStars(p,token){
+ const match=/^(!*)\s*([0-9-]+)\*$/.exec(token);
+ if(!match)return null;
+ const [,prefix,range]=match,span=/^([0-4])-([0-4])$/.exec(range);
+ if(!/^[0-4]$/.test(range)&&(!span||Number(span[1])>Number(span[2])))return false;
+ const values=[p.atk,p.def,p.hp];
+ if(values.some(raw=>(typeof raw!=='number'&&(typeof raw!=='string'||!/^\d+$/.test(raw.trim())))||!Number.isInteger(Number(raw))||Number(raw)<0||Number(raw)>15))return false;
+ const total=values.reduce((n,raw)=>n+Number(raw),0);
+ const stars=total===45?4:total>=37?3:total>=30?2:total>=23?1:0;
+ const found=collectionSearchNumber(stars,range);
+ return prefix.length%2===1?!found:found;
+}
 function collectionSearchTerm(p,dex,token){
+ const stars=collectionAppraisalStars(p,token);
+ if(stars!==null)return stars;
+ const unlocked=collectionMaxUnlocked(p,token);
+ if(unlocked!==null)return unlocked;
+ const maxStat=collectionMaxMoveStat(p,token);
+ if(maxStat!==null)return maxStat;
  const statAppraisal=collectionAppraisalStat(p,token);
  if(statAppraisal!==null)return statAppraisal;
  const family=/^(!*)\+\s*(.+)$/.exec(token);
@@ -2283,8 +2346,6 @@ function collectionSearchTerm(p,dex,token){
  if(number)return collectionSearchNumber(dex,number[1]);
  const stat=/^(cp|hp)\s*((?:\d+)?-(?:\d+)?|\d+)$/.exec(token);
  if(stat)return collectionSearchNumber(stat[1]==='cp'?p.cp:(p.maxHP??p.currentHP),stat[2]);
- const star=/^([0-4])\*$/.exec(token);
- if(star){const v=typeof pokeIVTotal==='function'?pokeIVTotal(p):null;return v!==null&&Number(star[1])===(v===45?4:v>=37?3:v>=30?2:v>=23?1:0);}
  if(token.startsWith('@')){
   const slot=/^@([123])?\s*(.+)$/.exec(token);if(!slot)return false;
   const types=['normal','fire','water','electric','grass','ice','fighting','poison','ground','flying','psychic','bug','rock','ghost','dragon','dark','steel','fairy'];
