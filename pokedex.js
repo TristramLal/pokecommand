@@ -146,6 +146,41 @@
    return !fast&&form.c!=='Max battle'&&specialMoveKey(form.x||(!form.m?source?.x:''))===move;
   });
  }
+ // Evolution families are connected groups of listed Pokédex species.
+ // Include regional evolution links, but do not treat fusion, Mega or Max
+ // transformations as evolution, or infer missing/unreleased species.
+ const familyCache=new WeakMap();
+ function familyReference(reference){
+  if(!reference||!Array.isArray(reference.species))return null;
+  if(familyCache.has(reference))return familyCache.get(reference);
+  const rows=reference.species.filter(p=>p.released==='listed'&&Number.isInteger(p.n));
+  const byId=new Map(rows.map(p=>[p.n,p])),byName=new Map(rows.map(p=>[norm(p.name),p.n]));
+  const graph=new Map(rows.map(p=>[p.n,new Set()]));
+  for(const p of rows)for(const form of p.forms||[]){
+   if(!['Standard','Form','Regional','Appearance','Costume'].includes(form.c))continue;
+   for(const edge of form.e||[]){
+    const to=edge?.[0];
+    if(!byId.has(to)||to===p.n)continue;
+    graph.get(p.n).add(to);graph.get(to).add(p.n);
+   }
+  }
+  const families=new Map();
+  for(const id of byId.keys()){
+   if(families.has(id))continue;
+   const found=new Set([id]),queue=[id];
+   for(let i=0;i<queue.length;i++)for(const next of graph.get(queue[i])||[])if(!found.has(next)){found.add(next);queue.push(next);}
+   for(const member of found)families.set(member,found);
+  }
+  const result={byId,byName,families};familyCache.set(reference,result);return result;
+ }
+ function inEvolutionFamily(reference,dex,query){
+  const index=familyReference(reference),id=Number(dex);
+  if(!index?.byId.has(id))return null;
+  const name=String(query??'').trim();
+  const target=/^[0-9]{1,4}$/.test(name)?Number(name):index.byName.get(norm(name));
+  if(!index.families.has(target))return null;
+  return index.families.get(target).has(id);
+ }
  const categories=['Fusion','Crowned','Regional','Mega','Primal','Max battle','Costume','Shadow','Purified','Other forms'];
  const status={verified:'Form confirmed',listed:'Released species',reported:'Community Max roster',boss:'Boss only',unverified:'Form release unverified'};
  const weather={Sunny:['Fire','Grass','Ground'],Rain:['Water','Electric','Bug'],'Partly cloudy':['Normal','Rock'],Cloudy:['Fairy','Fighting','Poison'],Windy:['Dragon','Flying','Psychic'],Snow:['Ice','Steel'],Fog:['Dark','Ghost']};
@@ -270,7 +305,7 @@
   if(p?.n!==746)return null;
   return {text:'Announced Party Play debut: 19 January 2027. In Trainer Battles, School Form applies at 25% HP or higher (+1 Attack and Defense stage); below 25%, Solo Form loses those boosts. The encounter form label and catch CP are not yet confirmed. Do not treat battle states as separate required catches.',source:'https://pokemongo.com/news/gone-fishing-2027'};
  }
- const Core={norm,categories,status,weather,defensives,cp,dataOf,attacks,search,collectionIndex,hasSpecialAttack,wishiwashiBattleNote,shadowFormEvidence,shinyBenchmarks,shinySamples,shinyInterval,atLeastOne,observationFor,exceptionFor,additionalMegaAttack};
+ const Core={norm,categories,status,weather,defensives,cp,dataOf,attacks,search,collectionIndex,hasSpecialAttack,inEvolutionFamily,wishiwashiBattleNote,shadowFormEvidence,shinyBenchmarks,shinySamples,shinyInterval,atLeastOne,observationFor,exceptionFor,additionalMegaAttack};
  if(typeof module==='object'&&module.exports){module.exports=Core;return}
  const path=new URL('pokedex-data.json?v=1',document.currentScript.src);
  const el=(name,props,...children)=>{
@@ -577,4 +612,5 @@
  }
  root.GoPokedex={mount,load};
  root.GoPokedex.hasSpecialAttack=hasSpecialAttack;
+ root.GoPokedex.inEvolutionFamily=inEvolutionFamily;
 })(globalThis);

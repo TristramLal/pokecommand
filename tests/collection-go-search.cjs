@@ -143,3 +143,71 @@ test('browser reference uses exact name aliases rather than guessing an ordinary
  ];
  for(const [record,value] of fixtures){const before={...record};assert.equal(match(record),value,JSON.stringify(record));assert.deepEqual(before,record);}
 });
+
+test('family search follows listed evolution links back, forward and across branches, with no fusion or private data inference',()=>{
+ const family=[{name:'Pichu',dex:172},{name:'Pikachu',dex:25,flags:'Shiny'}, {name:'Raichu',dex:26},{name:'Eevee',dex:133},{name:'Glaceon',dex:471,fast:'Frost Breath'},{name:'Sylveon',dex:700},{name:'Meowth',dex:52},{name:'Perrserker',dex:863},{name:'Persian',dex:53},{name:'Kyurem',dex:646},{name:'Reshiram',dex:643}];
+ const snapshot=JSON.stringify(ref),saved=structuredClone(family);
+ const find=q=>family.filter(p=>ctx.matchesCollectionSearch(p,p.dex,q)).map(p=>p.name);
+ assert.deepEqual(find('+Pikachu'),['Pichu','Pikachu','Raichu']);
+ assert.deepEqual(find('+25&shiny'),['Pikachu']);
+ assert.deepEqual(find('+Sylveon'),['Eevee','Glaceon','Sylveon']);
+ assert.deepEqual(find('+Eevee&@ice'),['Glaceon']);
+ assert.deepEqual(find('+Perrserker'),['Meowth','Perrserker','Persian']);
+ assert.deepEqual(find('+Kyurem'),['Kyurem']);
+ assert.deepEqual(find('+unknown'),[]);
+ assert.deepEqual(find('!+unknown'),[]);
+ assert.equal(ctx.matchesCollectionSearch({name:'Unknown'},null,'!+Pikachu'),false);
+ assert.deepEqual(find('!+Pikachu&133,471,700'),['Eevee','Glaceon','Sylveon']);
+ assert.deepEqual(family,saved);assert.equal(JSON.stringify(ref),snapshot);
+ assert.match(html,/\/\[@\+\]\/\.test\(collectionQuery\)/);
+});
+
+test('single-stat appraisal bars and ranges use exact IV categories while unknowns stay unknown under negation',()=>{
+ const bins=[[0,0],[1,1],[5,1],[6,2],[10,2],[11,3],[14,3],[15,4]];
+ for(const [iv,bar] of bins)for(const [field,name] of [['atk','attack'],['def','defense'],['hp','hp']]){
+  for(const value of [iv,String(iv),String(iv).padStart(2,'0')]){
+   const p={name:'Fixture',dex:25,[field]:value};
+   assert.equal(ctx.matchesCollectionSearch(p,25,bar+name),true);
+   assert.equal(ctx.matchesCollectionSearch(p,25,'!'+bar+name),false);
+   assert.equal(ctx.matchesCollectionSearch(p,25,'0-4'+name),true);
+   assert.equal(ctx.matchesCollectionSearch(p,25,((bar+1)%5)+name),false);
+   assert.equal(ctx.matchesCollectionSearch(p,25,'!'+((bar+1)%5)+name),true);
+  }
+ }
+ for(const iv of [undefined,null,'',' ',false,true,[],{},-1,16,1.5,'1.5','1e1','oops']){
+  const p={name:'Fixture 4attack',atk:iv};
+  for(const q of ['0attack','4attack','!4attack','!0-4attack','0-4attack','!!4attack'])assert.equal(ctx.matchesCollectionSearch(p,25,q),false,q);
+ }
+ const az={name:'Azumarill',atk:0,def:'15',hp:15,currentHP:181,cp:1498,fast:'Bubble',charged:'Play Rough'};
+ const snapshot={...az};
+ assert.equal(ctx.matchesCollectionSearch(az,184,'0-1attack&3-defense&3-4hp&cp-1500'),true);
+ assert.equal(ctx.matchesCollectionSearch(az,184,'0attack&4defence&4hp&hp181'),true);
+ assert.equal(ctx.matchesCollectionSearch(az,184,'4hp&hp15'),false);
+ assert.equal(ctx.matchesCollectionSearch(az,184,'-1attack&@1Bubble'),true);
+ assert.equal(ctx.matchesCollectionSearch(az,184,'4-0attack'),false);
+ assert.equal(ctx.matchesCollectionSearch(az,184,'!5attack'),false);
+ assert.equal(ctx.matchesCollectionSearch(az,184,'!4attack&4hp'),true);
+ assert.equal(ctx.matchesCollectionSearch(az,184,'!4attack&@1Frost Breath'),false);
+ assert.deepEqual(az,snapshot);
+ const glaceon={name:'Glaceon',atk:15,def:14,hp:12,fast:'Frost Breath',charged:'Avalanche',cp:2900};
+ assert.equal(ctx.matchesCollectionSearch(glaceon,471,'4attack&@1Frost Breath'),true);
+ assert.equal(ctx.matchesCollectionSearch(glaceon,471,'!4attack'),false);
+ assert.equal(ctx.matchesCollectionSearch(glaceon,471,'4attack,0attack&@ice'),true);
+});
+
+test('appraisal predicates combine with special attack slots without guessing missing IVs or form identity',()=>{
+ const normal={name:'Mewtwo',dex:150,atk:15,def:12,hp:13,charged:'Shadow Ball'};
+ const armored={name:'Armored Mewtwo',dex:150,atk:15,def:12,hp:13,charged:'Shadow Ball'};
+ assert.equal(ctx.matchesCollectionSearch(normal,150,'4attack&3-4defense&@2special'),true);
+ assert.equal(ctx.matchesCollectionSearch(armored,150,'4attack&3-4defense&@2special'),false);
+ assert.equal(ctx.matchesCollectionSearch({...normal,atk:null},150,'!4attack&@2special'),false);
+ assert.equal(ctx.matchesCollectionSearch({...armored,charged:'Psystrike'},150,'4attack&@2special'),true);
+});
+
+test('family search composes with appraisal filters and recorded special attacks',()=>{
+ const p={name:'Blastoise',dex:9,atk:15,def:12,hp:13,fast:'Bubble',charged:'Hydro Cannon'};
+ assert.equal(ctx.matchesCollectionSearch(p,9,'+Squirtle&4attack&3-4defense&@2special'),true);
+ assert.equal(ctx.matchesCollectionSearch(p,9,'+Charmander&4attack&@2special'),false);
+ assert.equal(ctx.matchesCollectionSearch({...p,atk:null},9,'+Squirtle&!4attack&@2special'),false);
+ assert.equal(ctx.matchesCollectionSearch(p,9,'!+Pikachu&4attack&@special'),true);
+});

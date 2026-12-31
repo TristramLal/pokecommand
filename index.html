@@ -1942,7 +1942,7 @@ function collectionWorkspace(){
   '<button type="button" class="secondary" onclick="refreshCollectionImages(this)">Refresh images</button></div>'+
   '<p id="collectionImageStatus" class="muted" role="status" hidden></p>'+
   '<p id="collectionCloudStatus" class="muted" role="status" hidden></p>'+
-  '<div class="raid-boss-search collection-search"><label><span class="event-link-text-accessible">Search collection</span><input id="search" type="search" maxlength="8192" autocomplete="off" placeholder="Search name, #, @move, CP…" aria-describedby="collectionSearchHint" oninput="setCollectionQuery(this.value)"></label><button id="clearCollectionSearch" type="button" class="secondary" onclick="clearCollectionSearch()"'+(collectionQuery?'':' hidden')+'>Clear search</button></div><details id="collectionSearchHint" class="raid-team-tools"><summary>Pokémon GO search tips</summary><p class="raid-small">Paste a GO search string. Use <b>@ice,@water</b> for either recorded attack type; <b>@1Bubble</b> for a Fast Attack; <b>699,584&amp;cp2000-</b> for either Pokédex number with CP 2,000 or more. Use <b>@special</b> for recorded special moves supported by the bundled reference. Use commas for alternatives, &amp; for combinations, ! to exclude. Filters use recorded data only.</p></details><p id="collectionSearchReferenceStatus" class="raid-small" role="status" hidden></p>'+
+  '<div class="raid-boss-search collection-search"><label><span class="event-link-text-accessible">Search collection</span><input id="search" type="search" maxlength="8192" autocomplete="off" placeholder="Search name, #, @move, CP…" aria-describedby="collectionSearchHint" oninput="setCollectionQuery(this.value)"></label><button id="clearCollectionSearch" type="button" class="secondary" onclick="clearCollectionSearch()"'+(collectionQuery?'':' hidden')+'>Clear search</button></div><details id="collectionSearchHint" class="raid-team-tools"><summary>Pokémon GO search tips</summary><p class="raid-small">Paste a GO search string. Use <b>@ice,@water</b> for either recorded attack type; <b>@1Bubble</b> for a Fast Attack; <b>699,584&amp;cp2000-</b> for either Pokédex number with CP 2,000 or more. Use <b>@special</b> for recorded special moves supported by the bundled reference. Use <b>+Pikachu</b> to find recorded Pokémon in its evolution family. Use <b>4attack</b> for a perfect Attack IV or <b>0-1attack&amp;3-4defense&amp;3-4hp</b> for low Attack and high Defense/HP IVs. Use commas for alternatives, &amp; for combinations, ! to exclude. Filters use recorded data only.</p></details><p id="collectionSearchReferenceStatus" class="raid-small" role="status" hidden></p>'+
   '<div id="collectionExtraFilterHint" class="collection-extra-filter-hint" hidden><span class="raid-small" role="status">Your existing filters also apply to this search.</span><button type="button" class="secondary" onclick="clearCollectionExtraFilters()">Clear extra filters</button></div>'+filterOptions()+
   '<div class="collection-layout" role="group" aria-label="Collection layout">'+options+'</div>'+
   '<div id="pokeList"'+(collectionLayout==='list'?' class="collection-compact"':'')+'></div>';
@@ -1987,7 +1987,7 @@ function mountCollectionFilters(root){
  }
  paintCollectionFilters(root);
  filterPokemon(collectionQuery);
- if(collectionQuery.includes('@'))void loadCollectionSearchReference();
+ if(/[@+]/.test(collectionQuery))void loadCollectionSearchReference();
 }
 function setCollectionQuery(value){
  collectionQuery=String(value??'').slice(0,8192);
@@ -1995,17 +1995,17 @@ function setCollectionQuery(value){
  if(clear)clear.hidden=!collectionQuery;
  paintCollectionFilterHint();
  filterPokemon(collectionQuery);
- if(collectionQuery.includes('@'))void loadCollectionSearchReference();
+ if(/[@+]/.test(collectionQuery))void loadCollectionSearchReference();
 }
 // The same locally bundled reference powers the Pokédex. Missing or
 // ambiguous type data remains unknown rather than inventing an attack type.
 async function loadCollectionSearchReference(){
  if(collectionSearchReference||collectionSearchReferencePending||typeof globalThis.GoPokedex?.load!=='function')return;
  const status=document.getElementById('collectionSearchReferenceStatus');
- if(status){status.hidden=false;status.textContent='Loading attack reference…';}
+ if(status){status.hidden=false;status.textContent='Loading Pokémon reference…';}
  collectionSearchReferencePending=GoPokedex.load();
- try{collectionSearchReference=await collectionSearchReferencePending;if(tab==='Pokémon'&&pokemonSection==='collection'&&collectionQuery.includes('@'))filterPokemon(collectionQuery);}
- catch{if(status?.isConnected){status.hidden=false;status.textContent='Attack reference unavailable. Searching recorded move names and known types.';}}
+ try{collectionSearchReference=await collectionSearchReferencePending;if(tab==='Pokémon'&&pokemonSection==='collection'&&/[@+]/.test(collectionQuery))filterPokemon(collectionQuery);}
+ catch{if(status?.isConnected){status.hidden=false;status.textContent='Pokémon reference unavailable. Family and reference-based move searches cannot be verified.';}}
  finally{collectionSearchReferencePending=null;if(collectionSearchReference&&status?.isConnected)status.hidden=true;}
 }
 function clearCollectionSearch(){
@@ -2213,7 +2213,31 @@ function collectionSearchMoveType(p,kind){
  const exact=Object.entries(ref.moves).filter(([key])=>key.startsWith(slot+':')&&collectionSearchKey(key.slice(slot.length+1))===collectionSearchKey(name));
  return exact.length===1&&!exact[0][1]?.ambiguous?String(exact[0][1]?.t||'').toLowerCase():'';
 }
+// Pokémon GO appraisal bars are categories, not raw IV numbers:
+// 0=0, 1=1–5, 2=6–10, 3=11–14, 4=15. An unknown IV cannot
+// satisfy either a positive or a negated specific-stat predicate.
+function collectionAppraisalStat(p,token){
+ const match=/^(!*)\s*([0-9-]+)\s*(attack|defense|defence|hp)$/.exec(token);
+ if(!match)return null;
+ const [,prefix,range,name]=match;
+ const spans=/^([0-4])?-([0-4])?$/.exec(range);
+ if(!/^[0-4]$/.test(range)&&(!spans||!(spans[1]||spans[2])||(spans[1]&&spans[2]&&Number(spans[1])>Number(spans[2]))))return false;
+ const raw=p[{attack:'atk',defense:'def',defence:'def',hp:'hp'}[name]];
+ if(typeof raw!=='number'&&(typeof raw!=='string'||!/^\d+$/.test(raw.trim())))return false;
+ const iv=Number(raw);
+ if(!Number.isInteger(iv)||iv<0||iv>15)return false;
+ const bar=iv===0?0:iv<=5?1:iv<=10?2:iv<=14?3:4;
+ const found=collectionSearchNumber(bar,range);
+ return prefix.length%2===1?!found:found;
+}
 function collectionSearchTerm(p,dex,token){
+ const statAppraisal=collectionAppraisalStat(p,token);
+ if(statAppraisal!==null)return statAppraisal;
+ const family=/^(!*)\+\s*(.+)$/.exec(token);
+ if(family){
+  const known=typeof globalThis.GoPokedex?.inEvolutionFamily==='function'?GoPokedex.inEvolutionFamily(typeof collectionSearchReference!=='undefined'?collectionSearchReference:null,dex,family[2]):null;
+  return known===null?false:family[1].length%2===1?!known:known;
+ }
  if(token.startsWith('!')){const prefix=/^!+/.exec(token)[0],rest=token.slice(prefix.length).trim();return !!rest&&(prefix.length%2===1?!collectionSearchTerm(p,dex,rest):collectionSearchTerm(p,dex,rest));}
  const number=/^#?\s*(\d{1,12}(?:-\d{1,12})?)$/.exec(token);
  if(number)return collectionSearchNumber(dex,number[1]);
