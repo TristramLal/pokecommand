@@ -62,3 +62,20 @@ test('Lucky Trade candidate search uses the global cutoff and stays scoped to Ne
  assert.equal(scope.newsMatches(after,['year2021'],'all'),true);
  assert.equal(row('2027-01-04T10:00:00Z'),undefined);
 });
+
+test('research comparison exposes path-specific community rewards and remains within the event disclosure',()=>{
+ const e=scope.verifiedPlayEvents(null,at('2026-12-30T12:00:00')).find(e=>e.id===id);
+ const html=scope.renderEventTile(e);
+ assert.match(html,/data-new-year-paths/);
+ assert.match(html,/Abra · curveballs[\s\S]*Medicham[\s\S]*Delphox[\s\S]*Grumpig[\s\S]*Galarian Mr. Mime/);
+ assert.match(html,/Aipom · spins[\s\S]*Machamp[\s\S]*Alolan Marowak[\s\S]*Emolga[\s\S]*Gardevoir/);
+ assert.match(html,/Popplio · Berries[\s\S]*Donphan[\s\S]*Girafarig[\s\S]*Pyroar[\s\S]*Mamoswine/);
+ assert.match(html,/five egg hatches, three raid wins and ten Field Research tasks/);
+ assert.match(html,/community-reported/);assert.match(html,/leekduck.com\/events\/new-years-2027/);assert.match(html,/serebii.net\/pokemongo/);
+ assert.ok(html.indexOf('Research paths, raids and Eggs')<html.indexOf('data-new-year-paths'));
+ assert.equal(scope.newsMatches(e,['alolan','marowak'],'all'),true);
+ assert.equal(scope.newsMatches(e,['girafarig'],'all'),true);
+ assert.equal(scope.newYearPathDetails({...e,id:'other-event'}),'');
+ assert.equal(scope.newYearPathDetails({...e,claimOnly:true}),'');
+ assert.equal(scope.verifiedPlayEvents(null,at('2027-01-04T20:00:00')).some(e=>e.id===id),false);
+});

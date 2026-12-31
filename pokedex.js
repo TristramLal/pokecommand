@@ -5,7 +5,29 @@
  // Do not infer forms from moves, artwork, or an unrelated nickname.
  const formKey=v=>norm(v).replace(/\bforme?\b/g,'').replace(/\b(alolan|galarian|hisuian|paldean)\b/g,x=>({alolan:'alola',galarian:'galar',hisuian:'hisui',paldean:'paldea'})[x]).replace(/ /g,'');
  const baseAliases=new Set(['','base','normal','standard','default']);
- const variantWords=v=>new Set(String(v??'').split(/[,;|]+/).map(norm));
+ const variantWords=v=>new Set(String(v??'').split(/[,;|/]+/).flatMap(part=>{
+  const value=norm(part);
+  const tokens=value.split(' ');
+  const exact=new Set(['shiny','shadow','purified','dynamax','gigantamax','lucky','legendary','favourite','favorite']);
+  return tokens.every(word=>exact.has(word))?tokens:[value];
+ }));
+ const maxMode=value=>value.startsWith('gigantamax')||value.endsWith('gigantamax')||value.startsWith('gmax')||value.endsWith('gmax')?'gigantamax':
+  value.startsWith('dynamax')||value.endsWith('dynamax')?'dynamax':'';
+ const maxSubform=value=>value.replace(/^(?:gigantamax|gmax|dynamax)|(?:gigantamax|gmax|dynamax)$/g,'');
+ // Max status is often a separate flag on a normal or precisely named form.
+ // Match only the listed Max variant of that exact form; never fall back to
+ // ordinary form ownership when the recorded Max status contradicts it.
+ function exactMaxCollectionForms(p,explicit,named,prefix,flags,variants,conflict){
+  const modes=[maxMode(explicit),maxMode(named),prefix,flags.has('gigantamax')?'gigantamax':flags.has('dynamax')?'dynamax':''].filter(Boolean);
+  if(!modes.length)return null;
+  if(conflict||modes.some(m=>m!==modes[0])||variants.has('shadow')||variants.has('purified'))return [];
+  const mode=modes[0];
+  const forms=[explicit,named].map(value=>baseAliases.has(value)?'':maxMode(value)?maxSubform(value):value).filter(Boolean);
+  if(new Set(forms).size>1)return [];
+  const subform=forms[0]||'';
+  return p.forms.filter(f=>f.s!=='boss'&&f.c==='Max battle'&&maxMode(formKey(f.id))===mode&&
+   (!subform||maxSubform(formKey(f.id))===subform||maxSubform(formKey(f.l))===subform));
+ }
  function collectionIndex(reference,rows){
   const byName=new Map(reference.species.map(p=>[norm(p.name),p]));
   const byId=new Map(reference.species.map(p=>[p.n,p]));
@@ -22,8 +44,10 @@
   const owned=new Map();
   for(const row of Array.isArray(rows)?rows:[]){
    if(!row||typeof row!=='object')continue;
-   const subject=root.RaidMovesets?.formSubject?.(row.name);
-   const name=subject?.species||String(row.name??'').replace(/\s*\([^()]+\)\s*$/,'');
+   const raw=String(row.name??'').trim(),maxPrefix=/^(Dynamax|Gigantamax|G-Max)\s+(.+)$/i.exec(raw);
+   const parsedName=maxPrefix?maxPrefix[2]:raw;
+   const subject=root.RaidMovesets?.formSubject?.(parsedName);
+   const name=subject?.species||parsedName.replace(/\s*\([^()]+\)\s*$/,'');
    const nameCode=formKey(name), alias=!ambiguous.has(nameCode)?aliases.get(nameCode):null;
    const p=byName.get(norm(name))||alias?.p||byId.get(Number(row.dexNumber||row.pokedexNumber));
    if(!p)continue;
@@ -41,7 +65,8 @@
    const resolve=value=>p.forms.filter(f=>formKey(f.id)===value||formKey(f.l)===value);
    const bad=subject?.conflict||(a&&b&&a!==b&&!resolve(a).some(f=>resolve(b).includes(f)));
    const requested=a||b||max, speciesKey=formKey(p.name);
-   const forms=p.forms.filter(f=>{
+   const maxForms=exactMaxCollectionForms(p,a,b,maxPrefix?maxMode(formKey(maxPrefix[1])):'',flags,variants,subject?.conflict);
+   const forms=maxForms??p.forms.filter(f=>{
     if(f.s==='boss'||bad)return false;
     // Wishiwashi's data defaults to School for battle reference. The
     // announced Party Play catch form is not confirmed; a plain record only
@@ -280,7 +305,7 @@
   const form=f.id===p.base?'':f.id==='megax'?'Mega X':f.id==='megay'?'Mega Y':f.id==='mega'?'Mega':f.inherit?p.forms.find(x=>x.id===f.inherit)?.l||'':f.id==='primal'?'Primal':f.c==='Regional'?f.l.split(' · ')[0]:f.l;
   let src='';
   if(f.i&&/^pm[\w.]+\.png$/.test(f.i))src='https://raw.githubusercontent.com/pokemon-go-api/assets/main/Pokemon/'+f.i;
-  else src=root.PokemonArtwork?.artwork({name:p.name,form:f.id.startsWith('gigantamax')?'Gigantamax':form,flags:f.id==='dynamax'?'Dynamax':''});
+  else src=root.PokemonArtwork?.artwork({name:p.name,form:f.id.startsWith('gigantamax')?f.l:form,flags:f.id==='dynamax'?'Dynamax':''});
   const part=el('div',{class:'dex-art'+(hero?' dex-art-hero':'')},el('span',{class:'dex-art-fallback',text:dexNumber(p.n),'aria-hidden':'true'}));
   if(src)part.append(el('img',{src,alt:'',decoding:'async',loading:hero?'eager':'lazy',referrerpolicy:'no-referrer',onerror:e=>e.currentTarget.remove()}));
   return part;

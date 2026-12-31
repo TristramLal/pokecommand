@@ -190,7 +190,7 @@ body[data-region="kalos"]{--region-a:#6195f0;--region-b:#f08dad;--region-c:#3349
 .event-actions[data-adidas-research-actions]{display:grid;gap:6px;margin:8px 0;min-width:0}.event-actions[data-adidas-research-actions] a{display:block;padding:7px 9px;border:1px solid #40536d;border-radius:8px;color:var(--text,#e6edf8);font-size:.78rem;overflow-wrap:anywhere;white-space:normal}
 .event-companion{margin:7px 0 0;padding:0 2px;color:#dbe7fd;font-size:.8rem;line-height:1.4}
 .event-companion summary{cursor:pointer;padding:8px 2px;font-weight:650}
-.event-companion p{margin:3px 0 7px;overflow-wrap:anywhere}
+.event-companion p{margin:3px 0 7px;overflow-wrap:anywhere}.event-path-comparison h4{margin:10px 0 4px}.event-path-row{padding:7px 8px;margin:5px 0;border:1px solid #ffffff24;border-radius:8px;min-width:0;overflow-wrap:anywhere}.event-path-row dl{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.3fr);gap:2px 6px;margin:4px 0 0}.event-path-row dt{color:#bdcbe4}.event-path-row dd{margin:0;min-width:0;overflow-wrap:anywhere}
 @media(max-width:410px){.event-tile.event-official{grid-template-columns:57px minmax(0,1fr)}}
 .news-filterbar{margin:10px 0 12px;min-width:0}.news-filterbar>label{font-size:.86rem;font-weight:700;margin-bottom:5px}.news-filterfields{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,165px) minmax(0,155px) auto;gap:7px;align-items:stretch}.news-filterfields input,.news-filterfields select,.news-filterfields button{min-width:0;max-width:100%;min-height:44px;margin:0}.news-result-count{font-size:.8rem;color:#e1e7f5;margin:6px 0}
 @media(max-width:600px){.news-filterfields{grid-template-columns:repeat(2,minmax(0,1fr))}.news-filterfields input{grid-column:1/-1;font-size:16px}.news-filterfields select{font-size:16px}.news-filterfields button{grid-column:2;justify-self:end}}
@@ -652,10 +652,15 @@ function eventSafeDetail(value){
    infographicBonuses:summerSplashStages.map(stage=>stage.name+': '+stage.date+' at 10:00 am AEST.'),
    note:'Free Timed Research across Australia, including Queensland. Finish and claim rewards by 8:00 pm AEST on Sun 31 Jan. The Australian in-person scavenger hunt is separate and in Melbourne.'},
   {id:newYearEventId,title:'New Year’s 2027',feedKind:'new-year',previewDays:21,
-   category:'Event',weekendFeature:false,pokemon:['Abra','Aipom','Popplio'],searchTags:['Pikachu','Jigglypuff','Hoothoot','Galarian Mr. Mime','Gardevoir','Mamoswine','Riolu','Toxel','Lucky trades','year2021'],
+   category:'Event',weekendFeature:false,pokemon:['Abra','Aipom','Popplio'],searchTags:['Pikachu','Jigglypuff','Hoothoot','Galarian Mr. Mime','Gardevoir','Mamoswine','Riolu','Toxel','Lucky trades','year2021','Medicham','Delphox','Grumpig','Machamp','Alolan Marowak','Emolga','Donphan','Girafarig','Pyroar'],
    start:Date.parse('2026-12-29T10:00:00+10:00'),end:Date.parse('2027-01-04T20:00:00+10:00'),
    url:'https://www.pokemongo.com/news/new-years-2027',
    guideTitle:'Research paths, raids and Eggs',
+   researchPathRows:[
+    {name:'Abra · curveballs',hatch:'Medicham',raid:'Delphox',research:'Grumpig',finish:'Galarian Mr. Mime'},
+    {name:'Aipom · spins',hatch:'Machamp',raid:'Alolan Marowak',research:'Emolga',finish:'Gardevoir'},
+    {name:'Popplio · Berries',hatch:'Donphan',raid:'Girafarig',research:'Pyroar',finish:'Mamoswine'}
+   ],
    infographicBonuses:[
     'Curveball path: Abra and Galarian Mr. Mime encounters (Mime hundo 886 CP).',
     'Spin PokéStops path: Aipom and Gardevoir encounters (Gardevoir hundo 1,326 CP).',
@@ -664,11 +669,11 @@ function eventSafeDetail(value){
     '2 km Eggs include Riolu and Toxel. Field Research on any path: 5 curveballs = Abra; 5 spins = Aipom; 5 catch Berries = Popplio. No Raid Pass needed.',
     'Research hundo CP (Lv 15): Abra 575 · Aipom 578 · Popplio 483.'
    ],
-   guideNote:'Field Research: 27 catches rewards 2,027 Stardust. Timed Research: 10 featured encounters per chosen path; step 2 has action milestones of 5/10/20/25/30 plus 5 egg hatches, 3 raid wins and 10 Field Research tasks. Step 3 has five tasks at 27 actions each. Community weekly schedule (29 Dec–5 Jan, 10 am AEST reset): group goal of 270 curveballs, with 250 Link Charges reported if below the storage limit. Join via Trainer Profile → Social before throwing and claim rewards. Abra path can overlap.',
+   guideNote:'Field Research: 27 catches rewards 2,027 Stardust. Timed Research: 10 featured encounters per chosen path; step 2 has action milestones of 5/10/20/25/30 plus 5 egg hatches, 3 raid wins and 10 Field Research tasks. After claiming step 2, step 3 has five parallel tasks at 27 actions each. Community weekly schedule (29 Dec–5 Jan, 10 am AEST reset): group goal of 270 curveballs, with 250 Link Charges reported if below the storage limit. Join via Trainer Profile → Social before throwing and claim rewards. Abra path can overlap.',
    // Task counts: https://leekduck.com/events/new-years-2027/#research and https://pokebase.app/pokemon-go/research/new-years-2027
    // Weekly community schedule: https://www.onemorecatch.site/pokemon-go-weekly-challenge-this-week-rewards-reset-time/
    // Official joining/reset/charge guidance: https://scopelyexplore.helpshift.com/hc/en/5-pokemon-go/faq/1115-what-are-weekly-challenges-and-how-do-i-participate/
-   note:'Boosted Shiny Abra, Aipom and Popplio odds from Field and Timed Research. The other named path rewards can be Shiny, but no boost is announced. Finish and claim Timed Research by 8:00 pm AEST on 4 Jan. At 4:00 am AEST on 30 Dec, the guaranteed Lucky trade limit rises to 55, and Pokémon kept since 2021 or earlier qualify until the limit is reached.'},
+   note:'Boosted Shiny Abra, Aipom and Popplio odds from Field and Timed Research. Galarian Mr. Mime, Gardevoir and Mamoswine can also be Shiny; no boosted rate is announced. Finish and claim Timed Research by 8:00 pm AEST on 4 Jan. At 4:00 am AEST on 30 Dec, the guaranteed Lucky trade limit rises to 55, and Pokémon kept since 2021 or earlier qualify until the limit is reached.'},
   {id:marathonEventId,title:'Winter Marathon: Warming Up',feedKind:'marathon',
    previewDays:45,category:'Event',weekendFeature:false,pokemon:['Clobbopus','Machop','Scraggy','Pikachu'],
    start:Date.parse('2027-01-05T10:00:00+10:00'),end:Date.parse('2027-01-11T20:00:00+10:00'),
@@ -1049,6 +1054,12 @@ function eventSafeDetail(value){
   const shoes=event.adidasShoeDateOpen?'<a class="event-inline-link" href="https://store.pokemongo.com/offer-redemption?passcode=ADIDASxPOKEMON" target="_blank" rel="noopener noreferrer">Check free avatar shoe code</a>':'';
   return pickup||shoes?'<div class="event-actions" data-adidas-research-actions>'+pickup+shoes+'</div>':'';
  }
+ function newYearPathDetails(event){
+  if(event.id!==newYearEventId||event.claimOnly||!Array.isArray(event.researchPathRows))return '';
+  return '<div class="event-path-comparison" data-new-year-paths><h4>Compare the extra step 2 encounters</h4><p class="raid-small">Every route requires five egg hatches, three raid wins and ten Field Research tasks. Choose based on the rewards you want; Field Research for all three featured Pokémon stays available.</p>'+
+   event.researchPathRows.map(row=>'<section class="event-path-row"><strong>'+esc(row.name)+'</strong><dl><dt>Eggs</dt><dd>'+esc(row.hatch)+'</dd><dt>Raid wins</dt><dd>'+esc(row.raid)+'</dd><dt>Research</dt><dd>'+esc(row.research)+'</dd><dt>Finish step 2</dt><dd>'+esc(row.finish)+'</dd></dl></section>').join('')+
+   '<p class="raid-small">Task-specific rewards are community-reported: <a href="https://leekduck.com/events/new-years-2027/#research" target="_blank" rel="noopener noreferrer">Leek Duck</a> · <a href="https://www.serebii.net/pokemongo/todaysviewresearch/newyears2027timedresearch.shtml" target="_blank" rel="noopener noreferrer">Serebii</a>. Check in-game progress before spending passes.</p></div>';
+ }
  function newYearGoSearch(event){
   if(event.id!==newYearEventId||event.claimOnly)return '';
   const phase=event.luckyTradeStarted?'The new age rule is in effect.':'The new age rule starts 30 Dec at 4:00 am AEST.';
@@ -1192,7 +1203,7 @@ function eventSafeDetail(value){
  const body=(bonus?'<p class="event-feature-note event-spotlight-bonus"><strong>Bonus:</strong> '+esc(bonus)+'</p>':'')+(e.note?'<p class="event-feature-note">'+esc(e.note)+'</p>':'')+actions+eventInfographic(e,url)+eventCalendarButton(e)+
   (e.guideTitle&&Array.isArray(e.infographicBonuses)&&e.infographicBonuses.length?
    '<details class="event-companion" data-event-disclosure="'+esc(e.guideKey||e.id+':guide')+'"><summary>'+esc(e.guideTitle)+'</summary><ul>'+
-   e.infographicBonuses.map(line=>'<li>'+esc(line)+'</li>').join('')+'</ul>'+(e.guideNote?'<p class="event-feature-note">'+esc(e.guideNote)+'</p>':'')+(reviewed?.links?.length?'<p class="event-feature-note">'+reviewed.links.map(l=>'<a href="'+esc(l.url)+'" target="_blank" rel="noopener noreferrer">'+esc(l.label)+'</a>').join(' · ')+'</p>':'')+'</details>':'')+
+   e.infographicBonuses.map(line=>'<li>'+esc(line)+'</li>').join('')+'</ul>'+(e.guideNote?'<p class="event-feature-note">'+esc(e.guideNote)+'</p>':'')+newYearPathDetails(e)+(reviewed?.links?.length?'<p class="event-feature-note">'+reviewed.links.map(l=>'<a href="'+esc(l.url)+'" target="_blank" rel="noopener noreferrer">'+esc(l.label)+'</a>').join(' · ')+'</p>':'')+'</details>':'')+
   (includeNewsTools?newYearGoSearch(e)+adidasResearchActions(e):'')+
   (e.companion?'<details class="event-companion" data-event-disclosure="'+esc(e.id)+'"'+(e.companionOpen?' open':'')+'><summary>Other Clone raids</summary><p>'+esc(e.companion.windows)+'</p><p>'+esc(e.companion.tiers)+'</p><p>'+esc(e.companion.shiny)+'</p></details>':'');
  const heading='<div><p class="event-meta event-type-badge">'+esc(type.label)+'</p><h3 class="event-title"'+(compact?' aria-label="'+esc(e.title)+'"':'')+'>'+esc(title)+'</h3><p class="event-when">'+when+(e.communityTiming?' · Community hours, unconfirmed':'')+'</p>'+

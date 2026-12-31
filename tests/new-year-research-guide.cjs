@@ -16,10 +16,10 @@ test('New Year research details reach the exact event guide and shared infograph
  assert.equal(e.start,Date.parse('2026-12-29T00:00Z'));
  assert.equal(e.end,Date.parse('2027-01-04T10:00Z'));
  assert.match(e.note,/Boosted Shiny Abra, Aipom and Popplio odds from Field and Timed Research/);
- assert.match(e.note,/other named path rewards can be Shiny, but no boost is announced/);
+ assert.match(e.note,/Galarian Mr[.] Mime, Gardevoir and Mamoswine can also be Shiny; no boosted rate is announced/);
  assert.match(e.guideNote,/27 catches rewards 2,027 Stardust/);
  assert.match(e.guideNote,/10 featured encounters per chosen path; step 2 has action milestones of 5\/10\/20\/25\/30 plus 5 egg hatches, 3 raid wins and 10 Field Research tasks/);
- assert.match(e.guideNote,/Step 3 has five tasks at 27 actions each/);
+ assert.match(e.guideNote,/After claiming step 2, step 3 has five parallel tasks at 27 actions each/);
  assert.match(e.guideNote,/Community weekly schedule \(29 Dec–5 Jan, 10 am AEST reset\): group goal of 270 curveballs, with 250 Link Charges reported if below the storage limit/);
  assert.match(e.guideNote,/Join via Trainer Profile → Social before throwing and claim rewards\. Abra path can overlap/);
  assert.match(e.note,/8:00 pm AEST on 4 Jan.*4:00 am AEST on 30 Dec/);

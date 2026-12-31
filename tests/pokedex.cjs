@@ -71,6 +71,8 @@ assert.ok(GO.search(dex,'Charizard','','Max battle').some(r=>r.form.id==='gigant
 assert.ok(GO.search(dex,'Pikachu','','Costume').length>20);
 assert.equal(GO.cp([277,220,200],dex.cp['40']),4099);
 assert.deepEqual(f(818,'gigantamax').g,['G-Max Hydrosnipe','Water']);
+assert.deepEqual(f(25,'gigantamax').g,['G-Max Volt Crash','Electric']);
+assert.equal(f(25,'gigantamax').s,'verified');assert.match(f(25,'gigantamax').n,/28 March 2026.*cannot evolve/);
 for(const file of ['index.html','beta/index.html','sw.js'])assert.match(fs.readFileSync(require('node:path').join(__dirname,'..',file),'utf8'),file.startsWith('beta')?/pokedex\.js\?v=3/:/pokedex\.js\?v=4/);
 console.log('Pokédex coverage, exact forms, separate special moves, release uncertainty, matchup multipliers, CP and search passed');
 
@@ -132,3 +134,28 @@ require('node:test').test('Wishiwashi battle-state default is not evidence of a 
  assert.match(src,/const speciesRow=[^;]*!explicitWishiwashiSchool/);
  assert.match(src,/heading\('Battle forms and encounter'\)/);
 });
+
+// A Max flag is orthogonal to an ordinary saved form; it must not incorrectly
+// satisfy the normal form or guess one of the two Toxtricity variants.
+{
+ const get=(species,record)=>GO.collectionIndex(dex,[record]).get(species);
+ const p=get(25,{name:'Pikachu',form:'Standard',flags:'Gigantamax'});
+ assert.ok(p.has('gigantamax'));assert.ok(!p.has('normal'));
+ const i=get(818,{name:'Gigantamax Inteleon',form:'Standard',flags:'Shiny'});
+ assert.ok(i.get('gigantamax').has('shiny'));assert.ok(!i.has('normal'));
+ const a=get(849,{name:'Toxtricity',form:'Amped',flags:'Gigantamax'});
+ assert.ok(a.has('gigantamaxamped'));assert.ok(!a.has('amped'));assert.ok(!a.has('gigantamaxlowkey'));
+ const b=get(849,{name:'Gigantamax Toxtricity (Low Key)',flags:'Shiny Gigantamax'});
+ assert.ok(b.get('gigantamaxlowkey').has('shiny'));assert.ok(!b.has('lowkey'));assert.ok(!b.has('gigantamaxamped'));
+ const ambiguous=get(849,{name:'Toxtricity',form:'Standard',flags:'Gigantamax'});
+ assert.deepEqual([...ambiguous.keys()],['species']);
+ const conflict=get(6,{name:'Charizard',form:'Mega X',flags:'Gigantamax'});
+ assert.deepEqual([...conflict.keys()],['species']);
+ const mixed=get(25,{name:'Pikachu',form:'Dynamax',flags:'Gigantamax'});
+ assert.deepEqual([...mixed.keys()],['species']);
+ const shadow=get(25,{name:'Pikachu',flags:'Gigantamax Shadow'});
+ assert.deepEqual([...shadow.keys()],['species']);
+ const dyn=get(849,{name:'Toxtricity',form:'Low Key',flags:'Dynamax'});
+ assert.ok(dyn.has('dynamaxlowkey'));assert.ok(!dyn.has('lowkey'));
+ console.log('Exact Max ownership matches recorded status/form, excludes ambiguous or contradictory records, preserves species recognition.');
+}

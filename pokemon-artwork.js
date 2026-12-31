@@ -35,10 +35,38 @@
   const form=entry[2];
   const lookup=id=>['','normal','standard','dynamax','shadow','purified'].includes(id)?entry:own(form,id);
   const explicit=key(subject.normalizeForm(p?.form));
+  // Max status may be recorded separately from the ordinary species form.
+  // A Standard record flagged Gigantamax must not show ordinary artwork.
+  const gmaxNeutral=new Set(['','normal','standard','base','default']);
+  const gmaxGeneric=new Set(['gigantamax','gmax']);
+  const gmaxForm=id=>{
+   if(/^(?:amped(?:gigantamax|gmax)|(?:gigantamax|gmax)amped)$/.test(id))return 'ampedgmax';
+   if(/^(?:lowkey(?:gigantamax|gmax)|(?:gigantamax|gmax)lowkey)$/.test(id))return 'lowkeygmax';
+   return null;
+  };
+  const wantsGmax=/\bgigantamax\b/i.test(flags)||gmaxGeneric.has(implied)||gmaxGeneric.has(explicit)||gmaxForm(implied)||gmaxForm(explicit);
+  let gmaxArt=null;
+  if(wantsGmax){
+   if(/\b(?:shadow|purified)\b/i.test(flags)||/^(?:(?:shiny)\s+)*(?:shadow|dynamax)\b/i.test(raw))return null;
+   const pairFor=id=>{
+    if(gmaxNeutral.has(id)||gmaxGeneric.has(id))return '';
+    if(own(form,'ampedgmax')&&own(form,'lowkeygmax')){
+     if(id==='amped'||id==='lowkey')return id+'gmax';
+     return gmaxForm(id);
+    }
+    return null;
+   };
+   const a=pairFor(explicit),b=pairFor(implied);
+   if(a===null||b===null||a&&b&&a!==b)return null;
+   // In particular, Toxtricity has two distinct Gigantamax forms. Do not
+   // silently choose Amped when a collection only recorded Gigantamax.
+   gmaxArt=a||b?lookup(a||b):lookup('gigantamax');
+   if(!gmaxArt)return null;
+  }
   const impliedArt=implied?lookup(implied):null;
   const explicitArt=explicit==='fused'&&impliedArt?impliedArt:explicit?lookup(explicit):null;
-  if(explicit&&!explicitArt||implied&&!impliedArt||explicit&&implied&&explicitArt[0]!==impliedArt[0])return null;
-  const pair=explicitArt||impliedArt||(/\bgigantamax\b/i.test(flags)?lookup('gigantamax'):entry);
+  if(!wantsGmax&&(explicit&&!explicitArt||implied&&!impliedArt||explicit&&implied&&explicitArt[0]!==impliedArt[0]))return null;
+  const pair=gmaxArt||explicitArt||impliedArt||entry;
   const shiny=/(?:^|\W)shiny(?:$|\W)/i.test(flags)||/^shiny\b/i.test(raw);
   const art=pair?.[shiny?1:0];
   if(!Number.isInteger(art)||!art)return null;

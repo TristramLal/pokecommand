@@ -724,13 +724,15 @@ const RaidSchedule=(()=>{
  // Crowned form eligibility and signature attacks: Pokémon GO Crowned Energy
  // announcement. The pinned GO Game Master identifies both attacks as Steel.
  // GO move references verified against each exact Gigantamax form.
- // Exact species-specific moves from the 18 released Gigantamax entries
+ // Exact species-specific signature moves from confirmed Gigantamax forms
  // (GO Hub available G-Max list and linked move references, 30 Dec 2026).
  const signatures={
   venusaur:{name:'G-Max Vine Lash',type:'Grass',url:'https://db.pokemongohub.net/move/1045'},
   charizard:{name:'G-Max Wildfire',type:'Fire',url:'https://db.pokemongohub.net/move/1019'},
   blastoise:{name:'G-Max Cannonade',type:'Water',url:'https://db.pokemongohub.net/move/1046'},
   butterfree:{name:'G-Max Befuddle',type:'Bug',url:'https://db.pokemongohub.net/move/1020'},
+  // Official debut: https://pokemongo.com/en/news/gigantamax-pikachu-max-battle-day-2026
+  pikachu:{name:'G-Max Volt Crash',type:'Electric',url:'https://db.pokemongohub.net/move/1021'},
   meowth:{name:'G-Max Gold Rush',type:'Normal',url:'https://db.pokemongohub.net/move/1022'},
   machamp:{name:'G-Max Chi Strike',type:'Fighting',url:'https://db.pokemongohub.net/move/1023'},
   gengar:{name:'G-Max Terror',type:'Ghost',url:'https://db.pokemongohub.net/move/1024'},

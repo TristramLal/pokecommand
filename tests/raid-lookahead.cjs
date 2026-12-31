@@ -829,7 +829,7 @@ test('all available G-Max signature attack types are independent of Fast Attack 
  ['Butterfree','G-Max Befuddle','Bug'],['Meowth','G-Max Gold Rush','Normal'],['Machamp','G-Max Chi Strike','Fighting'],['Gengar','G-Max Terror','Ghost'],
  ['Kingler','G-Max Foam Burst','Water'],['Lapras','G-Max Resonance','Ice'],['Snorlax','G-Max Replenish','Normal'],['Garbodor','G-Max Malodor','Poison'],
  ['Melmetal','G-Max Meltdown','Steel'],['Rillaboom','G-Max Drum Solo','Grass'],['Cinderace','G-Max Fireball','Fire'],['Inteleon','G-Max Hydrosnipe','Water'],
- ['Toxtricity','G-Max Stun Shock','Electric'],['Grimmsnarl','G-Max Snooze','Dark'],['Duraludon','G-Max Depletion','Dragon']];
+ ['Pikachu','G-Max Volt Crash','Electric'],['Toxtricity','G-Max Stun Shock','Electric'],['Grimmsnarl','G-Max Snooze','Dark'],['Duraludon','G-Max Depletion','Dragon']];
  for(const [name,move,type] of signatures){
   const fast=type==='Psychic'?'Normal':'Psychic';
   for(const p of [{name,flags:'Gigantamax'}, {name,form:'Gigantamax'}, {name:'Gigantamax '+name,form:'Standard'}]){
@@ -1015,4 +1015,29 @@ test('Max boss presets contain only explicitly reviewed Max forms and are not a 
  assert.ok(names.every(name=>/^(?:Dynamax|Gigantamax) /.test(name)&&raid.weak(name).length>0));
  assert.equal(names.includes('Rillaboom'),false);
  assert.notEqual(raid.maxBossPresets(),names);
+});
+
+test('all bundled exact Max forms and generic flags agree with Dex, and G-Max signatures agree with artwork',()=>{
+ const dex=require('../pokedex-data.json'),GO=require('../pokedex.js'),{artwork}=require('../pokemon-artwork.js');
+ const forms=dex.species.flatMap(p=>p.forms.filter(f=>f.c==='Max battle'&&f.s!=='boss').map(f=>({p,f})));
+ assert.ok(forms.length>=177);
+ let generic=0,gmax=0;
+ for(const {p,f} of forms){
+  const record={id:'synthetic',name:p.name,form:f.l,flags:'Shiny',maxAttack:3};
+  const exact=GO.collectionIndex(dex,[record]).get(p.n);
+  assert.ok(exact?.get(f.id)?.has('shiny'),p.name+' '+f.id);
+  if(['dynamax','gigantamax'].includes(f.id)){
+   generic++;
+   const marked=GO.collectionIndex(dex,[{...record,form:'Standard',flags:f.id+', Shiny'}]).get(p.n);
+   assert.ok(marked?.get(f.id)?.has('shiny')&&!marked.has(p.base),p.name+' '+f.id);
+  }
+  if(f.id.startsWith('gigantamax')){
+   gmax++;
+   const normal=artwork({...record,flags:''}),shiny=artwork(record),profile=raid.maxProfile(record,'Normal',[]);
+   assert.ok(normal&&shiny&&shiny.includes('/shiny/')&&shiny.replace('/shiny/','/')===normal,p.name+' '+f.id);
+   assert.equal(profile?.mode,'Gigantamax',p.name);
+   if(f.g)assert.deepEqual([profile.attackName,profile.type],f.g,p.name+' '+f.id);
+  }
+ }
+ assert.ok(generic>=171);assert.ok(gmax>=19);
 });
