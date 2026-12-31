@@ -146,6 +146,182 @@
    return !fast&&form.c!=='Max battle'&&specialMoveKey(form.x||(!form.m?source?.x:''))===move;
   });
  }
+ // Region searches refer to the recorded form's region of origin, not
+ // where it was caught. Avoid guessing when an exact identity is unresolved.
+ const regionByGeneration=Object.freeze({1:'kanto',2:'johto',3:'hoenn',4:'sinnoh',5:'unova',6:'kalos',7:'alola',8:'galar',9:'paldea'});
+ const searchRegions=new Set([...Object.values(regionByGeneration),'hisui']);
+ // Generic Fused/Fusion is a recorded collection label, not a third
+ // battle form. Region and fusion searches can resolve the shared identity
+ // without changing the stored record or inventing which fusion it is.
+ function fusionSearchIdentity(row){
+  if(!row)return row;
+  const recorded=/^(?:fused|fusion)(black|white|dawnwings|duskmane)?$/.exec(formKey(row.form));
+  if(!recorded)return row;
+  const name=formKey(row.name);
+  for(const [species,forms] of [['kyurem',['black','white']],['necrozma',['dawnwings','duskmane']]]){
+   const named=forms.find(form=>name===form+species||name===species+form);
+   if(name!==species&&!named)continue;
+   const explicit=recorded[1];
+   if(explicit&&!forms.includes(explicit)||explicit&&named&&explicit!==named)return null;
+   // Both known fused forms retain their base species and origin. The
+   // temporary empty form here means eligible species, not confirmed base.
+   return {...row,form:explicit||''};
+  }
+  return null;
+ }
+ function inRegion(reference,row,region){
+  row=fusionSearchIdentity(row);
+  if(!searchRegions.has(region)||!Array.isArray(reference?.species)||!row)return null;
+  const lookup=collectionLookup(reference),raw=String(row.name??'').trim();
+  const maxPrefix=/^(Dynamax|Gigantamax|G-Max)\s+(.+)$/i.exec(raw),parsedName=maxPrefix?maxPrefix[2]:raw;
+  const subject=root.RaidMovesets?.formSubject?.(parsedName);
+  if(subject?.conflict)return null;
+  const name=subject?.species||parsedName.replace(/\s*\([^()]+\)\s*$/,'');
+  const key=formKey(name);
+  // These two regional species have multiple subforms, so the full
+  // regional name identifies origin even when the breed/mode is unknown.
+  // Resolve only exact names and compatible qualifiers, not a nickname.
+  const tauros=/^paldea(?:(aqua|blaze|combat)breed)?tauros$/.exec(key);
+  const darmanitan=/^galar(?:(standard|zen))?darmanitan$/.exec(key);
+  if(tauros||darmanitan){
+   const isTauros=!!tauros,expectedDex=isTauros?128:555,origin=isTauros?'paldea':'galar';
+   const listed=lookup.byId.get(expectedDex);
+   const dex=Number(row.dexNumber||row.pokedexNumber),flags=variantWords(row.flags);
+   if(!listed||listed.released!=='listed'||dex&&dex!==expectedDex||maxPrefix||flags.has('dynamax')||flags.has('gigantamax'))return null;
+   const variants=isTauros?['aqua','blaze','combat']:['standard','zen'];
+   const evidence=[(tauros||darmanitan)[1],formKey(row.form),formKey(subject?.implied||raw.match(/\(([^()]+)\)\s*$/)?.[1])].filter(Boolean);
+   const names=new Set();
+   for(const value of evidence){
+    if(value===origin)continue;
+    const bare=value.replace(new RegExp('^'+origin),'').replace(/breed$/,'');
+    if(!variants.includes(bare))return null;
+    names.add(bare);
+   }
+   if(names.size>1)return null;
+   const form=[...names][0];
+   if(form&&!listed.forms.some(f=>formKey(f.id).replace(/^galarian/,'galar')===origin+form))return null;
+   return region===origin;
+  }
+  let identity=row;
+  if(!lookup.byName.has(norm(name))){
+   const regional=lookup.ambiguous.has(key)?null:lookup.aliases.get(key);
+   const named=regional||(lookup.specialAmbiguous.has(key)?null:lookup.specialNames.get(key));
+   if(!named||maxPrefix)return null;
+   const supplied=formKey(row.form),dex=Number(row.dexNumber||row.pokedexNumber);
+   if(dex&&dex!==named.p.n)return null;
+   if(supplied&&![formKey(named.form.l),formKey(named.form.id)].includes(supplied))return null;
+   identity={...row,name:named.p.name,form:named.form.id};
+  }
+  // The reference's default Darmanitan is Galarian Standard, despite
+  // the species originating in Unova. A generic ordinary record cannot
+  // distinguish the two; only explicit regional/form or Max evidence can.
+  if(lookup.byName.get(norm(name))?.n===555&&!maxPrefix){
+   const recorded=formKey(row.form),implied=formKey(subject?.implied||raw.match(/\(([^()]+)\)\s*$/)?.[1]);
+   const flags=variantWords(row.flags);
+   if(baseAliases.has(recorded)&&baseAliases.has(implied)&&!flags.has('dynamax')&&!flags.has('gigantamax'))return null;
+  }
+  const owned=collectionIndex(reference,[identity]);
+  if(owned.size!==1)return null;
+  const [dex,entries]=owned.entries().next().value;
+  const forms=[...entries.keys()].filter(k=>k!=='species');
+  const species=lookup.byId.get(dex),form=species?.forms.find(f=>f.id===forms[0]);
+  if(forms.length!==1||!species||species.released!=='listed'||!form||form.s==='boss')return null;
+  // Meltan and Melmetal are listed separately in GO, not a known region.
+  if([808,809].includes(dex))return null;
+  const fkey=formKey(form.id),label=formKey(form.l),inherit=formKey(form.inherit);
+  let origin=regionByGeneration[species.gen];
+  if(dex>=899&&dex<=905)origin='hisui';
+  if(dex===550&&fkey==='whitestriped')origin='hisui';
+  if(form.c==='Regional'||form.c==='Max battle'||form.c==='Mega'||dex===555){
+   const found=['alola','galar','hisui','paldea'].filter(r=>[fkey,label,inherit].some(v=>v.includes(r)));
+   if(found.length>1)return null;
+   if(found.length===1)origin=found[0];
+   else if(form.c==='Regional')return null;
+  }
+  return origin?origin===region:null;
+ }
+ // GO's fusion search targets the base Pokémon, not its secondary
+ // fusion partner. Official game announcements verify Kyurem and Necrozma;
+ // current GO search reference confirms both unfused and fused forms.
+ // https://pokemongo.com/news/kyurem-fusion-raid-day-2026
+ // https://pokemongo.com/news/dusk-mane-dawn-wings-necrozma-fusion
+ // https://db.pokemongohub.net/tools/search-strings
+ function fusionStatus(reference,row){
+  row=fusionSearchIdentity(row);
+  if(!Array.isArray(reference?.species)||!row)return null;
+  const raw=String(row.name??'').trim();
+  const subject=root.RaidMovesets?.formSubject?.(raw);
+  const named=subject?.species||raw.replace(/\s*\([^()]+\)\s*$/,'');
+  const lookup=collectionLookup(reference);
+  const knownRegion=inRegion(reference,row,'kanto');
+  // Meltan and Melmetal lack a region but still have exact known identities.
+  if(knownRegion===null&&!['meltan','melmetal'].includes(norm(named)))return null;
+  const owned=collectionIndex(reference,[row]);
+  if(owned.size!==1)return knownRegion===null?null:false;
+  const [dex,entries]=owned.entries().next().value;
+  if(![646,800].includes(dex)){
+   if(knownRegion!==null)return false;
+   const species=lookup.byId.get(dex),forms=[...entries.keys()].filter(k=>k!=='species');
+   return [808,809].includes(dex)&&species?.released==='listed'&&forms.length===1?false:null;
+  }
+  const species=lookup.byId.get(dex),forms=[...entries.keys()].filter(k=>k!=='species');
+  const form=species?.forms.find(f=>f.id===forms[0]);
+  if(forms.length!==1||!form||!['listed','verified'].includes(form.s))return null;
+  return form.id===species.base||form.c==='Fusion';
+ }
+ // A costume search is a category of the recorded Pokémon, not a
+ // claim that every reference costume is currently obtainable. Only
+ // explicit labels/flags or matching reference forms establish costume.
+ const costumeLookupCache=new WeakMap();
+ function costumeAliases(reference){
+  if(costumeLookupCache.has(reference))return costumeLookupCache.get(reference);
+  const aliases=new Map();
+  for(const species of reference.species)for(const f of species.forms)if(f.c==='Costume'){
+   const n=formKey(species.name),keys=[formKey(f.id),formKey(f.l)];
+   for(const k of keys)for(const full of [k+n,n+k]){
+    const entries=aliases.get(full)||[];entries.push({species,form:f});aliases.set(full,entries);
+   }
+  }
+  costumeLookupCache.set(reference,aliases);return aliases;
+ }
+ function costumeStatus(reference,row){
+  row=fusionSearchIdentity(row);
+  if(!Array.isArray(reference?.species)||!row)return null;
+  const raw=String(row.name??'').trim(),subject=root.RaidMovesets?.formSubject?.(raw);
+  if(subject?.conflict)return null;
+  const name=subject?.species||raw.replace(/\s*\([^()]+\)\s*$/,'');
+  const lookup=collectionLookup(reference),named=lookup.byName.get(norm(name));
+  const supplied=String(row.form??'').trim(),explicit=formKey(supplied);
+  const implied=formKey(subject?.implied||raw.match(/\(([^()]+)\)\s*$/)?.[1]);
+  const stated=String(row.flags??'').split(/[,;|]/).some(x=>norm(x)==='costume');
+  const generic=explicit==='costume'||implied==='costume'||stated;
+  const resolve=(species,value)=>species.forms.filter(f=>[formKey(f.id),formKey(f.l)].includes(value));
+  if(!named){
+   const aliases=costumeAliases(reference).get(formKey(name))||[];
+   if(aliases.length){
+    const species=aliases[0].species,id=Number(row.dexNumber||row.pokedexNumber);
+    if(aliases.some(x=>x.species!==species)||id&&id!==species.n)return null;
+    const requested=[explicit,implied].filter(v=>v&&v!=='costume');
+    return requested.every(v=>aliases.some(x=>resolve(species,v).includes(x.form)))?true:null;
+   }
+   return inRegion(reference,row,'kanto')===null?null:false;
+  }
+  const id=Number(row.dexNumber||row.pokedexNumber);
+  if(id&&id!==named.n||named.released!=='listed')return null;
+  if(explicit&&baseAliases.has(explicit)&&implied&&!baseAliases.has(implied)&&implied!=='costume')return null;
+  const requested=[explicit,implied].filter(v=>v&&v!=='costume'&&!baseAliases.has(v)&&!['shiny','shadow','purified'].includes(v));
+  let forms=named.forms;
+  for(const value of requested)forms=forms.filter(f=>resolve(named,value).includes(f));
+  if(requested.length){
+   if(!forms.length)return generic&&requested.length===1?true:null;
+   if(forms.every(f=>f.c==='Costume'))return true;
+   if(generic||forms.some(f=>f.c==='Costume'))return null;
+   return false;
+  }
+  if(generic)return true;
+  // A known default species or explicit ordinary form is not a costume.
+  return named.forms.some(f=>f.id===named.base&&f.c!=='Costume')?false:null;
+ }
  // Evolution families are connected groups of listed Pokédex species.
  // Include regional evolution links, but do not treat fusion, Mega or Max
  // transformations as evolution, or infer missing/unreleased species.
@@ -305,7 +481,7 @@
   if(p?.n!==746)return null;
   return {text:'Announced Party Play debut: 19 January 2027. In Trainer Battles, School Form applies at 25% HP or higher (+1 Attack and Defense stage); below 25%, Solo Form loses those boosts. The encounter form label and catch CP are not yet confirmed. Do not treat battle states as separate required catches.',source:'https://pokemongo.com/news/gone-fishing-2027'};
  }
- const Core={norm,categories,status,weather,defensives,cp,dataOf,attacks,search,collectionIndex,hasSpecialAttack,inEvolutionFamily,wishiwashiBattleNote,shadowFormEvidence,shinyBenchmarks,shinySamples,shinyInterval,atLeastOne,observationFor,exceptionFor,additionalMegaAttack};
+ const Core={norm,categories,status,weather,defensives,cp,dataOf,attacks,search,collectionIndex,hasSpecialAttack,inEvolutionFamily,inRegion,fusionStatus,costumeStatus,wishiwashiBattleNote,shadowFormEvidence,shinyBenchmarks,shinySamples,shinyInterval,atLeastOne,observationFor,exceptionFor,additionalMegaAttack};
  if(typeof module==='object'&&module.exports){module.exports=Core;return}
  const path=new URL('pokedex-data.json?v=1',document.currentScript.src);
  const el=(name,props,...children)=>{
@@ -613,4 +789,7 @@
  root.GoPokedex={mount,load};
  root.GoPokedex.hasSpecialAttack=hasSpecialAttack;
  root.GoPokedex.inEvolutionFamily=inEvolutionFamily;
+ root.GoPokedex.inRegion=inRegion;
+ root.GoPokedex.fusionStatus=fusionStatus;
+ root.GoPokedex.costumeStatus=costumeStatus;
 })(globalThis);

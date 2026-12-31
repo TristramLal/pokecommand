@@ -617,7 +617,7 @@ for(const file of ['index.html','beta/index.html','beta/weekend-preview.html']){
  const modal={open:false,dataset:{},innerHTML:'',querySelector:key=>controls[key],
   querySelectorAll:()=>extras,close(){this.open=false},showModal(){this.open=true}};
  const ctx=vm.createContext({document:{hidden:false,getElementById:id=>id==='weekendEventPopup'?modal:null,querySelector:()=>null},
-  weekendPopupSeen:new Set(),weekendPopupsHidden:()=>false,weekendVariant:()=>'',safeWeekendArt:()=>'',weekendPopupWindow:()=>'',
+  weekendPopupSeen:new Set(),weekendPopupDay:()=> '2027-01-02',weekendPopupsHidden:()=>false,weekendVariant:()=>'',safeWeekendArt:()=>'',weekendPopupWindow:()=>'',
   esc:x=>String(x).replaceAll('<','&lt;').replaceAll('>','&gt;'),eventArtwork:()=>({kind:'raid',svg:''}),
   openWeekendHighlights:event=>entered.push(event)});
  vm.runInContext(source.slice(source.indexOf(' function syncWeekendPopup('),source.indexOf(' function replayWeekendPopup(')),ctx);

@@ -100,3 +100,40 @@ test('passive refresh coalesces pending requests, retains existing cooldown and 
  ctx.refreshForegroundEventFeed(now);assert.equal(requests,2);
  ctx.eventFeed=null;set(false,null);
 });
+
+
+test('a multi-day weekend popup gets a new daily key at local midnight without reloading',()=>{
+ const source=src.slice(src.indexOf(' const weekendPopupSeen='),src.indexOf(' function replayWeekendPopup('));
+ const make=()=>({focus(){}}),controls=Object.fromEntries(['close','dismiss','details','optout'].map(k=>['.weekend-popup-'+k,make()]));
+ const modal={open:false,dataset:{},innerHTML:'',querySelector:key=>controls[key]||null,querySelectorAll:()=>[],close(){this.open=false},showModal(){this.open=true}};
+ const storage=new Map(),body={dataset:{weekendPreview:'true'}};
+ const popupCtx=vm.createContext({Date,URL,document:{hidden:false,body,getElementById:id=>id==='weekendEventPopup'?modal:null,querySelector:()=>null},
+  window:{localStorage:{getItem:k=>storage.get(k),setItem:(k,v)=>storage.set(k,v),removeItem:k=>storage.delete(k)}},location:{pathname:'/'},
+  esc:s=>String(s??''),eventArtwork:()=>({kind:'research',svg:''}),cloneEveningFeatureId:'never',eventRange:()=>'',openWeekendHighlights:()=>{}});
+ vm.runInContext(source,popupCtx);
+ const row={id:'multi',title:'Synthetic Weekend Research',category:'Research Day',start:at('2027-01-02T10:00:00'),end:at('2027-01-03T17:00:00')};
+ const saturday=at('2027-01-02T23:59:59'),sunday=at('2027-01-03T00:00:00');
+ popupCtx.syncWeekendPopup([row],saturday);assert.equal(modal.open,true);const first=modal.weekendPopupKey;
+ controls['.weekend-popup-dismiss'].onclick();assert.equal(modal.open,false);
+ popupCtx.syncWeekendPopup([row],saturday);assert.equal(modal.open,false,'no repeated popup in same visit/day');
+ vm.runInContext("weekendPopupPreference={day:'2027-01-02',hidden:true}",popupCtx);
+ popupCtx.syncWeekendPopup([row],saturday,true);assert.equal(modal.open,true,'explicit replay works while hidden for that day');
+ modal.close();popupCtx.syncWeekendPopup([row],sunday);assert.equal(modal.open,true,'Sunday gets its own popup in same page');
+ assert.notEqual(modal.weekendPopupKey,first);assert.match(modal.innerHTML,/Hide pop-ups for today/);
+ controls['.weekend-popup-dismiss'].onclick();popupCtx.syncWeekendPopup([row],sunday+1000);assert.equal(modal.open,false);
+ popupCtx.syncWeekendPopup([],row.end);assert.equal(modal.open,false);
+});
+
+test('first January weekend highlights Treecko only during the local Saturday and keeps bonus hours separate',()=>{
+ const rows=(time)=>{const now=at(time);return ctx.weekendHighlights(now,null,ctx.featuredRaidEvents(now));};
+ assert.deepEqual(Array.from(rows('2027-01-01T23:59:59'),x=>x.title),[]);
+ assert.deepEqual(Array.from(rows('2027-01-02T00:00:00'),x=>x.title),['Treecko Community Day Classic']);
+ assert.equal(rows('2027-01-02T13:59:59')[0].start,at('2027-01-02T14:00:00'));
+ assert.equal(ctx.foregroundEventStatus(at('2027-01-02T13:59:59'),null),null);
+ const start=ctx.foregroundEventStatus(at('2027-01-02T14:00:00'),null);
+ assert.equal(start.title,'Treecko Community Day Classic');assert.equal(start.end,at('2027-01-02T17:00:00'));
+ assert.equal(ctx.foregroundEventStatus(at('2027-01-02T16:59:59'),null).title,start.title);
+ for(const time of ['2027-01-02T17:00:00','2027-01-02T21:00:00','2027-01-03T00:00:00']){
+  assert.equal(rows(time).length,0);assert.equal(ctx.foregroundEventStatus(at(time),null),null);
+ }
+});

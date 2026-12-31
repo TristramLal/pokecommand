@@ -1469,8 +1469,8 @@ const newsEventGroups=Object.freeze({all:'All event types',raids:'Raids & Max Ba
   const parts=useBrisbane?[d.getUTCFullYear(),d.getUTCMonth()+1,d.getUTCDate()]:[d.getFullYear(),d.getMonth()+1,d.getDate()];
   return parts.map((part,index)=>index?String(part).padStart(2,'0'):String(part)).join('-');
  }
- function weekendPopupsHidden(){
-  const day=weekendPopupDay();
+ function weekendPopupsHidden(now=Date.now()){
+  const day=weekendPopupDay(now);
   if(weekendPopupPreference?.day===day)return weekendPopupPreference.hidden;
   try{const key=weekendPopupPreferenceKey();return !!key&&window.localStorage.getItem(key)===day}
   catch{return false}
@@ -1518,9 +1518,11 @@ const newsEventGroups=Object.freeze({all:'All event types',raids:'Raids & Max Ba
   if(!event){if(dialog.open)dialog.close();return}
   if(document.hidden||document.getElementById('stage-gate')&&!document.documentElement.hasAttribute('data-stage-open'))return;
   const live=event.start<=now;
-  const key=JSON.stringify([event.id||event.title,event.start,event.end,live]);
+  // A multi-day event spanning Saturday and Sunday is a new daily
+  // pop-up opportunity even if the iPhone app was never hard-reloaded.
+  const key=JSON.stringify([weekendPopupDay(now),event.id||event.title,event.start,event.end,live]);
   if(dialog.open&&dialog.weekendPopupKey===key)return;
-  if(!replay&&(weekendPopupsHidden()||weekendPopupSeen.has(key))){if(dialog.open)dialog.close();return}
+  if(!replay&&(weekendPopupsHidden(now)||weekendPopupSeen.has(key))){if(dialog.open)dialog.close();return}
   if(!dialog.open&&document.querySelector('dialog[open]'))return;
   const art=eventArtwork(event.category,event.title),variant=weekendVariant(event,art.kind);
   const local=document.querySelector('meta[name="pokecommand-clone-art"]')?.content;
@@ -1543,7 +1545,7 @@ const newsEventGroups=Object.freeze({all:'All event types',raids:'Raids & Max Ba
    (others?'<div class="weekend-popup-extras"><strong>Also today</strong><ul>'+others+'</ul>'+
     (rows.length>4?'<p>And '+(rows.length-4)+' more on News</p>':'')+'</div>':'')+
    '<div class="weekend-popup-actions"><button type="button" class="weekend-popup-details">See event details</button><button type="button" class="secondary weekend-popup-dismiss">Not now</button></div>'+
-   (weekendPopupsHidden()?'':'<button type="button" class="weekend-popup-optout">Hide pop-ups for today</button>')+'</div>';
+   (weekendPopupsHidden(now)?'':'<button type="button" class="weekend-popup-optout">Hide pop-ups for today</button>')+'</div>';
   const picture=dialog.querySelector('.weekend-popup-picture');
   if(picture){
    const useEmblem=()=>{picture.hidden=true;picture.parentElement.classList.remove('has-art')};
@@ -1954,7 +1956,7 @@ function collectionWorkspace(){
   '<button type="button" class="secondary" onclick="refreshCollectionImages(this)">Refresh images</button></div>'+
   '<p id="collectionImageStatus" class="muted" role="status" hidden></p>'+
   '<p id="collectionCloudStatus" class="muted" role="status" hidden></p>'+
-  '<div class="raid-boss-search collection-search"><label><span class="event-link-text-accessible">Search collection</span><input id="search" type="search" maxlength="8192" autocomplete="off" placeholder="Search name, #, @move, CP…" aria-describedby="collectionSearchHint" oninput="setCollectionQuery(this.value)"></label><button id="clearCollectionSearch" type="button" class="secondary" onclick="clearCollectionSearch()"'+(collectionQuery?'':' hidden')+'>Clear search</button></div><details id="collectionSearchHint" class="raid-team-tools"><summary>Pokémon GO search tips</summary><p class="raid-small">Paste a GO search string, or tap an example to replace your search.</p><div class="collection-search-examples" role="group" aria-label="Example collection searches"><button type="button" class="secondary" data-search-example="4*" onclick="useCollectionSearchExample(this.dataset.searchExample)">Hundos</button><button type="button" class="secondary" data-search-example="@special" onclick="useCollectionSearchExample(this.dataset.searchExample)">Special moves</button><button type="button" class="secondary" data-search-example="4attack" onclick="useCollectionSearchExample(this.dataset.searchExample)">Perfect Attack IV</button><button type="button" class="secondary" data-search-example="0-1attack&amp;3-4defense&amp;3-4hp" onclick="useCollectionSearchExample(this.dataset.searchExample)">Low Attack / high bulk</button><button type="button" class="secondary" data-search-example="+Pikachu" onclick="useCollectionSearchExample(this.dataset.searchExample)">Pikachu family</button><button type="button" class="secondary" data-search-example="@ice,@water" onclick="useCollectionSearchExample(this.dataset.searchExample)">Ice or Water moves</button></div><button id="collectionSearchExampleUndo" type="button" class="secondary collection-search-example-undo" onclick="restoreCollectionSearchExample()" hidden>Restore previous search</button><button id="collectionSearchCopy" type="button" class="secondary collection-search-example-undo" onclick="copyCollectionSearch()" hidden>Copy current search</button><p id="collectionSearchCopyStatus" class="raid-small" role="status" hidden></p><p class="raid-small">Use <b>@1Bubble</b> for a Fast Attack, <b>699,584&amp;cp2000-</b> for either Pokédex number with CP 2,000 or more. Use <b>151-</b> for Pokédex numbers 151 and higher or <b>-151</b> for 151 and lower. Use commas for alternatives, &amp; for combinations, ! to exclude. <b>3-4*</b> finds three- or four-star Pokémon; incomplete appraisals are excluded. <b>maxmove1-</b> finds Max-eligible Pokémon; <b>maxguard2-</b> finds recorded Guard level 2 or higher; <b>maxspirit1</b> finds recorded Spirit level 1. Unknown levels are excluded. <b>dynamax3</b> finds Dynamax with all three moves unlocked; <b>gigantamax2-</b> finds Gigantamax with at least two moves known unlocked.</p></details><p id="collectionSearchReferenceStatus" class="raid-small" role="status" hidden></p>'+
+  '<div class="raid-boss-search collection-search"><label><span class="event-link-text-accessible">Search collection</span><input id="search" type="search" maxlength="8192" autocomplete="off" placeholder="Search name, #, @move, CP…" aria-describedby="collectionSearchHint" oninput="setCollectionQuery(this.value)"></label><button id="clearCollectionSearch" type="button" class="secondary" onclick="clearCollectionSearch()"'+(collectionQuery?'':' hidden')+'>Clear search</button></div><details id="collectionSearchHint" class="raid-team-tools"><summary>Pokémon GO search tips</summary><p class="raid-small">Paste a GO search string, or tap an example to replace your search.</p><div class="collection-search-examples" role="group" aria-label="Example collection searches"><button type="button" class="secondary" data-search-example="4*" onclick="useCollectionSearchExample(this.dataset.searchExample)">Hundos</button><button type="button" class="secondary" data-search-example="@special" onclick="useCollectionSearchExample(this.dataset.searchExample)">Special moves</button><button type="button" class="secondary" data-search-example="4attack" onclick="useCollectionSearchExample(this.dataset.searchExample)">Perfect Attack IV</button><button type="button" class="secondary" data-search-example="0-1attack&amp;3-4defense&amp;3-4hp" onclick="useCollectionSearchExample(this.dataset.searchExample)">Low Attack / high bulk</button><button type="button" class="secondary" data-search-example="+Pikachu" onclick="useCollectionSearchExample(this.dataset.searchExample)">Pikachu family</button><button type="button" class="secondary" data-search-example="@ice,@water" onclick="useCollectionSearchExample(this.dataset.searchExample)">Ice or Water moves</button></div><div class="collection-search-examples" role="group" aria-label="More collection searches"><button type="button" class="secondary" data-search-example="count2-" onclick="useCollectionSearchExample(this.dataset.searchExample)">Duplicate species</button><button type="button" class="secondary" data-search-example="fusion" onclick="useCollectionSearchExample(this.dataset.searchExample)">Fusion forms</button><button type="button" class="secondary" data-search-example="alola" onclick="useCollectionSearchExample(this.dataset.searchExample)">Alola origin</button><button type="button" class="secondary" data-search-example="cp2500-" onclick="useCollectionSearchExample(this.dataset.searchExample)">CP 2,500+</button></div><button id="collectionSearchExampleUndo" type="button" class="secondary collection-search-example-undo" onclick="restoreCollectionSearchExample()" hidden>Restore previous search</button><button id="collectionSearchCopy" type="button" class="secondary collection-search-example-undo" onclick="copyCollectionSearch()" hidden>Copy current search</button><p id="collectionSearchCopyStatus" class="raid-small" role="status" hidden></p><p class="raid-small">Use <b>@1Bubble</b> for a Fast Attack, <b>699,584&amp;cp2000-</b> for either Pokédex number with CP 2,000 or more. Use <b>151-</b> for Pokédex numbers 151 and higher or <b>-151</b> for 151 and lower. Use <b>kanto</b>, <b>hisui</b> or another region to filter recorded forms by origin. Use <b>fusion</b> for Kyurem and Necrozma (including fused forms, not their partners or current energy). <b>count2-</b> finds recorded species with at least two copies across your collection, including different forms. <b>costume</b> finds recorded costume flags or recognised costume forms. <b>legendary</b>, <b>mythical</b> and <b>ultrabeast</b> use recorded species classifications rather than manual flags, including in Filters. Use commas for alternatives, &amp; for combinations, ! to exclude. <b>3-4*</b> finds three- or four-star Pokémon; incomplete appraisals are excluded. <b>maxmove1-</b> finds Max-eligible Pokémon; <b>maxguard2-</b> finds recorded Guard level 2 or higher; <b>maxspirit1</b> finds recorded Spirit level 1. Unknown levels are excluded. <b>dynamax3</b> finds Dynamax with all three moves unlocked; <b>gigantamax2-</b> finds Gigantamax with at least two moves known unlocked.</p></details><p id="collectionSearchReferenceStatus" class="raid-small" role="status" hidden></p>'+
   '<div id="collectionExtraFilterHint" class="collection-extra-filter-hint" hidden><span class="raid-small" role="status">Your existing filters also apply to this search.</span><button type="button" class="secondary" onclick="clearCollectionExtraFilters()">Clear extra filters</button></div>'+filterOptions()+
   '<div class="collection-layout" role="group" aria-label="Collection layout">'+options+'</div>'+
   '<div id="pokeList"'+(collectionLayout==='list'?' class="collection-compact"':'')+'></div>';
@@ -1970,7 +1972,7 @@ const collectionFilterDefaults=Object.freeze({sort:'dex',type:'',flag:'',minIV:'
 const collectionFilterControls=Object.freeze({sort:'pokeSort',type:'pokeType',flag:'pokeFlag',minIV:'pokeIV',minCP:'pokeMinCP',maxCP:'pokeMaxCP'});
 let pokemonFilters={...collectionFilterDefaults},collectionQuery='',collectionFiltersOpen=false,collectionSearchExampleUndo=null;
 let collectionSearchReference=null,collectionSearchReferencePending=null;
-function filterOptions(){return '<details class="filter-panel"><summary>⚲ Filters & sorting</summary><div class="filter-grid"><label>Sort by<select id="pokeSort" onchange="setPokeFilter('+"'sort'"+',this.value)"><option value="dex" selected>Pokédex number</option><option value="name">Name A–Z</option><option value="cpHigh">CP highest first</option><option value="cpLow">CP lowest first</option><option value="ivHigh">IV total highest first</option></select></label><label>Pokémon type<select id="pokeType" onchange="setPokeFilter('+"'type'"+',this.value)"><option value="">All types</option>'+POKEMON_TYPES.map(t=>'<option>'+t+'</option>').join('')+'</select></label><label>Special status<select id="pokeFlag" onchange="setPokeFilter('+"'flag'"+',this.value)"><option value="">All Pokémon</option><option>Shiny</option><option>Shundo</option><option>Shadow</option><option>Purified</option><option>Dynamax</option><option>Gigantamax</option><option>Legendary</option><option>Mythical</option></select></label><label>IVs<select id="pokeIV" onchange="setPokeFilter('+"'minIV'"+',this.value)"><option value="">All IVs</option><option value="45">Perfect (15/15/15)</option><option value="42">93% or better</option><option value="36">80% or better</option></select></label><label>Minimum CP<input type="number" min="0" id="pokeMinCP" placeholder="Any" oninput="setPokeFilter('+"'minCP'"+',this.value)"></label><label>Maximum CP<input type="number" min="0" id="pokeMaxCP" placeholder="Any" oninput="setPokeFilter('+"'maxCP'"+',this.value)"></label></div><button type="button" class="secondary" onclick="clearPokeFilters()">Clear filters</button></details>'}
+function filterOptions(){return '<details class="filter-panel"><summary>⚲ Filters & sorting</summary><div class="filter-grid"><label>Sort by<select id="pokeSort" onchange="setPokeFilter('+"'sort'"+',this.value)"><option value="dex" selected>Pokédex number</option><option value="name">Name A–Z</option><option value="cpHigh">CP highest first</option><option value="cpLow">CP lowest first</option><option value="ivHigh">IV total highest first</option></select></label><label>Pokémon type<select id="pokeType" onchange="setPokeFilter('+"'type'"+',this.value)"><option value="">All types</option>'+POKEMON_TYPES.map(t=>'<option>'+t+'</option>').join('')+'</select></label><label>Special status<select id="pokeFlag" onchange="setPokeFilter('+"'flag'"+',this.value)"><option value="">All Pokémon</option><option>Shiny</option><option>Shundo</option><option>Shadow</option><option>Purified</option><option>Dynamax</option><option>Gigantamax</option><option>Legendary</option><option>Mythical</option><option>Ultra Beast</option></select></label><label>IVs<select id="pokeIV" onchange="setPokeFilter('+"'minIV'"+',this.value)"><option value="">All IVs</option><option value="45">Perfect (15/15/15)</option><option value="42">93% or better</option><option value="36">80% or better</option></select></label><label>Minimum CP<input type="number" min="0" id="pokeMinCP" placeholder="Any" oninput="setPokeFilter('+"'minCP'"+',this.value)"></label><label>Maximum CP<input type="number" min="0" id="pokeMaxCP" placeholder="Any" oninput="setPokeFilter('+"'maxCP'"+',this.value)"></label></div><button type="button" class="secondary" onclick="clearPokeFilters()">Clear filters</button></details>'}
 function paintCollectionFilters(root){
  for(const [key,id] of Object.entries(collectionFilterControls)){
   const control=root.querySelector('#'+id);
@@ -2000,7 +2002,7 @@ function mountCollectionFilters(root){
  paintCollectionFilters(root);
  paintCollectionSearchExampleUndo(root);
  filterPokemon(collectionQuery);
- if(/[@+]/.test(collectionQuery))void loadCollectionSearchReference();
+ void loadCollectionSearchReference();
 }
 function setCollectionQuery(value,preserveExampleUndo=false){
  if(!preserveExampleUndo)collectionSearchExampleUndo=null;
@@ -2010,7 +2012,7 @@ function setCollectionQuery(value,preserveExampleUndo=false){
  paintCollectionFilterHint();
  paintCollectionSearchExampleUndo();
  filterPokemon(collectionQuery);
- if(/[@+]/.test(collectionQuery))void loadCollectionSearchReference();
+ void loadCollectionSearchReference();
 }
 // These buttons are read-only search examples, never recorded or saved.
 function paintCollectionSearchExampleUndo(root=document){
@@ -2050,14 +2052,31 @@ async function copyCollectionSearch(){
 }
 // The same locally bundled reference powers the Pokédex. Missing or
 // ambiguous type data remains unknown rather than inventing an attack type.
-async function loadCollectionSearchReference(){
- if(collectionSearchReference||collectionSearchReferencePending||typeof globalThis.GoPokedex?.load!=='function')return;
+function collectionSearchNeedsReference(query){
+ return /[@+]/.test(query)||String(query??'').split(/[&|,;:]/).some(term=>/^!*\s*(kanto|johto|hoenn|sinnoh|unova|kalos|alola|galar|hisui|paldea|fusion|costume)$/i.test(term.trim()));
+}
+function paintCollectionSearchReferenceStatus(message=''){
  const status=document.getElementById('collectionSearchReferenceStatus');
- if(status){status.hidden=false;status.textContent='Loading Pokémon reference…';}
- collectionSearchReferencePending=GoPokedex.load();
- try{collectionSearchReference=await collectionSearchReferencePending;if(tab==='Pokémon'&&pokemonSection==='collection'&&/[@+]/.test(collectionQuery))filterPokemon(collectionQuery);}
- catch{if(status?.isConnected){status.hidden=false;status.textContent='Pokémon reference unavailable. Family and reference-based move searches cannot be verified.';}}
- finally{collectionSearchReferencePending=null;if(collectionSearchReference&&status?.isConnected)status.hidden=true;}
+ if(!status)return;
+ // Render against the current search field, not a detached status node
+ // from an earlier tab, layout, or search.
+ status.hidden=!message||!collectionSearchNeedsReference(collectionQuery);
+ status.textContent=status.hidden?'':message;
+}
+async function loadCollectionSearchReference(){
+ if(!collectionSearchNeedsReference(collectionQuery)||collectionSearchReference){paintCollectionSearchReferenceStatus();return;}
+ const unavailable='Pokémon reference unavailable. Family, region and reference-based move searches cannot be verified.';
+ if(typeof globalThis.GoPokedex?.load!=='function'){paintCollectionSearchReferenceStatus(unavailable);return;}
+ paintCollectionSearchReferenceStatus('Loading Pokémon reference…');
+ if(collectionSearchReferencePending)return;
+ try{
+  collectionSearchReferencePending=Promise.resolve(GoPokedex.load());
+  collectionSearchReference=await collectionSearchReferencePending;
+  if(!collectionSearchReference)throw Error('No Pokémon reference');
+  if(tab==='Pokémon'&&pokemonSection==='collection'&&collectionSearchNeedsReference(collectionQuery))filterPokemon(collectionQuery);
+  paintCollectionSearchReferenceStatus();
+ }catch{paintCollectionSearchReferenceStatus(unavailable);}
+ finally{collectionSearchReferencePending=null;}
 }
 function clearCollectionSearch(){
  const input=document.getElementById('search');
@@ -2237,9 +2256,46 @@ function mountLocalPhotoEditor(dialog,p){
 }
 
 function showPokemonDetail(id){let p=data.pokemon.find(x=>x.id===id);if(!p)return;let fields=[['name','Pokémon'],['dexNumber','Pokédex number'],['nickname','Nickname'],['form','Form'],['cp','CP'],['currentHP','Displayed HP'],['atk','Attack IV'],['def','Defence IV'],['hp','HP IV'],['fast','Fast attack'],['charged','Charged attack'],['flags','Flags'],['maxAttack','Max Attack'],['maxGuard','Max Guard'],['maxSpirit','Max Spirit']];let numbers=new Set(['dexNumber','cp','currentHP','atk','def','hp','maxAttack','maxGuard','maxSpirit']);let d=document.getElementById('modal');d.innerHTML='<h2 id="detailHeading">'+esc(p.name)+'</h2>'+collectionFormBadge(collectionFormLabel(p))+'<div id="detailPhoto">'+pokemonPhotoTile(p)+'</div>'+localAppraisalPhotoControls()+'<p class="notice" id="detailNotice">View only. Tap Edit to change the boxes below.</p><div class="poke-detail-grid">'+fields.map(([key,label])=>'<div class="detail-field"><label for="detail-'+key+'">'+esc(label)+'</label><strong data-value="'+key+'">'+esc(p[key]===undefined||p[key]===null||p[key]===''?'—':p[key])+'</strong><input id="detail-'+key+'" data-edit="'+key+'" type="'+(numbers.has(key)?'number':'text')+'" value="'+esc(p[key]??'')+'" style="display:none" '+(['atk','def','hp'].includes(key)?'min="0" max="15" step="1"':'')+'></div>').join('')+'</div><div class="row" style="margin-top:16px" id="detailActions"><button type="button" id="detailEdit">✎ Edit</button><button type="button" class="warn" id="detailDelete">Delete</button><button type="button" class="secondary" id="detailClose">Close</button><button type="button" id="detailSave" style="display:none">Save changes</button><button type="button" class="secondary" id="detailCancel" style="display:none">Cancel editing</button></div>';d.showModal();const rating=mountRaidMovesetRating(d,p,d.querySelector('#detailActions'));rating.show(false);let editing=false;function toggle(on){editing=on;rating.show(on);d.querySelectorAll('[data-edit]').forEach(n=>n.style.display=on?'block':'none');d.querySelectorAll('[data-value]').forEach(n=>n.style.display=on?'none':'block');for(let key of ['detailEdit','detailDelete','detailClose'])d.querySelector('#'+key).style.display=on?'none':'';for(let key of ['detailSave','detailCancel'])d.querySelector('#'+key).style.display=on?'':'none';d.querySelector('#detailNotice').textContent=on?'Editing in place. Save changes or cancel to discard them.':'View only. Tap Edit to change the boxes below.'}d.querySelector('#detailEdit').addEventListener('click',()=>toggle(true));d.querySelector('#detailCancel').addEventListener('click',()=>{d.querySelectorAll('[data-edit]').forEach(n=>n.value=p[n.dataset.edit]??'');toggle(false)});d.querySelector('#detailSave').addEventListener('click',()=>{let changes={};for(let input of d.querySelectorAll('[data-edit]')){let k=input.dataset.edit,v=input.value.trim();if(numbers.has(k)&&v!==''&&(!Number.isFinite(+v)||+v<0||!Number.isInteger(+v))){alert('Enter a valid non-negative whole number for '+k);return}if(['atk','def','hp'].includes(k)&&v!==''&&+v>15){alert('IVs must be between 0 and 15.');return}changes[k]=v}if(!changes.name){alert('Pokémon name is required.');return}if(!collectionCanWrite())return;Object.assign(p,saveAutomaticTyping({...p,...changes},p));if(!save())return;d.querySelector('#detailHeading').textContent=p.name;d.querySelectorAll('[data-value]').forEach(n=>{let v=p[n.dataset.value];n.textContent=v===undefined||v===null||v===''?'—':v});toggle(false)});d.querySelector('#detailDelete').addEventListener('click',()=>{d.close();deletePokemon(id)});d.querySelector('#detailClose').addEventListener('click',()=>d.close());mountLocalPhotoEditor(d,p);showPokemonPhotos()}
-function matchesCollectionSearch(p,dex,term,parsed){
+function matchesCollectionSearch(p,dex,term,parsed,counts){
  if(!term)return true;
- return (parsed||parseCollectionSearch(term)).every(group=>group.some(t=>collectionSearchTerm(p,dex,t)));
+ // Long counter queries contain many Dex alternatives; resolve the same
+ // row at most once, and only if a numeric or duplicate-count term needs it.
+ let checked=false,knownDex=null;
+ const getKnownDex=()=>{if(!checked){knownDex=collectionSearchKnownDex(p,dex);checked=true}return knownDex};
+ return (parsed||parseCollectionSearch(term)).every(group=>group.some(t=>collectionSearchTerm(p,dex,t,counts??parsed?.counts,getKnownDex)));
+}
+// Count recorded species numbers across the full collection, before other
+// search or UI filters. Different variants of a species count together.
+// No number inferred for an unresolved record, and no collection changes.
+function collectionSearchKnownDex(row,dex){
+ if(!Number.isSafeInteger(dex)||dex<=0)return null;
+ // The existing display resolver tolerates imported values. Numeric
+ // predicates must not treat hex, booleans or conflicting recorded IDs
+ // as evidence, including in the count of other copies.
+ for(const raw of [row.dexNumber,row.pokedexNumber]){
+  if(raw===null||raw===undefined||raw==='')continue;
+  if((typeof raw!=='number'&&(typeof raw!=='string'||!/^\d+$/.test(raw.trim())))||Number(raw)!==dex)return null;
+ }
+ const byName=typeof globalThis.PokemonArtwork?.dexNumber==='function'?PokemonArtwork.dexNumber(row.name):null;
+ if(Number.isSafeInteger(byName)&&byName>0&&byName!==dex)return null;
+ return dex;
+}
+function collectionSpeciesCounts(rows,resolver){
+ const counts=new Map();
+ for(const row of rows){
+  const dex=collectionSearchKnownDex(row,resolver(row));
+  if(Number.isSafeInteger(dex)&&dex>0)counts.set(dex,(counts.get(dex)||0)+1);
+ }
+ return counts;
+}
+function collectionCountTerm(row,dex,token,counts,getKnownDex){
+ const match=/^(!*)\s*count\s*(\d{1,12}|\d{1,12}-\d{0,12}|-\d{1,12})$/.exec(token);
+ if(!match)return /^!*\s*count\s*[0-9-]*$/.test(token)?false:null;
+ const [,prefix,range]=match,[low,high]=range.split('-');
+ dex=getKnownDex?getKnownDex():collectionSearchKnownDex(row,dex);
+ if(low&&high&&Number(low)>Number(high)||dex===null||!counts?.has(dex))return false;
+ const found=collectionSearchNumber(counts.get(dex),range);
+ return prefix.length%2===1?!found:found;
 }
 function parseCollectionSearch(query){
  // Pokémon GO groups comma/colon/semicolon alternatives before required
@@ -2339,12 +2395,12 @@ function collectionAppraisalStars(p,token){
 }
 // Numeric searches use only known, valid observations. A missing or malformed
 // CP/HP/dex cannot prove that a Pokémon is outside an excluded range.
-function collectionNumericTerm(p,dex,token){
+function collectionNumericTerm(p,dex,token,getKnownDex){
  const stat=/^(!*)\s*(cp|hp)\s*(\d{1,12}|\d{1,12}-\d{0,12}|-\d{1,12})$/.exec(token);
  const number=/^(!*)\s*#?\s*(\d{1,12}|\d{1,12}-\d{0,12}|-\d{1,12})$/.exec(token);
  if(!stat&&!number)return /^!*\s*(?:(?:cp|hp)\s*[0-9-]+|#?\s*[0-9-]+)$/.test(token)?false:null;
  const prefix=(stat||number)[1],range=stat?stat[3]:number[2];
- const value=!stat?dex:stat[2]==='cp'?p.cp:(p.maxHP??p.currentHP);
+ const value=!stat?(getKnownDex?getKnownDex():collectionSearchKnownDex(p,dex)):stat[2]==='cp'?p.cp:(p.maxHP??p.currentHP);
  if(typeof value!=='number'&&(typeof value!=='string'||!/^\d+$/.test(value.trim())))return false;
  const n=Number(value);
  if(!Number.isSafeInteger(n)||n<=0)return false;
@@ -2353,10 +2409,47 @@ function collectionNumericTerm(p,dex,token){
  const found=collectionSearchNumber(n,range);
  return prefix.length%2===1?!found:found;
 }
-function collectionSearchTerm(p,dex,token){
+// GO's category keys, derived from the same pinned public Game Master
+// reference used for reviewed move data: 29cf966e30440e45c5565684dd4a2af1fa3a4dd2.
+// This records species classes, not current release/raid availability.
+// All observed forms agree on a class; Dex 902 is absent from this snapshot.
+const collectionSpeciesClasses=Object.freeze({
+ legendary:new Set([144,145,146,150,243,244,245,249,250,377,378,379,380,381,382,383,384,480,481,482,483,484,485,486,487,488,638,639,640,641,642,643,644,645,646,716,717,718,772,773,785,786,787,788,789,790,791,792,800,888,889,890,891,892,894,895,896,897,898,905,1001,1002,1003,1004,1007,1008,1009,1010,1014,1015,1016,1017,1020,1021,1022,1023,1024]),
+ mythical:new Set([151,251,385,386,489,490,491,492,493,494,647,648,649,719,720,721,801,802,807,808,809,893,1025]),
+ ultrabeast:new Set([793,794,795,796,797,798,799,803,804,805,806]),
+});
+function collectionClassTerm(row,dex,token,getKnownDex){
+ const match=/^(!*)\s*(legendary|mythical|ultra\s*beasts?)$/.exec(token);
+ if(!match)return null;
+ const known=getKnownDex?getKnownDex():collectionSearchKnownDex(row,dex);
+ if(known===null||known>1025||known===902)return false;
+ const category=match[2].startsWith('ultra')?'ultrabeast':match[2];
+ const found=collectionSpeciesClasses[category].has(known);
+ return match[1].length%2===1?!found:found;
+}
+function collectionSearchTerm(p,dex,token,counts,getKnownDex){
+ const classification=collectionClassTerm(p,dex,token,getKnownDex);
+ if(classification!==null)return classification;
+ const count=collectionCountTerm(p,dex,token,counts,getKnownDex);
+ if(count!==null)return count;
+ const region=/^(!*)\s*(kanto|johto|hoenn|sinnoh|unova|kalos|alola|galar|hisui|paldea)$/.exec(token);
+ if(region){
+  const known=typeof globalThis.GoPokedex?.inRegion==='function'?GoPokedex.inRegion(typeof collectionSearchReference!=='undefined'?collectionSearchReference:null,p,region[2]):null;
+  return known===null?false:region[1].length%2===1?!known:known;
+ }
+ const fusion=/^(!*)\s*fusion$/.exec(token);
+ if(fusion){
+  const known=typeof globalThis.GoPokedex?.fusionStatus==='function'?GoPokedex.fusionStatus(typeof collectionSearchReference!=='undefined'?collectionSearchReference:null,p):null;
+  return known===null?false:fusion[1].length%2===1?!known:known;
+ }
+ const costume=/^(!*)\s*costume$/.exec(token);
+ if(costume){
+  const known=typeof globalThis.GoPokedex?.costumeStatus==='function'?GoPokedex.costumeStatus(typeof collectionSearchReference!=='undefined'?collectionSearchReference:null,p):null;
+  return known===null?false:costume[1].length%2===1?!known:known;
+ }
  const hundo=/^(!*)hundo$/.exec(token);
  if(hundo)return collectionAppraisalStars(p,hundo[1]+'4*');
- const numeric=collectionNumericTerm(p,dex,token);
+ const numeric=collectionNumericTerm(p,dex,token,getKnownDex);
  if(numeric!==null)return numeric;
  const stars=collectionAppraisalStars(p,token);
  if(stars!==null)return stars;
@@ -2395,11 +2488,16 @@ function matchCollectionStatus(p,flag){
  if(!flag)return true;
  // Notes such as "Not shadow" and "No Dynamax" are not status tags.
  const wanted=String(flag).toLowerCase();
+ // Keep the dropdown and the search keyword consistent for species
+ // classes, while preserving recorded tags for the other status filters.
+ if(/^(legendary|mythical|ultra beasts?)$/.test(wanted)&&typeof collectionClassTerm==='function'){
+  return collectionClassTerm(p,typeof dexNumber==='function'?dexNumber(p):Number(p.dexNumber??p.pokedexNumber),wanted);
+ }
  const tokens=String(p.flags||'').split(/[,;|]/).map(token=>token.trim().toLowerCase());
  if(wanted==='shundo')return tokens.includes('shiny')&&[p.atk,p.def,p.hp].every(iv=>iv===15||typeof iv==='string'&&iv.trim()==='15');
  return tokens.includes(wanted);
 }
-function filterPokemon(q){let f=pokemonFilters,term=String(q||'').toLowerCase().trim(),parsed=parseCollectionSearch(term);let rows=data.pokemon.filter(p=>{let n=dexNumber(p),types=resolvedPokemonTypes(p).types,iv=pokeIVTotal(p),cp=Number(p.cp)||0;if(!matchesCollectionSearch(p,n,term,parsed))return false;if(f.type&&!types.some(t=>t.toLowerCase()===f.type.toLowerCase()))return false;if(!matchCollectionStatus(p,f.flag))return false;if(f.minIV&&(iv===null||iv<Number(f.minIV)))return false;if(f.minCP&&cp<Number(f.minCP))return false;if(f.maxCP&&cp>Number(f.maxCP))return false;return true});rows.sort((a,b)=>f.sort==='dex'?(dexNumber(a)??99999)-(dexNumber(b)??99999):f.sort==='cpHigh'?(Number(b.cp)||0)-(Number(a.cp)||0):f.sort==='cpLow'?(Number(a.cp)||0)-(Number(b.cp)||0):f.sort==='ivHigh'?(pokeIVTotal(b)??-1)-(pokeIVTotal(a)??-1):String(a.name).localeCompare(String(b.name)));let list=document.getElementById('pokeList');if(!list)return;list.innerHTML='<p class="muted">'+rows.length+' of '+data.pokemon.length+' Pokémon</p>'+(rows.length?'<div class="poke-grid">'+rows.map(p=>{const form=collectionFormLabel(p),dex=dexNumber(p),cp=Number(p.cp);return '<section class="poke-tile" role="button" tabindex="0" data-tile-id="'+esc(p.id)+'" aria-label="View '+esc(p.name)+(form?', '+esc(form):'')+' details">'+pokemonPhotoTile(p)+'<div class="collection-tile-meta"><h3>'+esc(p.name)+pokeTileIVLabel(p)+(p.nickname?' · '+esc(p.nickname):'')+'</h3>'+collectionFormBadge(form)+(dex?'<div class="dex-label">#'+String(dex).padStart(4,'0')+'</div>':'')+(Number.isInteger(cp)&&cp>0?'<span class="collection-list-cp">CP '+cp+'</span>':'')+'</div></section>'}).join('')+'</div>':'<p class="muted">No Pokémon match your filters.</p>');list.querySelectorAll('[data-tile-id]').forEach(node=>{let id=node.dataset.tileId;node.addEventListener('click',()=>showPokemonDetail(id));node.addEventListener('keydown',e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();showPokemonDetail(id)}})});showPokemonPhotos()}
+function filterPokemon(q){let f=pokemonFilters,term=String(q||'').toLowerCase().trim(),parsed=parseCollectionSearch(term);if(parsed.some(group=>group.some(token=>/^!*\s*count\s*[0-9-]*$/.test(token))))parsed.counts=collectionSpeciesCounts(data.pokemon,dexNumber);let rows=data.pokemon.filter(p=>{let n=dexNumber(p),types=resolvedPokemonTypes(p).types,iv=pokeIVTotal(p),cp=Number(p.cp)||0;if(!matchesCollectionSearch(p,n,term,parsed))return false;if(f.type&&!types.some(t=>t.toLowerCase()===f.type.toLowerCase()))return false;if(!matchCollectionStatus(p,f.flag))return false;if(f.minIV&&(iv===null||iv<Number(f.minIV)))return false;if(f.minCP&&cp<Number(f.minCP))return false;if(f.maxCP&&cp>Number(f.maxCP))return false;return true});rows.sort((a,b)=>f.sort==='dex'?(dexNumber(a)??99999)-(dexNumber(b)??99999):f.sort==='cpHigh'?(Number(b.cp)||0)-(Number(a.cp)||0):f.sort==='cpLow'?(Number(a.cp)||0)-(Number(b.cp)||0):f.sort==='ivHigh'?(pokeIVTotal(b)??-1)-(pokeIVTotal(a)??-1):String(a.name).localeCompare(String(b.name)));let list=document.getElementById('pokeList');if(!list)return;list.innerHTML='<p class="muted">'+rows.length+' of '+data.pokemon.length+' Pokémon</p>'+(rows.length?'<div class="poke-grid">'+rows.map(p=>{const form=collectionFormLabel(p),dex=dexNumber(p),cp=Number(p.cp);return '<section class="poke-tile" role="button" tabindex="0" data-tile-id="'+esc(p.id)+'" aria-label="View '+esc(p.name)+(form?', '+esc(form):'')+' details">'+pokemonPhotoTile(p)+'<div class="collection-tile-meta"><h3>'+esc(p.name)+pokeTileIVLabel(p)+(p.nickname?' · '+esc(p.nickname):'')+'</h3>'+collectionFormBadge(form)+(dex?'<div class="dex-label">#'+String(dex).padStart(4,'0')+'</div>':'')+(Number.isInteger(cp)&&cp>0?'<span class="collection-list-cp">CP '+cp+'</span>':'')+'</div></section>'}).join('')+'</div>':'<p class="muted">No Pokémon match your filters.</p>');list.querySelectorAll('[data-tile-id]').forEach(node=>{let id=node.dataset.tileId;node.addEventListener('click',()=>showPokemonDetail(id));node.addEventListener('keydown',e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();showPokemonDetail(id)}})});showPokemonPhotos()}
 const huntSuggestionSources=Object.freeze({
  wild:'https://www.reddit.com/r/TheSilphRoad/comments/1rp0ld2/the_flattening_of_shiny_rates_and_future/',
  legendary:'https://www.reddit.com/r/TheSilphRoad/comments/btum0y/cresselia_shiny_rate/',

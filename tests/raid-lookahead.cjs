@@ -1041,3 +1041,18 @@ test('all bundled exact Max forms and generic flags agree with Dex, and G-Max si
  }
  assert.ok(generic>=171);assert.ok(gmax>=19);
 });
+
+test('New Year midnight does not truncate the announced weekly raid and Max lookahead windows',()=>{
+ const before=Date.parse('2026-12-31T23:59:59+10:00'),after=before+1000;
+ const signature=rows=>rows.map(r=>[r.name,r.kind,r.start,r.end,r.tier,r.community]);
+ for(const goal of ['shiny','hundo'])for(const resource of ['raid','max','all'])for(const week of [0,1]){
+  const options={week,goal,resource};
+  assert.deepEqual(signature(raid.lookahead(null,before,options)),signature(raid.lookahead(null,after,options)));
+ }
+ const first=raid.lookahead(null,after,{week:0,resource:'all',goal:'hundo'});
+ assert.ok(first.some(r=>r.name==='Shadow Dialga'&&r.kind==='Shadow'&&r.end===Date.parse('2027-01-05T22:00:00+10:00')));
+ assert.ok(first.some(r=>r.name==='Dynamax Beldum'&&r.kind==='Max'&&r.community));
+ const second=raid.lookahead(null,after,{week:1,resource:'raid',goal:'shiny'});
+ assert.ok(second.some(r=>r.name==='Mega Froslass'&&r.start===Date.parse('2027-01-09T14:00:00+10:00')));
+ assert.ok(second.every(r=>r.kind!=='Max'));
+});

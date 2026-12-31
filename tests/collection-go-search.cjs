@@ -6,7 +6,7 @@ const path=require('node:path');
 const ref=require('../pokedex-data.json');
 const parties=require('../raid-parties.js');
 const html=fs.readFileSync(path.join(__dirname,'../index.html'),'utf8');
-const ctx=vm.createContext({GoPokedex:require('../pokedex.js'),RaidSchedule:require('../raid-schedule.js'),collectionSearchReference:ref,collectionFormLabel:p=>p.form||'',resolvedPokemonTypes:p=>({types:p.types||[]})});
+const ctx=vm.createContext({PokemonArtwork:require('../pokemon-artwork.js'),GoPokedex:require('../pokedex.js'),RaidSchedule:require('../raid-schedule.js'),collectionSearchReference:ref,collectionFormLabel:p=>p.form||'',resolvedPokemonTypes:p=>({types:p.types||[]})});
 vm.runInContext(html.split('\n').find(x=>x.startsWith('function pokeIVTotal(')),ctx);
 vm.runInContext(html.slice(html.indexOf('function matchesCollectionSearch('),html.indexOf('function filterPokemon(')),ctx);
 const records=[
@@ -159,7 +159,12 @@ test('family search follows listed evolution links back, forward and across bran
  assert.equal(ctx.matchesCollectionSearch({name:'Unknown'},null,'!+Pikachu'),false);
  assert.deepEqual(find('!+Pikachu&133,471,700'),['Eevee','Glaceon','Sylveon']);
  assert.deepEqual(family,saved);assert.equal(JSON.stringify(ref),snapshot);
- assert.match(html,/\/\[@\+\]\/\.test\(collectionQuery\)/);
+ assert.match(html,/collectionSearchNeedsReference\(collectionQuery\)/);
+ vm.runInContext(html.slice(html.indexOf('function collectionSearchNeedsReference('),html.indexOf('async function loadCollectionSearchReference(')),ctx);
+ assert.equal(ctx.collectionSearchNeedsReference('+Pikachu'),true);
+ assert.equal(ctx.collectionSearchNeedsReference('@1ice'),true);
+ assert.equal(ctx.collectionSearchNeedsReference('4*&!Alola'),true);
+ assert.equal(ctx.collectionSearchNeedsReference('Johto fan'),false);
 });
 
 test('single-stat appraisal bars and ranges use exact IV categories while unknowns stay unknown under negation',()=>{
@@ -226,6 +231,13 @@ test('tappable search examples keep extra filters and can restore the exact orig
  state.mountCollectionFilters(root);assert.equal(undo.hidden,false);state.restoreCollectionSearchExample();
  assert.equal(controls['#search'].value,q);assert.equal(rendered.at(-1),q);assert.equal(undo.hidden,true);
  assert.equal(controls['#pokeType'].value,'Ice');assert.equal(controls['#pokeSort'].value,'cpHigh');
+ state.useCollectionSearchExample('count2-');assert.equal(controls['#search'].value,'count2-');
+ state.useCollectionSearchExample('fusion');assert.equal(controls['#search'].value,'fusion');
+ state.useCollectionSearchExample('alola');assert.equal(controls['#search'].value,'alola');
+ state.useCollectionSearchExample('cp2500-');assert.equal(controls['#search'].value,'cp2500-');
+ state.restoreCollectionSearchExample();assert.equal(controls['#search'].value,q);
+ assert.match(html,/aria-label="More collection searches"/);
+ for(const token of ['count2-','fusion','alola','cp2500-'])assert.ok(html.includes('data-search-example="'+token+'"'));
  state.useCollectionSearchExample('+Pikachu');state.setCollectionQuery('25');assert.equal(undo.hidden,true);
  assert.match(html,/data-search-example="0-1attack&amp;3-4defense&amp;3-4hp"/);
  assert.match(html,/Tap an example|tap an example/);
@@ -358,4 +370,211 @@ test('open-ended dex bounds, known numeric exclusions and hundo aliases are cons
  assert.equal(match({atk:null,def:15,hp:15},25,'!hundo'),false);
  assert.deepEqual(names('hundo'),names('4*'));
  assert.deepEqual(names('!hundo'),names('!4*'));
+});
+
+test('region searches use recorded exact forms and exclude unknowns under negation',()=>{
+ const match=(p,q)=>ctx.matchesCollectionSearch(p,p.dexNumber,q);
+ const standard={name:'Rattata',dexNumber:19},regional={name:'Alolan Rattata',dexNumber:19};
+ assert.equal(match(standard,'kanto'),true);assert.equal(match(standard,'alola'),false);
+ assert.equal(match(regional,'alola'),true);assert.equal(match(regional,'kanto'),false);
+ assert.equal(match({name:'Meowth',form:'Galarian',dexNumber:52},'galar'),true);
+ assert.equal(match({name:'Typhlosion',form:'Hisuian',dexNumber:157},'hisui'),true);
+ assert.equal(match({name:'Typhlosion',form:'Hisuian',dexNumber:157},'johto'),false);
+ assert.equal(match({name:'Wyrdeer',dexNumber:899},'hisui'),true);
+ assert.equal(match({name:'Zacian',dexNumber:888,form:'Crowned Sword'},'galar'),true);
+ assert.equal(match({name:'Sprigatito',dexNumber:906},'paldea'),true);
+ assert.equal(match({name:'Tauros',form:'Paldean Combat Breed',dexNumber:128},'paldea'),true);
+ assert.equal(match({name:'Wooper',form:'Paldean',dexNumber:194},'johto'),false);
+ assert.equal(match({name:'Dynamax Sneasel',form:'Hisuian',dexNumber:215},'!hisui'),false);
+ assert.equal(match({name:'Basculin',form:'White Striped',dexNumber:550},'hisui'),true);
+ // Darmanitan's reference default is Galarian, not a safe ordinary inference.
+ assert.equal(match({name:'Darmanitan',dexNumber:555},'!galar'),false);
+ assert.equal(match({name:'Darmanitan',form:'Standard',dexNumber:555},'!unova'),false);
+ assert.equal(match({name:'Darmanitan',form:'Galarian Standard',dexNumber:555},'galar'),true);
+ assert.equal(match({name:'Darmanitan',form:'Galarian Standard',dexNumber:555},'unova'),false);
+ assert.equal(match({name:'Darmanitan',form:'Galarian Zen',dexNumber:555},'galar'),true);
+ assert.equal(match({name:'Darmanitan',form:'Zen',dexNumber:555},'unova'),true);
+ assert.equal(match({name:'Dynamax Darmanitan',dexNumber:555},'galar'),true);
+ assert.equal(match({name:'Paldean Tauros',dexNumber:128},'paldea'),true);
+ assert.equal(match({name:'Paldean Aqua Breed Tauros',dexNumber:128},'paldea'),true);
+ assert.equal(match({name:'Paldean Tauros (Blaze Breed)',dexNumber:128},'paldea'),true);
+ assert.equal(match({name:'Paldean Tauros',form:'Combat Breed',dexNumber:128},'paldea'),true);
+ assert.equal(match({name:'Paldean Tauros (Aqua Breed)',form:'Blaze Breed',dexNumber:128},'!paldea'),false);
+ assert.equal(match({name:'Paldean Tauros',form:'Normal',dexNumber:128},'!kanto'),false);
+ assert.equal(match({name:'Paldean Tauros',dexNumber:19},'!kanto'),false);
+ assert.equal(match({name:'Galarian Darmanitan',dexNumber:555},'galar'),true);
+ assert.equal(match({name:'Galarian Darmanitan (Zen)',dexNumber:555},'galar'),true);
+ assert.equal(match({name:'Galarian Standard Darmanitan',form:'Galarian Zen',dexNumber:555},'!unova'),false);
+ assert.equal(match({name:'Meltan',dexNumber:808},'alola'),false);
+ assert.equal(match({name:'Meltan',dexNumber:808},'!alola'),false);
+ assert.equal(match({name:'Unknown',dexNumber:19},'!alola'),false);
+ assert.equal(match({name:'Alolan Rattata',dexNumber:19,form:'Standard'},'alola'),false);
+ assert.equal(match({name:'Rattata',form:'unrecorded-form',dexNumber:19},'!alola'),false);
+ assert.equal(match({...regional,flags:'Shiny'},'alola&shiny'),true);
+});
+
+test('browser origin classification covers every bundled regional form and complete regional name alias',()=>{
+ const browser=vm.createContext({URL,document:{currentScript:{src:'https://fixture.invalid/pokedex.js'}}});
+ for(const file of ['raid-movesets.js','pokedex.js'])vm.runInContext(fs.readFileSync(path.join(__dirname,'..',file),'utf8'),browser);
+ const regions=['kanto','johto','hoenn','sinnoh','unova','kalos','alola','galar','hisui','paldea'];
+ const before=JSON.stringify(ref);let tested=0;
+ for(const species of ref.species)for(const form of species.forms)if(form.c==='Regional'){
+  const expected=regions.find(region=>form.id.includes(region));assert.ok(expected,form.id);
+  for(const record of [{name:species.name,dexNumber:species.n,form:form.l},{name:form.l+' '+species.name,dexNumber:species.n}]){
+   const original=JSON.stringify(record);
+   assert.deepEqual(regions.filter(region=>browser.GoPokedex.inRegion(ref,record,region)===true),[expected],JSON.stringify(record));
+   assert.equal(JSON.stringify(record),original);
+  }
+  tested++;
+ }
+ assert.ok(tested>=59);assert.equal(JSON.stringify(ref),before);
+});
+
+test('fusion searches find only reviewed base and fused forms, not donors or unreleased transformations',()=>{
+ const rows=[
+  {name:'Kyurem',dexNumber:646},{name:'Black Kyurem',dexNumber:646,flags:'Shiny'},{name:'Kyurem',form:'White',dexNumber:646},
+  {name:'Necrozma',dexNumber:800},{name:'Dawn Wings Necrozma',dexNumber:800},{name:'Necrozma',form:'Dusk Mane',dexNumber:800},
+  {name:'Black Kyurem',form:'Fused',dexNumber:646},{name:'Kyurem (White)',form:'Fusion',dexNumber:646},
+  {name:'Kyurem',form:'Fused · Black',dexNumber:646},{name:'Dawn Wings Necrozma',form:'Fused',dexNumber:800},
+  {name:'Necrozma',form:'Fusion',dexNumber:800},
+ ];
+ for(const row of rows){assert.equal(ctx.matchesCollectionSearch(row,row.dexNumber,'fusion'),true,JSON.stringify(row));assert.equal(ctx.matchesCollectionSearch(row,row.dexNumber,'!fusion'),false)}
+ assert.equal(ctx.matchesCollectionSearch(rows[1],646,'fusion&shiny&unova'),true);
+ for(const [name,dexNumber] of [['Solgaleo',791],['Lunala',792],['Reshiram',643],['Zekrom',644],['Meltan',808],['Zacian',888],['Pikachu',25]]){
+  const row={name,dexNumber};assert.equal(ctx.matchesCollectionSearch(row,dexNumber,'fusion'),false);assert.equal(ctx.matchesCollectionSearch(row,dexNumber,'!fusion'),true,JSON.stringify(row))
+ }
+ const uncertain=[{name:'Calyrex',dexNumber:898},{name:'Kyurem',form:'Unknown',dexNumber:646},{name:'Black Kyurem',form:'White',dexNumber:646},{name:'Necrozma',form:'Ultra',dexNumber:800},{name:'Black Kyurem',dexNumber:25},{name:'Unknown nickname',dexNumber:646},{name:'Black Kyurem',form:'Fused · White',dexNumber:646},{name:'Kyurem',form:'Fused · Dusk Mane',dexNumber:646},{name:'Pikachu',form:'Fused',dexNumber:25}];
+ for(const row of uncertain)for(const term of ['fusion','!fusion'])assert.equal(ctx.matchesCollectionSearch(row,row.dexNumber,term),false,JSON.stringify(row)+' '+term);
+ const browser=vm.createContext({URL,document:{currentScript:{src:'https://fixture.invalid/pokedex.js'}}});
+ for(const file of ['raid-movesets.js','pokedex.js'])vm.runInContext(fs.readFileSync(path.join(__dirname,'..',file),'utf8'),browser);
+ for(const row of rows){const original=JSON.stringify(row);assert.equal(browser.GoPokedex.fusionStatus(ref,row),true);assert.equal(browser.GoPokedex.inRegion(ref,row,row.dexNumber===646?'unova':'alola'),true);assert.equal(JSON.stringify(row),original);}
+ for(const row of uncertain)assert.equal(browser.GoPokedex.fusionStatus(ref,row),null);
+});
+
+test('species count searches group recorded Dex IDs across the entire collection, before filter clauses',()=>{
+ const rows=[
+  {name:'Rattata',dex:19,id:'a'},{name:'Alolan Rattata',dex:19,id:'b',flags:'Shiny'},
+  {name:'Kyurem',dex:646,id:'c'},{name:'Black Kyurem',dex:646,id:'d',flags:'Shiny'},{name:'White Kyurem',dex:646,id:'e'},
+  {name:'Pikachu',dex:25,id:'f'},{name:'Unknown',id:'g'},{name:'Invalid',dex:-25,id:'h'},
+ ];
+ const before=JSON.stringify(rows);
+ const counts=ctx.collectionSpeciesCounts(rows,row=>row.dex);
+ const search=q=>rows.filter(row=>ctx.matchesCollectionSearch(row,row.dex,q,null,counts)).map(row=>row.id);
+ assert.deepEqual(search('count2-'),['a','b','c','d','e']);
+ assert.deepEqual(search('count3'),['c','d','e']);
+ assert.deepEqual(search('count1'),['f']);
+ assert.deepEqual(search('count2-3'),['a','b','c','d','e']);
+ assert.deepEqual(search('count-2'),['a','b','f']);
+ assert.deepEqual(search('!count2-'),['f']);
+ assert.deepEqual(search('count2-&shiny'),['b','d'],'other clauses do not recount the filtered subset');
+ assert.deepEqual(search('count3&fusion'),['c','d','e']);
+ assert.deepEqual(search('count2,25'),['a','b','f']);
+ for(const q of ['count','!count','count-','!count3-2','!count1--2','count0'])assert.deepEqual(search(q),[],q);
+ assert.equal(ctx.matchesCollectionSearch(rows[0],19,'!count2',null,null),false);
+ const parsed=ctx.parseCollectionSearch('count2-&shiny');parsed.counts=counts;
+ assert.deepEqual(rows.filter(row=>ctx.matchesCollectionSearch(row,row.dex,'count2-&shiny',parsed)).map(row=>row.id),['b','d']);
+ assert.equal(JSON.stringify(rows),before);
+});
+
+test('costume search uses exact recorded flags or reviewed costume-form categories, not nickname text',()=>{
+ const yes=[{name:'Pikachu',form:'Rock Star',dexNumber:25},{name:'Pop Star Pikachu',dexNumber:25},{name:'Pikachu (Holiday 2016)',dexNumber:25,flags:'Shiny'},{name:'Eevee',form:'Holiday 2022',dexNumber:133},{name:'Pikachu',form:'Costume',dexNumber:25},{name:'Eevee',form:'Costume',flags:'Costume;Shiny',dexNumber:133},{name:'Pikachu',form:'Uncatalogued festive outfit',flags:'Costume',dexNumber:25}];
+ for(const row of yes){assert.equal(ctx.matchesCollectionSearch(row,row.dexNumber,'costume'),true,JSON.stringify(row));assert.equal(ctx.matchesCollectionSearch(row,row.dexNumber,'!costume'),false);}
+ assert.equal(ctx.matchesCollectionSearch(yes[2],25,'costume&shiny'),true);
+ const no=[{name:'Pikachu',nickname:'Costume fan',dexNumber:25},{name:'Pikachu',flags:'Not Costume',dexNumber:25},{name:'Charizard',form:'Mega X',dexNumber:6},{name:'Kyurem',form:'Black',dexNumber:646},{name:'Black Kyurem',form:'Fused',dexNumber:646},{name:'Pikachu',form:'Shiny',dexNumber:25}];
+ for(const row of no){assert.equal(ctx.matchesCollectionSearch(row,row.dexNumber,'costume'),false);assert.equal(ctx.matchesCollectionSearch(row,row.dexNumber,'!costume'),true,JSON.stringify(row));}
+ const uncertain=[{name:'Pikachu',form:'Unknown outfit',dexNumber:25},{name:'Pop Star Pikachu',form:'Rock Star',dexNumber:25},{name:'Pikachu (Rock Star)',form:'Pop Star',dexNumber:25},{name:'Pikachu (Rock Star)',form:'Normal',dexNumber:25},{name:'Pikachu',dexNumber:94,form:'Costume'},{name:'Charizard',form:'Mega X',flags:'Costume',dexNumber:6},{name:'Unknown costume',dexNumber:25}];
+ for(const row of uncertain)for(const q of ['costume','!costume'])assert.equal(ctx.matchesCollectionSearch(row,row.dexNumber,q),false,JSON.stringify(row)+' '+q);
+});
+
+test('browser costume search recognises all 286 bundled costume categories by exact stored code, label and full alias',()=>{
+ const browser=vm.createContext({URL,document:{currentScript:{src:'https://fixture.invalid/pokedex.js'}}});
+ for(const file of ['raid-movesets.js','pokedex.js'])vm.runInContext(fs.readFileSync(path.join(__dirname,'..',file),'utf8'),browser);
+ const before=JSON.stringify(ref);let tested=0;
+ for(const species of ref.species)for(const form of species.forms)if(form.c==='Costume'){
+  for(const row of [{name:species.name,dexNumber:species.n,form:form.id},{name:species.name,dexNumber:species.n,form:form.l},{name:form.l+' '+species.name,dexNumber:species.n}]){
+   const snapshot=JSON.stringify(row);
+   assert.equal(browser.GoPokedex.costumeStatus(ref,row),true,snapshot);
+   const wrong={...row,dexNumber:species.n===25?1:25};
+   assert.equal(browser.GoPokedex.costumeStatus(ref,wrong),null,JSON.stringify(wrong));
+   assert.equal(JSON.stringify(row),snapshot);
+  }
+  tested++;
+ }
+ assert.ok(tested>=286);assert.equal(JSON.stringify(ref),before);
+});
+
+test('malformed or contradictory imported Dex IDs never inflate duplicate counts or match exclusions',()=>{
+ const rows=[
+  {id:'one',name:'Pikachu',dexNumber:'25',dex:25},{id:'two',name:'Pikachu',pokedexNumber:25,dex:25},
+  {id:'hex',name:'Pikachu',dexNumber:'0x19',dex:25},{id:'exp',name:'Pikachu',dexNumber:'2.5e1',dex:25},
+  {id:'both',name:'Pikachu',dexNumber:25,pokedexNumber:94,dex:25},{id:'wrong',name:'Gengar',dexNumber:25,dex:25},
+  {id:'bool',name:'Bulbasaur',dexNumber:true,dex:1},{id:'blank',name:'Pikachu',dexNumber:' ',dex:25},
+  {id:'unknown',name:'Unresolved nickname',dexNumber:25,dex:25},{id:'inferred',name:'Pikachu',dexNumber:'',dex:25}
+ ];
+ const original=JSON.stringify(rows),counts=ctx.collectionSpeciesCounts(rows,row=>row.dex);
+ const search=q=>rows.filter(row=>ctx.matchesCollectionSearch(row,row.dex,q,null,counts)).map(row=>row.id);
+ assert.deepEqual(search('25'),['one','two','unknown','inferred']);
+ assert.deepEqual(search('count4'),['one','two','unknown','inferred']);
+ assert.deepEqual(search('!count3'),['one','two','unknown','inferred']);
+ assert.deepEqual(search('!25'),[]);
+ assert.deepEqual(search('!count4'),[]);
+ assert.equal(JSON.stringify(rows),original);
+});
+
+test('long numeric alternatives validate each row identity once, with no extra lookup for text or move-only searches',()=>{
+ let lookups=0;
+ const state=vm.createContext({PokemonArtwork:{dexNumber(){lookups++;return 25}},resolvedPokemonTypes:p=>({types:p.types||[]}),collectionFormLabel:()=>''});
+ vm.runInContext(html.slice(html.indexOf('function matchesCollectionSearch('),html.indexOf('function filterPokemon(')),state);
+ const row={name:'Pikachu',dexNumber:25,fast:'Thunder Shock'};
+ assert.equal(state.matchesCollectionSearch(row,25,'Pikachu&@Thunder Shock'),true);assert.equal(lookups,0);
+ const q=Array.from({length:60},(_,i)=>500+i).join(',')+',25&!26&!27';
+ assert.equal(state.matchesCollectionSearch(row,25,q),true);assert.equal(lookups,1);
+});
+
+test('GO species-class searches use verified national Dex identity, not manual flags or raid tier',()=>{
+ const rows=[
+  {name:'Mewtwo',dexNumber:150},{name:'Crowned Sword Zacian',dexNumber:888},{name:'Black Kyurem',dexNumber:646},
+  {name:'Type: Null',dexNumber:772},{name:'Cosmog',dexNumber:789},{name:'Mew',dexNumber:151},
+  {name:'Meltan',dexNumber:808},{name:'Guzzlord',dexNumber:799},{name:'Nihilego',dexNumber:793,flags:'Legendary;Shiny'},
+  {name:'Pikachu',dexNumber:25,flags:'Legendary'},{name:'Gengar',dexNumber:150},{name:'Basculegion',dexNumber:902},
+  {name:'Unknown',dexNumber:1026},
+ ];
+ const before=JSON.stringify(rows),names=q=>rows.filter(row=>ctx.matchesCollectionSearch(row,row.dexNumber,q)).map(row=>row.name);
+ assert.deepEqual(names('legendary'),['Mewtwo','Crowned Sword Zacian','Black Kyurem','Type: Null','Cosmog']);
+ assert.deepEqual(names('mythical'),['Mew','Meltan']);
+ assert.deepEqual(names('ultra beasts'),['Guzzlord','Nihilego']);
+ assert.deepEqual(names('ultrabeast&shiny'),['Nihilego']);
+ assert.deepEqual(names('!legendary&!mythical&!ultrabeast'),['Pikachu']);
+ assert.deepEqual(names('!ultrabeast&legendary'),['Mewtwo','Crowned Sword Zacian','Black Kyurem','Type: Null','Cosmog']);
+ assert.deepEqual(names('!legendary'),['Mew','Meltan','Guzzlord','Nihilego','Pikachu']);
+ for(const [flag,query] of [['Legendary','legendary'],['Mythical','mythical'],['Ultra Beast','ultrabeast']]){
+  assert.deepEqual(rows.filter(row=>ctx.matchCollectionStatus(row,flag)).map(row=>row.name),names(query));
+ }
+ assert.match(html,/<option>Legendary<\/option><option>Mythical<\/option><option>Ultra Beast<\/option>/);
+ assert.equal(JSON.stringify(rows),before);
+});
+
+test('reference loading status survives collection remounts, clears unrelated searches and retries a failed load',async()=>{
+ let current={hidden:true,textContent:''},calls=0,resolve,reject,rendered=[];
+ const fresh=()=>current={hidden:true,textContent:''};
+ const loader=()=>{calls++;return new Promise((yes,no)=>{resolve=yes;reject=no})};
+ const env=vm.createContext({document:{getElementById:()=>current},GoPokedex:{load:loader},collectionQuery:'alola',collectionSearchReference:null,collectionSearchReferencePending:null,tab:'Pokémon',pokemonSection:'collection',filterPokemon:q=>rendered.push(q)});
+ vm.runInContext(html.slice(html.indexOf('function collectionSearchNeedsReference('),html.indexOf('function clearCollectionSearch(')),env);
+ const first=env.loadCollectionSearchReference();
+ assert.match(current.textContent,/Loading/);assert.equal(calls,1);
+ const old=current;fresh();await env.loadCollectionSearchReference();
+ assert.equal(calls,1);assert.match(current.textContent,/Loading/);
+ reject(Error('offline'));await first;
+ assert.match(current.textContent,/unavailable/);assert.match(old.textContent,/Loading/);
+ env.collectionQuery='Pikachu';await env.loadCollectionSearchReference();
+ assert.equal(current.hidden,true);assert.equal(current.textContent,'');
+ env.collectionQuery='@ice';const retry=env.loadCollectionSearchReference();
+ assert.equal(calls,2);assert.match(current.textContent,/Loading/);
+ env.collectionQuery='Bulbasaur';await env.loadCollectionSearchReference();
+ assert.equal(current.hidden,true);
+ env.collectionQuery='fusion';fresh();await env.loadCollectionSearchReference();
+ assert.match(current.textContent,/Loading/);assert.equal(calls,2);
+ resolve(ref);await retry;
+ assert.equal(current.hidden,true);assert.deepEqual(rendered,['fusion']);
+ env.collectionQuery='alola';await env.loadCollectionSearchReference();assert.equal(calls,2);assert.equal(current.hidden,true);
 });
