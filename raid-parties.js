@@ -142,6 +142,56 @@
   }
   return {text:clauses.join('&'),broad:loose.size>0||[...species.values()].some(row=>row.wide)};
  }
+ // Rank useful species from the bundled exact-form PvE move reference.
+ // At a common level, compare attack-weighted cyclic power with STAB and
+ // known weaknesses. This is only a shortlist, not battle DPS or survival.
+ function goSimilarCounterSearch(ref,weaknesses,doubleWeaknesses=[],limit=30){
+  if(!Array.isArray(ref?.species)||!ref?.moves||!ref?.typeTable||!Array.isArray(weaknesses)||!Array.isArray(doubleWeaknesses))return null;
+  const types=Object.keys(ref.typeTable),canonical=v=>types.find(t=>t.toLowerCase()===String(v).trim().toLowerCase());
+  const weak=new Set(weaknesses.map(canonical).filter(Boolean)),doubles=new Set(doubleWeaknesses.map(canonical).filter(t=>weak.has(t)));
+  if(!weak.size)return null;
+  const max=Number.isSafeInteger(limit)?Math.max(1,Math.min(30,limit)):30;
+  const eligible=new Map(),metricCache=new Map();
+  const metric=(kind,name)=>{const id=kind+':'+name;if(!metricCache.has(id))metricCache.set(id,soloMove(ref,name,kind));return metricCache.get(id);};
+  const eligibleMove=n=>typeof n==='string'&&n.length<=80&&!/[,;:&|!@]/.test(n)&&n.trim();
+  // GO displays a single Weather Ball name for its typed variants. Preserve
+  // the typed reference when scoring; the generated search is deliberately broad.
+  const token=n=>n.replace(/^Weather Ball (Fire|Ice|Rock|Water|Normal)$/i,'Weather Ball').replace(/^Aura Wheel (Electric|Dark)$/i,'Aura Wheel').replace(/^Lock On$/i,'Lock-On').replace(/^Mud Slap$/i,'Mud-Slap').replace(/^Power Up Punch$/i,'Power-Up Punch');
+  const power=(fast,charged,own)=>{
+   // Continuous-energy cycle approximation. Fast count uses the energy cost;
+   // no incoming damage energy, buffs, weather, dodging or survival modelling.
+   const count=-charged.energy/fast.energy;
+   const hit=m=>m.power*(own.includes(m.type)?1.2:1)*(doubles.has(m.type)?2.56:weak.has(m.type)?1.6:1);
+   return (count*hit(fast)+hit(charged))/(count*fast.seconds+charged.seconds);
+  };
+  for(const species of ref.species){
+   if(!Number.isInteger(species.n)||species.n<=0||!Array.isArray(species.forms))continue;
+   let pairs=[];
+   for(const form of species.forms){
+    if(!['listed','verified'].includes(form.s)||form.s!=='verified'&&species.released!=='listed'||['Max battle','Costume'].includes(form.c))continue;
+    const parent=form.inherit?species.forms.find(f=>f.id===form.inherit):null;
+    const own=form.t||parent?.t,stats=form.b||parent?.b,pool=form.m||parent?.m;
+    if(!Array.isArray(own)||!own.length||!Number.isFinite(stats?.[0])||stats[0]<=0||!Array.isArray(pool))continue;
+    const fast=[...new Set([...(pool[0]||[]),...(pool[2]||[])])].filter(eligibleMove);
+    const charged=[...new Set([...(pool[1]||[]),...(pool[3]||[]),...(form.x?[form.x]:[])])].filter(eligibleMove);
+    for(const f of fast){const fm=metric('fast',f);if(!fm)continue;for(const c of charged){const cm=metric('charged',c);if(!cm||!weak.has(fm.type)&&!weak.has(cm.type))continue;
+     const score=stats[0]*power(fm,cm,own);if(Number.isFinite(score)&&score>0)pairs.push({fast:token(f),charged:token(c),score,form:form.l});
+    }}
+   }
+   pairs.sort((a,b)=>b.score-a.score||a.fast.localeCompare(b.fast)||a.charged.localeCompare(b.charged));
+   if(!pairs.length)continue;
+   const seen=new Set(),best=pairs[0].score,selected=pairs.filter(p=>{const key=p.fast+'|'+p.charged;if(p.score<best*.85||seen.has(key))return false;seen.add(key);return true;}).slice(0,4);
+   eligible.set(species.n,{dex:species.n,name:species.name,score:best,pairs:selected});
+  }
+  const shortlist=[...eligible.values()].sort((a,b)=>b.score-a.score||a.dex-b.dex).slice(0,max);
+  if(!shortlist.length)return null;
+  const fast=[...new Set(shortlist.flatMap(r=>r.pairs.map(p=>p.fast)))],charged=[...new Set(shortlist.flatMap(r=>r.pairs.map(p=>p.charged)))];
+  // OR within each clause; all clauses required. Species and forms can share
+  // attacks, so in-game results need a final form/moveset check.
+  const text=[shortlist.map(r=>r.dex).join(','),fast.map(n=>'@1'+n).join(','),charged.map(n=>'@'+n).join(',')].join('&');
+  if(text.length>8192)return null;
+  return {text,count:shortlist.length,shortlist,broad:true};
+ }
  function savedGoSearch(party,owned,resolveDex){
   const ids=Array.isArray(party?.members)?party.members.map(member=>member?.id):[];
   if(!ids.length||ids.length>partySize||ids.some(id=>!clean(id))||new Set(ids).size!==ids.length)
@@ -277,7 +327,7 @@
   return {status:'ready',low:Math.min(...results),high:Math.max(...results),hp,seconds,
    approximateIV:party.some(p=>p.approximateIV),size:party.length};
  }
- const api={partySize,maxLineupName,normalizeLineupName,target,keyFor,ownedById,save,list,remove,searchLineups,moveMember,lineupText,recommendRaidLineup,goCounterSearch,savedGoSearch,soloRaidEstimate};
+ const api={partySize,maxLineupName,normalizeLineupName,target,keyFor,ownedById,save,list,remove,searchLineups,moveMember,lineupText,recommendRaidLineup,goCounterSearch,goSimilarCounterSearch,savedGoSearch,soloRaidEstimate};
  if(typeof module==='object'&&module.exports)module.exports=api;
  else root.RaidParties=api;
 })(globalThis);

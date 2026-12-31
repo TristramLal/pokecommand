@@ -93,8 +93,8 @@ for(const file of ['index.html','beta/index.html']){
  ({root,panel,controls}=make());
  state.mountCollectionFilters(root);
  assert.equal(panel.open,true,'An unmounted filter disclosure must not overwrite the current state');
- state.setCollectionQuery('x'.repeat(130));
- assert.equal(filtered.at(-1).length,120);
+ state.setCollectionQuery('x'.repeat(file==='index.html'?8200:130));
+ assert.equal(filtered.at(-1).length,file==='index.html'?8192:120);
  if(file==='index.html'){
   state.setPokeFilter('flag','Purified');state.setPokeFilter('sort','cpHigh');
   assert.equal(controls['#clearCollectionSearch'].hidden,false);

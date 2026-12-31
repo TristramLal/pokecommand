@@ -299,7 +299,10 @@ for(const file of ['index.html','beta/index.html']){
  assert.match(source,/id="raidView-build" hidden/);
  assert.match(source,/id="raidMode-max" hidden/);
  assert.match(source,/id="copyTopRaidSearch">Copy my team/);
- assert.match(source,/id="copyPossibleRaidSearch">Find more in GO/);
+ if(file==='index.html'){
+  assert.match(source,/id="similarRaidSearch">Find similar counters/);
+  assert.match(source,/id="copyPossibleRaidSearch">Copy weakness filter/);
+ }else assert.match(source,/id="copyPossibleRaidSearch">Find more in GO/);
  assert.match(source,/id="startupRecovery".*safeAppUpdate\(this\)/);
  assert.ok(source.includes('background-color:color-mix(in srgb,var(--region-c) 80%,#171d32)'));
  assert.ok(source.includes('--region-a:#9970ef;--region-b:#cc8ef2'));

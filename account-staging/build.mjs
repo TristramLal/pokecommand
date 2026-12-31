@@ -33,7 +33,7 @@ const replace=(pattern,sub)=>{shell=replaceOnce(shell,pattern,sub)};
 // Skip costly type lookups on collection rows the other filters already rejected.
 const collectionFilterWork=await read('account-staging/collection-filter-work.js');
 replace('function filterPokemon(q){',()=>collectionFilterWork+'\nfunction filterPokemon(q){');
-replace("p=>{let n=dexNumber(p),types=resolvedPokemonTypes(p).types,iv=pokeIVTotal(p),cp=Number(p.cp)||0;if(!matchesCollectionSearch(p,n,term))return false;if(f.type&&!types.some(t=>t.toLowerCase()===f.type.toLowerCase()))return false;if(!matchCollectionStatus(p,f.flag))return false;if(f.minIV&&(iv===null||iv<Number(f.minIV)))return false;if(f.minCP&&cp<Number(f.minCP))return false;if(f.maxCP&&cp>Number(f.maxCP))return false;return true}", "p=>accountCollectionFilterMatch(p,f,term)");
+replace("p=>{let n=dexNumber(p),types=resolvedPokemonTypes(p).types,iv=pokeIVTotal(p),cp=Number(p.cp)||0;if(!matchesCollectionSearch(p,n,term,parsed))return false;if(f.type&&!types.some(t=>t.toLowerCase()===f.type.toLowerCase()))return false;if(!matchCollectionStatus(p,f.flag))return false;if(f.minIV&&(iv===null||iv<Number(f.minIV)))return false;if(f.minCP&&cp<Number(f.minCP))return false;if(f.maxCP&&cp>Number(f.maxCP))return false;return true}", "p=>accountCollectionFilterMatch(p,f,term,parsed)");
 // Recover an empty filtered collection without erasing the query or sort order.
 replace(" pokemonFilters={...collectionFilterDefaults};\n paintCollectionFilters(document);",
  " pokemonFilters={...collectionFilterDefaults,sort:pokemonFilters.sort};\n paintCollectionFilters(document);");
@@ -232,12 +232,12 @@ replace(` const announcements=lineups.length>0||rotations.some(r=>!r.group);
   snapshot:raidScheduleCache,now,hasAnnouncements,hasSavedListings,hasVisibleSaved,hasVisibleAnnouncements});`);
 // Tolerate ordinary keyboard spellings and form words without relaxing exact # searches.
 replace(
- "return [p.name,p.nickname,p.flags,p.form,collectionFormLabel(p),dex?'#'+dex:'',dex||''].join(' ').toLowerCase().includes(term);",
- `const query=term.normalize('NFKD').replace(/\\p{Diacritic}/gu,'');
+ "return [p.name,p.nickname,p.flags,p.form,collectionFormLabel(p),dex?'#'+dex:'',dex||''].join(' ').toLowerCase().includes(token);",
+ `const query=token.normalize('NFKD').replace(/\\p{Diacritic}/gu,'');
  const nidoran=huntSuggestionNameKey(query);
  if(nidoran.startsWith('nidoran:'))return huntSuggestionNameKey(p.name)===nidoran;
  const fields=[p.name,p.nickname,p.flags,p.form,collectionFormLabel(p),dex?'#'+dex:'',dex||''].join(' ');
- if(fields.toLowerCase().includes(term))return true;
+ if(fields.toLowerCase().includes(token))return true;
  return /[a-z0-9♀♂]/.test(query)&&activeHuntNameMatches(fields,query);`);
 // During a retry, show what is actually available instead of repeating a stale error.
 replace("if(eventFeedPending)return 'Refreshing…';", "if(eventFeedPending)return eventFeed?'Refreshing · showing saved events':'Checking for events…';");

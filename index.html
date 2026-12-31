@@ -1913,7 +1913,7 @@ if(tab==='Community'){out='<h2>Harmony & Palmview</h2>'+card('🏕️ Harmony Ca
 document.getElementById('view').innerHTML=out;if(tab==='Hunts'){paintHuntSuggestions();void refreshLiveEvents()}if(tab==='Raids'){showRaidView(raidView,raidMode);renderRaidSchedule();refreshRaidSchedule();paintScheduledPlanner();team();restoreMaxPlan();maxReadiness();renderRaidParties();document.getElementById('editRaidParty').onclick=()=>openRaidPartyEditor(currentRaidPartyBoss());document.getElementById('newRaidLineup').onclick=()=>openRaidPartyEditor(currentRaidPartyBoss(),undefined,{creatingNamed:true})}}
 const DEX_KEY='pokecommand:pokedex-numbers:v1';let dexMap={};try{dexMap=JSON.parse(localStorage.getItem(DEX_KEY)||'{}')||{}}catch(e){}
 function dexName(p){return String(p.name||'').replace(/\s*\([^)]*\)\s*$/,'').trim().toLowerCase().replace(/[’']/g,"'").replace(/♀/g,'-f').replace(/♂/g,'-m')}
-function dexNumber(p){let n=Number(p.dexNumber||p.pokedexNumber||dexMap[dexName(p)]);return Number.isInteger(n)&&n>0?n:null}
+function dexNumber(p){let n=Number(p.dexNumber||p.pokedexNumber||dexMap[dexName(p)]||(typeof PokemonArtwork!=='undefined'?PokemonArtwork.dexNumber(p.name):null));return Number.isInteger(n)&&n>0?n:null}
 async function refreshDexNumbers(){try{let res=await fetch('https://pogoapi.net/api/v1/pokemon_names.json',{cache:'no-store'});if(!res.ok)throw Error('HTTP '+res.status);let raw=await res.json(),next={};for(let [key,value] of Object.entries(raw)){let id=Number(key),name=typeof value==='string'?value:value?.name;if(Number.isInteger(id)&&id>0&&typeof name==='string')next[name.toLowerCase().replace(/[’']/g,"'")]=id}if(Object.keys(next).length<500)throw Error('Incomplete Pokédex response');dexMap=next;localStorage.setItem(DEX_KEY,JSON.stringify(dexMap));if(!collectionCanWrite(false))return;let changed=false;for(let p of data.pokemon){let n=dexNumber(p);if(n&&!p.dexNumber){p.dexNumber=n;changed=true}}if(changed)save();else render()}catch(e){console.warn('Pokédex lookup unavailable:',e)}}
 const COLLECTION_LAYOUT_KEY=TAB_KEY+':collection-layout';
 let collectionLayout='grid';
@@ -1928,7 +1928,7 @@ function collectionWorkspace(){
   '<button type="button" class="secondary" onclick="refreshCollectionImages(this)">Refresh images</button></div>'+
   '<p id="collectionImageStatus" class="muted" role="status" hidden></p>'+
   '<p id="collectionCloudStatus" class="muted" role="status" hidden></p>'+
-  '<div class="raid-boss-search collection-search"><label><span class="event-link-text-accessible">Search collection</span><input id="search" type="search" maxlength="120" autocomplete="off" placeholder="Search name, nickname or Pokédex #…" oninput="setCollectionQuery(this.value)"></label><button id="clearCollectionSearch" type="button" class="secondary" onclick="clearCollectionSearch()"'+(collectionQuery?'':' hidden')+'>Clear search</button></div>'+filterOptions()+
+  '<div class="raid-boss-search collection-search"><label><span class="event-link-text-accessible">Search collection</span><input id="search" type="search" maxlength="8192" autocomplete="off" placeholder="Search name, #, @move, CP…" aria-describedby="collectionSearchHint" oninput="setCollectionQuery(this.value)"></label><button id="clearCollectionSearch" type="button" class="secondary" onclick="clearCollectionSearch()"'+(collectionQuery?'':' hidden')+'>Clear search</button></div><details id="collectionSearchHint" class="raid-team-tools"><summary>Pokémon GO search tips</summary><p class="raid-small">Paste a GO search string. Use <b>@ice,@water</b> for either recorded attack type; <b>@1Bubble</b> for a Fast Attack; <b>699,584&amp;cp2000-</b> for either Pokédex number with CP 2,000 or more. Use commas for alternatives, &amp; for combinations, ! to exclude. Filters use recorded data only.</p></details><p id="collectionSearchReferenceStatus" class="raid-small" role="status" hidden></p>'+filterOptions()+
   '<div class="collection-layout" role="group" aria-label="Collection layout">'+options+'</div>'+
   '<div id="pokeList"'+(collectionLayout==='list'?' class="collection-compact"':'')+'></div>';
 }
@@ -1942,6 +1942,7 @@ function setCollectionLayout(mode){
 const collectionFilterDefaults=Object.freeze({sort:'dex',type:'',flag:'',minIV:'',minCP:'',maxCP:''});
 const collectionFilterControls=Object.freeze({sort:'pokeSort',type:'pokeType',flag:'pokeFlag',minIV:'pokeIV',minCP:'pokeMinCP',maxCP:'pokeMaxCP'});
 let pokemonFilters={...collectionFilterDefaults},collectionQuery='',collectionFiltersOpen=false;
+let collectionSearchReference=null,collectionSearchReferencePending=null;
 function filterOptions(){return '<details class="filter-panel"><summary>⚲ Filters & sorting</summary><div class="filter-grid"><label>Sort by<select id="pokeSort" onchange="setPokeFilter('+"'sort'"+',this.value)"><option value="dex" selected>Pokédex number</option><option value="name">Name A–Z</option><option value="cpHigh">CP highest first</option><option value="cpLow">CP lowest first</option><option value="ivHigh">IV total highest first</option></select></label><label>Pokémon type<select id="pokeType" onchange="setPokeFilter('+"'type'"+',this.value)"><option value="">All types</option>'+POKEMON_TYPES.map(t=>'<option>'+t+'</option>').join('')+'</select></label><label>Special status<select id="pokeFlag" onchange="setPokeFilter('+"'flag'"+',this.value)"><option value="">All Pokémon</option><option>Shiny</option><option>Shundo</option><option>Shadow</option><option>Purified</option><option>Dynamax</option><option>Gigantamax</option><option>Legendary</option><option>Mythical</option></select></label><label>IVs<select id="pokeIV" onchange="setPokeFilter('+"'minIV'"+',this.value)"><option value="">All IVs</option><option value="45">Perfect (15/15/15)</option><option value="42">93% or better</option><option value="36">80% or better</option></select></label><label>Minimum CP<input type="number" min="0" id="pokeMinCP" placeholder="Any" oninput="setPokeFilter('+"'minCP'"+',this.value)"></label><label>Maximum CP<input type="number" min="0" id="pokeMaxCP" placeholder="Any" oninput="setPokeFilter('+"'maxCP'"+',this.value)"></label></div><button type="button" class="secondary" onclick="clearPokeFilters()">Clear filters</button></details>'}
 function paintCollectionFilters(root){
  for(const [key,id] of Object.entries(collectionFilterControls)){
@@ -1958,12 +1959,25 @@ function mountCollectionFilters(root){
  }
  paintCollectionFilters(root);
  filterPokemon(collectionQuery);
+ if(collectionQuery.includes('@'))void loadCollectionSearchReference();
 }
 function setCollectionQuery(value){
- collectionQuery=String(value??'').slice(0,120);
+ collectionQuery=String(value??'').slice(0,8192);
  const clear=document.getElementById('clearCollectionSearch');
  if(clear)clear.hidden=!collectionQuery;
  filterPokemon(collectionQuery);
+ if(collectionQuery.includes('@'))void loadCollectionSearchReference();
+}
+// The same locally bundled reference powers the Pokédex. Missing or
+// ambiguous type data remains unknown rather than inventing an attack type.
+async function loadCollectionSearchReference(){
+ if(collectionSearchReference||collectionSearchReferencePending||typeof globalThis.GoPokedex?.load!=='function')return;
+ const status=document.getElementById('collectionSearchReferenceStatus');
+ if(status){status.hidden=false;status.textContent='Loading attack reference…';}
+ collectionSearchReferencePending=GoPokedex.load();
+ try{collectionSearchReference=await collectionSearchReferencePending;if(tab==='Pokémon'&&pokemonSection==='collection'&&collectionQuery.includes('@'))filterPokemon(collectionQuery);}
+ catch{if(status?.isConnected){status.hidden=false;status.textContent='Attack reference unavailable. Searching recorded move names and known types.';}}
+ finally{collectionSearchReferencePending=null;if(collectionSearchReference&&status?.isConnected)status.hidden=true;}
 }
 function clearCollectionSearch(){
  const input=document.getElementById('search');
@@ -2142,11 +2156,56 @@ function mountLocalPhotoEditor(dialog,p){
 }
 
 function showPokemonDetail(id){let p=data.pokemon.find(x=>x.id===id);if(!p)return;let fields=[['name','Pokémon'],['dexNumber','Pokédex number'],['nickname','Nickname'],['form','Form'],['cp','CP'],['currentHP','Displayed HP'],['atk','Attack IV'],['def','Defence IV'],['hp','HP IV'],['fast','Fast attack'],['charged','Charged attack'],['flags','Flags'],['maxAttack','Max Attack'],['maxGuard','Max Guard'],['maxSpirit','Max Spirit']];let numbers=new Set(['dexNumber','cp','currentHP','atk','def','hp','maxAttack','maxGuard','maxSpirit']);let d=document.getElementById('modal');d.innerHTML='<h2 id="detailHeading">'+esc(p.name)+'</h2>'+collectionFormBadge(collectionFormLabel(p))+'<div id="detailPhoto">'+pokemonPhotoTile(p)+'</div>'+localAppraisalPhotoControls()+'<p class="notice" id="detailNotice">View only. Tap Edit to change the boxes below.</p><div class="poke-detail-grid">'+fields.map(([key,label])=>'<div class="detail-field"><label for="detail-'+key+'">'+esc(label)+'</label><strong data-value="'+key+'">'+esc(p[key]===undefined||p[key]===null||p[key]===''?'—':p[key])+'</strong><input id="detail-'+key+'" data-edit="'+key+'" type="'+(numbers.has(key)?'number':'text')+'" value="'+esc(p[key]??'')+'" style="display:none" '+(['atk','def','hp'].includes(key)?'min="0" max="15" step="1"':'')+'></div>').join('')+'</div><div class="row" style="margin-top:16px" id="detailActions"><button type="button" id="detailEdit">✎ Edit</button><button type="button" class="warn" id="detailDelete">Delete</button><button type="button" class="secondary" id="detailClose">Close</button><button type="button" id="detailSave" style="display:none">Save changes</button><button type="button" class="secondary" id="detailCancel" style="display:none">Cancel editing</button></div>';d.showModal();const rating=mountRaidMovesetRating(d,p,d.querySelector('#detailActions'));rating.show(false);let editing=false;function toggle(on){editing=on;rating.show(on);d.querySelectorAll('[data-edit]').forEach(n=>n.style.display=on?'block':'none');d.querySelectorAll('[data-value]').forEach(n=>n.style.display=on?'none':'block');for(let key of ['detailEdit','detailDelete','detailClose'])d.querySelector('#'+key).style.display=on?'none':'';for(let key of ['detailSave','detailCancel'])d.querySelector('#'+key).style.display=on?'':'none';d.querySelector('#detailNotice').textContent=on?'Editing in place. Save changes or cancel to discard them.':'View only. Tap Edit to change the boxes below.'}d.querySelector('#detailEdit').addEventListener('click',()=>toggle(true));d.querySelector('#detailCancel').addEventListener('click',()=>{d.querySelectorAll('[data-edit]').forEach(n=>n.value=p[n.dataset.edit]??'');toggle(false)});d.querySelector('#detailSave').addEventListener('click',()=>{let changes={};for(let input of d.querySelectorAll('[data-edit]')){let k=input.dataset.edit,v=input.value.trim();if(numbers.has(k)&&v!==''&&(!Number.isFinite(+v)||+v<0||!Number.isInteger(+v))){alert('Enter a valid non-negative whole number for '+k);return}if(['atk','def','hp'].includes(k)&&v!==''&&+v>15){alert('IVs must be between 0 and 15.');return}changes[k]=v}if(!changes.name){alert('Pokémon name is required.');return}if(!collectionCanWrite())return;Object.assign(p,saveAutomaticTyping({...p,...changes},p));if(!save())return;d.querySelector('#detailHeading').textContent=p.name;d.querySelectorAll('[data-value]').forEach(n=>{let v=p[n.dataset.value];n.textContent=v===undefined||v===null||v===''?'—':v});toggle(false)});d.querySelector('#detailDelete').addEventListener('click',()=>{d.close();deletePokemon(id)});d.querySelector('#detailClose').addEventListener('click',()=>d.close());mountLocalPhotoEditor(d,p);showPokemonPhotos()}
-function matchesCollectionSearch(p,dex,term){
+function matchesCollectionSearch(p,dex,term,parsed){
  if(!term)return true;
- const number=/^#\s*(\d{1,12})$/.exec(term);
- if(number)return dex!=null&&Number(number[1])===dex;
- return [p.name,p.nickname,p.flags,p.form,collectionFormLabel(p),dex?'#'+dex:'',dex||''].join(' ').toLowerCase().includes(term);
+ return (parsed||parseCollectionSearch(term)).every(group=>group.some(t=>collectionSearchTerm(p,dex,t)));
+}
+function parseCollectionSearch(query){
+ // Pokémon GO groups comma/colon/semicolon alternatives before required
+ // clauses separated by '&' or '|'. Keep names with spaces as one token.
+ return String(query??'').slice(0,8192).toLowerCase().trim().split(/[&|]/).map(group=>group.split(/[,;:]/).map(t=>t.trim()).filter(Boolean)).filter(g=>g.length);
+}
+function collectionSearchNumber(value,range){
+ if(value===null||value===undefined||String(value).trim()===''||typeof value==='boolean')return false;
+ const n=Number(value);if(!Number.isInteger(n)||n<0)return false;
+ const match=/^(\d+)?-(\d+)?$/.exec(range);
+ if(match&&(match[1]||match[2]))return (!match[1]||n>=Number(match[1]))&&(!match[2]||n<=Number(match[2]));
+ return /^\d+$/.test(range)&&n===Number(range);
+}
+function collectionSearchKey(value){return String(value??'').normalize('NFKD').replace(/\p{Diacritic}/gu,'').toLowerCase().replace(/[^a-z0-9+]+/g,'');}
+function collectionSearchMoveType(p,kind){
+ const name=String(p[kind]??'').trim();if(!name)return '';
+ const ambiguous=['hiddenpower','weatherball','aurawheel'].includes(collectionSearchKey(name));
+ const recorded=ambiguous?p[kind+'Type']:typeof moveType==='function'&&['fast','charged'].includes(kind)?moveType(p,kind):p[kind+'Type'];
+ if(recorded)return String(recorded).toLowerCase();
+ const ref=typeof collectionSearchReference!=='undefined'?collectionSearchReference:null,slot=kind==='fast'?'fast':'charged';
+ if(!ref?.moves||collectionSearchKey(name)==='hiddenpower')return '';
+ const exact=Object.entries(ref.moves).filter(([key])=>key.startsWith(slot+':')&&collectionSearchKey(key.slice(slot.length+1))===collectionSearchKey(name));
+ return exact.length===1&&!exact[0][1]?.ambiguous?String(exact[0][1]?.t||'').toLowerCase():'';
+}
+function collectionSearchTerm(p,dex,token){
+ if(token.startsWith('!')){const prefix=/^!+/.exec(token)[0],rest=token.slice(prefix.length).trim();return !!rest&&(prefix.length%2===1?!collectionSearchTerm(p,dex,rest):collectionSearchTerm(p,dex,rest));}
+ const number=/^#?\s*(\d{1,12}(?:-\d{1,12})?)$/.exec(token);
+ if(number)return collectionSearchNumber(dex,number[1]);
+ const stat=/^(cp|hp)\s*((?:\d+)?-(?:\d+)?|\d+)$/.exec(token);
+ if(stat)return collectionSearchNumber(stat[1]==='cp'?p.cp:(p.maxHP??p.currentHP),stat[2]);
+ const star=/^([0-4])\*$/.exec(token);
+ if(star){const v=typeof pokeIVTotal==='function'?pokeIVTotal(p):null;return v!==null&&Number(star[1])===(v===45?4:v>=37?3:v>=30?2:v>=23?1:0);}
+ if(token.startsWith('@')){
+  const slot=/^@([123])?\s*(.+)$/.exec(token);if(!slot)return false;
+  const types=['normal','fire','water','electric','grass','ice','fighting','poison','ground','flying','psychic','bug','rock','ghost','dragon','dark','steel','fairy'];
+  const wanted=collectionSearchKey(slot[2]);if(!wanted)return false;
+  const keys=slot[1]==='1'?['fast']:slot[1]==='2'?['charged']:slot[1]==='3'?['charged2']:['fast','charged','charged2'];
+  return keys.some(kind=>String(p[kind]??'').trim()&&(types.includes(wanted)?collectionSearchMoveType(p,kind)===wanted:collectionSearchKey(p[kind]).startsWith(wanted)));
+ }
+ const flags={'hundo':'hundo','shundo':'shundo','shiny':'shiny','shadow':'shadow','purified':'purified','dynamax':'dynamax','gigantamax':'gigantamax','legendary':'legendary','mythical':'mythical','lucky':'lucky','favorite':'favorite','favourite':'favourite'};
+ if(Object.hasOwn(flags,token)){
+  if(token==='hundo')return typeof pokeIVTotal==='function'&&pokeIVTotal(p)===45;
+  return matchCollectionStatus(p,flags[token])||(token==='favorite'&&matchCollectionStatus(p,'favourite'))||(token==='favourite'&&matchCollectionStatus(p,'favorite'));
+ }
+ const typeNames=['normal','fire','water','electric','grass','ice','fighting','poison','ground','flying','psychic','bug','rock','ghost','dragon','dark','steel','fairy'];
+ if(typeNames.includes(token)&&typeof resolvedPokemonTypes==='function')return resolvedPokemonTypes(p).types.some(t=>t.toLowerCase()===token);
+ return [p.name,p.nickname,p.flags,p.form,collectionFormLabel(p),dex?'#'+dex:'',dex||''].join(' ').toLowerCase().includes(token);
 }
 function matchCollectionStatus(p,flag){
  if(!flag)return true;
@@ -2156,7 +2215,7 @@ function matchCollectionStatus(p,flag){
  if(wanted==='shundo')return tokens.includes('shiny')&&[p.atk,p.def,p.hp].every(iv=>iv===15||typeof iv==='string'&&iv.trim()==='15');
  return tokens.includes(wanted);
 }
-function filterPokemon(q){let f=pokemonFilters,term=String(q||'').toLowerCase().trim();let rows=data.pokemon.filter(p=>{let n=dexNumber(p),types=resolvedPokemonTypes(p).types,iv=pokeIVTotal(p),cp=Number(p.cp)||0;if(!matchesCollectionSearch(p,n,term))return false;if(f.type&&!types.some(t=>t.toLowerCase()===f.type.toLowerCase()))return false;if(!matchCollectionStatus(p,f.flag))return false;if(f.minIV&&(iv===null||iv<Number(f.minIV)))return false;if(f.minCP&&cp<Number(f.minCP))return false;if(f.maxCP&&cp>Number(f.maxCP))return false;return true});rows.sort((a,b)=>f.sort==='dex'?(dexNumber(a)??99999)-(dexNumber(b)??99999):f.sort==='cpHigh'?(Number(b.cp)||0)-(Number(a.cp)||0):f.sort==='cpLow'?(Number(a.cp)||0)-(Number(b.cp)||0):f.sort==='ivHigh'?(pokeIVTotal(b)??-1)-(pokeIVTotal(a)??-1):String(a.name).localeCompare(String(b.name)));let list=document.getElementById('pokeList');if(!list)return;list.innerHTML='<p class="muted">'+rows.length+' of '+data.pokemon.length+' Pokémon</p>'+(rows.length?'<div class="poke-grid">'+rows.map(p=>{const form=collectionFormLabel(p),dex=dexNumber(p),cp=Number(p.cp);return '<section class="poke-tile" role="button" tabindex="0" data-tile-id="'+esc(p.id)+'" aria-label="View '+esc(p.name)+(form?', '+esc(form):'')+' details">'+pokemonPhotoTile(p)+'<div class="collection-tile-meta"><h3>'+esc(p.name)+pokeTileIVLabel(p)+(p.nickname?' · '+esc(p.nickname):'')+'</h3>'+collectionFormBadge(form)+(dex?'<div class="dex-label">#'+String(dex).padStart(4,'0')+'</div>':'')+(Number.isInteger(cp)&&cp>0?'<span class="collection-list-cp">CP '+cp+'</span>':'')+'</div></section>'}).join('')+'</div>':'<p class="muted">No Pokémon match your filters.</p>');list.querySelectorAll('[data-tile-id]').forEach(node=>{let id=node.dataset.tileId;node.addEventListener('click',()=>showPokemonDetail(id));node.addEventListener('keydown',e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();showPokemonDetail(id)}})});showPokemonPhotos()}
+function filterPokemon(q){let f=pokemonFilters,term=String(q||'').toLowerCase().trim(),parsed=parseCollectionSearch(term);let rows=data.pokemon.filter(p=>{let n=dexNumber(p),types=resolvedPokemonTypes(p).types,iv=pokeIVTotal(p),cp=Number(p.cp)||0;if(!matchesCollectionSearch(p,n,term,parsed))return false;if(f.type&&!types.some(t=>t.toLowerCase()===f.type.toLowerCase()))return false;if(!matchCollectionStatus(p,f.flag))return false;if(f.minIV&&(iv===null||iv<Number(f.minIV)))return false;if(f.minCP&&cp<Number(f.minCP))return false;if(f.maxCP&&cp>Number(f.maxCP))return false;return true});rows.sort((a,b)=>f.sort==='dex'?(dexNumber(a)??99999)-(dexNumber(b)??99999):f.sort==='cpHigh'?(Number(b.cp)||0)-(Number(a.cp)||0):f.sort==='cpLow'?(Number(a.cp)||0)-(Number(b.cp)||0):f.sort==='ivHigh'?(pokeIVTotal(b)??-1)-(pokeIVTotal(a)??-1):String(a.name).localeCompare(String(b.name)));let list=document.getElementById('pokeList');if(!list)return;list.innerHTML='<p class="muted">'+rows.length+' of '+data.pokemon.length+' Pokémon</p>'+(rows.length?'<div class="poke-grid">'+rows.map(p=>{const form=collectionFormLabel(p),dex=dexNumber(p),cp=Number(p.cp);return '<section class="poke-tile" role="button" tabindex="0" data-tile-id="'+esc(p.id)+'" aria-label="View '+esc(p.name)+(form?', '+esc(form):'')+' details">'+pokemonPhotoTile(p)+'<div class="collection-tile-meta"><h3>'+esc(p.name)+pokeTileIVLabel(p)+(p.nickname?' · '+esc(p.nickname):'')+'</h3>'+collectionFormBadge(form)+(dex?'<div class="dex-label">#'+String(dex).padStart(4,'0')+'</div>':'')+(Number.isInteger(cp)&&cp>0?'<span class="collection-list-cp">CP '+cp+'</span>':'')+'</div></section>'}).join('')+'</div>':'<p class="muted">No Pokémon match your filters.</p>');list.querySelectorAll('[data-tile-id]').forEach(node=>{let id=node.dataset.tileId;node.addEventListener('click',()=>showPokemonDetail(id));node.addEventListener('keydown',e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();showPokemonDetail(id)}})});showPokemonPhotos()}
 const huntSuggestionSources=Object.freeze({
  wild:'https://www.reddit.com/r/TheSilphRoad/comments/1rp0ld2/the_flattening_of_shiny_rates_and_future/',
  legendary:'https://www.reddit.com/r/TheSilphRoad/comments/btum0y/cresselia_shiny_rate/',
@@ -3754,7 +3813,7 @@ function raidCoverageReadinessHTML(check){
  const name=next?.p&&(next.p.nickname?next.p.nickname+' ('+next.p.name+')':next.p.name);
  const hint=next?.kind==='record'?'<p class="raid-small">Check '+esc(name)+'’s attacks in GO, then record any missing move info.</p><button type="button" class="secondary" data-raid-readiness-edit="'+esc(next.p.id)+'">Edit recorded moves</button>':
   next?.kind==='move'?'<p class="raid-small">Check '+esc(name)+' in GO: its form reference lists <strong>'+esc(next.move)+'</strong> as a '+esc(next.type)+' '+esc(next.slot)+' attack. Verify the move in GO before using a TM.</p>':
-  next?.kind==='search'?'<p class="raid-small">Use Find more in GO to look for a Pokémon with a matching attack.</p>':'';
+  next?.kind==='search'?'<p class="raid-small">Use Find similar counters or copy the weakness filter to look for matching attacks.</p>':'';
  return '<div class="raid-readiness" aria-label="Raid team readiness"><p><strong>'+esc(parts.join(' · '))+'</strong></p>'+hint+'</div>';
 }
 function soloRaidEstimateHTML(){return '<section class="raid-readiness" aria-label="Solo raid estimate"><p><strong>Estimated solo damage</strong></p><p role="status" data-solo-result>Waiting to calculate…</p><p class="raid-small" data-solo-hint hidden></p><button type="button" class="secondary" data-solo-retry hidden>Retry estimate</button></section>'}
@@ -3827,7 +3886,7 @@ function team(){
  const go=RaidParties.goCounterSearch(lineup.map(x=>x.p),p=>PokemonArtwork.dexNumber(p.name)||dexNumber(p));
  const possible=RaidSchedule.goWeaknessSearch(weak);
  const possibleControls=possible?
-  '<div class="row"><button type="button" class="secondary" id="copyPossibleRaidSearch">Find more in GO</button></div>'+
+  '<div class="row"><button type="button" class="secondary" id="similarRaidSearch">Find similar counters</button><button type="button" class="secondary" id="copyPossibleRaidSearch">Copy weakness filter</button></div><p class="raid-small" id="similarRaidSearchStatus" role="status"></p><div id="similarRaidSearchOutput" hidden><label>Similar counter search<textarea rows="5" readonly></textarea></label><div class="row"><button type="button" id="copySimilarRaidSearch">Copy to GO</button><button type="button" class="secondary" id="useSimilarRaidSearch">Search my collection</button></div></div>'+
   '<p class="raid-small" id="possibleRaidSearchStatus" role="status"></p>'+
   '<div id="possibleRaidSearchFallback" hidden><label>Possible counters search string<textarea rows="2" readonly></textarea></label></div>':'';
  const lineupPreview=!lineup.length?'':
@@ -3844,7 +3903,7 @@ function team(){
  (lineup.length?soloRaidEstimateHTML():'')+
  raidCoverageReadinessHTML(readiness)+lineupPreview+'<div class="raid-search-actions">'+goControls+possibleControls+'</div>'+
  (go?.broad?'<p class="raid-small">Check forms and duplicates after pasting in GO.</p>':'')+
- (matches.length?'<details class="raid-all-counters"><summary>See all collection candidates</summary><p class="raid-small">Ranked by type and move coverage, not damage or survival. “Find more in GO” searches matching attacks across your entire GO inventory.</p>'+groups.map((group,i)=>{
+ (matches.length?'<details class="raid-all-counters"><summary>See all collection candidates</summary><p class="raid-small">Ranked by type and move coverage, not damage or survival. Find similar counters uses the bundled moves and species reference; the weakness filter searches all recorded matching attacks.</p>'+groups.map((group,i)=>{
   const list=matches.filter(p=>p.counter.group===group);
   return list.length?'<h4>'+group+'</h4><div class="raid-list">'+rows(list,i===0)+'</div>':i===0?'<p class="muted">No recorded moves hit a listed weakness.</p>':'';
  }).join('')+'</details>':'<p>Add Pokémon to your collection to see candidates.</p>');
@@ -3862,6 +3921,25 @@ function team(){
  if(edit)edit.onclick=()=>editPokemon(edit.dataset.raidReadinessEdit);
  bindSearchCopy('copyTopRaidSearch','topRaidSearch',go?.text);
  bindSearchCopy('copyPossibleRaidSearch','possibleRaidSearch',possible);
+ const similar=root.querySelector('#similarRaidSearch');
+ if(similar)similar.onclick=async ()=>{
+  const status=root.querySelector('#similarRaidSearchStatus'),output=root.querySelector('#similarRaidSearchOutput'),field=output.querySelector('textarea');
+  similar.disabled=true;status.textContent='Building a search from the Pokémon and attack reference…';output.hidden=true;
+  try{
+   const reference=await GoPokedex.load(),result=RaidParties.goSimilarCounterSearch(reference,weak,doubles);
+   if(!similar.isConnected)return;
+   if(!result?.text){status.textContent='No reviewed counter shortlist found. Use Copy weakness filter instead.';return;}
+   field.value=result.text;output.hidden=false;status.textContent=result.count+' suggested species. This is a broad type-based shortlist, not a damage simulation. Check forms and moves in GO; some attacks may be exclusive.';
+   root.querySelector('#copySimilarRaidSearch').onclick=async()=>{
+    try{await navigator.clipboard.writeText(result.text);status.textContent='Copied. Paste into the Pokémon GO search bar.';}
+    catch{field.focus();field.select();status.textContent='Select and copy the search string above.';}
+   };
+   root.querySelector('#useSimilarRaidSearch').onclick=()=>{
+    collectionSearchReference=reference;collectionQuery=result.text;pokemonSection='collection';tab='Pokémon';render();document.getElementById('search')?.focus({preventScroll:true});
+   };
+  }catch{if(similar.isConnected)status.textContent='Reference unavailable. Copy weakness filter still works.';}
+  finally{if(similar.isConnected)similar.disabled=false;}
+ };
  root.querySelectorAll('[data-raid-id]').forEach(node=>{let open=()=>showRaidDetail(node.dataset.raidId);node.addEventListener('click',open);node.addEventListener('keydown',e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();open()}})});showPokemonPhotos()
 }
 function raidMoveDetail(name,move){

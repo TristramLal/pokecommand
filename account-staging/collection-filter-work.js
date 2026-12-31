@@ -1,6 +1,6 @@
 // Resolve Pokémon typing only if a type filter can still affect the result.
-function accountCollectionFilterMatch(p,filters,term){
- if(term&&!matchesCollectionSearch(p,dexNumber(p),term))return false;
+function accountCollectionFilterMatch(p,filters,term,parsed){
+ if(term&&!matchesCollectionSearch(p,dexNumber(p),term,parsed))return false;
  if(!matchCollectionStatus(p,filters.flag))return false;
  if(filters.minIV){
   const iv=pokeIVTotal(p);
