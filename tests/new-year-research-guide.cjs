@@ -71,6 +71,10 @@ test('Winter Marathon guide separates free research, eligible eggs, bonus unlock
  assert.match(highlights,/Eligible 5 km Eggs: Shiny Clobbopus possible, hundo 650 CP/);
  assert.match(highlights,/Extra Field Research from 8 Jan at 10 am AEST through 11 Jan at 8 pm/);
  assert.match(highlights,/Rank 20: qualifying 5 km Eggs placed in the basic Incubator during the event after unlocking the bonus take 2.5 km/);
+ assert.match(highlights,/Free Timed Research: 12,600 XP, 12,600 Stardust, 20 Rare Candy, 10 Rare Candy XL and Shiny-eligible marathon visor Pikachu. Claim by 11 Jan, 8 pm AEST/);
+ assert.match(highlights,/Deluxe only: Rank 10 gives 3× PokéStop XP; Rank 20 gives quarter hatch distance.*1.25 km/);
+ assert.match(nodes.liveEvents.innerHTML,/12,600 Stardust/);
+ assert.ok(e.searchTags.includes('Pikachu wearing a marathon visor'));
  assert.ok(card.artwork.some(x=>x.name==='Clobbopus'));
  const texts=[],images=[];const gradient={addColorStop(){}};
  const context=new Proxy({font:'',measureText(t){return {width:String(t).length*(Number(/(\d+)px/.exec(this.font)?.[1])||29)*.6}},fillText(t,x,y){texts.push({t,x,y})},drawImage(...a){images.push(a)},createLinearGradient:()=>gradient,createRadialGradient:()=>gradient},{get(o,k){return k in o?o[k]:()=>{}}});
@@ -86,4 +90,31 @@ test('Winter Marathon guide separates free research, eligible eggs, bonus unlock
  assert.equal(claim.infographicBonuses,undefined);
  assert.match(claim.note,/Free Timed Research expired/);
  assert.equal(ctx.verifiedRewardClaimRows(e.claimUntil).find(x=>x.id===e.id),undefined);
+});
+
+test('New Year’s Eve Spotlight Hour is present offline, deduplicates matching feed and expires exactly',()=>{
+ const live=Date.parse('2026-12-31T18:00:00+10:00'),end=Date.parse('2026-12-31T19:00:00+10:00');
+ const nodes={todayEvent:{},liveEvents:{}};
+ const ctx=vm.createContext({Date:class extends Date{static now(){return live-1800000}},tab:'Today',document:{getElementById:id=>nodes[id]},eventFeedError:'Offline',eventFeed:null,esc:String,URL,RaidSchedule:require('../raid-schedule.js')});
+ vm.runInContext(src.slice(src.indexOf('function isDashboardEvent('),src.indexOf('async function refreshLiveEvents(')),ctx);
+ const id='spotlight-2026-12-31',rows=now=>ctx.verifiedPlayEvents(null,now).filter(e=>e.id===id);
+ assert.equal(rows(live-1800000).length,1);
+ const [row]=rows(live);
+ assert.equal(row.start,live);assert.equal(row.end,end);
+ assert.deepEqual(Array.from(row.pokemon),['Plusle','Minun']);
+ assert.deepEqual(Array.from(row.infographicBonuses),['2× Catch Candy']);
+ assert.equal(row.timeZone,'Australia/Brisbane');
+ assert.match(row.note,/Both can be Shiny; no boosted Shiny rate is announced/);
+ const feed={title:row.title,category:row.category,start:live,end,url:'https://leekduck.com/events/pokemonspotlighthour2026-12-31/'};
+ assert.equal(ctx.verifiedPlayFeedKind(feed),id);
+ assert.equal(ctx.verifiedPlayFeedKind({...feed,end:end+1}),'');
+ assert.equal(ctx.verifiedPlayEvents({events:[feed,feed]},live).filter(e=>e.id===id).length,1);
+ assert.equal(rows(end-1).length,1);assert.equal(rows(end).length,0);
+ const html=ctx.renderEventTile(row,true);
+ assert.match(html,/data-event-type="spotlight"/);
+ assert.match(html,/2× Catch Candy/);
+ assert.match(html,/Add to calendar: Plusle and Minun Spotlight Hour/);
+ vm.runInContext('infographicButton = x => x',ctx);
+ const model=eventCard(ctx.eventInfographic(row,row.url));
+ assert.deepEqual(model.artwork.map(x=>x.name),['Plusle','Minun']);
 });

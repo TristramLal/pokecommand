@@ -6,7 +6,7 @@ const path=require('node:path');
 const ref=require('../pokedex-data.json');
 const parties=require('../raid-parties.js');
 const html=fs.readFileSync(path.join(__dirname,'../index.html'),'utf8');
-const ctx=vm.createContext({collectionSearchReference:ref,collectionFormLabel:p=>p.form||'',resolvedPokemonTypes:p=>({types:p.types||[]})});
+const ctx=vm.createContext({GoPokedex:require('../pokedex.js'),collectionSearchReference:ref,collectionFormLabel:p=>p.form||'',resolvedPokemonTypes:p=>({types:p.types||[]})});
 vm.runInContext(html.split('\n').find(x=>x.startsWith('function pokeIVTotal(')),ctx);
 vm.runInContext(html.slice(html.indexOf('function matchesCollectionSearch('),html.indexOf('function filterPokemon(')),ctx);
 const records=[
@@ -90,4 +90,56 @@ test('a retained filter is visible during compound search and clearing it preser
  state.clearPokeFilters();
  assert.equal(cue.hidden,true);
  assert.match(html,/id="collectionExtraFilterHint".*Clear extra filters/);
+});
+
+test('special moves use the recorded slot and exact reviewed form, not merely the species move name',()=>{
+ const cases=[
+  [{name:'Mewtwo',dex:150,fast:'Psycho Cut',charged:'Shadow Ball'},true,'@2special'],
+  [{name:'Mewtwo',dex:150,fast:'Psycho Cut',charged:'Ice Beam'},false,'@special'],
+  [{name:'Mewtwo',dex:150,form:'Armored Mewtwo',charged:'Shadow Ball'},false,'@special'],
+  [{name:'Armored Mewtwo',dex:150,dexNumber:150,charged:'Shadow Ball'},false,'@special'],
+  [{name:'Armored Mewtwo',dex:150,dexNumber:150,charged:'Psystrike'},true,'@special'],
+  [{name:'Armored Mewtwo',dex:150,dexNumber:150,form:'Normal',charged:'Shadow Ball'},false,'@special'],
+  [{name:'Unknown specimen',dex:150,dexNumber:150,charged:'Shadow Ball'},false,'@special'],
+  [{name:'Charizard',dex:6,fast:'Dragon Breath',charged:'Fire Blast'},true,'@1special'],
+  [{name:'Charizard',dex:6,fast:'Dragon Breath',charged:'Fire Blast'},false,'@2special'],
+  [{name:'Charizard',dex:6,fast:'Air Slash',charged:'Overheat',charged2:'Blast Burn'},true,'@3special'],
+  [{name:'Kyogre',dex:382,charged:'Origin Pulse'},true,'@special'],
+  [{name:'Zacian',dex:888,form:'Crowned Sword',charged:'Behemoth Blade'},true,'@special'],
+  [{name:'Zacian',dex:888,form:'Hero of Many Battles',charged:'Behemoth Blade'},false,'@special'],
+  [{name:'Kyurem (Black)',dex:646,form:'White',charged:'Freeze Shock'},false,'@special'],
+  [{name:'Pikachu',dex:25,form:'Gigantamax',charged:'G-Max Volt Crash'},false,'@special'],
+  [{name:'Gengar',dex:94,charged:'Return',flags:'Purified'},true,'@special'],
+  [{name:'Gengar',dex:94,charged:'Return',flags:'Shadow'},false,'@special'],
+  [{name:'Gengar',dex:94,charged:'Frustration',flags:'Shadow'},true,'@special'],
+  [{name:'Gengar',dex:94,charged:'Return',flags:'Shadow; Purified'},false,'@special'],
+  [{name:'Charizard',dex:6,charged:'Unknown exclusive move'},false,'@special'],
+ ];
+ for(const [record,expected,q] of cases){
+  const before={...record};assert.equal(ctx.matchesCollectionSearch(record,record.dex,q),expected,JSON.stringify(record)+' '+q);assert.deepEqual(record,before);
+ }
+ assert.equal(ctx.matchesCollectionSearch(cases[0][0],150,'150&@special&!shadow'),true);
+ assert.equal(ctx.GoPokedex.hasSpecialAttack(null,cases[0][0]),false);
+ const exact=structuredClone(ref),m=exact.species.find(p=>p.n===150).forms.find(f=>f.id==='normal');
+ m.m[1].push('Shadow Ball');
+ assert.equal(ctx.GoPokedex.hasSpecialAttack(exact,cases[0][0]),false,'ordinary pool overrules a legacy duplicate after a move update');
+});
+
+test('browser reference uses exact name aliases rather than guessing an ordinary form from Dex ID',()=>{
+ const browser=vm.createContext({URL,document:{currentScript:{src:'https://fixture.invalid/pokedex.js'}}});
+ for(const file of ['raid-movesets.js','pokedex.js'])vm.runInContext(fs.readFileSync(path.join(__dirname,'..',file),'utf8'),browser);
+ const match=(record)=>browser.GoPokedex.hasSpecialAttack(ref,record);
+ const fixtures=[
+  [{name:'Armored Mewtwo',dexNumber:150,charged:'Shadow Ball'},false],
+  [{name:'Armored Mewtwo',dexNumber:150,charged:'Psystrike'},true],
+  [{name:'Armored Mewtwo',dexNumber:150,form:'Normal',charged:'Shadow Ball'},false],
+  [{name:'Mewtwo',form:'Armored Mewtwo',dexNumber:150,charged:'Shadow Ball'},false],
+  [{name:'Unknown specimen',dexNumber:150,charged:'Shadow Ball'},false],
+  [{name:'Crowned Sword Zacian',dexNumber:888,charged:'Behemoth Blade'},true],
+  [{name:'Crowned Sword Zacian',dexNumber:150,charged:'Behemoth Blade'},false],
+  [{name:'Galarian Slowbro',dexNumber:80,charged:'Surf'},false],
+  [{name:'Obstagoon',dexNumber:862,charged:'Obstruct'},true],
+  [{name:'Gigantamax Pikachu',dexNumber:25,charged:'G-Max Volt Crash'},false],
+ ];
+ for(const [record,value] of fixtures){const before={...record};assert.equal(match(record),value,JSON.stringify(record));assert.deepEqual(before,record);}
 });

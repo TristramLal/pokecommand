@@ -28,19 +28,34 @@
   return p.forms.filter(f=>f.s!=='boss'&&f.c==='Max battle'&&maxMode(formKey(f.id))===mode&&
    (!subform||maxSubform(formKey(f.id))===subform||maxSubform(formKey(f.l))===subform));
  }
- function collectionIndex(reference,rows){
+ // The bundled reference is immutable for a loaded app session.
+ const collectionLookupCache=new WeakMap();
+ function collectionLookup(reference){
+  const prior=collectionLookupCache.get(reference);if(prior)return prior;
   const byName=new Map(reference.species.map(p=>[norm(p.name),p]));
   const byId=new Map(reference.species.map(p=>[p.n,p]));
-  const aliases=new Map(),ambiguous=new Set();
+  const aliases=new Map(),ambiguous=new Set(),specialNames=new Map(),specialAmbiguous=new Set();
   for(const p of reference.species)for(const form of p.forms){
-   if(!['Fusion','Crowned','Regional'].includes(form.c))continue;
    const n=formKey(p.name),label=formKey(form.l.split(' · ')[0]);
    const key=formKey(form.id);
+   // Special-attack search must not use a numeric Dex match alone to
+   // reinterpret an unfamiliar form name as the ordinary species.
+   if(['listed','verified'].includes(form.s)&&form.id!==p.base&&form.c!=='Max battle'){
+    for(const alias of new Set([label+n,n+label,key+n,n+key,...(label.startsWith(n)||label.endsWith(n)?[label]:[])])){
+     if(specialNames.has(alias))specialAmbiguous.add(alias);
+     else specialNames.set(alias,{p,form});
+    }
+   }
+   if(!['Fusion','Crowned','Regional'].includes(form.c))continue;
    for(const alias of new Set([label+n,n+label,key+n,n+key,...(label.startsWith(n)||label.endsWith(n)?[label]:[])])){
     if(aliases.has(alias))ambiguous.add(alias);
     else aliases.set(alias,{p,form});
    }
   }
+  const index={byName,byId,aliases,ambiguous,specialNames,specialAmbiguous};collectionLookupCache.set(reference,index);return index;
+ }
+ function collectionIndex(reference,rows){
+  const {byName,byId,aliases,ambiguous}=collectionLookup(reference);
   const owned=new Map();
   for(const row of Array.isArray(rows)?rows:[]){
    if(!row||typeof row!=='object')continue;
@@ -84,6 +99,52 @@
    }
   }
   return owned;
+ }
+ // Only match special attacks actually recorded on a resolved exact form.
+ // A move also listed in the ordinary pool is no longer special. Missing or
+ // ambiguous reference evidence is not treated as a confirmed legacy attack.
+ const specialMoveKey=s=>String(s??'').normalize('NFKD').replace(/\p{Diacritic}/gu,'').toLowerCase().replace(/[^a-z0-9+]+/g,'');
+ function hasSpecialAttack(reference,row,kinds=['fast','charged','charged2']){
+  if(!Array.isArray(reference?.species)||!row||!Array.isArray(kinds))return false;
+  const lookup=collectionLookup(reference),raw=String(row.name??'').trim();
+  const maxPrefix=/^(Dynamax|Gigantamax|G-Max)\s+(.+)$/i.exec(raw),parsedName=maxPrefix?maxPrefix[2]:raw;
+  const subject=root.RaidMovesets?.formSubject?.(parsedName);
+  if(subject?.conflict)return false;
+  const name=subject?.species||parsedName.replace(/\s*\([^()]+\)\s*$/,'');
+  const nameCode=formKey(name);
+  let identity=row;
+  if(!lookup.byName.has(norm(name))){
+   const named=lookup.specialAmbiguous.has(nameCode)?null:lookup.specialNames.get(nameCode);
+   if(!named||maxPrefix)return false;
+   const supplied=formKey(row.form),dex=Number(row.dexNumber||row.pokedexNumber);
+   if(dex&&dex!==named.p.n)return false;
+   const label=formKey(named.form.l),key=formKey(named.form.id);
+   if(supplied&&![label,key].includes(supplied))return false;
+   // Do not mutate the collection. A recognized exact name is just a
+   // temporary canonical identity for the existing ownership resolver.
+   identity={...row,name:named.p.name,form:named.form.id};
+  }
+  const owned=collectionIndex(reference,[identity]);
+  if(owned.size!==1)return false;
+  const [dex,entries]=owned.entries().next().value,forms=[...entries.keys()].filter(key=>key!=='species');
+  if(forms.length!==1)return false;
+  const species=collectionLookup(reference).byId.get(dex),form=species?.forms.find(f=>f.id===forms[0]);
+  if(!form||!['listed','verified'].includes(form.s))return false;
+  const source=form.inherit?species.forms.find(f=>f.id===form.inherit):form;
+  const pool=form.m||source?.m;
+  const flags=entries.get(form.id);
+  if(flags?.has('shadow')&&flags.has('purified'))return false;
+  return kinds.some(kind=>{
+   if(!['fast','charged','charged2'].includes(kind))return false;
+   const move=specialMoveKey(row[kind]);if(!move)return false;
+   const fast=kind==='fast';
+   if(!fast&&((move==='return'&&flags?.has('purified'))||(move==='frustration'&&flags?.has('shadow'))))return true;
+   if(!Array.isArray(pool))return false;
+   const ordinary=pool[fast?0:1],legacy=pool[fast?2:3];
+   if(!Array.isArray(ordinary)||ordinary.some(x=>specialMoveKey(x)===move))return false;
+   if(Array.isArray(legacy)&&legacy.some(x=>specialMoveKey(x)===move))return true;
+   return !fast&&form.c!=='Max battle'&&specialMoveKey(form.x||(!form.m?source?.x:''))===move;
+  });
  }
  const categories=['Fusion','Crowned','Regional','Mega','Primal','Max battle','Costume','Shadow','Purified','Other forms'];
  const status={verified:'Form confirmed',listed:'Released species',reported:'Community Max roster',boss:'Boss only',unverified:'Form release unverified'};
@@ -209,7 +270,7 @@
   if(p?.n!==746)return null;
   return {text:'Announced Party Play debut: 19 January 2027. In Trainer Battles, School Form applies at 25% HP or higher (+1 Attack and Defense stage); below 25%, Solo Form loses those boosts. The encounter form label and catch CP are not yet confirmed. Do not treat battle states as separate required catches.',source:'https://pokemongo.com/news/gone-fishing-2027'};
  }
- const Core={norm,categories,status,weather,defensives,cp,dataOf,attacks,search,collectionIndex,wishiwashiBattleNote,shadowFormEvidence,shinyBenchmarks,shinySamples,shinyInterval,atLeastOne,observationFor,exceptionFor,additionalMegaAttack};
+ const Core={norm,categories,status,weather,defensives,cp,dataOf,attacks,search,collectionIndex,hasSpecialAttack,wishiwashiBattleNote,shadowFormEvidence,shinyBenchmarks,shinySamples,shinyInterval,atLeastOne,observationFor,exceptionFor,additionalMegaAttack};
  if(typeof module==='object'&&module.exports){module.exports=Core;return}
  const path=new URL('pokedex-data.json?v=1',document.currentScript.src);
  const el=(name,props,...children)=>{
@@ -515,4 +576,5 @@
   });
  }
  root.GoPokedex={mount,load};
+ root.GoPokedex.hasSpecialAttack=hasSpecialAttack;
 })(globalThis);

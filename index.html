@@ -561,6 +561,16 @@ function eventSafeDetail(value){
    url:'https://www.pokemongo.com/news/monthly-content-update-jan2027',feedPath:'/events/pokemonspotlighthour'+date,
    pokemon,weekendFeature:false,infographicBonuses:['2× '+bonus]};
  }));
+ // December 31 is a Thursday Spotlight Hour. The publisher's December
+ // graphic confirms both species, time and 2× Catch Candy. Keep it available
+ // even if the community feed is late and expire it at the exact end.
+ const reviewedSpotlights=Object.freeze([{
+  id:'spotlight-2026-12-31',feedKind:'spotlight-2026-12-31',title:'Plusle and Minun Spotlight Hour',category:'Pokémon Spotlight Hour',previewDays:14,
+  start:Date.parse('2026-12-31T18:00:00+10:00'),end:Date.parse('2026-12-31T19:00:00+10:00'),
+  url:'https://www.pokemongo.com/news/monthly-content-update-dec2026',feedPath:'/events/pokemonspotlighthour2026-12-31',
+  pokemon:['Plusle','Minun'],weekendFeature:false,infographicBonuses:['2× Catch Candy'],
+  note:'Both can be Shiny; no boosted Shiny rate is announced. The 2× Catch Candy bonus applies to all catches during this hour.'
+ },...januarySpotlights]);
  // Publisher's January Raid Hours graphic confirms these sessions and Shiny eligibility.
  const januaryRaidHours=Object.freeze([
   ['06','Mega Latios',['Mega Latios'],'Mega'],
@@ -575,7 +585,7 @@ function eventSafeDetail(value){
    pokemon,weekendFeature:false,infographicBonuses:[raidType+' raids featuring '+pokemon.join(', ')+'.','Shiny possible; exact event rate unconfirmed.']};
  }));
  const verifiedPlayWindows=Object.freeze([
-  ...januarySpotlights,...januaryRaidHours,
+  ...reviewedSpotlights,...januaryRaidHours,
   {id:adidasResearchEventId,title:'adidas × Pokémon Timed Research',feedKind:'adidas-research',
    category:'Timed Research',newsOnly:true,weekendFeature:false,pokemon:['Lucario'],claimPokemon:['Lucario'],searchTags:['adidas shoes','ADIDASxPOKEMON','Lucario Mega Energy'],
    start:Date.parse('2026-09-25T10:00:00+10:00'),end:Date.parse('2027-01-15T20:00:00+10:00'),
@@ -682,11 +692,14 @@ function eventSafeDetail(value){
    claimNote:'Claim earned Winter Marathon GO Pass rewards before this deadline. Free Timed Research expired when the event ended on 11 January. This is separate from the monthly GO Pass: January.',
    url:'https://pokemongo.com/news/winter-marathon-warming-up-2027',
    guideTitle:'Clobbopus catch and hatch guide',
+   searchTags:['Pikachu wearing a marathon visor','Marathon visor','Rare Candy XL','5 km Eggs','Medicham Mega Energy','Lopunny Mega Energy','Incubators','GO Points'],
    infographicBonuses:[
     'Field Research from 5 Jan: Shiny Clobbopus possible, hundo 487 CP (Lv 15). No incubator needed.',
     'Eligible 5 km Eggs: Shiny Clobbopus possible, hundo 650 CP (Lv 20). Check each Egg’s hatch pool.',
     'Extra Field Research from 8 Jan at 10 am AEST through 11 Jan at 8 pm: Clobbopus or Mega Energy for Medicham or Lopunny.',
-    'Free GO Pass Rank 20: qualifying 5 km Eggs placed in the basic Incubator during the event after unlocking the bonus take 2.5 km.'
+    'Free GO Pass Rank 20: qualifying 5 km Eggs placed in the basic Incubator during the event after unlocking the bonus take 2.5 km.',
+    'Free Timed Research: 12,600 XP, 12,600 Stardust, 20 Rare Candy, 10 Rare Candy XL and Shiny-eligible marathon visor Pikachu. Claim by 11 Jan, 8 pm AEST.',
+    'Deluxe only: Rank 10 gives 3× PokéStop XP; Rank 20 gives quarter hatch distance for newly incubated Eggs (5 km becomes 1.25 km in a basic Incubator).'
    ],
    note:'Shiny Clobbopus debuts, with boosted Shiny Machop and Scraggy odds. Free GO Pass: 2× PokéStop XP from Rank 10 and half hatch distance from Rank 20 for newly incubated Eggs. No daily event GO Points cap from 10:00 am AEST on 9 January. Finish and claim free Timed Research by 8:00 pm AEST on 11 January; earned GO Pass rewards expire at 8:00 pm AEST on 13 January.'},
   {id:goneFishingEventId,title:'Gone Fishing',feedKind:'gone-fishing',previewDays:45,category:'Event',
@@ -750,7 +763,7 @@ function eventSafeDetail(value){
   const start=Number(event?.start);
   // Deduplicate only the known source, exact local window and named lineup.
   // An altered time or different event must not suppress the reviewed card.
-  const spotlight=januarySpotlights.find(e=>path===e.feedPath&&title===newsEventNorm(e.title)&&
+  const spotlight=reviewedSpotlights.find(e=>path===e.feedPath&&title===newsEventNorm(e.title)&&
    start===e.start&&Number(event?.end)===e.end);
   if(spotlight)return spotlight.feedKind;
   const raidHour=januaryRaidHours.find(e=>path===e.feedPath&&title===newsEventNorm(e.title)&&
@@ -1929,7 +1942,7 @@ function collectionWorkspace(){
   '<button type="button" class="secondary" onclick="refreshCollectionImages(this)">Refresh images</button></div>'+
   '<p id="collectionImageStatus" class="muted" role="status" hidden></p>'+
   '<p id="collectionCloudStatus" class="muted" role="status" hidden></p>'+
-  '<div class="raid-boss-search collection-search"><label><span class="event-link-text-accessible">Search collection</span><input id="search" type="search" maxlength="8192" autocomplete="off" placeholder="Search name, #, @move, CP…" aria-describedby="collectionSearchHint" oninput="setCollectionQuery(this.value)"></label><button id="clearCollectionSearch" type="button" class="secondary" onclick="clearCollectionSearch()"'+(collectionQuery?'':' hidden')+'>Clear search</button></div><details id="collectionSearchHint" class="raid-team-tools"><summary>Pokémon GO search tips</summary><p class="raid-small">Paste a GO search string. Use <b>@ice,@water</b> for either recorded attack type; <b>@1Bubble</b> for a Fast Attack; <b>699,584&amp;cp2000-</b> for either Pokédex number with CP 2,000 or more. Use commas for alternatives, &amp; for combinations, ! to exclude. Filters use recorded data only.</p></details><p id="collectionSearchReferenceStatus" class="raid-small" role="status" hidden></p>'+
+  '<div class="raid-boss-search collection-search"><label><span class="event-link-text-accessible">Search collection</span><input id="search" type="search" maxlength="8192" autocomplete="off" placeholder="Search name, #, @move, CP…" aria-describedby="collectionSearchHint" oninput="setCollectionQuery(this.value)"></label><button id="clearCollectionSearch" type="button" class="secondary" onclick="clearCollectionSearch()"'+(collectionQuery?'':' hidden')+'>Clear search</button></div><details id="collectionSearchHint" class="raid-team-tools"><summary>Pokémon GO search tips</summary><p class="raid-small">Paste a GO search string. Use <b>@ice,@water</b> for either recorded attack type; <b>@1Bubble</b> for a Fast Attack; <b>699,584&amp;cp2000-</b> for either Pokédex number with CP 2,000 or more. Use <b>@special</b> for recorded special moves supported by the bundled reference. Use commas for alternatives, &amp; for combinations, ! to exclude. Filters use recorded data only.</p></details><p id="collectionSearchReferenceStatus" class="raid-small" role="status" hidden></p>'+
   '<div id="collectionExtraFilterHint" class="collection-extra-filter-hint" hidden><span class="raid-small" role="status">Your existing filters also apply to this search.</span><button type="button" class="secondary" onclick="clearCollectionExtraFilters()">Clear extra filters</button></div>'+filterOptions()+
   '<div class="collection-layout" role="group" aria-label="Collection layout">'+options+'</div>'+
   '<div id="pokeList"'+(collectionLayout==='list'?' class="collection-compact"':'')+'></div>';
@@ -2213,6 +2226,10 @@ function collectionSearchTerm(p,dex,token){
   const types=['normal','fire','water','electric','grass','ice','fighting','poison','ground','flying','psychic','bug','rock','ghost','dragon','dark','steel','fairy'];
   const wanted=collectionSearchKey(slot[2]);if(!wanted)return false;
   const keys=slot[1]==='1'?['fast']:slot[1]==='2'?['charged']:slot[1]==='3'?['charged2']:['fast','charged','charged2'];
+  if(wanted==='special'){
+   const ref=typeof collectionSearchReference!=='undefined'?collectionSearchReference:null;
+   return typeof globalThis.GoPokedex?.hasSpecialAttack==='function'&&GoPokedex.hasSpecialAttack(ref,p,keys);
+  }
   return keys.some(kind=>String(p[kind]??'').trim()&&(types.includes(wanted)?collectionSearchMoveType(p,kind)===wanted:collectionSearchKey(p[kind]).startsWith(wanted)));
  }
  const flags={'hundo':'hundo','shundo':'shundo','shiny':'shiny','shadow':'shadow','purified':'purified','dynamax':'dynamax','gigantamax':'gigantamax','legendary':'legendary','mythical':'mythical','lucky':'lucky','favorite':'favorite','favourite':'favourite'};
@@ -2254,9 +2271,9 @@ function huntSuggestionData(schedule,feed,now,goal,nowOnly=false,order='rare'){
   list.push({key:JSON.stringify([goal,name,kind,start]),goal,name,start,end,kind,den,odds,note,source,url,rotation,cp,...(conditional?{conditional:true}:{})});
  }
  const checked=Number(feed?.checked),fresh=Number.isFinite(checked)&&checked<=now+60000&&now-checked<day;
- // Known official January Spotlight windows remain useful even offline.
+ // Known official Spotlight windows remain useful even offline.
  // Shiny estimates still require a positive encounter/boost indication.
- if(goal==='hundo'&&typeof januarySpotlights!=='undefined')for(const event of januarySpotlights){
+ if(goal==='hundo'&&typeof reviewedSpotlights!=='undefined')for(const event of reviewedSpotlights){
   for(const name of event.pokemon)add(name,event.start,event.end,'Spotlight Hour',4096,'1 in 4,096 if not weather boosted','Wild floor 0/0/0; weather boost raises it to 4/4/4 (1 in 1,728). Assumes equally likely IV rolls.',huntSuggestionSources.wildIV,event.url);
  }
  if(fresh)for(const event of Array.isArray(feed?.events)?feed.events:[]){
