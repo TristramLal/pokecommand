@@ -610,3 +610,35 @@ test('excluded special attacks require confirmed ordinary recorded moves, not mi
  assert.equal(ctx.GoPokedex.specialAttackStatus(ref,mewtwo),false);
  assert.equal(ctx.GoPokedex.specialAttackStatus(ref,{...mewtwo,charged:null}),null);
 });
+
+test('excluded named and typed attacks never turn missing or unknown slots into a match',()=>{
+ const ordinary={name:'Mewtwo',dexNumber:150,fast:'Psycho Cut',charged:'Ice Beam'};
+ const match=(row,q)=>ctx.matchesCollectionSearch(row,150,q);
+ assert.equal(match(ordinary,'!@ghost'),true);
+ assert.equal(match(ordinary,'!@ice'),false);
+ assert.equal(match(ordinary,'!@2Shadow Ball'),true);
+ assert.equal(match(ordinary,'!@3Shadow Ball'),false);
+ assert.equal(match(ordinary,'!@3ghost'),false);
+ assert.equal(match({...ordinary,charged2:'Shadow Ball'},'!@ghost'),false);
+ assert.equal(match({...ordinary,charged2:'Shadow Ball'},'@3ghost'),true);
+ assert.equal(match({...ordinary,fast:''},'!@ghost'),false);
+ assert.equal(match({...ordinary,charged:''},'!@Shadow Ball'),false);
+ assert.equal(match({...ordinary,charged:'Unrecorded move'},'!@2ghost'),false);
+ assert.equal(match({...ordinary,charged:'Unrecorded move',chargedType:'unknown'},'!@2ghost'),false);
+ assert.equal(match({...ordinary,fast:'Hidden Power',fastType:''},'!@1ice'),false);
+ assert.equal(match({...ordinary,fast:'Hidden Power',fastType:'Dark'},'!@1ice'),true);
+ assert.equal(match({...ordinary,charged2:'Weather Ball'},'!@water'),false);
+ assert.equal(match({...ordinary,charged2:'Weather Ball',charged2Type:'Water'},'@3water'),true);
+ assert.equal(match({...ordinary,charged2:'Weather Ball',charged2Type:'Water'},'!@ghost'),true);
+ assert.equal(match({...ordinary,fast:null},'@2Ice Beam'),true);
+ assert.equal(match({...ordinary,fast:null},'!!@2Ice Beam'),true);
+ assert.equal(match(ordinary,'!@1'),false);
+ assert.equal(match(ordinary,'!@'),false);
+ const before=ctx.collectionSearchReference;
+ ctx.collectionSearchReference=null;
+ try{
+  assert.equal(match(ordinary,'!@ghost'),false);
+  assert.equal(match(ordinary,'!@2Shadow Ball'),true,'recorded names need no reference');
+  assert.equal(match(ordinary,'@2Ice Beam'),true);
+ }finally{ctx.collectionSearchReference=before}
+});
