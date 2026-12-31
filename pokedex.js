@@ -104,47 +104,61 @@
  // A move also listed in the ordinary pool is no longer special. Missing or
  // ambiguous reference evidence is not treated as a confirmed legacy attack.
  const specialMoveKey=s=>String(s??'').normalize('NFKD').replace(/\p{Diacritic}/gu,'').toLowerCase().replace(/[^a-z0-9+]+/g,'');
- function hasSpecialAttack(reference,row,kinds=['fast','charged','charged2']){
-  if(!Array.isArray(reference?.species)||!row||!Array.isArray(kinds))return false;
+ function specialAttackStatus(reference,row,kinds=['fast','charged','charged2']){
+  if(!Array.isArray(reference?.species)||!row||!Array.isArray(kinds))return null;
   const lookup=collectionLookup(reference),raw=String(row.name??'').trim();
   const maxPrefix=/^(Dynamax|Gigantamax|G-Max)\s+(.+)$/i.exec(raw),parsedName=maxPrefix?maxPrefix[2]:raw;
   const subject=root.RaidMovesets?.formSubject?.(parsedName);
-  if(subject?.conflict)return false;
+  if(subject?.conflict)return null;
   const name=subject?.species||parsedName.replace(/\s*\([^()]+\)\s*$/,'');
   const nameCode=formKey(name);
   let identity=row;
   if(!lookup.byName.has(norm(name))){
    const named=lookup.specialAmbiguous.has(nameCode)?null:lookup.specialNames.get(nameCode);
-   if(!named||maxPrefix)return false;
+   if(!named||maxPrefix)return null;
    const supplied=formKey(row.form),dex=Number(row.dexNumber||row.pokedexNumber);
-   if(dex&&dex!==named.p.n)return false;
+   if(dex&&dex!==named.p.n)return null;
    const label=formKey(named.form.l),key=formKey(named.form.id);
-   if(supplied&&![label,key].includes(supplied))return false;
+   if(supplied&&![label,key].includes(supplied))return null;
    // Do not mutate the collection. A recognized exact name is just a
    // temporary canonical identity for the existing ownership resolver.
    identity={...row,name:named.p.name,form:named.form.id};
   }
   const owned=collectionIndex(reference,[identity]);
-  if(owned.size!==1)return false;
+  if(owned.size!==1)return null;
   const [dex,entries]=owned.entries().next().value,forms=[...entries.keys()].filter(key=>key!=='species');
-  if(forms.length!==1)return false;
+  if(forms.length!==1)return null;
+  for(const rawId of [row.dexNumber,row.pokedexNumber]){
+   if(rawId===null||rawId===undefined||rawId==='')continue;
+   if((typeof rawId!=='number'&&(typeof rawId!=='string'||!/^\d+$/.test(rawId.trim())))||Number(rawId)!==dex)return null;
+  }
   const species=collectionLookup(reference).byId.get(dex),form=species?.forms.find(f=>f.id===forms[0]);
-  if(!form||!['listed','verified'].includes(form.s))return false;
+  if(!form||!['listed','verified'].includes(form.s))return null;
   const source=form.inherit?species.forms.find(f=>f.id===form.inherit):form;
   const pool=form.m||source?.m;
   const flags=entries.get(form.id);
-  if(flags?.has('shadow')&&flags.has('purified'))return false;
-  return kinds.some(kind=>{
-   if(!['fast','charged','charged2'].includes(kind))return false;
-   const move=specialMoveKey(row[kind]);if(!move)return false;
+  if(flags?.has('shadow')&&flags.has('purified'))return null;
+  const whole=kinds.length===3&&kinds.includes('fast')&&kinds.includes('charged')&&kinds.includes('charged2');
+  // Secondary charged attack is optional. For a general query, use it
+  // if recorded; never pretend an explicit @3 query was assessed if blank.
+  const slots=whole&&!String(row.charged2??'').trim()?kinds.filter(k=>k!=='charged2'):kinds;
+  const statuses=slots.map(kind=>{
+   if(!['fast','charged','charged2'].includes(kind))return null;
+   const move=specialMoveKey(row[kind]);if(!move)return null;
    const fast=kind==='fast';
    if(!fast&&((move==='return'&&flags?.has('purified'))||(move==='frustration'&&flags?.has('shadow'))))return true;
-   if(!Array.isArray(pool))return false;
+   if(!Array.isArray(pool))return null;
    const ordinary=pool[fast?0:1],legacy=pool[fast?2:3];
-   if(!Array.isArray(ordinary)||ordinary.some(x=>specialMoveKey(x)===move))return false;
+   if(!Array.isArray(ordinary))return null;
+   if(ordinary.some(x=>specialMoveKey(x)===move))return false;
    if(Array.isArray(legacy)&&legacy.some(x=>specialMoveKey(x)===move))return true;
-   return !fast&&form.c!=='Max battle'&&specialMoveKey(form.x||(!form.m?source?.x:''))===move;
+   if(!fast&&form.c!=='Max battle'&&specialMoveKey(form.x||(!form.m?source?.x:''))===move)return true;
+   return null;
   });
+  return statuses.includes(true)?true:statuses.length&&statuses.every(x=>x===false)?false:null;
+ }
+ function hasSpecialAttack(reference,row,kinds){
+  return specialAttackStatus(reference,row,kinds)===true;
  }
  // Region searches refer to the recorded form's region of origin, not
  // where it was caught. Avoid guessing when an exact identity is unresolved.
@@ -481,7 +495,7 @@
   if(p?.n!==746)return null;
   return {text:'Announced Party Play debut: 19 January 2027. In Trainer Battles, School Form applies at 25% HP or higher (+1 Attack and Defense stage); below 25%, Solo Form loses those boosts. The encounter form label and catch CP are not yet confirmed. Do not treat battle states as separate required catches.',source:'https://pokemongo.com/news/gone-fishing-2027'};
  }
- const Core={norm,categories,status,weather,defensives,cp,dataOf,attacks,search,collectionIndex,hasSpecialAttack,inEvolutionFamily,inRegion,fusionStatus,costumeStatus,wishiwashiBattleNote,shadowFormEvidence,shinyBenchmarks,shinySamples,shinyInterval,atLeastOne,observationFor,exceptionFor,additionalMegaAttack};
+ const Core={norm,categories,status,weather,defensives,cp,dataOf,attacks,search,collectionIndex,hasSpecialAttack,specialAttackStatus,inEvolutionFamily,inRegion,fusionStatus,costumeStatus,wishiwashiBattleNote,shadowFormEvidence,shinyBenchmarks,shinySamples,shinyInterval,atLeastOne,observationFor,exceptionFor,additionalMegaAttack};
  if(typeof module==='object'&&module.exports){module.exports=Core;return}
  const path=new URL('pokedex-data.json?v=1',document.currentScript.src);
  const el=(name,props,...children)=>{
@@ -788,6 +802,7 @@
  }
  root.GoPokedex={mount,load};
  root.GoPokedex.hasSpecialAttack=hasSpecialAttack;
+ root.GoPokedex.specialAttackStatus=specialAttackStatus;
  root.GoPokedex.inEvolutionFamily=inEvolutionFamily;
  root.GoPokedex.inRegion=inRegion;
  root.GoPokedex.fusionStatus=fusionStatus;

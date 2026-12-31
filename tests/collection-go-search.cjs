@@ -578,3 +578,35 @@ test('reference loading status survives collection remounts, clears unrelated se
  assert.equal(current.hidden,true);assert.deepEqual(rendered,['fusion']);
  env.collectionQuery='alola';await env.loadCollectionSearchReference();assert.equal(calls,2);assert.equal(current.hidden,true);
 });
+
+test('excluded special attacks require confirmed ordinary recorded moves, not missing or conflicting reference evidence',()=>{
+ const mewtwo={name:'Mewtwo',dexNumber:150,fast:'Psycho Cut',charged:'Ice Beam'};
+ const match=(p,q)=>ctx.matchesCollectionSearch(p,150,q);
+ assert.equal(match(mewtwo,'!@special'),true);
+ assert.equal(match(mewtwo,'!@1special&!@2special'),true);
+ // An optional unrecorded second move cannot match an explicit @3 negation.
+ assert.equal(match(mewtwo,'!@3special'),false);
+ assert.equal(match({...mewtwo,charged2:'Shadow Ball'},'!@special'),false);
+ assert.equal(match({...mewtwo,charged2:'Shadow Ball'},'@special'),true);
+ assert.equal(match({...mewtwo,charged:undefined},'!@special'),false);
+ assert.equal(match({...mewtwo,charged:'Unrecorded attack'},'!@2special'),false);
+ assert.equal(match({...mewtwo,charged:'Unrecorded attack'},'!@2spe-cial'),false);
+ assert.equal(match(mewtwo,'!@2spe-cial'),true);
+ assert.equal(match({...mewtwo,charged:'Unrecorded attack'},'!@special'),false);
+ assert.equal(match({...mewtwo,charged2:'Unrecorded attack'},'!@special'),false);
+ assert.equal(match({...mewtwo,form:'Unrecognised'},'!@special'),false);
+ assert.equal(match({...mewtwo,name:'Unknown specimen'},'!@special'),false);
+ assert.equal(match({...mewtwo,dexNumber:9999},'!@special'),false);
+ assert.equal(match({...mewtwo,pokedexNumber:25},'!@special'),false);
+ assert.equal(match({...mewtwo,dexNumber:'0x96',charged:'Shadow Ball'},'@special'),false);
+ assert.equal(match({...mewtwo,flags:'Shadow;Purified'},'!@special'),false);
+ assert.equal(match({...mewtwo,fast:undefined,charged:'Shadow Ball'},'@special'),true);
+ const prior=ctx.collectionSearchReference;
+ ctx.collectionSearchReference=null;
+ try{
+  assert.equal(match(mewtwo,'!@special'),false);
+  assert.equal(match(mewtwo,'@special'),false);
+ }finally{ctx.collectionSearchReference=prior}
+ assert.equal(ctx.GoPokedex.specialAttackStatus(ref,mewtwo),false);
+ assert.equal(ctx.GoPokedex.specialAttackStatus(ref,{...mewtwo,charged:null}),null);
+});
