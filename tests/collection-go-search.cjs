@@ -335,3 +335,27 @@ test('appraisal star ranges use complete recorded IVs, including exclusions and 
  assert.deepEqual(fixtures,before);
  assert.match(html,/<b>3-4\*<\/b> finds three- or four-star Pokémon; incomplete appraisals are excluded\./);
 });
+
+test('open-ended dex bounds, known numeric exclusions and hundo aliases are consistent',()=>{
+ const match=(record,dex,q)=>ctx.matchesCollectionSearch(record,dex,q);
+ assert.deepEqual(names('151-'),['Glaceon','Unown','Unown','Castform']);
+ assert.deepEqual(names('-151'),['Blastoise','Gengar','Lapras','Machamp']);
+ assert.deepEqual(names('!cp2300-'),['Machamp']);
+ assert.deepEqual(names('!cp-2300'),['Glaceon','Gengar']);
+ assert.deepEqual(names('#9-94'),['Blastoise','Gengar','Machamp']);
+ assert.deepEqual(names('!94-9'),[]);
+ assert.deepEqual(names('!cp-'),[]);
+ assert.deepEqual(names('!cp1000000000000'),[]);
+ for(const invalid of [null,undefined,'',false,'  ','12.5','0x100',-1,0]){
+  assert.equal(match({cp:invalid},null,'cp1-'),false);
+  assert.equal(match({cp:invalid},null,'!cp1-'),false);
+  assert.equal(match({},invalid,'!151-'),false);
+ }
+ assert.equal(match({currentHP:'145'},25,'hp140-'),true);
+ assert.equal(match({currentHP:'145',maxHP:'150'},25,'!hp-145'),true);
+ assert.equal(match({atk:16,def:14,hp:15},25,'hundo'),false);
+ assert.equal(match({atk:16,def:14,hp:15},25,'!hundo'),false);
+ assert.equal(match({atk:null,def:15,hp:15},25,'!hundo'),false);
+ assert.deepEqual(names('hundo'),names('4*'));
+ assert.deepEqual(names('!hundo'),names('!4*'));
+});

@@ -14,6 +14,16 @@ for(const file of ['index.html']){
   const at=new Date(2027,0,17,13).getTime();feed.checked=at;
   const rows=ctx.verifiedPlayEvents(feed,at).filter(r=>r.id===id);assert.equal(rows.length,1,tz);assert.equal(new Date(rows[0].start).toISOString(),'2027-01-17T'+first+':00.000Z');
   assert.equal(ctx.verifiedPlayFeedKind(feed.events[0]),'inteleon-makeup');
+  assert.equal(rows[0].guideTitle,'Inteleon battle and particle guide');
+  assert.deepEqual(Array.from(rows[0].pokemon),['Gigantamax Inteleon']);
+  assert.match(rows[0].note,/2–5 pm local/);
+  const guide=rows[0].infographicBonuses.join(' ');
+  assert.match(guide,/8× Max Particles.*1,600 daily collection limit.*not a storage limit/);
+  assert.match(guide,/Midnight–5 pm local.*one-quarter distance.*Nearby particles first/);
+  assert.match(guide,/three Special Trades.*resets trained Max Moves/);
+  assert.match(guide,/10 am–7 pm AEST.*Separate from battle hours/);
+  assert.match(guide,/No new tickets.*original research and bonuses/);
+  assert.match(rows[0].guideNote,/1,693 CP is the hundo.*exact Shiny odds are not confirmed/);
   for(const invalid of [NaN,undefined,null,'','not a date']){
    assert.equal(ctx.verifiedPlayFeedKind({...feed.events[0],start:invalid}),'');
   }
@@ -30,3 +40,30 @@ for(const file of ['index.html']){
  }
 }
 console.log('Regional Inteleon schedule, alias dedupe and Sunday-only local popup checks passed');
+const {test}=require('node:test');
+test('Inteleon regional infographic has exact battle window, particle advice and artwork',()=>{
+ process.env.TZ='Australia/Brisbane';
+ const html=fs.readFileSync(path.join(__dirname,'../index.html'),'utf8'),now=Date.parse('2027-01-15T09:00:00+10:00');
+ const nodes={todayEvent:{},liveEvents:{}};
+ const ctx=vm.createContext({Date:class extends Date{static now(){return now}},tab:'News',document:{getElementById:id=>nodes[id]},eventFeedError:'',eventFeed:null,esc:String,URL,RaidSchedule:require('../raid-schedule.js')});
+ vm.runInContext(html.slice(html.indexOf('function isDashboardEvent('),html.indexOf('async function refreshLiveEvents(')),ctx);
+ ctx.renderLiveEvents();
+ assert.match(nodes.liveEvents.innerHTML,/Inteleon battle and particle guide/);
+ assert.match(nodes.liveEvents.innerHTML,/1,600 daily collection limit/);
+ const e=ctx.verifiedPlayEvents(null,now).find(e=>e.id==='gigantamax-inteleon-makeup-2027');
+ assert.equal(e.start,Date.parse('2027-01-17T04:00Z'));assert.equal(e.end,Date.parse('2027-01-17T07:00Z'));
+ vm.runInContext('infographicButton = x => x',ctx);
+ const {eventCard,draw}=require('../infographics.js'),card=eventCard(ctx.eventInfographic(e,e.url));
+ assert.deepEqual(card.artwork.map(x=>x.name),['Gigantamax Inteleon']);
+ const highlights=card.parts.find(([key])=>key==='Highlights')[1];
+ assert.match(highlights,/8× Max Particles.*1,600 daily collection limit/);
+ assert.match(highlights,/No new tickets/);
+ assert.match(card.parts.find(([key])=>key==='What to know')[1],/1,693 CP is the hundo/);
+ const draws=[],images=[],gradient={addColorStop(){}};
+ const context=new Proxy({font:'',measureText(t){return {width:String(t).length*(Number(/(\d+)px/.exec(this.font)?.[1])||29)*.6}},fillText(t,x,y){draws.push({t,x,y})},drawImage(...a){images.push(a)},createLinearGradient:()=>gradient,createRadialGradient:()=>gradient},{get(o,k){return k in o?o[k]:()=>{}}});
+ const canvas={getContext:()=>context};
+ draw(canvas,card,card.artwork.map(subject=>({subject,image:{naturalWidth:100,naturalHeight:100}})));
+ assert.equal(images.length,1);
+ assert.match(draws.map(d=>d.t).join(' '),/1,693 CP is the hundo/);
+ assert.ok(draws.every(d=>d.y>=0&&d.y<canvas.height));
+});

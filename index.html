@@ -521,7 +521,17 @@ function eventSafeDetail(value){
   return {id:inteleonEventId,title:'Gigantamax Inteleon Special Max Battle Event',category:'Max Battle event',pokemon:['Gigantamax Inteleon'],
    start:+start,end:+end,timeLabel:offset===600?'UTC+10':'local time',localPlayWindow:true,infoOnly:true,
    url:'https://www.pokemongo.com/news/gmax-inteleon-returns',
-   note:'Makeup event for UTC+8 to UTC+14 only. During battles: 8× Max Particles from Power Spots, 1,600 collection cap and up to three Special Trades. From midnight to 5 pm local time, get twice the Max Particles from exploring at a quarter of the distance. Collect all available Max Particles in Nearby first. The Remote Raid limit rises to 20 from 10 am to 7 pm Brisbane time. No new tickets are sold; eligible previous buyers get the original ticket benefits.'};
+   note:'Regional makeup event: UTC+8 to UTC+14 only. Battle 2–5 pm local time; prepare Max Particles first.',
+   guideTitle:'Inteleon battle and particle guide',searchTags:['Max Particles','Special Trades','Gigantamax','Shiny','Hundo'],
+   infographicBonuses:[
+    '2–5 pm local: all active Power Spots host Gigantamax Battles, with extra spots and faster refreshes.',
+    '8× Max Particles from Power Spots; 1,600 daily collection limit (not a storage limit).',
+    'Midnight–5 pm local: 2× particles from exploring at one-quarter distance; claim available Nearby particles first.',
+    'Up to three Special Trades that day. Trade untrained spares first; trading Max Pokémon resets trained Max Moves.',
+    'Remote Raid limit 20: 17 Jan, 10 am–7 pm AEST (Brisbane). Separate from battle hours.',
+    'No new tickets; affected previous ticket buyers receive their original research and bonuses.'
+   ],
+   guideNote:'Typical level 20 Max catch: 1,614–1,693 CP; 1,693 CP is the hundo. Makeup-specific IV and exact Shiny odds are not confirmed.'};
  }
  const summerSplashStages=Object.freeze([
   {name:'First Splash',date:'21 Dec',start:Date.parse('2026-12-21T10:00:00+10:00')},
@@ -1944,7 +1954,7 @@ function collectionWorkspace(){
   '<button type="button" class="secondary" onclick="refreshCollectionImages(this)">Refresh images</button></div>'+
   '<p id="collectionImageStatus" class="muted" role="status" hidden></p>'+
   '<p id="collectionCloudStatus" class="muted" role="status" hidden></p>'+
-  '<div class="raid-boss-search collection-search"><label><span class="event-link-text-accessible">Search collection</span><input id="search" type="search" maxlength="8192" autocomplete="off" placeholder="Search name, #, @move, CP…" aria-describedby="collectionSearchHint" oninput="setCollectionQuery(this.value)"></label><button id="clearCollectionSearch" type="button" class="secondary" onclick="clearCollectionSearch()"'+(collectionQuery?'':' hidden')+'>Clear search</button></div><details id="collectionSearchHint" class="raid-team-tools"><summary>Pokémon GO search tips</summary><p class="raid-small">Paste a GO search string, or tap an example to replace your search.</p><div class="collection-search-examples" role="group" aria-label="Example collection searches"><button type="button" class="secondary" data-search-example="4*" onclick="useCollectionSearchExample(this.dataset.searchExample)">Hundos</button><button type="button" class="secondary" data-search-example="@special" onclick="useCollectionSearchExample(this.dataset.searchExample)">Special moves</button><button type="button" class="secondary" data-search-example="4attack" onclick="useCollectionSearchExample(this.dataset.searchExample)">Perfect Attack IV</button><button type="button" class="secondary" data-search-example="0-1attack&amp;3-4defense&amp;3-4hp" onclick="useCollectionSearchExample(this.dataset.searchExample)">Low Attack / high bulk</button><button type="button" class="secondary" data-search-example="+Pikachu" onclick="useCollectionSearchExample(this.dataset.searchExample)">Pikachu family</button><button type="button" class="secondary" data-search-example="@ice,@water" onclick="useCollectionSearchExample(this.dataset.searchExample)">Ice or Water moves</button></div><button id="collectionSearchExampleUndo" type="button" class="secondary collection-search-example-undo" onclick="restoreCollectionSearchExample()" hidden>Restore previous search</button><button id="collectionSearchCopy" type="button" class="secondary collection-search-example-undo" onclick="copyCollectionSearch()" hidden>Copy current search</button><p id="collectionSearchCopyStatus" class="raid-small" role="status" hidden></p><p class="raid-small">Use <b>@1Bubble</b> for a Fast Attack, <b>699,584&amp;cp2000-</b> for either Pokédex number with CP 2,000 or more. Use commas for alternatives, &amp; for combinations, ! to exclude. <b>3-4*</b> finds three- or four-star Pokémon; incomplete appraisals are excluded. <b>maxmove1-</b> finds Max-eligible Pokémon; <b>maxguard2-</b> finds recorded Guard level 2 or higher; <b>maxspirit1</b> finds recorded Spirit level 1. Unknown levels are excluded. <b>dynamax3</b> finds Dynamax with all three moves unlocked; <b>gigantamax2-</b> finds Gigantamax with at least two moves known unlocked.</p></details><p id="collectionSearchReferenceStatus" class="raid-small" role="status" hidden></p>'+
+  '<div class="raid-boss-search collection-search"><label><span class="event-link-text-accessible">Search collection</span><input id="search" type="search" maxlength="8192" autocomplete="off" placeholder="Search name, #, @move, CP…" aria-describedby="collectionSearchHint" oninput="setCollectionQuery(this.value)"></label><button id="clearCollectionSearch" type="button" class="secondary" onclick="clearCollectionSearch()"'+(collectionQuery?'':' hidden')+'>Clear search</button></div><details id="collectionSearchHint" class="raid-team-tools"><summary>Pokémon GO search tips</summary><p class="raid-small">Paste a GO search string, or tap an example to replace your search.</p><div class="collection-search-examples" role="group" aria-label="Example collection searches"><button type="button" class="secondary" data-search-example="4*" onclick="useCollectionSearchExample(this.dataset.searchExample)">Hundos</button><button type="button" class="secondary" data-search-example="@special" onclick="useCollectionSearchExample(this.dataset.searchExample)">Special moves</button><button type="button" class="secondary" data-search-example="4attack" onclick="useCollectionSearchExample(this.dataset.searchExample)">Perfect Attack IV</button><button type="button" class="secondary" data-search-example="0-1attack&amp;3-4defense&amp;3-4hp" onclick="useCollectionSearchExample(this.dataset.searchExample)">Low Attack / high bulk</button><button type="button" class="secondary" data-search-example="+Pikachu" onclick="useCollectionSearchExample(this.dataset.searchExample)">Pikachu family</button><button type="button" class="secondary" data-search-example="@ice,@water" onclick="useCollectionSearchExample(this.dataset.searchExample)">Ice or Water moves</button></div><button id="collectionSearchExampleUndo" type="button" class="secondary collection-search-example-undo" onclick="restoreCollectionSearchExample()" hidden>Restore previous search</button><button id="collectionSearchCopy" type="button" class="secondary collection-search-example-undo" onclick="copyCollectionSearch()" hidden>Copy current search</button><p id="collectionSearchCopyStatus" class="raid-small" role="status" hidden></p><p class="raid-small">Use <b>@1Bubble</b> for a Fast Attack, <b>699,584&amp;cp2000-</b> for either Pokédex number with CP 2,000 or more. Use <b>151-</b> for Pokédex numbers 151 and higher or <b>-151</b> for 151 and lower. Use commas for alternatives, &amp; for combinations, ! to exclude. <b>3-4*</b> finds three- or four-star Pokémon; incomplete appraisals are excluded. <b>maxmove1-</b> finds Max-eligible Pokémon; <b>maxguard2-</b> finds recorded Guard level 2 or higher; <b>maxspirit1</b> finds recorded Spirit level 1. Unknown levels are excluded. <b>dynamax3</b> finds Dynamax with all three moves unlocked; <b>gigantamax2-</b> finds Gigantamax with at least two moves known unlocked.</p></details><p id="collectionSearchReferenceStatus" class="raid-small" role="status" hidden></p>'+
   '<div id="collectionExtraFilterHint" class="collection-extra-filter-hint" hidden><span class="raid-small" role="status">Your existing filters also apply to this search.</span><button type="button" class="secondary" onclick="clearCollectionExtraFilters()">Clear extra filters</button></div>'+filterOptions()+
   '<div class="collection-layout" role="group" aria-label="Collection layout">'+options+'</div>'+
   '<div id="pokeList"'+(collectionLayout==='list'?' class="collection-compact"':'')+'></div>';
@@ -2327,7 +2337,27 @@ function collectionAppraisalStars(p,token){
  const found=collectionSearchNumber(stars,range);
  return prefix.length%2===1?!found:found;
 }
+// Numeric searches use only known, valid observations. A missing or malformed
+// CP/HP/dex cannot prove that a Pokémon is outside an excluded range.
+function collectionNumericTerm(p,dex,token){
+ const stat=/^(!*)\s*(cp|hp)\s*(\d{1,12}|\d{1,12}-\d{0,12}|-\d{1,12})$/.exec(token);
+ const number=/^(!*)\s*#?\s*(\d{1,12}|\d{1,12}-\d{0,12}|-\d{1,12})$/.exec(token);
+ if(!stat&&!number)return /^!*\s*(?:(?:cp|hp)\s*[0-9-]+|#?\s*[0-9-]+)$/.test(token)?false:null;
+ const prefix=(stat||number)[1],range=stat?stat[3]:number[2];
+ const value=!stat?dex:stat[2]==='cp'?p.cp:(p.maxHP??p.currentHP);
+ if(typeof value!=='number'&&(typeof value!=='string'||!/^\d+$/.test(value.trim())))return false;
+ const n=Number(value);
+ if(!Number.isSafeInteger(n)||n<=0)return false;
+ const [low,high]=range.split('-');
+ if(low&&high&&Number(low)>Number(high))return false;
+ const found=collectionSearchNumber(n,range);
+ return prefix.length%2===1?!found:found;
+}
 function collectionSearchTerm(p,dex,token){
+ const hundo=/^(!*)hundo$/.exec(token);
+ if(hundo)return collectionAppraisalStars(p,hundo[1]+'4*');
+ const numeric=collectionNumericTerm(p,dex,token);
+ if(numeric!==null)return numeric;
  const stars=collectionAppraisalStars(p,token);
  if(stars!==null)return stars;
  const unlocked=collectionMaxUnlocked(p,token);
@@ -2342,10 +2372,6 @@ function collectionSearchTerm(p,dex,token){
   return known===null?false:family[1].length%2===1?!known:known;
  }
  if(token.startsWith('!')){const prefix=/^!+/.exec(token)[0],rest=token.slice(prefix.length).trim();return !!rest&&(prefix.length%2===1?!collectionSearchTerm(p,dex,rest):collectionSearchTerm(p,dex,rest));}
- const number=/^#?\s*(\d{1,12}(?:-\d{1,12})?)$/.exec(token);
- if(number)return collectionSearchNumber(dex,number[1]);
- const stat=/^(cp|hp)\s*((?:\d+)?-(?:\d+)?|\d+)$/.exec(token);
- if(stat)return collectionSearchNumber(stat[1]==='cp'?p.cp:(p.maxHP??p.currentHP),stat[2]);
  if(token.startsWith('@')){
   const slot=/^@([123])?\s*(.+)$/.exec(token);if(!slot)return false;
   const types=['normal','fire','water','electric','grass','ice','fighting','poison','ground','flying','psychic','bug','rock','ghost','dragon','dark','steel','fairy'];
@@ -2359,7 +2385,6 @@ function collectionSearchTerm(p,dex,token){
  }
  const flags={'hundo':'hundo','shundo':'shundo','shiny':'shiny','shadow':'shadow','purified':'purified','dynamax':'dynamax','gigantamax':'gigantamax','legendary':'legendary','mythical':'mythical','lucky':'lucky','favorite':'favorite','favourite':'favourite'};
  if(Object.hasOwn(flags,token)){
-  if(token==='hundo')return typeof pokeIVTotal==='function'&&pokeIVTotal(p)===45;
   return matchCollectionStatus(p,flags[token])||(token==='favorite'&&matchCollectionStatus(p,'favourite'))||(token==='favourite'&&matchCollectionStatus(p,'favorite'));
  }
  const typeNames=['normal','fire','water','electric','grass','ice','fighting','poison','ground','flying','psychic','bug','rock','ghost','dragon','dark','steel','fairy'];
