@@ -1252,10 +1252,15 @@ jobs:
                       expect(hint).to_be_hidden()
                       page.get_by_role('button',name='Raids',exact=True).tap()
                       page.locator('[data-raid-view="build"]').tap()
+                      # Active announcements can change the default boss; choose a deterministic offline preset.
+                      page.locator('#boss').select_option('Cresselia')
+                      expect(page.locator('#boss')).to_have_value('Cresselia')
                       page.locator('#similarRaidSearch').tap()
                       output=page.locator('#similarRaidSearchOutput');expect(output).to_be_visible(timeout=20000)
                       query=output.locator('textarea').input_value()
                       assert len(query)>120 and len(query.split('&'))==3 and '@1' in query,query
+                      assert '94' in query.split('&')[0].split(','),query
+                      assert page.evaluate("query=>matchesCollectionSearch(data.pokemon.find(p=>p.name==='Gengar'),94,query)",query),query
                       expect(page.locator('#similarRaidSearchStatus')).to_contain_text('not a damage simulation')
                       page.locator('#useSimilarRaidSearch').tap()
                       expect(page.get_by_role('searchbox',name='Search collection')).to_have_value(query)
