@@ -35,8 +35,11 @@ test('community-only encounter odds are not ranked as confirmed hunt suggestions
  ]};
  for(const goal of ['shiny','hundo'])for(const order of ['rare','best']){
   const options=ctx.huntSuggestionData(schedule,feed,now,goal,false,order);
-  assert.ok(options.some(o=>o.name==='Lugia'&&o.den===(goal==='shiny'?20:216)));
-  assert.ok(!options.some(o=>[...names,'Regice','Mewtwo','Shadow Palkia'].includes(o.name)));
+  assert.ok(!options.some(o=>o.name==='Lugia'),'Unreviewed fresh window must not inherit odds from a past Lugia listing');
+  assert.ok(options.some(o=>o.name==='Landorus (Therian)'&&o.den===(goal==='shiny'?20:216)));
+  assert.ok(!options.some(o=>[...names,'Regice','Mewtwo'].includes(o.name)));
+  const palkia=options.filter(o=>o.name==='Shadow Palkia');
+  if(goal==='shiny')assert.equal(palkia.length,0);else{assert.equal(palkia.length,1);assert.equal(palkia[0].start,Date.parse('2027-01-06T06:00:00+10:00'));assert.equal(palkia[0].den,1000);}
  }
  const current=schedule.lookahead(null,now,{goal:'hundo',resource:'raid'}).filter(r=>names.includes(r.name));
  assert.equal(current.length,3);assert.ok(current.every(r=>schedule.lookaheadHundoOdds(r)===null));

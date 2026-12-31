@@ -209,28 +209,28 @@ const RaidSchedule=(()=>{
  }
  // Official event lineup, distinct from its date-only five-star rotation.
  const officialTimedLineups=[{
-  id:'champions-3star-2026',title:'Pokémon Champions Celebration',kind:'Standard',tier:'3',shiny:true,
+  id:'champions-3star-2026',title:'Pokémon Champions Celebration',kind:'Standard',tier:'3',shiny:true,hundoFloor:10,
   start:time('2026-12-08T10:00',true),end:time('2026-12-14T20:00',true),
   url:'https://pokemongo.com/news/pokemon-champions-celebration-event-2026',
   names:['Raichu','Garchomp','Rillaboom']
  },{
-  id:'clone-raid-day-armored-mewtwo-2026',title:'Clone Special Raid Day',kind:'Standard',tier:'5',
+  id:'clone-raid-day-armored-mewtwo-2026',title:'Clone Special Raid Day',kind:'Standard',tier:'5',hundoFloor:10,
   start:time('2026-12-19T14:00',true),end:time('2026-12-19T17:00',true),
   url:'https://pokemongo.com/news/clone-special-raid-day-2026',
   names:['Armored Mewtwo'],shinyUnavailable:true,featuredAttack:'Psystrike'
  },{
-  id:'winter-holiday-3star-2026',title:'Winter Holiday',kind:'Standard',tier:'3',shiny:true,
+  id:'winter-holiday-3star-2026',title:'Winter Holiday',kind:'Standard',tier:'3',shiny:true,hundoFloor:10,
   start:time('2026-12-22T10:00',true),end:time('2026-12-28T20:00',true),
   url:'https://pokemongo.com/news/winter-holiday-2026',
   names:['Sudowoodo (Holiday)','Tangrowth (Holiday)','Charjabug (Holiday)','Clodsire (Holiday)']
  },{
-  id:'winter-holiday-1star-2026',title:'Winter Holiday',kind:'Standard',tier:'1',shiny:true,
+  id:'winter-holiday-1star-2026',title:'Winter Holiday',kind:'Standard',tier:'1',shiny:true,hundoFloor:10,
   start:time('2026-12-22T10:00',true),end:time('2026-12-28T20:00',true),
   url:'https://pokemongo.com/news/winter-holiday-2026',
   names:['Dedenne (Holiday)','Wooloo (Holiday)','Rolycoly']
  },{
   // https://pokemongo.com/news/new-years-2027 announces these exact 1★ costumes.
-  id:'new-years-1star-2027',title:'New Year’s 2027',kind:'Standard',tier:'1',shiny:true,
+  id:'new-years-1star-2027',title:'New Year’s 2027',kind:'Standard',tier:'1',shiny:true,hundoFloor:10,
   start:time('2026-12-29T10:00',true),end:time('2027-01-04T20:00',true),
   url:'https://pokemongo.com/news/new-years-2027',
   names:['Pikachu (Party Top Hat)','Jigglypuff (Ribbon)','Hoothoot (New Year’s Outfit)']
@@ -243,7 +243,7 @@ const RaidSchedule=(()=>{
  },{
   // Brisbane is in Asia-Pacific; the official event assigns this exact form locally.
   // Keep the one-star shiny debut in Schedule, outside the 3★+ pass lookahead.
-  id:'gone-fishing-asia-pacific-1star-2027',title:'Gone Fishing · Asia-Pacific',kind:'Standard',tier:'1',shiny:true,
+  id:'gone-fishing-asia-pacific-1star-2027',title:'Gone Fishing · Asia-Pacific',kind:'Standard',tier:'1',shiny:true,hundoFloor:10,
   start:time('2027-01-19T10:00',true),end:time('2027-01-25T20:00',true),
   url:'https://www.pokemongo.com/news/gone-fishing-2027',
   names:['Tatsugiri (Stretchy)']
@@ -458,7 +458,11 @@ const RaidSchedule=(()=>{
  }
  // Explicit reviewed encounter floors only; no inference from CP or shiny boosts.
  function lookaheadHundoOdds(row){
-  if(row.special||communityLookahead(row)||row.kind==='Max'||!Number.isInteger(row.hundoFloor))return null;
+  if(!row||row.special||communityLookahead(row)||row.kind==='Max'||!Number.isInteger(row.hundoFloor))return null;
+  // A cached/feed-supplied number or known catch CP alone is not evidence
+  // of the floor for this window. Match an explicitly reviewed exact row.
+  const matches=r=>r.kind===row.kind&&r.tier===row.tier&&r.start===row.start&&r.end===row.end&&r.url===row.url&&r.hundoFloor===row.hundoFloor&&!r.special&&!communityLookahead(r);
+  if(!reviewedLookahead.some(r=>r.name===row.name&&matches(r))&&!officialTimedLineups.some(r=>r.names.includes(row.name)&&matches(r)))return null;
   if(row.kind==='Shadow'&&(!row.cp?.source||row.hundoFloor!==row.cp.floor))return null;
   if(!['Standard','Mega','Shadow'].includes(row.kind)||![6,10].includes(row.hundoFloor))return null;
   return {denominator:(16-row.hundoFloor)**3,floor:row.hundoFloor,

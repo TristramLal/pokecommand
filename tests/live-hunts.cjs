@@ -187,16 +187,18 @@ const raids=[
 context2.eventFeed={checked:clock,events:[event,{...event,wild:[{name:'Fixture boosted shiny',shiny:true}],shinyBoostHint:true}],huntRaidRows:raids};
 const choose=(goal)=>plain(context2.huntSuggestionData(schedule,context2.eventFeed,clock,goal));
 const shinies=choose('shiny');
-assert.deepEqual(shinies.slice(0,2).map(x=>[x.name,x.den]),[['Bergmite',512],['Ho-Oh',20]]);
-assert.ok(shinies.every(h=>!['Armored Mewtwo','Shadow Dialga','Fixture unknown','Fixture boosted shiny','No shiny fixture'].includes(h.name)));
+assert.deepEqual(shinies.slice(0,2).map(x=>[x.name,x.den]),[['Bergmite',512],['Lugia',20]]);
+assert.ok(shinies.every(h=>!['Armored Mewtwo','Shadow Dialga','Ho-Oh','Fixture unknown','Fixture boosted shiny','No shiny fixture'].includes(h.name)));
 assert.match(shinies[0].odds,/if unboosted/);
 const hundos=choose('hundo');
 assert.ok(hundos[0].den===4096&&hundos.every((h,i)=>i===0||hundos[i-1].den>=h.den));
 assert.ok(hundos.some(x=>x.name==='Shadow Dialga'&&x.den===1000&&x.rotation));
 assert.ok(hundos.some(x=>x.name==='Armored Mewtwo'&&x.den===216&&x.cp.normal));
 const running=goal=>plain(context2.huntSuggestionData(schedule,context2.eventFeed,clock,goal,true));
-assert.deepEqual(running('shiny').map(x=>x.name),['Ho-Oh']);
-assert.ok(running('hundo').some(x=>x.name==='Ho-Oh'));
+assert.deepEqual(running('shiny').map(x=>x.name),[]);
+assert.ok(!running('hundo').some(x=>x.name==='Ho-Oh'));
+const reviewedActive=Date.parse('2026-12-24T07:00:00+10:00');
+for(const goal of ['shiny','hundo'])assert.ok(context2.huntSuggestionData(schedule,null,reviewedActive,goal,true).some(x=>x.name==='Lugia'&&x.den===(goal==='shiny'?20:216)), 'Reviewed current target is retained');
 assert.ok(running('hundo').every(x=>!x.rotation&&x.start<=clock&&clock<x.end));
 assert.ok(running('hundo').every(x=>!['Bergmite','Shadow Dialga','Armored Mewtwo'].includes(x.name)));
 assert.equal(context2.huntSuggestionIsCurrent({...event,rotation:false},event.start),true);
@@ -369,7 +371,8 @@ for(const file of ['index.html','beta/index.html'])require('node:test').test(fil
   assert.deepEqual(rare.map(x=>x.den),best.map(x=>x.den).reverse());
   assert.deepEqual(rows(goal,false,'not a selection'),rare);
   const live=rows(goal,true,'best');
-  assert.ok(live.length>0&&live.every(h=>!h.rotation&&h.start<=clock&&clock<h.end));
+  if(file==='index.html'){assert.ok(live.every(h=>!h.rotation&&h.start<=clock&&clock<h.end));const active=options.huntSuggestionData(schedule,null,Date.parse('2026-12-24T07:00:00+10:00'),goal,true,'best');assert.ok(active.some(r=>r.name==='Lugia'));}
+  else assert.ok(live.length>0&&live.every(h=>!h.rotation&&h.start<=clock&&clock<h.end));
  }
  assert.ok(rows('shiny',false,'best').every(h=>h.name!=='Armored Mewtwo'));
  assert.deepEqual(rows('shundo',false,'best'),[],'Do not invent estimates for Shundo suggestions');

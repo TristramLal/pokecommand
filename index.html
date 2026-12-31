@@ -131,6 +131,7 @@ body[data-region="kalos"]{--region-a:#6195f0;--region-b:#f08dad;--region-c:#3349
 .raid-boss-search{display:grid;grid-template-columns:minmax(0,1fr) auto;column-gap:6px;align-items:end;margin-bottom:7px}
 .raid-boss-search label{min-width:0;margin:0}.raid-boss-search input{width:100%;min-width:0;font-size:16px}
 #raidClearBossSearch{min-height:44px;font-size:.77rem;padding:6px 8px}#raidClearBossSearch[hidden]{display:none}
+.collection-extra-filter-hint{display:flex;align-items:center;flex-wrap:wrap;gap:4px 8px;margin:4px 0 8px}.collection-extra-filter-hint[hidden]{display:none}.collection-extra-filter-hint span{flex:1 1 150px;min-width:0}.collection-extra-filter-hint button{min-height:44px;font-size:.77rem;padding:6px 8px;max-width:100%;white-space:normal}
 #raidBossSearchStatus{margin:0 0 6px}#raidBossSearchStatus:empty{margin:0}
 .raid-schedule-at-a-glance{display:flex;gap:4px 10px;justify-content:space-between;flex-wrap:wrap;margin:0 0 8px}
 .raid-small{font-size:.77rem;line-height:1.37;color:#c1cee1;margin:3px 0;overflow-wrap:anywhere}
@@ -1928,7 +1929,8 @@ function collectionWorkspace(){
   '<button type="button" class="secondary" onclick="refreshCollectionImages(this)">Refresh images</button></div>'+
   '<p id="collectionImageStatus" class="muted" role="status" hidden></p>'+
   '<p id="collectionCloudStatus" class="muted" role="status" hidden></p>'+
-  '<div class="raid-boss-search collection-search"><label><span class="event-link-text-accessible">Search collection</span><input id="search" type="search" maxlength="8192" autocomplete="off" placeholder="Search name, #, @move, CP…" aria-describedby="collectionSearchHint" oninput="setCollectionQuery(this.value)"></label><button id="clearCollectionSearch" type="button" class="secondary" onclick="clearCollectionSearch()"'+(collectionQuery?'':' hidden')+'>Clear search</button></div><details id="collectionSearchHint" class="raid-team-tools"><summary>Pokémon GO search tips</summary><p class="raid-small">Paste a GO search string. Use <b>@ice,@water</b> for either recorded attack type; <b>@1Bubble</b> for a Fast Attack; <b>699,584&amp;cp2000-</b> for either Pokédex number with CP 2,000 or more. Use commas for alternatives, &amp; for combinations, ! to exclude. Filters use recorded data only.</p></details><p id="collectionSearchReferenceStatus" class="raid-small" role="status" hidden></p>'+filterOptions()+
+  '<div class="raid-boss-search collection-search"><label><span class="event-link-text-accessible">Search collection</span><input id="search" type="search" maxlength="8192" autocomplete="off" placeholder="Search name, #, @move, CP…" aria-describedby="collectionSearchHint" oninput="setCollectionQuery(this.value)"></label><button id="clearCollectionSearch" type="button" class="secondary" onclick="clearCollectionSearch()"'+(collectionQuery?'':' hidden')+'>Clear search</button></div><details id="collectionSearchHint" class="raid-team-tools"><summary>Pokémon GO search tips</summary><p class="raid-small">Paste a GO search string. Use <b>@ice,@water</b> for either recorded attack type; <b>@1Bubble</b> for a Fast Attack; <b>699,584&amp;cp2000-</b> for either Pokédex number with CP 2,000 or more. Use commas for alternatives, &amp; for combinations, ! to exclude. Filters use recorded data only.</p></details><p id="collectionSearchReferenceStatus" class="raid-small" role="status" hidden></p>'+
+  '<div id="collectionExtraFilterHint" class="collection-extra-filter-hint" hidden><span class="raid-small" role="status">Your existing filters also apply to this search.</span><button type="button" class="secondary" onclick="clearCollectionExtraFilters()">Clear extra filters</button></div>'+filterOptions()+
   '<div class="collection-layout" role="group" aria-label="Collection layout">'+options+'</div>'+
   '<div id="pokeList"'+(collectionLayout==='list'?' class="collection-compact"':'')+'></div>';
 }
@@ -1949,6 +1951,19 @@ function paintCollectionFilters(root){
   const control=root.querySelector('#'+id);
   if(control)control.value=pokemonFilters[key];
  }
+ paintCollectionFilterHint(root);
+}
+// A long raid query can be valid but still have another selected filter.
+// Show the extra restriction without changing the person's chosen filters.
+function paintCollectionFilterHint(root=document){
+ const hint=root.querySelector('#collectionExtraFilterHint');
+ if(hint)hint.hidden=!collectionQuery.trim()||!Object.keys(collectionFilterDefaults).some(key=>key!=='sort'&&pokemonFilters[key]!==collectionFilterDefaults[key]);
+}
+function clearCollectionExtraFilters(){
+ pokemonFilters={...collectionFilterDefaults,sort:pokemonFilters.sort};
+ paintCollectionFilters(document);
+ filterPokemon(collectionQuery);
+ document.querySelector('.filter-panel summary')?.focus({preventScroll:true});
 }
 function mountCollectionFilters(root){
  const search=root.querySelector('#search'),panel=root.querySelector('.filter-panel');
@@ -1965,6 +1980,7 @@ function setCollectionQuery(value){
  collectionQuery=String(value??'').slice(0,8192);
  const clear=document.getElementById('clearCollectionSearch');
  if(clear)clear.hidden=!collectionQuery;
+ paintCollectionFilterHint();
  filterPokemon(collectionQuery);
  if(collectionQuery.includes('@'))void loadCollectionSearchReference();
 }
@@ -1987,6 +2003,7 @@ function clearCollectionSearch(){
 function setPokeFilter(key,value){
  if(!Object.hasOwn(collectionFilterControls,key))return;
  pokemonFilters[key]=value;
+ paintCollectionFilterHint();
  filterPokemon(collectionQuery);
 }
 function clearPokeFilters(){
@@ -2249,43 +2266,33 @@ function huntSuggestionData(schedule,feed,now,goal,nowOnly=false,order='rare'){
   }
  }
  const snapshot=fresh?{checked,rows:feed.huntRaidRows,shinySchema:2}:null;
- const timed=schedule.visible(snapshot,now,'');
- const announced=schedule.eventLineups(now,'').flatMap(r=>r.names.map(name=>({...r,name})));
- const rotations=schedule.rotations(now,'',snapshot).flatMap(r=>r.names.map(name=>({...r,name,rotation:true,shiny:schedule.rotationMemberShiny(r,name)})));
- // Reuse the reviewed Lookahead sources and dated Max Mondays instead of
- // dropping future targets whenever the external feed is stale or absent.
+ const announced=schedule.eventLineups(now,'').flatMap(r=>r.names.map(name=>({...r,name,cp:schedule.catchCP(name,r.kind)})));
+ // Ranked raids use the same reviewed, overlapping-window evidence as
+ // Lookahead. Feed-only encounters remain visible in Schedule and Lookahead,
+ // but shiny eligibility or known catch CP cannot establish ranked odds.
  const regional=typeof regionalInteleonEvent==='function'?regionalInteleonEvent(now):null;
  const reviewed=[0,1].flatMap(week=>schedule.lookahead?.(snapshot,now,{week,goal,resource:'all',inteleonWindow:regional})||[]).filter(e=>{
   if(e.kind==='Max')return goal==='hundo'&&e.battleMode==='max-makeup'&&regional&&e.regionalLocal===true&&!e.community&&e.cp?.floor===10;
-  if(e.kind!=='Standard'&&e.kind!=='Mega')return false;
   return goal==='shiny'?!!schedule.lookaheadShinyBenchmark?.(e):!!schedule.lookaheadHundoOdds?.(e);
  });
  const maxMondays=goal==='hundo'?(schedule.maxMondayHuntWindows?.(now)||[]):[];
- for(const e of [...announced,...timed,...rotations,...reviewed,...maxMondays]){
-  // The ranking must not present a numeric rate on community-only or unusual
-  // encounter windows when Lookahead cannot confirm their floor. Keep the
-  // reviewed, explicitly conditional Max catch references below.
+ // One-star official timed lineups are useful for Hunts, although below
+ // Lookahead’s 3★+ scope. Their floor still uses the shared evidence gate.
+ for(const e of [...reviewed,...announced.filter(e=>Number(e.tier)<3),...maxMondays]){
   if(e.community===true||e.communityShiny===true||(e.special===true&&e.kind!=='Max'))continue;
   if(goal==='shiny'){
-   if(e.shinyUnavailable||e.kind!=='Standard'||e.tier!=='5'||!schedule.hasShiny(e))continue;
-   // Only standard Legendary-style raid windows; no Shadow/Max, mixed raid days or unknown eligibility.
-   if(/raid day|special raid|shadow|max battle/i.test(e.title||'')||/raid-day|max-battle/i.test(e.url||''))continue;
-   add(e.name,e.start,e.end,'5★ raid',20,'~1 in 20','Community benchmark for regular shiny-eligible Legendary raids, not a measured rate for this boss.',huntSuggestionSources.legendary,e.url,!!e.rotation);
+   const evidence=schedule.lookaheadShinyBenchmark?.(e);
+   if(!evidence)continue;
+   add(e.name,e.start,e.end,'5★ raid',evidence.denominator,'~1 in '+evidence.denominator,'Historical community benchmark for regular shiny-eligible Legendary raids, not a measured rate for this boss.',evidence.source,e.url,!!e.rotation);
+  }else if(e.kind==='Max'){
+   const max=schedule.lookaheadMaxCP?.(e.name,e.kind);
+   if(!max||max.level!==20||max.floor!==10||!max.source||e.community)continue;
+   add(e.name,e.start,e.end,'Max Battle',216,'1 in 216 if usual Max IV floor applies','Typical 10/10/10 Max catch floor, not confirmed for this event. No weather-boosted catch CP.',max.source,e.url,!!e.rotation,max,true);
   }else{
-   const catchInfo=schedule.catchCP(e.name,e.kind);
-   if(e.kind==='Shadow'){
-    if(!catchInfo?.floor||!catchInfo.source)continue;
-    const den=(16-catchInfo.floor)**3;
-    add(e.name,e.start,e.end,'Shadow raid',den,'1 in '+den.toLocaleString('en-AU'),'IV floor '+Array(3).fill(catchInfo.floor).join('/')+'; assumes equally likely rolls. Check Nearby for the daily boss.',catchInfo.source,e.url,true,catchInfo);
-   }else if(e.kind==='Max'){
-    const max=schedule.lookaheadMaxCP?.(e.name,e.kind);
-    if(!max||max.level!==20||max.floor!==10||!max.source||e.community)continue;
-    add(e.name,e.start,e.end,'Max Battle',216,'1 in 216 if usual Max IV floor applies','Typical 10/10/10 Max catch floor, not confirmed for this event. No weather-boosted catch CP.',max.source,e.url,!!e.rotation,max,true);
-   }else if(e.kind==='Standard'||e.kind==='Mega'){
-    if(e.kind==='Mega'&&!catchInfo?.encounter)continue;
-    const target=catchInfo?.encounter||e.name;
-    add(target,e.start,e.end,e.kind==='Mega'?'Mega raid catch':(e.tier?e.tier+'★ raid':'Raid'),216,'1 in 216','Raid floor 10/10/10; assumes equally likely IV rolls. Weather doesn’t change raid IV odds.',huntSuggestionSources.floor,e.url,!!e.rotation,catchInfo);
-   }
+   const catchInfo=e.cp??schedule.catchCP(e.name,e.kind),evidence=schedule.lookaheadHundoOdds?.({...e,cp:catchInfo});
+   if(!evidence||e.kind==='Mega'&&!catchInfo?.encounter)continue;
+   const target=catchInfo?.encounter||e.name,shadow=e.kind==='Shadow',floor=Array(3).fill(evidence.floor).join('/');
+   add(target,e.start,e.end,shadow?'Shadow raid':e.kind==='Mega'?'Mega raid catch':(e.tier?e.tier+'★ raid':'Raid'),evidence.denominator,'1 in '+evidence.denominator.toLocaleString('en-AU'),shadow?'IV floor '+floor+'; assumes equally likely rolls. Check Nearby for the daily boss.':'Usual raid floor '+floor+'; assumes equally likely IV rolls. Weather doesn’t change raid IV odds.',evidence.source,e.url,shadow||!!e.rotation,catchInfo);
   }
  }
  const rank=r=>huntSuggestionIsCurrent(r,now)?0:1;
