@@ -68,3 +68,31 @@ test('fresh and overlapping raid reports cannot invent a ranked denominator; sha
  const hundo=ctx.huntSuggestionData(schedule,null,retired,'hundo');assert.ok(hundo.some(r=>r.name==='Armored Mewtwo'&&r.den===216&&r.cp.normal===1821));
  const official=ctx.huntSuggestionData(schedule,null,at('2026-12-30T15:00:00'),'hundo');assert.ok(official.some(r=>r.name==='Pikachu (Party Top Hat)'&&r.den===216),'Explicitly reviewed 1★ ordinary floor remains usable in Hunts');
 });
+
+test('Shundo suggestions require both reviewed rates for the same raid window and label the independence assumption',()=>{
+ const now=at('2027-01-01T19:00:00'),rows=ctx.huntSuggestionData(schedule,null,now,'shundo');
+ assert.ok(rows.some(r=>r.name==='Landorus (Therian)'));
+ assert.ok(rows.every(r=>r.goal==='shundo'&&r.kind==='5★ raid'&&r.conditional&&r.den===4320&&r.odds.includes('if independent')));
+ for(const r of rows){
+  assert.match(r.note,/historical shiny ~1 in 20 × usual natural hundo 1 in 216.*not a measured event rate/);
+  assert.ok(r.cp?.normal>0&&r.source&&r.ivSource&&r.url);
+  const saved=ctx.originalHuntSuggestion(r);assert.equal(saved.goal,'shundo');assert.equal(saved.ivSource,r.ivSource);assert.equal(saved.odds,r.odds);
+  assert.equal(ctx.suggestionSavedHunt(r,'synthetic').goal,'shundo');
+  assert.match(ctx.huntSuggestionCPLabel(r),/Hundo CP:/);
+ }
+ assert.deepEqual(Array.from(ctx.huntSuggestionData(schedule,null,now,'shundo',true)),[]);
+ const withoutHundo={...schedule,lookaheadHundoOdds:()=>null};assert.equal(ctx.huntSuggestionData(withoutHundo,null,now,'shundo').length,0);
+ const withoutShiny={...schedule,lookaheadShinyBenchmark:()=>null};assert.equal(ctx.huntSuggestionData(withoutShiny,null,now,'shundo').length,0);
+ const feed={checked:now,huntRaidRows:[],events:[{category:'Spotlight Hour',start:now,end:now+3600000,wild:[{name:'Machop',shiny:true}],shinyBoostHint:false,url:'https://leekduck.com/events/example/'}]};
+ assert.ok(!ctx.huntSuggestionData(schedule,feed,now,'shundo').some(r=>r.kind==='Spotlight Hour'||r.kind==='Max Battle'));
+ assert.equal(ctx.originalHuntSuggestion({...rows[0],ivSource:'javascript:alert(1)'}).ivSource,undefined);
+});
+
+test('Shundo suggestion catch CP labels only exact valid weather references',()=>{
+ const cp=schedule.catchCP('Landorus (Therian)','Standard');
+ assert.deepEqual(cp.weather,['Sunny/Clear','Windy']);
+ assert.equal(ctx.huntSuggestionCPLabel({goal:'shundo',kind:'5★ raid',cp}),'Hundo CP: '+cp.normal+' · '+cp.boosted+' weather boosted (Sunny/Clear or Windy)');
+ for(const boosted of [undefined,null,0,-1,'882'])assert.equal(ctx.huntSuggestionCPLabel({goal:'shundo',kind:'5★ raid',cp:{normal:1234,boosted,weather:['Windy']}}),'Hundo CP: 1234');
+ for(const normal of [undefined,null,0,-1,'1234'])assert.equal(ctx.huntSuggestionCPLabel({goal:'shundo',kind:'5★ raid',cp:{normal,boosted:1543}}),'');
+ assert.equal(ctx.huntSuggestionCPLabel({goal:'hundo',kind:'Max Battle',cp:{normal:1234,level:20,boosted:1543,weather:['Windy']}}),'Hundo CP: 1234 · Level 20 Max catch');
+});

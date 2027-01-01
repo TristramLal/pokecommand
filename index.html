@@ -1389,13 +1389,25 @@ const newsEventGroups=Object.freeze({all:'All event types',raids:'Raids & Max Ba
    row.url==='https://leekduck.com/events/super-mega-raid-day-january-30-2027/'&&
    row.start===Date.parse('2027-01-30T14:00:00+10:00')&&row.end===Date.parse('2027-01-30T17:00:00+10:00');
  }
+ // The season announcement confirms these dates, not hours or featured Pokémon.
+ const februaryDateNotices=Object.freeze([
+  {key:'feb06',title:'February Community Day',category:'Community Day',day:6,url:'https://leekduck.com/events/february-communityday2027/'},
+  {key:'feb13',title:'Raid Day',category:'Raid Day',day:13,url:'https://leekduck.com/events/raid-day-february-2027/'}
+ ]);
+ const februaryNoticeDay=day=>Date.parse('2027-02-'+String(day).padStart(2,'0')+'T00:00:00+10:00');
+ function februaryCommunityNotice(row){
+  return februaryDateNotices.find(e=>row?.title===e.title&&row.category===e.category&&row.url===e.url&&
+   row.start===februaryNoticeDay(e.day)+14*3600000&&row.end===februaryNoticeDay(e.day)+17*3600000);
+ }
  function newsWithToxtricityProvenance(rows){
   const seen=new Set();
   return rows.flatMap(row=>{
-   const key=toxtricityJanuaryNews(row)?'toxtricity':january30CommunityNews(row)?'jan30':'';
+   const february=februaryCommunityNotice(row);
+   const key=toxtricityJanuaryNews(row)?'toxtricity':january30CommunityNews(row)?'jan30':february?.key||'';
    if(!key)return [row];
    if(seen.has(key))return [];
    seen.add(key);
+   if(february)return [{...row,communityTiming:true,note:'Date: official season announcement. Hours: community listing, awaiting official confirmation. Featured Pokémon and bonuses are not announced.'}];
    return [{...row,url:key==='toxtricity'?'https://leekduck.com/events/gigantamax-toxtricity-max-battle-day-2027/':row.url,
     communityTiming:true,note:key==='toxtricity'?'Date: official January calendar. Boss and hours: community listing, awaiting official details.':
      'Date: official January calendar. Hours: community listing, awaiting official confirmation. Featured boss and bonuses are not announced.'}];
@@ -1419,6 +1431,23 @@ const newsEventGroups=Object.freeze({all:'All event types',raids:'Raids & Max Ba
    infographicButton({kind:'event',title:e.title,category:e.category,dateOnly:true,when:e.startDay+' January 2027 · Exact play hours unannounced',
     note:'The official monthly graphic confirms the date. Check the event announcement for hours and bonuses.',url:'https://www.pokemongo.com/news/monthly-content-update-jan2027'})+'</li>').join('');
   return '<section class="event-section"><h2 class="event-heading">January dates announced</h2><div class="card"><p class="muted">Dates only. Check the official update for details; exact play hours aren’t shown here.</p><ul>'+list+'</ul><a class="event-link" href="https://www.pokemongo.com/news/monthly-content-update-jan2027" target="_blank" rel="noopener noreferrer">Official January update</a></div></section>';
+ }
+ function februaryDateNoticeRows(now,terms,group,window,scheduled=[]){
+  if(window==='active'||window==='ending')return [];
+  return februaryDateNotices.filter(e=>{
+   const first=februaryNoticeDay(e.day),last=februaryNoticeDay(e.day+1);
+   if(now>=(window==='upcoming'?first:last)||!newsMatches(e,terms,group))return false;
+   if((window==='weekend'||window==='week')&&!newsMatchesWeekend(first,last,now,newsBrisbaneRange(now,window)))return false;
+   return !scheduled.some(row=>februaryCommunityNotice(row)?.key===e.key);
+  });
+ }
+ function renderFebruaryDateNotices(rows){
+  if(!rows.length)return '';
+  const source='https://pokemongo.com/news/save-the-date-s25';
+  const list=rows.map(e=>'<li><b>'+esc(e.title)+'</b> · '+e.day+' February '+
+   infographicButton({kind:'event',title:e.title,category:e.category,dateOnly:true,when:e.day+' February 2027 · Exact play hours unannounced',
+    note:'The official season announcement confirms the date. Featured Pokémon, exact hours and bonuses await an official announcement.',url:source})+'</li>').join('');
+  return '<section class="event-section"><h2 class="event-heading">February dates announced</h2><div class="card"><p class="muted">Dates only. Check the official announcement for details.</p><ul>'+list+'</ul><a class="event-link" href="'+source+'" target="_blank" rel="noopener noreferrer">Official season announcement</a></div></section>';
  }
  function setNewsEventSearch(value){newsEventQuery=String(value??'').slice(0,100);renderLiveEvents()}
  function setNewsEventGroup(value){newsEventGroup=Object.hasOwn(newsEventGroups,value)?value:'all';renderLiveEvents()}
@@ -1870,15 +1899,16 @@ function renderLiveEvents(){
   node.hidden=false;
   const active=items.filter(e=>e.start<=now&&!e.bonusOnly),bonuses=items.filter(e=>e.bonusOnly),upcoming=items.filter(e=>e.start>now);
   const dateNotices=januaryDateNoticeRows(now,terms,group,window,items);
+  const februaryNotices=februaryDateNoticeRows(now,terms,group,window,items);
   const claimRows=verifiedRewardClaimRows(now).filter(e=>newsMatches(e,terms,group)&&newsMatchesWindow(e,now,window,timingRange));
-  const matches=items.length+official.length+dateNotices.length+claimRows.length;
+  const matches=items.length+official.length+dateNotices.length+februaryNotices.length+claimRows.length;
   const age=eventFeedAge(now),feedback=eventSearchFeedback(matches,filtering,eventFeedPending,!!eventFeed,age===null||age>=eventFeedFreshMs,!!eventFeedError);
   const count=feedback.count?'<p class="news-result-count" role="status">'+esc(feedback.count)+'</p>':'';
   const empty=feedback.empty?'<p class="event-empty">'+esc(feedback.empty)+'</p>':'';
   const timingDates=timingRange?new Intl.DateTimeFormat('en-AU',{timeZone:'Australia/Brisbane',weekday:'short',day:'numeric',month:'short'}):null;
   const timingNote=timingDates?'<p class="event-meta">'+(window==='weekend'?'Weekend in Brisbane: ':'Today and the next six days: ')+esc(timingDates.format(timingRange.start)+' to '+timingDates.format(timingRange.end-1))+' (AEST).</p>':'';
   const endingNote=window==='ending'?'<p class="event-meta">Running events and reward claims that close in the next 24 hours. Upcoming and date-only notices are hidden.</p>':'';
-  paintEventRegion(node,timingNote+endingNote+count+officialCards+error+section('Claim rewards',claimRows)+section('Remaining bonuses',bonuses)+section('Happening now',active)+section('Coming up',upcoming)+renderJanuaryDateNotices(dateNotices)+empty+notice);
+  paintEventRegion(node,timingNote+endingNote+count+officialCards+error+section('Claim rewards',claimRows)+section('Remaining bonuses',bonuses)+section('Happening now',active)+section('Coming up',upcoming)+renderJanuaryDateNotices(dateNotices)+renderFebruaryDateNotices(februaryNotices)+empty+notice);
  }
 }
 async function refreshLiveEvents(force=false){
@@ -2664,7 +2694,7 @@ function huntSpotlight(event){
  return event.wild.filter(row=>row&&typeof row.name==='string'&&row.name.length<=80);
 }
 function huntSuggestionData(schedule,feed,now,goal,nowOnly=false,order='rare'){
- if(!['shiny','hundo'].includes(goal)||!Number.isFinite(now)||!schedule)return [];
+ if(!['shiny','hundo','shundo'].includes(goal)||!Number.isFinite(now)||!schedule)return [];
  const list=[],day=86400000;
  function add(name,start,end,kind,den,odds,note,source,url,rotation=false,cp=null,conditional=false){
   if(typeof name!=='string'||!name.trim()||name.length>80||!Number.isFinite(start)||!Number.isFinite(end)||end<=now||start>=now+14*day||start>=end||!Number.isInteger(den)||den<2)return;
@@ -2688,8 +2718,9 @@ function huntSuggestionData(schedule,feed,now,goal,nowOnly=false,order='rare'){
  // Lookahead. Feed-only encounters remain visible in Schedule and Lookahead,
  // but shiny eligibility or known catch CP cannot establish ranked odds.
  const regional=typeof regionalInteleonEvent==='function'?regionalInteleonEvent(now):null;
- const reviewed=[0,1].flatMap(week=>schedule.lookahead?.(snapshot,now,{week,goal,resource:'all',inteleonWindow:regional})||[]).filter(e=>{
+ const reviewed=[0,1].flatMap(week=>schedule.lookahead?.(snapshot,now,{week,goal:goal==='shundo'?'shiny':goal,resource:'all',inteleonWindow:regional})||[]).filter(e=>{
   if(e.kind==='Max')return goal==='hundo'&&e.battleMode==='max-makeup'&&regional&&e.regionalLocal===true&&!e.community&&e.cp?.floor===10;
+  if(goal==='shundo')return !!schedule.lookaheadShinyBenchmark?.(e)&&!!schedule.lookaheadHundoOdds?.(e);
   return goal==='shiny'?!!schedule.lookaheadShinyBenchmark?.(e):!!schedule.lookaheadHundoOdds?.(e);
  });
  const maxMondays=goal==='hundo'?(schedule.maxMondayHuntWindows?.(now)||[]):[];
@@ -2697,7 +2728,17 @@ function huntSuggestionData(schedule,feed,now,goal,nowOnly=false,order='rare'){
  // Lookahead’s 3★+ scope. Their floor still uses the shared evidence gate.
  for(const e of [...reviewed,...announced.filter(e=>Number(e.tier)<3),...maxMondays]){
   if(e.community===true||e.communityShiny===true||(e.special===true&&e.kind!=='Max'))continue;
-  if(goal==='shiny'){
+  if(goal==='shundo'){
+   // A conditional mathematical projection only when both independently
+   // sourced benchmarks describe this exact same regular raid window.
+   const shiny=schedule.lookaheadShinyBenchmark?.(e),hundo=schedule.lookaheadHundoOdds?.(e);
+   const den=shiny?.denominator*hundo?.denominator;
+   if(!shiny||!hundo||!Number.isSafeInteger(den)||e.kind!=='Standard'||String(e.tier)!=='5')continue;
+   const catchInfo=e.cp??schedule.catchCP(e.name,e.kind);
+   add(e.name,e.start,e.end,'5★ raid',den,'~1 in '+den.toLocaleString('en-AU')+' if independent',
+    'Illustrative Shundo odds: historical shiny ~1 in '+shiny.denominator+' × usual natural hundo 1 in '+hundo.denominator+'. Assumes independent rolls; not a measured event rate or a guarantee.',shiny.source,e.url,!!e.rotation,catchInfo,true);
+   if(list.at(-1)?.key===JSON.stringify([goal,e.name,'5★ raid',e.start]))list.at(-1).ivSource=hundo.source;
+  }else if(goal==='shiny'){
    const evidence=schedule.lookaheadShinyBenchmark?.(e);
    if(!evidence)continue;
    add(e.name,e.start,e.end,'5★ raid',evidence.denominator,'~1 in '+evidence.denominator,'Historical community benchmark for regular shiny-eligible Legendary raids, not a measured rate for this boss.',evidence.source,e.url,!!e.rotation);
@@ -2729,13 +2770,13 @@ function huntSuggestionActive(hunts,option){
 }
 function originalHuntSuggestion(option){
  if(!option||typeof option!=='object'||Array.isArray(option))return null;
- const {name,goal,kind,start,end,rotation,odds,note,source,url}=option;
+ const {name,goal,kind,start,end,rotation,odds,note,source,url,ivSource}=option;
  const text=(v,n)=>typeof v==='string'&&v.trim()&&v.length<=n;
- if(!text(name,80)||!['shiny','hundo'].includes(goal)||!text(kind,80)||!text(odds,100)||
+ if(!text(name,80)||!['shiny','hundo','shundo'].includes(goal)||!text(kind,80)||!text(odds,100)||
     !Number.isSafeInteger(start)||!Number.isSafeInteger(end)||start<Date.UTC(2000,0,1)||
     end>Date.UTC(2100,0,1)||end<=start||typeof rotation!=='boolean')return null;
  const safeLink=v=>typeof v==='string'&&v.length<=450?huntSuggestionLink(v):'';
- return {name,goal,kind,start,end,rotation,odds,note:text(note,340)?note:'',source:safeLink(source),url:safeLink(url)};
+ return {name,goal,kind,start,end,rotation,odds,note:text(note,340)?note:'',source:safeLink(source),url:safeLink(url),...(goal==='shundo'&&safeLink(ivSource)?{ivSource:safeLink(ivSource)}:{})};
 }
 function huntSuggestionRange(option){
  if(option.rotation)return esc(raidRotationDate.format(option.start)+' to '+raidRotationDate.format(option.end-1));
@@ -2749,7 +2790,7 @@ function huntSuggestionSourceLink(title,url){
 function renderOriginalHuntSuggestion(value,now=Date.now()){
  const option=originalHuntSuggestion(value);
  if(!option)return '';
- const sources=[huntSuggestionSourceLink('Odds reference',option.source),huntSuggestionSourceLink('Event source',option.url)].filter(Boolean).join(' · ');
+ const sources=[huntSuggestionSourceLink(option.goal==='shundo'?'Shiny reference':'Odds reference',option.source),huntSuggestionSourceLink('IV reference',option.ivSource),huntSuggestionSourceLink('Event source',option.url)].filter(Boolean).join(' · ');
  return '<details class="hunt-original"><summary>Original suggestion</summary><p><strong>'+esc(option.name)+'</strong> · '+huntGoals[option.goal]+' hunt · '+esc(option.kind)+'</p>'+
   '<p>'+ (option.rotation?'Announced rotation: ':'Announced event: ')+huntSuggestionRange(option)+'</p>'+
   '<p class="muted" data-original-hunt-end="'+option.end+'"'+(option.end<=now?'':' hidden')+'>This event window has ended. Your hunt is unchanged.</p>'+
@@ -2764,7 +2805,7 @@ function suggestionSavedHunt(option,id){
 function currentHuntSuggestions(now=Date.now()){
  return huntSuggestionData(typeof RaidSchedule==='undefined'?null:RaidSchedule,eventFeed,now,suggestionGoal,huntSuggestionsNowOnly,huntSuggestionOrder);
 }
-function setHuntSuggestionGoal(goal){if(!['shiny','hundo'].includes(goal))return;if(suggestionGoal!==goal)huntSuggestionLimit=6;suggestionGoal=goal;paintHuntSuggestions();document.querySelector('[data-hunt-suggestion-goal="'+goal+'"]')?.focus({preventScroll:true})}
+function setHuntSuggestionGoal(goal){if(!['shiny','hundo','shundo'].includes(goal))return;if(suggestionGoal!==goal)huntSuggestionLimit=6;suggestionGoal=goal;paintHuntSuggestions();document.querySelector('[data-hunt-suggestion-goal="'+goal+'"]')?.focus({preventScroll:true})}
 function setHuntSuggestionOrder(order){
  if(!['rare','best'].includes(order)||order===huntSuggestionOrder)return;
  huntSuggestionOrder=order;huntSuggestionLimit=6;
@@ -2772,9 +2813,11 @@ function setHuntSuggestionOrder(order){
  paintHuntSuggestions();
 }
 function huntSuggestionCPLabel(option){
- if(option.goal!=='hundo'||!Number.isInteger(option.cp?.normal))return '';
+ if(!['hundo','shundo'].includes(option.goal)||!Number.isInteger(option.cp?.normal)||option.cp.normal<=0)return '';
  if(option.kind==='Max Battle'&&option.cp.level===20)return 'Hundo CP: '+option.cp.normal+' · Level 20 Max catch';
- return Number.isInteger(option.cp.boosted)?'Hundo CP: '+option.cp.normal+' · '+option.cp.boosted+' weather boosted':'Hundo CP: '+option.cp.normal;
+ const boosted=option.cp.boosted;
+ const conditions=Array.isArray(option.cp.weather)?option.cp.weather.filter(value=>typeof value==='string'&&value.trim()):[];
+ return Number.isInteger(boosted)&&boosted>0?'Hundo CP: '+option.cp.normal+' · '+boosted+' weather boosted'+(conditions.length?' ('+conditions.join(' or ')+')':''):'Hundo CP: '+option.cp.normal;
 }
 function paintHuntSuggestions(){
  const slot=document.getElementById('huntSuggestions');
@@ -2785,14 +2828,15 @@ function paintHuntSuggestions(){
  const rows=filtered.slice(0,huntSuggestionLimit).map(option=>{
   const title=esc(option.name),when=(option.rotation?(option.kind==='Shadow raid'?'Check Nearby for daily availability':'Rotation window; check Nearby'):(huntSuggestionIsCurrent(option,now)?'Current window':'Upcoming'))+' · '+huntSuggestionRange(option);
   const cp=option.goal==='hundo'&&option.cp?.normal?'<p class="muted">Hundo CP: '+option.cp.normal+' · '+option.cp.boosted+' weather boosted</p>':'';
-  const maxLabel=option.kind==='Max Battle'?huntSuggestionCPLabel(option):'';
+  const maxLabel=option.kind==='Max Battle'||option.goal==='shundo'?huntSuggestionCPLabel(option):'';
   const cpMarkup=maxLabel?'<p class="muted" data-hunt-catch-cp>'+esc(maxLabel)+'</p>':cp;
   return '<article class="hunt-suggestion"><div><h4>'+title+'</h4><p class="muted">'+esc(option.kind)+' · <strong>'+esc(option.odds)+'</strong></p><p class="muted">'+when+'</p>'+cpMarkup+'</div>'+
    '<button type="button" class="secondary" data-start-suggested-hunt="'+esc(option.key)+'" aria-label="Start '+title+' '+huntGoals[option.goal]+' hunt">Start hunt</button>'+
-   '<details><summary>Odds and sources</summary><p>'+esc(option.note)+'</p><p>'+[huntSuggestionSourceLink('Odds reference',option.source),huntSuggestionSourceLink('Event source',option.url)].filter(Boolean).join(' · ')+'</p></details></article>';
+   '<details><summary>Odds and sources</summary><p>'+esc(option.note)+'</p><p>'+[huntSuggestionSourceLink(option.goal==='shundo'?'Shiny reference':'Odds reference',option.source),huntSuggestionSourceLink('IV reference',option.ivSource),huntSuggestionSourceLink('Event source',option.url)].filter(Boolean).join(' · ')+'</p></details></article>';
  }).join('');
- const html='<h3 id="huntSuggestionsHeading" tabindex="-1">Suggested hunts</h3><p class="muted">Odds depend on the encounter. Shiny rates are estimates. Reviewed dates remain available offline; check in-game for availability.</p><div class="row" role="group" aria-label="Suggested hunt goal">'+['shiny','hundo'].map(k=>'<button type="button" class="secondary" data-hunt-suggestion-goal="'+k+'" aria-pressed="'+(k===suggestionGoal)+'">'+huntGoals[k]+'</button>').join('')+'<button type="button" class="secondary" id="huntSuggestionsNow" aria-pressed="'+huntSuggestionsNowOnly+'">Running now</button></div>'+
+ const html='<h3 id="huntSuggestionsHeading" tabindex="-1">Suggested hunts</h3><p class="muted">Odds depend on the encounter. Shiny rates are estimates. Reviewed dates remain available offline; check in-game for availability.</p><div class="row" role="group" aria-label="Suggested hunt goal">'+['shiny','hundo','shundo'].map(k=>'<button type="button" class="secondary" data-hunt-suggestion-goal="'+k+'" aria-pressed="'+(k===suggestionGoal)+'">'+huntGoals[k]+'</button>').join('')+'<button type="button" class="secondary" id="huntSuggestionsNow" aria-pressed="'+huntSuggestionsNowOnly+'">Running now</button></div>'+
   '<div class="hunt-order"><label for="huntSuggestionOrder">Sort suggestions</label><select id="huntSuggestionOrder"><option value="rare"'+(huntSuggestionOrder==='rare'?' selected':'')+'>Rarest first</option><option value="best"'+(huntSuggestionOrder==='best'?' selected':'')+'>Best odds first</option></select></div>'+
+  (suggestionGoal==='shundo'?'<p class="muted" data-shundo-odds-explanation>Shown only for reviewed regular 5★ raids with both a shiny estimate and a natural hundo IV floor. Combined odds assume independent rolls.</p>':'')+
   (huntSuggestionsNowOnly?'<p class="muted">Timed events only. Raid rotations with no confirmed daily window are hidden.</p>':'')+
   (rows?'<div class="hunt-suggestions-list">'+rows+'</div>':'<p class="muted">'+(eventFeedPending?'Checking announced encounters…':all.length?'All matching suggestions already have an active hunt.':huntSuggestionsNowOnly?'No matching timed events are running now. Turn off Running now to see upcoming events and rotations.':'No sourced matches right now. You can still start a hunt manually.')+'</p>')+
   (filtered.length>huntSuggestionLimit?'<button type="button" class="secondary" id="moreHuntSuggestions">Show more suggestions</button> ':'')+

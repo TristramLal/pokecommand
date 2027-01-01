@@ -152,7 +152,7 @@ replace('onclick="resetNewsEventSearch()">Clear filters','onclick="clearNewsEven
 replace(" const timingDates=timingRange?", ` const clearEmptyFilters=feedback.empty&&(group!=='all'||window!=='all')?
   '<button type="button" class="secondary news-clear-empty" onclick="clearNewsEventFilters()">Clear event filters</button>':'';
  const timingDates=timingRange?`);
-replace("+renderJanuaryDateNotices(dateNotices)+empty+notice", "+renderJanuaryDateNotices(dateNotices)+empty+clearEmptyFilters+notice");
+replace("+renderJanuaryDateNotices(dateNotices)+renderFebruaryDateNotices(februaryNotices)+empty+notice", "+renderJanuaryDateNotices(dateNotices)+renderFebruaryDateNotices(februaryNotices)+empty+clearEmptyFilters+notice");
 replace('</style>',`.news-clear-empty{min-height:44px;margin:.25rem 0 .55rem}</style>`);
 // Show a compact, lazy-loaded picture strip for explicitly listed News Pokémon.
 const newsPokemonPreview=await read('account-staging/news-pokemon-preview.js');

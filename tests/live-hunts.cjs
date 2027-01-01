@@ -375,5 +375,10 @@ for(const file of ['index.html','beta/index.html'])require('node:test').test(fil
   else assert.ok(live.length>0&&live.every(h=>!h.rotation&&h.start<=clock&&clock<h.end));
  }
  assert.ok(rows('shiny',false,'best').every(h=>h.name!=='Armored Mewtwo'));
- assert.deepEqual(rows('shundo',false,'best'),[],'Do not invent estimates for Shundo suggestions');
+ if(file==='beta/index.html')assert.deepEqual(rows('shundo',false,'best'),[],'Unchanged beta does not offer Shundo estimates');
+ else{
+  const projected=rows('shundo',false,'best');
+  assert.ok(projected.length>0);
+  assert.ok(projected.every(r=>r.kind==='5★ raid'&&r.conditional&&r.den===4320&&r.odds.includes('if independent')&&r.ivSource&&r.source));
+ }
 });
