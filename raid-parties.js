@@ -175,7 +175,8 @@
     const fast=[...new Set([...(pool[0]||[]),...(pool[2]||[])])].filter(eligibleMove);
     const charged=[...new Set([...(pool[1]||[]),...(pool[3]||[]),...(form.x?[form.x]:[])])].filter(eligibleMove);
     for(const f of fast){const fm=metric('fast',f);if(!fm)continue;for(const c of charged){const cm=metric('charged',c);if(!cm||!weak.has(fm.type)&&!weak.has(cm.type))continue;
-     const score=stats[0]*power(fm,cm,own);if(Number.isFinite(score)&&score>0)pairs.push({fast:token(f),charged:token(c),score,form:form.l});
+     const score=stats[0]*power(fm,cm,own);if(Number.isFinite(score)&&score>0)pairs.push({fast:token(f),charged:token(c),score,form:form.l,
+      fastDisplay:f,chargedDisplay:c,limited:!(pool[0]||[]).includes(f)||!(pool[1]||[]).includes(c)});
     }}
    }
    pairs.sort((a,b)=>b.score-a.score||a.fast.localeCompare(b.fast)||a.charged.localeCompare(b.charged));

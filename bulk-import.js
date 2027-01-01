@@ -47,6 +47,15 @@ function bulkCancelGuide(root,reason){
  if(!bulkState.cancel&&reason)bulkLog(reason);
  bulkState.cancel=true;
  root?.querySelectorAll?.('.bulk-frame').forEach(img=>img.bulkReleaseUrl?.());
+ // The confirmed review is closed; don't retain the original video,
+ // selected screenshot FileList, or up to 100 captured frame blobs
+ // until the user opens another scanner. A running decoder owns its
+ // local resources and will release them in its own finally block.
+ bulkState.file=null;bulkState.imageFiles=[];bulkState.rows=[];
+ if(typeof bulkPendingConfirmation!=='undefined')bulkPendingConfirmation=null;
+ const dialog=root?.closest?.('dialog');
+ dialog?.querySelectorAll?.('input[type="file"]').forEach(input=>input.value='');
+ root?.replaceChildren?.();
 }
 function bulkBindGuideDialog(dialog,root){
  if(!root)return;
@@ -60,7 +69,7 @@ function bulkBindGuideDialog(dialog,root){
  },{once:true});
 }
 function bulkGuide(){
- let d=document.getElementById('modal');bulkState.cancel=true;bulkState.file=null;bulkState.imageFiles=[];bulkState.rows=[];bulkState.logs=[];bulkLog('guide-opened');
+ let d=document.getElementById('modal');const oldRoot=d.querySelector('#bulkResults');if(oldRoot)bulkCancelGuide(oldRoot);bulkState.cancel=true;bulkState.file=null;bulkState.imageFiles=[];bulkState.rows=[];bulkState.logs=[];bulkLog('guide-opened');
  d.innerHTML='<h2>🎥 Bulk appraisal importer</h2><p class="notice">Record Pokémon GO with iPhone Screen Recording. Keep Appraise open, swipe one Pokémon at a time and pause 2–3 seconds on each. Recordings are processed locally; original videos and frames are not uploaded. Anonymised recognition diagnostics are automatically submitted to private storage after scanning (verification may be required).</p><details><summary>How to record on iPhone</summary><ol><li>Open Control Centre (swipe down from the top-right).</li><li>Tap Screen Recording (circle icon), then wait 3 seconds. Add it in Control Centre if missing.</li><li>Switch to Pokémon GO, open a Pokémon and tap Appraise.</li><li>Swipe between Pokémon while keeping Appraise open, pausing 2–3 seconds each.</li><li>Stop recording using Control Centre. Return here and select the saved video.</li></ol></details><label>Or select appraisal screenshots<input type="file" id="bulkImageFiles" accept="image/*" multiple onchange="bulkChooseImages(this)"></label><button type="button" class="secondary" id="bulkAnalyseImages" disabled onclick="bulkAnalyseImages()">Analyse screenshots</button><label>Choose screen recording from Photos<input type="file" id="bulkVideoFile" accept="video/*" onchange="bulkChoose(this)"></label><p class="muted" id="bulkVideoStatus">Choose a video to begin.</p><div class="row"><button type="button" id="bulkAnalyse" disabled onclick="bulkAnalyse()">Analyse video</button><button type="button" class="secondary" id="bulkCancel" onclick="bulkStop()">Cancel / close</button></div><p id="bulkDiagStatus" class="notice" role="status" aria-live="polite">Diagnostic reporting will start after analysis.</p><div id="bulkTurnstile"></div><div id="bulkResults"></div>';
  bulkBindGuideDialog(d,d.querySelector('#bulkResults'));
  d.showModal()

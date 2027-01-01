@@ -168,6 +168,8 @@ body[data-region="kalos"]{--region-a:#6195f0;--region-b:#f08dad;--region-c:#3349
 .raid-team-tools summary{cursor:pointer;min-height:30px}
 .raid-builder-weak{margin:6px 0;color:#d9eaff;font-size:.8rem}
 .raid-search-actions .raid-small:empty,.raid-saved-card [role=status]:empty{display:none}
+.similar-counter-preview{min-width:0;max-width:100%;padding:9px 10px;border:1px solid #ffffff26;border-radius:12px;background:#141b36}.similar-counter-preview h4{margin:2px 0 7px;font-size:14px}.similar-counter-preview ol{margin:5px 0;padding-inline-start:21px}.similar-counter-preview li{padding:5px 0;overflow-wrap:anywhere}.similar-counter-preview li+li{border-top:1px solid #ffffff1f}.similar-counter-preview small{display:block;font-size:12px;line-height:1.35}.similar-counter-preview summary,#similarRaidSearchRaw summary{min-height:44px;align-content:center;cursor:pointer;font-weight:650}#similarRaidSearchOutput .row>button{min-width:0;max-width:100%;white-space:normal;overflow-wrap:anywhere}#similarRaidSearchRaw textarea{max-width:100%;font-size:16px;overflow-wrap:anywhere}
+
 .raid-saved-card{padding:8px 10px;border:1px solid #536b86;border-radius:10px;background:#192a43}
 .raid-saved-card strong{overflow-wrap:anywhere}
 @media(max-width:410px){
@@ -279,6 +281,8 @@ body[data-weekend-variant=clone],#weekendHighlight[data-weekend-variant=clone],#
  .raid-lookahead-source summary::before{content:'›';font-size:1rem}
  .raid-lookahead-source[open] summary::before{transform:rotate(90deg)}
  .raid-lookahead-source a{display:inline-flex;align-items:center;min-height:44px;padding-inline:.25rem}
+ .raid-encounter-budget{padding:7px 8px;margin:6px 0;border:1px solid #ffffff25;border-radius:10px;background:#141b36;overflow-wrap:anywhere}.raid-encounter-budget p{font-size:.78rem;margin:4px 0}.raid-encounter-budget-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:4px;text-align:center}.raid-encounter-budget-grid>div{min-width:0;background:#23304c;border-radius:7px;padding:5px 1px}.raid-encounter-budget-grid strong{display:block;color:var(--region-glow,#ffcf77);font-size:.95rem}.raid-encounter-budget-grid small{display:block;font-size:.67rem;line-height:1.25}
+
  .raid-lookahead-footer{display:flex;gap:.4rem;flex-wrap:wrap;align-items:center;justify-content:space-between;margin-top:.7rem}
  .raid-lookahead-footer p{margin:0}
  .raid-lookahead-footer button{min-height:44px;font-size:.78rem;margin:0}
@@ -3504,6 +3508,14 @@ function renderLookaheadTargetCards(listed,render,openedPools,focusedRow,suggest
  }).join('');
  return visible+optional;
 }
+function lookaheadEncounterBudgetHTML(row,goal){
+ const budget=RaidSchedule.lookaheadEncounterChances?.(row,goal);
+ if(!budget)return '';
+ const goalLabel=goal==='shiny'?'Shiny':'natural hundo';
+ const rate=goal==='shiny'?'Historical ~1 in '+budget.denominator:'Usual 1 in '+budget.denominator.toLocaleString('en-AU');
+ const cells=budget.values.map(v=>'<div><strong>'+esc((v.probability*100).toFixed(1))+'%</strong><small>'+v.encounters+' encounters</small></div>').join('');
+ return '<section class="raid-encounter-budget" aria-label="'+goalLabel+' encounter projection"><p><strong>Chance of at least one '+goalLabel+'</strong> · '+esc(rate)+'</p><div class="raid-encounter-budget-grid">'+cells+'</div><p class="raid-small">Illustrative independent encounters, not passes spent. '+(goal==='shiny'?'Historical estimate; event rates can differ.':'Assumes the usual equally likely IV floor.')+' No guarantee.</p></section>';
+}
 function renderRaidLookahead(now=Date.now()){
  const root=document.getElementById('raidLookahead');if(!root)return;
  const rows=raidLookaheadRows(now);
@@ -3557,7 +3569,7 @@ function renderRaidLookahead(now=Date.now()){
      (r.owned?'<p class="raid-small"><strong>'+ (lookaheadView.goal==='hundo'?'Hundo':'Shiny')+' already in My Pokémon</strong></p>':''))+
     (r.session?'<p class="raid-small raid-lookahead-session">'+esc(r.session.title+' · '+raidCompactWindow(r.session.start,r.session.end))+' AEST</p>':'')+
     '<div class="raid-lookahead-actions"><button class="secondary" type="button" data-look-plan="'+esc(r.key)+'">Plan battle</button>'+(session||'')+
-    '<details class="raid-lookahead-source" data-look-key="'+esc(r.key)+'"'+(opened.has(r.key)?' open':'')+'><summary>Details &amp; source</summary>'+(bonuses?'<ul>'+bonuses.bullets.map(line=>'<li>'+esc(line)+'</li>').join('')+'</ul><p><a href="'+esc(bonuses.source)+'" target="_blank" rel="noopener noreferrer">'+esc(bonuses.community?'Community-listed bonuses (unconfirmed)':'Official event bonuses')+'</a></p>':'')+(shinyBenchmark?'<p><a href="'+esc(shinyBenchmark.source)+'" target="_blank" rel="noopener noreferrer">Historical shiny estimate</a></p>':'')+'<a href="'+esc(r.url)+'" target="_blank" rel="noopener noreferrer">'+(r.community?'Community listing':'View announcement')+'</a>'+(entryHint&&entrySource?' · <a href="'+esc(entrySource)+'" target="_blank" rel="noopener noreferrer">Entry requirements</a>':'')+((r.kind==='Max'||(r.kind==='Shadow'&&r.community))&&r.cp?.source? ' · <a href="'+esc(r.cp.source)+'" target="_blank" rel="noopener noreferrer">Catch CP basis</a>':'')+(odds?' · <a href="'+esc(odds.source)+'" target="_blank" rel="noopener noreferrer">IV odds basis</a>':'')+raidInfographic(r)+'</details></div></article>';
+    '<details class="raid-lookahead-source" data-look-key="'+esc(r.key)+'"'+(opened.has(r.key)?' open':'')+'><summary>Details &amp; source</summary>'+(bonuses?'<ul>'+bonuses.bullets.map(line=>'<li>'+esc(line)+'</li>').join('')+'</ul><p><a href="'+esc(bonuses.source)+'" target="_blank" rel="noopener noreferrer">'+esc(bonuses.community?'Community-listed bonuses (unconfirmed)':'Official event bonuses')+'</a></p>':'')+(shinyBenchmark?'<p><a href="'+esc(shinyBenchmark.source)+'" target="_blank" rel="noopener noreferrer">Historical shiny estimate</a></p>':'')+lookaheadEncounterBudgetHTML(r,lookaheadView.goal)+'<a href="'+esc(r.url)+'" target="_blank" rel="noopener noreferrer">'+(r.community?'Community listing':'View announcement')+'</a>'+(entryHint&&entrySource?' · <a href="'+esc(entrySource)+'" target="_blank" rel="noopener noreferrer">Entry requirements</a>':'')+((r.kind==='Max'||(r.kind==='Shadow'&&r.community))&&r.cp?.source? ' · <a href="'+esc(r.cp.source)+'" target="_blank" rel="noopener noreferrer">Catch CP basis</a>':'')+(odds?' · <a href="'+esc(odds.source)+'" target="_blank" rel="noopener noreferrer">IV odds basis</a>':'')+raidInfographic(r)+'</details></div></article>';
   },openedPools,focusedRow,suggestedMax):'<p class="muted">No qualifying announcements for these filters yet.</p>')+
   '<div class="raid-lookahead-footer">'+((lookaheadView.resource==='max'||listed.some(r=>r.kind==='Max'))?maxResourceGuideHTML(resourceGuideOpen):'')+(lookaheadView.goal==='hundo'?'<p class="raid-small">Usual natural hundo odds assume equally likely independent IVs per encounter, not per pass. Event exceptions may differ.</p>':'')+'<p class="raid-small" role="status">'+esc(status)+'</p><button id="refreshRaidLookahead" class="secondary" type="button"'+(raidScheduleBusy?' aria-disabled="true"':'')+'>Refresh lookahead</button></div>';
  root.querySelectorAll('[data-look-filter]').forEach(b=>b.onclick=()=>{
@@ -4174,6 +4186,20 @@ function mountSoloRaidEstimate(node,plan,members,{lazy=true}={}){
   return observer;
  }else calculate();
 }
+// Keep the GO-compatible broad search, but expose the actual scored form
+// and best reference pair so someone can decide without reading a long string.
+function similarRaidPreviewHTML(result){
+ const entries=Array.isArray(result?.shortlist)?result.shortlist.filter(r=>r?.name&&r.pairs?.[0]).slice(0,30):[];
+ if(!entries.length)return '';
+ const rows=items=>items.map(r=>{
+  const p=r.pairs[0],form=String(p.form??'').trim();
+  const name=!form||/^(standard|normal)$/i.test(form)?r.name:form.toLowerCase().includes(r.name.toLowerCase())?form:r.name+' · '+form;
+  return '<li><b>'+esc(name)+'</b><small>'+esc(p.fastDisplay||p.fast)+' + '+esc(p.chargedDisplay||p.charged)+(p.limited?' · Special/limited move':'')+'</small></li>';
+ }).join('');
+ return '<section class="similar-counter-preview" aria-label="Top reference counter picks"><h4>Top reference picks</h4><ol>'+rows(entries.slice(0,6))+'</ol>'+
+  (entries.length>6?'<details><summary>See '+(entries.length-6)+' more species</summary><ol start="7">'+rows(entries.slice(6))+'</ol></details>':'')+
+  '<p class="raid-small">Best reference pair for the shown form. Not a guaranteed team; check your owned forms, level and move availability.</p></section>';
+}
 function team(){
  const b=document.getElementById('boss');if(!b)return;
  const {entry,weak,doubles,matches}=raidCandidates(),root=document.getElementById('team');
@@ -4186,7 +4212,7 @@ function team(){
  const go=RaidParties.goCounterSearch(lineup.map(x=>x.p),p=>PokemonArtwork.dexNumber(p.name)||dexNumber(p));
  const possible=RaidSchedule.goWeaknessSearch(weak);
  const possibleControls=possible?
-  '<div class="row"><button type="button" class="secondary" id="similarRaidSearch">Find similar counters</button><button type="button" class="secondary" id="copyPossibleRaidSearch">Copy weakness filter</button></div><p class="raid-small" id="similarRaidSearchStatus" role="status"></p><div id="similarRaidSearchOutput" hidden><label>Similar counter search<textarea rows="5" readonly></textarea></label><div class="row"><button type="button" id="copySimilarRaidSearch">Copy to GO</button><button type="button" class="secondary" id="useSimilarRaidSearch">Search my collection</button></div></div>'+
+  '<div class="row"><button type="button" class="secondary" id="similarRaidSearch">Find similar counters</button><button type="button" class="secondary" id="copyPossibleRaidSearch">Copy weakness filter</button></div><p class="raid-small" id="similarRaidSearchStatus" role="status"></p><div id="similarRaidSearchOutput" hidden><div class="row"><button type="button" id="copySimilarRaidSearch">Copy to GO</button><button type="button" class="secondary" id="useSimilarRaidSearch">Search my collection</button></div><div id="similarRaidPreview"></div><details id="similarRaidSearchRaw"><summary>View search string</summary><label>Similar counter search<textarea rows="5" readonly></textarea></label></details></div>'+
   '<p class="raid-small" id="possibleRaidSearchStatus" role="status"></p>'+
   '<div id="possibleRaidSearchFallback" hidden><label>Possible counters search string<textarea rows="2" readonly></textarea></label></div>':'';
  const lineupPreview=!lineup.length?'':
@@ -4229,10 +4255,10 @@ function team(){
    const reference=await GoPokedex.load(),result=RaidParties.goSimilarCounterSearch(reference,weak,doubles);
    if(!similar.isConnected)return;
    if(!result?.text){status.textContent='No reviewed counter shortlist found. Use Copy weakness filter instead.';return;}
-   field.value=result.text;output.hidden=false;status.textContent=result.count+' suggested species. This is a broad type-based shortlist, not a damage simulation. Check forms and moves in GO; some attacks may be exclusive.';
+   field.value=result.text;output.querySelector('#similarRaidSearchRaw').open=false;output.querySelector('#similarRaidPreview').innerHTML=similarRaidPreviewHTML(result);output.hidden=false;status.textContent=result.count+' suggested species. Broad search, not a battle simulation.';
    root.querySelector('#copySimilarRaidSearch').onclick=async()=>{
     try{await navigator.clipboard.writeText(result.text);status.textContent='Copied. Paste into the Pokémon GO search bar.';}
-    catch{field.focus();field.select();status.textContent='Select and copy the search string above.';}
+    catch{output.querySelector('#similarRaidSearchRaw').open=true;field.focus();field.select();status.textContent='Select and copy the search string below.';}
    };
    root.querySelector('#useSimilarRaidSearch').onclick=()=>{
     collectionSearchReference=reference;collectionSearchExampleUndo=null;collectionQuery=result.text;pokemonSection='collection';tab='Pokémon';render();document.getElementById('search')?.focus({preventScroll:true});

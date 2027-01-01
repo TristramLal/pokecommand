@@ -1,0 +1,27 @@
+const {test}=require('node:test');
+const assert=require('node:assert/strict');
+const fs=require('node:fs');
+const vm=require('node:vm');
+const ref=require('../pokedex-data.json');
+const parties=require('../raid-parties.js');
+const src=fs.readFileSync('index.html','utf8');
+const ctx=vm.createContext({esc:x=>String(x??'').replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]))});
+vm.runInContext(src.slice(src.indexOf('function similarRaidPreviewHTML('),src.indexOf('function team(){')),ctx);
+test('similar counter preview shows exact scored form and reference pair, with compact first six and optional remaining rows',()=>{
+ const result=parties.goSimilarCounterSearch(ref,['Ice'],['Ice']);
+ const untouched=JSON.stringify(result),html=ctx.similarRaidPreviewHTML(result);
+ assert.match(html,/Top reference picks/);
+ assert.match(html,/White Kyurem/);
+ assert.match(html,/Ice Fang \+ Ice Burn · Special\/limited move/);
+ assert.match(html,/Darmanitan · Galarian Standard/);
+ assert.match(html,/Mega Glalie/);
+ assert.match(html,/<summary>See 24 more species<\/summary><ol start="7">/);
+ assert.equal((html.match(/<li>/g)||[]).length,30);
+ assert.match(html,/Not a guaranteed team/);
+ assert.equal(JSON.stringify(result),untouched);
+ assert.equal(ctx.similarRaidPreviewHTML(null),'');
+ assert.match(ctx.similarRaidPreviewHTML({shortlist:[{name:'Castform',pairs:[{form:'Rainy',fast:'Tackle',charged:'Weather Ball',chargedDisplay:'Weather Ball Water'}]}]}),/Castform · Rainy.*Weather Ball Water/);
+ assert.match(ctx.similarRaidPreviewHTML({shortlist:[{name:'<unsafe>',pairs:[{form:'Standard',fast:'<&',charged:'Move'}]}]}),/&lt;unsafe&gt;.*&lt;&amp;/);
+ assert.match(src,/<details id="similarRaidSearchRaw"><summary>View search string/);
+ assert.match(src,/output\.querySelector\('#similarRaidSearchRaw'\)\.open=true;field\.focus\(\);field\.select\(\)/);
+});

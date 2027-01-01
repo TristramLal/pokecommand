@@ -507,6 +507,17 @@ const RaidSchedule=(()=>{
   if(!reviewedLookahead.some(r=>r.kind==='Standard'&&r.tier==='5'&&r.name===row.name&&r.start===row.start&&r.end===row.end&&r.url===row.url&&r.shiny&&!r.special&&!r.boosted&&!r.community))return null;
   return {denominator:20,source:'https://www.reddit.com/r/TheSilphRoad/comments/btum0y/cresselia_shiny_rate/'};
  }
+ // Project independent encounter outcomes only from an existing reviewed
+ // numerical basis. A shiny boost, CP value or a community listing alone
+ // never establishes the denominator. This is not pass or catch-success odds.
+ function lookaheadEncounterChances(row,goal){
+  const basis=goal==='shiny'?lookaheadShinyBenchmark(row):goal==='hundo'?lookaheadHundoOdds(row):null;
+  if(!basis||!Number.isSafeInteger(basis.denominator)||basis.denominator<2)return null;
+  const denominator=basis.denominator;
+  return {denominator,goal,source:basis.source,values:[5,10,20].map(encounters=>({
+   encounters,probability:-Math.expm1(encounters*Math.log1p(-1/denominator))
+  }))};
+ }
  function lookaheadReason(row,goal){
   if(communityLookahead(row))return goal==='hundo'?'Community-listed · hundo odds unverified':row.shiny===true&&!row.shinyUnavailable?'Community-listed · shiny possible':'Community-listed · shiny unverified';
   if(goal==='hundo'){
@@ -824,6 +835,6 @@ const RaidSchedule=(()=>{
   };
   walk(0,[],[],0);return best;
  }
- return {lookahead,lookaheadOwned,lookaheadFormProgress,lookaheadHundoOdds,lookaheadSuggestion,lookaheadReason,lookaheadShinyLabel,lookaheadMaxCP,maxMondayGuide,maxMondayHuntWindows,lookaheadEntryHint,maxResourceGuide,lookaheadEventBonuses,lookaheadShinyBenchmark,maxQuickPicks,kinds,normalize,visible,hasShiny,rotations,rotationMemberShiny,eventLineups,plannerKey,plannerChoices,catchCP,weak,maxBossPresets,time,doubleWeak,goWeaknessSearch,counterProfile,compareCounters,maxProfile,maxRoleRows};
+ return {lookahead,lookaheadOwned,lookaheadFormProgress,lookaheadHundoOdds,lookaheadSuggestion,lookaheadReason,lookaheadShinyLabel,lookaheadMaxCP,maxMondayGuide,maxMondayHuntWindows,lookaheadEntryHint,maxResourceGuide,lookaheadEventBonuses,lookaheadShinyBenchmark,lookaheadEncounterChances,maxQuickPicks,kinds,normalize,visible,hasShiny,rotations,rotationMemberShiny,eventLineups,plannerKey,plannerChoices,catchCP,weak,maxBossPresets,time,doubleWeak,goWeaknessSearch,counterProfile,compareCounters,maxProfile,maxRoleRows};
 })();
 if(typeof module!=='undefined')module.exports=RaidSchedule;

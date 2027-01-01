@@ -1,0 +1,38 @@
+const {test}=require('node:test');
+const assert=require('node:assert/strict');
+const fs=require('node:fs');
+const vm=require('node:vm');
+const RaidSchedule=require('../raid-schedule.js');
+const source=fs.readFileSync('index.html','utf8');
+const now=Date.parse('2027-01-01T08:00:00+10:00');
+const rows=RaidSchedule.lookahead(null,now,{goal:'hundo'});
+const therian=rows.find(r=>r.name==='Tornadus (Therian)');
+const shadow=rows.find(r=>r.name==='Shadow Dialga');
+test('encounter budgets use only reviewed numerical evidence and independent odds',()=>{
+ const shiny=RaidSchedule.lookaheadEncounterChances(therian,'shiny');
+ assert.equal(shiny.denominator,20);
+ assert.deepEqual(shiny.values.map(x=>x.encounters),[5,10,20]);
+ assert.ok(Math.abs(shiny.values[2].probability-(1-.95**20))<1e-12);
+ assert.equal(RaidSchedule.lookaheadEncounterChances(therian,'hundo').denominator,216);
+ assert.ok(Math.abs(RaidSchedule.lookaheadEncounterChances(therian,'hundo').values[0].probability-(1-(215/216)**5))<1e-12);
+ assert.equal(RaidSchedule.lookaheadEncounterChances(shadow,'hundo').denominator,1000);
+ assert.equal(RaidSchedule.lookaheadEncounterChances(shadow,'shiny'),null);
+ for(const changes of [{community:true},{special:true},{url:'https://example.invalid'},{start:therian.start-1}])for(const goal of ['shiny','hundo'])assert.equal(RaidSchedule.lookaheadEncounterChances({...therian,...changes},goal),null);
+ assert.equal(RaidSchedule.lookaheadEncounterChances({...therian,boosted:true},'shiny'),null);
+ assert.equal(RaidSchedule.lookaheadEncounterChances({...therian,kind:'Max'},'hundo'),null);
+ assert.equal(RaidSchedule.lookaheadEncounterChances(therian,'unknown'),null);
+});
+test('budget projection renders compact options, clear assumptions and no invented rate',()=>{
+ const ctx=vm.createContext({RaidSchedule,esc:String});
+ vm.runInContext(source.slice(source.indexOf('function lookaheadEncounterBudgetHTML('),source.indexOf('function renderRaidLookahead(')),ctx);
+ const shiny=ctx.lookaheadEncounterBudgetHTML(therian,'shiny');
+ assert.match(shiny,/Historical ~1 in 20/);
+ assert.match(shiny,/22\.6%.*5 encounters.*40\.1%.*10 encounters.*64\.2%.*20 encounters/);
+ assert.match(shiny,/not passes spent.*event rates can differ.*No guarantee/);
+ const hundo=ctx.lookaheadEncounterBudgetHTML(therian,'hundo');
+ assert.match(hundo,/Usual 1 in 216/);
+ assert.match(hundo,/2\.3%.*5 encounters.*4\.5%.*10 encounters.*8\.9%.*20 encounters/);
+ assert.match(hundo,/usual equally likely IV floor/);
+ assert.equal(ctx.lookaheadEncounterBudgetHTML({...therian,community:true},'hundo'),'');
+ assert.match(source,/lookaheadEncounterBudgetHTML\(r,lookaheadView.goal\)/);
+});
