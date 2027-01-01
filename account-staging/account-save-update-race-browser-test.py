@@ -116,6 +116,8 @@ try:
             writer.route(save_url, lambda route: delayed.append(route), times=1)
             writer.bring_to_front()
             add(writer, "Eevee")
+            expect(writer.locator("#stage-panel")).to_be_hidden()
+            writer.get_by_role("button", name="Account", exact=True).click()
             with writer.expect_request(final_write, timeout=45000):
                 writer.get_by_role("button", name="Save to account", exact=True).click()
             expect(writer.get_by_role("button", name="Save to account", exact=True)).to_be_disabled()

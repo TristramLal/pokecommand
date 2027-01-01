@@ -77,9 +77,9 @@ function offerBulkPhotoRecovery(root){
    stageAssertActive();
    if(!section.isConnected||!same(plan,selection()))throw Error('Matches changed; no photos were attached.');
    for(const {record,frame} of plan.matches)stagePhotos.set(record.id,frame);
-   stageDirty();
+   stageDirty('pokemon');
    if(typeof refreshCollectionImages==='function')void refreshCollectionImages(null,plan.matches.map(({record})=>record.id)).catch(()=>{});
-   message.textContent='Attached '+plan.matches.length+' appraisal photos to existing Pokémon. Tap Save to account to keep them.';
+   message.textContent='Attached '+plan.matches.length+' appraisal photos to existing Pokémon. Keep the app open until they save automatically.';
    attach.hidden=true;
    confirmed=null;
   }catch(error){if(section.isConnected)message.textContent='No photos attached. '+error.message}

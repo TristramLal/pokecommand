@@ -62,6 +62,8 @@ try:
             committed=boot(ctx);assert committed['revision']==2 and int(committed['snapshot']['collection']['pokemon'][0]['cp'])==200
             other_calls=[];page.on('request',lambda req:other_calls.append(req.method) if req.method not in ('GET','HEAD') else None)
             page.wait_for_timeout(3500);assert requests==['PUT'] and not other_calls
+            if page.locator('#stage-panel').is_hidden():
+                page.get_by_role('button',name='Account',exact=True).click()
             page.get_by_role('button',name='Check for updates from other devices',exact=True).click()
             page.wait_for_function('()=>stageRevision===2 && stageDraft===stageSaved && !stageSaveUnconfirmed',timeout=15000)
             expect(page.locator('#myPokemonSyncStatus')).to_contain_text('Saved to account')
@@ -76,6 +78,8 @@ try:
             peer.wait_for_function('()=>stageRevision===4 && stageDraft===stageSaved && !stageSaving',timeout=20000)
             newer=boot(peer_ctx);assert int(newer['snapshot']['collection']['pokemon'][0]['cp'])==400
             page.bring_to_front();page.locator('html[data-stage-open]').wait_for(state='attached')
+            if page.locator('#stage-panel').is_hidden():
+                page.get_by_role('button',name='Account',exact=True).click()
             page.get_by_role('button',name='Check for updates from other devices',exact=True).click()
             page.wait_for_function('()=>stageNewerSave && stageSaveUnconfirmed && !stageCheckingReceipt')
             assert page.evaluate('()=>String(data.pokemon[0].cp)')=='300'

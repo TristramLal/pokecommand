@@ -114,7 +114,7 @@ export function createAccountBeta(app,{installIcon=null,readOcrBytes=null}={}){
     .replace(/(<aside id="stage-panel">[^]*?<\/aside>)(<header>[^]*?<\/header>)/,(_,panel,header)=>
       header.replace(/Staging · (0\.13\.[0-9]+)/,'Version $1')
         .replace('<div class="header-actions">','<div class="header-actions"><button id="stage-account-toggle" type="button" class="secondary" aria-controls="stage-panel" aria-expanded="false">Account</button>')+
-      panel.replace('<aside id="stage-panel">','<aside id="stage-panel" hidden>'))
+      '<p id="stage-sync-status" role="status" hidden></p>'+panel.replace('<aside id="stage-panel">','<aside id="stage-panel" hidden>'))
     .replace('Private staging · synthetic data only','Invite-only account beta')
     .replace('Use test Pokémon only. This copy is separate from the live app. Save a test snapshot before leaving.',
              'This is your separate account collection. Your device-local collection is unchanged.')
@@ -124,14 +124,14 @@ export function createAccountBeta(app,{installIcon=null,readOcrBytes=null}={}){
       : '<a id="account-beta-reopen" href="/">Reopen account beta</a>')
     .replace('Save test snapshot</button>','Save to account</button>')
     .replace('Use Save test snapshot to keep this staging profile.',
-             'Select Save profile, then Save to account to see it on your other devices. No Pokémon GO sign-in needed.')
+             'Save profile to sync it automatically to your other devices. No Pokémon GO sign-in needed.')
     .replace('Prepare staging backup</button>','Prepare account backup</button>')
     .replace('Download staging JSON</a>','Download account JSON</a>')
     .replace(' <a href="/compare/">Compare your backup (read only)</a>','')
     .replace('<p id="stage-status"',friendsEnabled?'<p><button id="friendsInlineOpen" aria-controls="friendsInline" class="secondary" type="button">Friends</button></p><p id="stage-status"':'<p id="stage-status"')
     .replace('<p id="stage-status"', '<p><a href="/">Account beta welcome</a> · <a href="https://tristramlal.github.io/pokecommand/" rel="noreferrer">Return to local PokéCommand</a></p><p id="stage-draft-review" hidden><a href="/?collection=1" target="_blank" rel="noopener noreferrer">Open saved account in a new tab</a>. Keep this tab open to refer to your unsaved edits. Closing or reloading it discards them. Opening the saved account does not copy or merge them.</p><p id="stage-status"')
     .replace('<h3>Generated backups only</h3>','<h3>Invite-only account</h3>')
-    .replace('Do not use your real PokéCommand backup here. To export your saved staging copy, use Prepare staging backup at the top of the page.','This is separate from your offline collection. Open Account to save, check your other devices or download an account backup.')
+    .replace('Do not use your real PokéCommand backup here. To export your saved staging copy, use Prepare staging backup at the top of the page.','This is separate from your offline collection. Changes save automatically. Open Account to check your other devices or download an account backup.')
     .replace('Use a generated sample to test backup recovery, or open the separate 24 MiB rehearsal.','Existing device collections are not copied automatically.')
     .replace(/<p><button[^>]*>Go to sample backups<\/button> <a href="\/rehearsal\/">Open large backup rehearsal<\/a><\/p>/,'')
     .replace('</style>','#friendsInline{max-width:64rem;margin:0 auto;padding:12px 14px 6rem}#friendsInline[hidden],main#view[hidden]{display:none!important}#friendsInline .actions{display:flex;flex-wrap:wrap;align-items:center;gap:.5rem} #friendsInline button,#friendsInline input{min-height:44px;max-width:100%} #friendsInline code{overflow-wrap:anywhere;user-select:all} #friendsInline .name{overflow-wrap:anywhere;font-weight:700} #stage-panel[hidden]{display:none} #stage-sample-preview,#stage-batch-preview,#stage-mixed-preview,#stage-destination-preview,a[href="/rehearsal/"],a[href="/import-lab/"]{display:none!important}</style>');

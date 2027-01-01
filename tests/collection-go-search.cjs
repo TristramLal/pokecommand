@@ -706,3 +706,53 @@ test('collection IV totals and tiles use only valid appraisal integers, consiste
  }
  assert.equal(ctx.pokeIVTotal({atk:'0',def:0,hp:0}),0);
 });
+
+test('explicit unknown attack placeholder text cannot prove a named or typed exclusion',()=>{
+ const normal={name:'Mewtwo',dexNumber:150,fast:'Psycho Cut',charged:'Ice Beam'};
+ const unknowns=['Unknown','UNKNOWN MOVE','Not recorded','Unrecorded move','N/A','None','Not detected','Missing','Unidentified','Unknown attack','?','—','0','Unknown charged attack'];
+ for(const charged of unknowns){
+  const p={...normal,charged,chargedType:'Ice'};
+  for(const q of ['!@2Shadow Ball','!@2fire','!@Shadow Ball','!@fire','@2ice'])assert.equal(ctx.matchesCollectionSearch(p,150,q),false,charged+' '+q);
+  assert.equal(ctx.matchesCollectionSearch(p,150,'@1Psycho Cut'),true);
+  assert.equal(ctx.matchesCollectionSearch({...normal,charged2:charged},150,'!@Shadow Ball'),false,charged);
+  assert.equal(ctx.matchesCollectionSearch({...normal,charged2:charged},150,'@2Ice Beam'),true);
+ }
+ assert.equal(ctx.matchesCollectionSearch({...normal,charged:'Unknown'},150,'@Unknown'),false);
+ assert.equal(ctx.matchesCollectionSearch(normal,150,'!@2Shadow Ball'),true);
+ assert.equal(ctx.matchesCollectionSearch(normal,150,'@2Ice Beam'),true);
+ const future={...normal,charged:'Hypothetical Future Attack'};
+ assert.equal(ctx.matchesCollectionSearch(future,150,'@2Hypothetical Future Attack'),true,'new recorded names still searchable offline');
+});
+
+test('typed attack fallback indexes a reference once, invalidates replacement reference and preserves duplicate ambiguity',()=>{
+ const previous=ctx.collectionSearchReference;
+ const originalEntries=Object.entries;
+ let enumerations=0;
+ const tracked=new Proxy({
+  'fast:Frost Breath':{t:'Ice'},
+  'charged:Shadow Ball':{t:'Ghost'},
+  'charged:Shadow-Ball':{t:'Ghost'},
+  'charged:Weather Ball':{t:'Normal',ambiguous:true},
+  'charged:Ice Beam':{t:'Ice'}
+ },{ownKeys(target){enumerations++;return Reflect.ownKeys(target)}});
+ ctx.collectionSearchReference={moves:tracked};
+ try{
+  for(let i=0;i<60;i++){
+   assert.equal(ctx.collectionSearchMoveType({fast:'Frost Breath'},'fast'),'ice');
+   assert.equal(ctx.collectionSearchMoveType({charged:'Ice Beam'},'charged'),'ice');
+   assert.equal(ctx.collectionSearchMoveType({charged:'Shadow Ball'},'charged'),'');
+   assert.equal(ctx.collectionSearchMoveType({charged:'Weather Ball'},'charged'),'');
+   assert.equal(ctx.collectionSearchMoveType({fast:'Hidden Power'},'fast'),'');
+   assert.equal(ctx.collectionSearchMoveType({charged2:'Ice Beam'},'charged2'),'ice');
+   assert.equal(ctx.collectionSearchMoveType({charged:'New move'},'charged'),'');
+  }
+  assert.equal(enumerations,1,'reference fallback must not enumerate all moves per row');
+  ctx.collectionSearchReference={moves:{'charged:Ice Beam':{t:'Water'}}};
+  assert.equal(ctx.collectionSearchMoveType({charged:'Ice Beam'},'charged'),'water');
+  ctx.collectionSearchReference=null;
+  assert.equal(ctx.collectionSearchMoveType({charged:'Ice Beam'},'charged'),'');
+  ctx.collectionSearchReference={moves:tracked};
+  assert.equal(ctx.collectionSearchMoveType({charged:'Ice Beam'},'charged'),'ice');
+  assert.equal(enumerations,1);
+ }finally{ctx.collectionSearchReference=previous}
+});

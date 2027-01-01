@@ -65,10 +65,13 @@ try:
    writes=[]
    page.on("request",lambda request:writes.append(request.url) if request.method=="PUT" and request.url==origin+"/metadata" or request.method=="POST" and "/photo-save/" in request.url else None)
    add(page,"Eevee")
+   expect(page.locator('#stage-panel')).to_be_hidden()
+   expect(page.locator('#stage-sync-status')).to_contain_text('Saving automatically')
    assert page.evaluate("stageDraft!==stageSaved && stageAutoTimer!==null")
    assert state(ctx)['revision']==initial, "did not save immediately"
    expect(page.locator("#myPokemonSyncStatus")).to_contain_text("Automatic save pending")
    saved(page,initial+1)
+   expect(page.locator('#stage-panel')).to_be_hidden()
    assert len(writes)==1
    assert state(other_ctx)==other_old
    peer_ctx,peer=device(identity)
@@ -120,6 +123,8 @@ try:
    n=len(writes);add(page,"Squirtle")
    page.wait_for_function("()=>stageNewerSave && stageAutoFailed && !stageSaving",timeout=15000)
    expect(page.locator("#myPokemonSyncStatus")).to_contain_text("A newer account save exists")
+   expect(page.locator('#stage-panel')).to_be_hidden()
+   expect(page.locator('#stage-sync-status')).to_contain_text('Newer account save')
    assert page.evaluate("data.pokemon.some(p=>p.name==='Squirtle')")
    assert state(remote_ctx)==remote_saved
    page.wait_for_timeout(3500);assert len(writes)==n+1, "stale auto-save must not retry"

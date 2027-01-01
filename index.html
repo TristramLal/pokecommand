@@ -639,8 +639,8 @@ function eventSafeDetail(value){
    start:Date.parse('2027-01-02T14:00:00+10:00'),end:Date.parse('2027-01-02T17:00:00+10:00'),
    url:'https://www.pokemongo.com/news/communitydayclassic-treecko-jan-2027',
    note:'3× catch XP during the event. Evolve Grovyle into Sceptile for Frenzy Plant by 9:00 pm AEST. Regular Lures can attract Treecko with boosted Shiny odds and possible Special Background until 9:00 pm AEST. Research Treecko hundo: 451 CP.',
-   guideTitle:'Treecko catch guide',infographicBonuses:['Main event: 2–5 pm AEST; 3× catch XP.','Regular Lures: boosted Shiny chance and possible Special Background until 9 pm.','Research hundo: 451 CP (Lv 15).','Evolve Grovyle for Frenzy Plant by 9 pm.'],
-   guideNote:'Free Special Background Field Research (community-reported, not yet confirmed in Queensland): look for 5 Pokémon catches in a Party, or 50 catches without a Party requirement. Treecko: 417–451 CP. Check PokéStops during the main event; no ticket or meetup check-in required.'},
+   guideTitle:'Treecko catch guide',infographicBonuses:['Main event: 2–5 pm AEST; 3× catch XP.','3-hour regular Incense (activate during main event; not Daily Adventure Incense); take snapshots for a surprise.','Regular Lures: boosted Shiny chance and possible Special Background until 9 pm. Lures last 1 hour.','Research hundo: 451 CP (Lv 15).','Evolve Grovyle for Frenzy Plant by 9 pm.','Optional paid research: 3 Special Background Treecko, a Premium Battle Pass and a Rare Candy XL.'],
+   guideNote:'Free Special Background Field Research (community-reported, not yet confirmed in Queensland): look for 5 Pokémon catches in a Party, or 50 catches without a Party requirement. Treecko: 417–451 CP. Check PokéStops during the main event; no ticket or meetup check-in required. A separate normal task to catch 3 Treecko may reward an encounter, balls, Berries or Stardust (community-listed). Community Ambassador check-in unlocks separate Timed Research. Exact event Shiny rate is not announced.'},
   {id:froslassEventId,title:'Froslass Super Mega Raid Day',feedKind:'froslass',previewDays:45,
    category:'Super Mega Raid Day',pokemon:['Mega Froslass','Froslass','Houndoom'],
    start:Date.parse('2027-01-09T14:00:00+10:00'),end:Date.parse('2027-01-09T17:00:00+10:00'),
@@ -2372,16 +2372,34 @@ function collectionSearchNumber(value,range){
  return /^\d+$/.test(range)&&n===Number(range);
 }
 function collectionSearchKey(value){return String(value??'').normalize('NFKD').replace(/\p{Diacritic}/gu,'').toLowerCase().replace(/[^a-z0-9+]+/g,'');}
+// Index the pinned, read-only move reference once per loaded object.
+ // Normalised key collisions stay unknown, even when their types agree.
+const collectionMoveTypeIndexes=new WeakMap();
+function collectionReferenceMoveType(moves,slot,name){
+ if(!moves||typeof moves!=='object')return '';
+ let index=collectionMoveTypeIndexes.get(moves);
+ if(!index){
+  index=new Map();
+  for(const [key,record] of Object.entries(moves)){
+   const [prefix,rest]=[key.slice(0,key.indexOf(':')),key.slice(key.indexOf(':')+1)];
+   if(prefix!=='fast'&&prefix!=='charged')continue;
+   const normalized=collectionSearchKey(rest);if(!normalized)continue;
+   const typedKey=prefix+':'+normalized;
+   index.set(typedKey,index.has(typedKey)||record?.ambiguous?'':String(record?.t||'').toLowerCase());
+  }
+  collectionMoveTypeIndexes.set(moves,index);
+ }
+ return index.get(slot+':'+name)||'';
+}
 function collectionSearchMoveType(p,kind){
  const name=String(p[kind]??'').trim();if(!name)return '';
- const ambiguous=['hiddenpower','weatherball','aurawheel'].includes(collectionSearchKey(name));
+ const key=collectionSearchKey(name),ambiguous=['hiddenpower','weatherball','aurawheel'].includes(key);
  const recorded=ambiguous?p[kind+'Type']:typeof moveType==='function'?
   (kind==='charged2'?moveType({...p,charged:p.charged2,chargedType:p.charged2Type},'charged'):moveType(p,kind)):p[kind+'Type'];
  if(recorded)return String(recorded).toLowerCase();
  const ref=typeof collectionSearchReference!=='undefined'?collectionSearchReference:null,slot=kind==='fast'?'fast':'charged';
- if(!ref?.moves||collectionSearchKey(name)==='hiddenpower')return '';
- const exact=Object.entries(ref.moves).filter(([key])=>key.startsWith(slot+':')&&collectionSearchKey(key.slice(slot.length+1))===collectionSearchKey(name));
- return exact.length===1&&!exact[0][1]?.ambiguous?String(exact[0][1]?.t||'').toLowerCase():'';
+ if(key==='hiddenpower')return '';
+ return collectionReferenceMoveType(ref?.moves,slot,key);
 }
 // Pokémon GO appraisal bars are categories, not raw IV numbers:
 // 0=0, 1=1–5, 2=6–10, 3=11–14, 4=15. An unknown IV cannot
@@ -2527,8 +2545,11 @@ function collectionSearchTerm(p,dex,token,counts,getKnownDex){
   // An explicit third-slot query must never treat a blank slot as evidence.
   const slots=!attack[2]&&(p.charged2==null||typeof p.charged2==='string'&&!p.charged2.trim())?keys.slice(0,2):keys;
   const evidence=slots.map(kind=>{
-   const raw=p[kind];if(typeof raw!=='string'||!collectionSearchKey(raw))return null;
-   if(!typed)return collectionSearchKey(raw).startsWith(wanted);
+   const raw=p[kind],name=typeof raw==='string'?collectionSearchKey(raw):'';
+   // OCR and imported note placeholders are not recorded attack names,
+   // even if a stale type field is present. Keep new valid names searchable.
+   if(!name||/^\d+$/.test(name)||/^(?:unknown|unrecorded|notrecorded|notdetected|notknown|missing|unidentified|unavailable|unclear)(?:(?:fast|charged|secondcharged)?(?:move|attack))?$/.test(name)||/^(?:na|none|null|undefined)$/.test(name))return null;
+   if(!typed)return name.startsWith(wanted);
    const type=collectionSearchMoveType(p,kind);
    return types.includes(type)?type===wanted:null;
   });

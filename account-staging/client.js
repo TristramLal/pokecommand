@@ -75,24 +75,23 @@ let stageMetadataReceipt=null,stageCheckingReceipt=false;
 function stageIsNewerSave(error){
   return error.status===409&&/^(?:Another session saved newer data|A newer staging copy was saved)\./.test(error.message);
 }
-// Autosave is opt-in only for a confirmed Pokémon add/edit action; other
-// draft writes (including deletes, imports of backups and profile/team changes)
-// retain the existing manual-save boundary. The actual save transport is unchanged.
+// Real account drafts save after three quiet seconds. The private staging
+// fixture retains its manual boundary. Unconfirmed destructive collection
+// changes still require review; explicit confirmed deletions can autosave.
 let stageAutoIntent=false,stageAutoTimer=null,stageAutoPokemon=0,stageAutoManual=0,stageAutoFailed=false;
 function stageWithPokemonEdit(action){
  const before=stageAutoIntent;stageAutoIntent=true;
  try{return action()}finally{stageAutoIntent=before}
 }
-function stagePokemonOnlyChange(beforeJSON,afterJSON){
+function stageCollectionAutoChange(beforeJSON,afterJSON){
  try{
   const before=beforeJSON===null?{version:1,trainer:'Trainer',hunts:[],pokemon:[],community:[]}:JSON.parse(beforeJSON);
   const after=JSON.parse(afterJSON);
-  if(!before||!after||!Array.isArray(before.pokemon)||!Array.isArray(after.pokemon))return false;
-  const {pokemon:old,...rest}=before,{pokemon:next,...newRest}=after;
-  if(JSON.stringify(rest)!==JSON.stringify(newRest))return false;
-  const nextIDs=new Set(next.map(p=>p?.id));
-  if(nextIDs.size!==next.length||next.some(p=>typeof p?.id!=='string'||!p.id)||old.some(p=>!p?.id||!nextIDs.has(p.id)))return false;
-  return JSON.stringify(old)!==JSON.stringify(next);
+  if(!before||!after||!['pokemon','hunts','community'].every(k=>Array.isArray(before[k])&&Array.isArray(after[k])))return false;
+  const old=before.pokemon,next=after.pokemon,nextIDs=new Set(next.map(p=>p?.id));
+  if(nextIDs.size!==next.length||next.some(p=>typeof p?.id!=='string'||!p.id))return false;
+  if(old.some(p=>!p?.id||(!nextIDs.has(p.id)&&!stageConfirmedPhotoDeletions.has(p.id))))return false;
+  return JSON.stringify(before)!==JSON.stringify(after);
  }catch{return false}
 }
 function stageAutoEligible(){
@@ -105,11 +104,11 @@ function stageCancelAutoSave(){
 }
 function stageQueueAutoSave(){
  stageCancelAutoSave();
- if(!stageAutoEligible()||!stageValid||document.hidden||!navigator.onLine||stageSaving||stageImportPending||stagePendingPhotoSave)return;
+ if(!stageAutoEligible()||!stageValid||document.hidden||!navigator.onLine||stageSaving||stageCheckingReceipt||document.getElementById('stage-check-saved')?.disabled||stageImportPending||stagePendingPhotoSave)return;
  const draft=stageDraft;
  stageAutoTimer=setTimeout(()=>{
   stageAutoTimer=null;
-  if(!stageAutoEligible()||stageDraft!==draft||!stageValid||document.hidden||!navigator.onLine||stageSaving||stageImportPending||stagePendingPhotoSave)return;
+  if(!stageAutoEligible()||stageDraft!==draft||!stageValid||document.hidden||!navigator.onLine||stageSaving||stageCheckingReceipt||document.getElementById('stage-check-saved')?.disabled||stageImportPending||stagePendingPhotoSave)return;
   // A selected appraisal may still be undergoing local validation. Wait
   // until it finishes; never publish just metadata ahead of a pending photo.
   if(stageReadingPhoto){stageQueueAutoSave();return}
@@ -119,19 +118,27 @@ function stageQueueAutoSave(){
 }
 function stagePaintCollectionSync(){
   const status=document.getElementById('myPokemonSyncStatus');
-  if(!status||!stageAccountToggle||!stageValid||stageClosed)return;
+  if(!stageAccountToggle||!stageValid||stageClosed)return;
   const dirty=stageDraft!==stageSaved;
   const text=!navigator.onLine ? (dirty?'Offline · Unsaved changes in this tab':'Offline')
     : stageSaving ? 'Saving to account…'
     : stageNewerSave ? 'A newer account save exists · Your edits are still in this tab'
     : stageSaveUnconfirmed ? 'Save not confirmed · Check your saved account before retrying'
+    : dirty&&stageAutoFailed ? 'Not saved · Open Account for details'
     : dirty&&stageAutoEligible() ? 'Automatic save pending · Keep the app open'
     : dirty ? 'Unsaved in this tab · Not synced to your other devices'
     : stageRevision>0 ? 'Saved to account'
     : 'No account save yet';
   const last=stageLastSaveAt===null?'':' · Last confirmed save from this tab: '+new Intl.DateTimeFormat(undefined,{hour:'numeric',minute:'2-digit'}).format(stageLastSaveAt);
-  if(status.textContent!==text+last)status.textContent=text+last;
-  status.parentElement.hidden=false;
+  if(status){if(status.textContent!==text+last)status.textContent=text+last;status.parentElement.hidden=false;}
+  const globalStatus=document.getElementById('stage-sync-status');
+  if(globalStatus){
+    const short=stageSaving?'Saving changes…':stageNewerSave?'Newer account save · Open Account':
+      stageSaveUnconfirmed?'Save not confirmed · Open Account':dirty&&stageAutoFailed?'Not saved · Open Account':
+      dirty&&stageAutoEligible()?'Saving automatically…':dirty?'Unsaved changes · Open Account':stageRevision>0?'Saved to account':'No account save yet';
+    if(globalStatus.textContent!==short)globalStatus.textContent=short;
+    globalStatus.hidden=false;
+  }
 }
 function stageOpenCollectionSync(){
   if(!stageValid||stageClosed)return;
@@ -154,7 +161,6 @@ function stageDirty(kind='manual'){
   stageClearExport();
   stageDraft++;
   if(kind==='pokemon')stageAutoPokemon=stageDraft;else stageAutoManual=stageDraft;
-  stageSetPanel(true);
   stageQueueAutoSave();
   stagePaintCollectionSync();
   document.getElementById('stage-status').textContent = stageAccountToggle
@@ -182,14 +188,16 @@ function stageMemory(isAccountStore){
       const previous=map.get(key)??null,next=String(value);
       map.set(key,next);
       if(isAccountStore&&stageIsAccountKey(key)){
-        if(stageAutoIntent&&key===stageCollectionKey&&previous===next)return;
-        stageDirty(stageAutoIntent&&key===stageCollectionKey&&stagePokemonOnlyChange(previous,next)?'pokemon':'manual');
+        if(previous===next)return;
+        const eligible=key===stageCollectionKey?stageCollectionAutoChange(previous,next):
+          key===stageProfileKey||key.startsWith(stageTeamPrefix);
+        stageDirty(eligible?'pokemon':'manual');
       }
     },
     removeItem(key){
       key=String(key);
       if(isAccountStore&&stageIsAccountKey(key))stageAssertActive();
-      if(map.delete(key)&&isAccountStore&&stageIsAccountKey(key))stageDirty();
+      if(map.delete(key)&&isAccountStore&&stageIsAccountKey(key))stageDirty(key.startsWith(stageTeamPrefix)?'pokemon':'manual');
     }
   };
 }
@@ -364,7 +372,7 @@ stageCheckSaved.addEventListener('click',async()=>{
     indicator.textContent='Opening the newer saved staging copy…';
     location.reload();
   }catch(error){if(!stageClosed)indicator.textContent=error.message;}
-  finally{stageCheckSaved.disabled=false;}
+  finally{stageCheckSaved.disabled=false;stageQueueAutoSave();stagePaintCollectionSync();}
 });
 
 const stageConfirmedPhotoDeletions=new Set();
@@ -372,7 +380,7 @@ function stagePokemonDeletePrompt(p){
   return 'Delete '+p.name+' from your collection'+(stageRemoteIds.has(p.id)?' along with its saved appraisal photo':'')+'? This cannot be undone.';
 }
 function stageMarkConfirmedDelete(id){
-  if(stageBoot.chunked&&stageRemoteIds.has(id))stageConfirmedPhotoDeletions.add(id);
+  if(stageBoot.chunked)stageConfirmedPhotoDeletions.add(id);
 }
 const stageSnapshotLimit = 1024*1024;
 const stageBytes = value => new TextEncoder().encode(value).byteLength;
@@ -589,7 +597,8 @@ document.getElementById('stage-save').addEventListener('click',async()=>{
     stageLastSaveAt=Date.now();stageSaveUnconfirmed=false;stageNewerSave=false;stageAutoFailed=false;stageMetadataReceipt=null;
     if(stageDraft===stageSaved)stageDraftReview(false);
     stageRemoteIds=new Set(combined.keys());stageRemoteCache.clear();
-    for(const id of photoDeletes){stageConfirmedPhotoDeletions.delete(id);stageRemoteTypes.delete(id);}
+    for(const id of photoDeletes)stageRemoteTypes.delete(id);
+    for(const id of stageConfirmedPhotoDeletions)if(!ids.has(id))stageConfirmedPhotoDeletions.delete(id);
     for(const [id,blob] of localPhotos)if(stagePhotos.get(id)===blob)stagePhotos.delete(id);
     indicator.textContent=stageDraft===draft?(resized?'Test snapshot saved. Large test photos were resized.':'Test snapshot saved.'):'Saved. New changes are still unsaved.';
   }catch(error) {

@@ -1,5 +1,6 @@
 // Presentation only. The same existing controls retain their IDs, handlers and destinations.
 const style=`
+#stage-sync-status:not([hidden]){margin:2px auto 4px;padding:3px 12px;max-width:56rem;text-align:right;font-size:.75rem;color:#c4d7eb;overflow-wrap:anywhere}
 #stage-panel.pc-account-panel{margin:8px auto 12px;width:min(calc(100% - 20px),56rem);padding:14px 16px;background:#152943;border:1px solid #45607c;border-radius:16px;box-sizing:border-box}
 #stage-panel.pc-account-panel h2{font-size:1.1rem;margin:0 0 4px;color:#f4f8ff}
 #stage-panel.pc-account-panel p{margin:6px 0 0}
@@ -35,7 +36,7 @@ export function tidyOwnerAccountPanel(html){
  if(![save,check,backup,download,signOut,review,status,...maintenance].every(Boolean))return html;
  const local=prior.match(/<a href="https:\/\/tristramlal\.github\.io\/pokecommand\/"[^>]*>[^]*?<\/a>/)?.[0]??'';
  const panel='<aside id="stage-panel" class="pc-account-panel" aria-labelledby="pc-account-title" hidden>'+
-  '<h2 id="pc-account-title">Account</h2><p class="pc-account-help">Save here to sync changes to your other devices.</p>'+
+  '<h2 id="pc-account-title">Account</h2><p class="pc-account-help">Changes save automatically. Use Save to account if you need to save immediately.</p>'+
   '<div class="pc-account-primary">'+save+friends+'</div>'+
   '<div class="pc-account-check">'+check.replace('type="button"','type="button" class="secondary"')+'</div>'+
   status+review+
