@@ -729,6 +729,32 @@ assets['/bulk-import.js']=replaceOnce(assets['/bulk-import.js'],
   return;
  }
  // Switching importer modes`);
+// Valid picker selections also require explicit review replacement.
+const bulkReplaceReview=await read('account-staging/bulk-replace-review.js');
+assets['/bulk-import.js']=replaceOnce(assets['/bulk-import.js'],
+ 'function bulkChoose(input){',
+ ()=>bulkReplaceReview+'\nfunction bulkChoose(input,confirmedReplacement=null){');
+assets['/bulk-import.js']=replaceOnce(assets['/bulk-import.js'],
+ 'function bulkChooseImages(input){','function bulkChooseImages(input,confirmedReplacement=null){');
+for(const signature of ['function bulkChoose(input,confirmedReplacement=null){','function bulkChooseImages(input,confirmedReplacement=null){']){
+ assets['/bulk-import.js']=replaceOnce(assets['/bulk-import.js'],signature,
+  ()=>signature+'\n if('+accountBulkDraft+'&&!confirmedReplacement&&input?.files?.length&&!bulkState.busy)bulkDismissSourceReplacement(document.getElementById(\'bulkResults\'));');
+}
+
+assets['/bulk-import.js']=replaceOnce(assets['/bulk-import.js'],
+ ` // Switching importer modes must invalidate the previously selected images.`,
+ ` if(${accountBulkDraft}&&(bulkState.rows.length||confirmedReplacement)&&!bulkAllowSourceReplacement('video',input,file?[file]:[],confirmedReplacement))return;
+ // Switching importer modes must invalidate the previously selected images.`);
+assets['/bulk-import.js']=replaceOnce(assets['/bulk-import.js'],
+ ` // Switching importer modes must invalidate the previously selected video.`,
+ ` if(${accountBulkDraft}&&(bulkState.rows.length||confirmedReplacement)&&!bulkAllowSourceReplacement('images',input,files,confirmedReplacement))return;
+ // Switching importer modes must invalidate the previously selected video.`);
+assets['/bulk-import.js']=replaceOnce(assets['/bulk-import.js'],
+ 'function bulkCancelGuide(root,reason){',
+ 'function bulkCancelGuide(root,reason){\n bulkDismissSourceReplacement(root);');
+assets['/bulk-import.js']=replaceOnce(assets['/bulk-import.js'],
+ `async function bulkCommit(confirmed=null){\n let root=document.getElementById('bulkResults');if(!root||bulkState.busy)return;`,
+ `async function bulkCommit(confirmed=null){\n let root=document.getElementById('bulkResults');if(!root||bulkState.busy)return;\n bulkDismissSourceReplacement(root);`);
 // Closing a populated review explicitly avoids losing an edited screenshot or video batch.
 const bulkCloseReview=await read('account-staging/bulk-close-review.js');
 assets['/bulk-import.js']=assets['/bulk-import.js'].replaceAll('onclick="bulkStop()"','onclick="bulkStop(this)"');
@@ -736,6 +762,7 @@ assets['/bulk-import.js']=replaceOnce(assets['/bulk-import.js'],'function bulkSt
  ()=>bulkCloseReview+`
 function bulkStop(trigger){
  const root=document.getElementById('bulkResults');
+ bulkDismissSourceReplacement(root);
  if(${accountBulkDraft}&&bulkAskBeforeClosing(root,trigger))return;
  bulkCloseGuide();
 }
@@ -743,6 +770,7 @@ function bulkCloseGuide(){`);
 assets['/bulk-import.js']=replaceOnce(assets['/bulk-import.js'],
  "function nativeCancel(){\n  if(dialog.querySelector('#bulkResults')===root)",
  `function nativeCancel(event){
+  if(dialog.querySelector('#bulkResults')===root)bulkDismissSourceReplacement(root);
   if(dialog.querySelector('#bulkResults')===root&&${accountBulkDraft}&&bulkAskBeforeClosing(root)){
    event.preventDefault();return;
   }
@@ -757,6 +785,7 @@ assets['/bulk-import.js']=replaceOnce(assets['/bulk-import.js'],
 async function bulkAnalyse(restart=null){
  if(bulkState.busy||!bulkState.file)return;
  let state=bulkState;
+ bulkDismissSourceReplacement(document.getElementById('bulkResults'));
  if(${accountBulkDraft}&&state.rows.length&&!bulkAllowRescan('video',restart))return;
  state.busy=true;state.cancel=false;state.rows=[];bulkLog('scan-start',{filename:state.file.name});`);
 assets['/bulk-import.js']=replaceOnce(assets['/bulk-import.js'],
@@ -764,6 +793,7 @@ assets['/bulk-import.js']=replaceOnce(assets['/bulk-import.js'],
  if(bulkState.busy||!bulkState.imageFiles?.length)return;`,
  `async function bulkAnalyseImages(restart=null){
  if(bulkState.busy||!bulkState.imageFiles?.length)return;
+ bulkDismissSourceReplacement(document.getElementById('bulkResults'));
  if(${accountBulkDraft}&&bulkState.rows.length&&!bulkAllowRescan('screenshots',restart))return;`);
 // Keep already recognised rows when the trainer stops a video early.
 const partialVideoReview=await read('account-staging/video-partial-review.js');

@@ -31,3 +31,24 @@ test('secondary attack type tracks its own recorded move and exact identity, not
  assert.equal(Object.hasOwn(ctx.saveAutomaticTyping({...before},before),'charged2Type'),false);
  assert.equal(original.charged2,'Shadow Ball');
 });
+
+test('second-slot type searches use the same exact named-variant rules as primary charged attacks',()=>{
+ const ref=require('../pokedex-data.json');
+ const ctx=vm.createContext({RaidMovesets,GoPokedex:require('../pokedex.js'),collectionSearchReference:ref,moveStatsDB:null,moveDB:null});
+ vm.runInContext(html.split('\n').find(x=>x.startsWith('const MOVE_TYPES=')),ctx);
+ vm.runInContext(html.slice(html.indexOf('function moveType('),html.indexOf('function referenceSelection(')),ctx);
+ vm.runInContext(html.slice(html.indexOf('function matchesCollectionSearch('),html.indexOf('function filterPokemon(')),ctx);
+ const row={name:'Morpeko',dexNumber:877,fast:'Thunder Shock',charged:'Psychic Fangs',charged2:'Aura Wheel Electric'};
+ const snapshot=structuredClone(row);
+ for(const reference of [ref,null]){
+  ctx.collectionSearchReference=reference;
+  const match=q=>ctx.matchesCollectionSearch(row,877,q);
+  assert.equal(match('@3electric'),true);
+  assert.equal(match('!@3electric'),false);
+  assert.equal(match('!@3dark'),true);
+  assert.equal(ctx.matchesCollectionSearch({...row,charged2:'Aura Wheel'},877,'!@3electric'),false);
+  assert.equal(ctx.matchesCollectionSearch({...row,charged2:'Aura Wheel Dark'},877,'@3dark'),true);
+  assert.equal(ctx.matchesCollectionSearch({...row,charged2:'Aura Wheel Electric',charged2Type:'Dark'},877,'@3electric'),true);
+ }
+ assert.deepEqual(row,snapshot);
+});

@@ -71,6 +71,7 @@ function stageAssertActive(){
 }
 const stageAccountToggle=document.getElementById('stage-account-toggle');
 let stageLastSaveAt=null,stageSaveUnconfirmed=false,stageNewerSave=false;
+let stageMetadataReceipt=null,stageCheckingReceipt=false;
 function stageIsNewerSave(error){
   return error.status===409&&/^(?:Another session saved newer data|A newer staging copy was saved)\./.test(error.message);
 }
@@ -135,6 +136,7 @@ function stagePaintCollectionSync(){
 function stageOpenCollectionSync(){
   if(!stageValid||stageClosed)return;
   stageSetPanel(true);
+  if(stageMetadataReceipt&&stageSaveUnconfirmed&&!stageNewerSave){stageCheckSaved.focus();return}
   if((stageNewerSave||stageSaveUnconfirmed)&&stageDraft!==stageSaved){
     stageDraftReview(true);
     document.querySelector('#stage-draft-review a')?.focus();
@@ -215,7 +217,7 @@ function stageForget(){
   stageClosed=true; stageCheck++;
   stageClearExport();
   stageCover('This staging session ended. Reopen staging to continue.');
-  stagePhotos.clear();stageRemoteIds.clear();stageRemoteTypes.clear();stageRemoteCache.clear();stagePendingPhotoSave=null;
+  stagePhotos.clear();stageRemoteIds.clear();stageRemoteTypes.clear();stageRemoteCache.clear();stagePendingPhotoSave=null;stageMetadataReceipt=null;
   for(const id of ['view','modal','nav','headerTrainer','stage-sample-dialog','stage-destination-dialog'])document.getElementById(id)?.replaceChildren();
 }
 async function stageRecheck(){
@@ -289,8 +291,56 @@ function stageDraftReview(show) {
   const review=document.getElementById('stage-draft-review');
   if(review)review.hidden=!show; // Only the isolated account beta renders this link.
 }
+// Verify only an ambiguous metadata-only save. Never execute the returned
+// shell, merge an account snapshot, reload a dirty draft or resend a write.
+function stageMatchMetadataReceipt(receipt,boot){
+ if(!receipt||!boot||boot.account!==receipt.account||boot.chunked!==true||boot.revision!==receipt.revision+1)return false;
+ const snapshot=boot.snapshot;
+ if(!snapshot||!Array.isArray(snapshot.photos)||snapshot.photos.length!==receipt.photos.length)return false;
+ const expected=new Map(receipt.photos.map(p=>[p.id,p.type])),seen=new Set();
+ for(const p of snapshot.photos){
+  if(!p||typeof p.id!=='string'||typeof p.type!=='string'||seen.has(p.id)||expected.get(p.id)!==p.type)return false;
+  seen.add(p.id);
+ }
+ return JSON.stringify({collection:snapshot.collection,profile:snapshot.profile,teams:snapshot.teams,photos:[]})===receipt.snapshot;
+}
+async function stageCheckMetadataReceipt(indicator){
+ const receipt=stageMetadataReceipt,check=stageCheck,revision=stageRevision;
+ const active=()=>{stageAssertActive();if(stageMetadataReceipt!==receipt||stageCheck!==check||stageRevision!==revision||stageSaving||stageReadingPhoto||stagePendingPhotoSave)throw Error('Your account or save changed during the check. Try again.')};
+ stageCheckingReceipt=true;stageCheckSaved.disabled=true;
+ try{
+  active();
+  indicator.textContent='Checking your last save without changing this draft…';
+  const options={cache:'no-store',redirect:'error',headers:{'x-stage-account':stageAccount},signal:AbortSignal.timeout(6000)};
+  const response=await fetch('/saved-revision',options);
+  if(!response.ok)throw Error('Could not verify the last save. Your unsaved edits are still here.');
+  const latest=(await response.json()).revision;active();
+  if(latest!==revision+1){
+   if(Number.isSafeInteger(latest)&&latest>revision+1)stageNewerSave=true;
+   throw Error(latest===revision?'The expected save is not present yet. Your edits are still here. Check again or try Save to account.':'A different saved revision exists. Your edits are still here. Compare before retrying.');
+  }
+  // The same signed-in app already renders this account summary for the
+  // trainer; read only its inert JSON boot marker. No images are fetched.
+  const shell=await fetch('/?collection=1',{...options,signal:AbortSignal.timeout(6000)});
+  if(!shell.ok||!String(shell.headers.get('content-type')||'').startsWith('text/html'))throw Error('Could not read the saved account. Your edits are still here.');
+  const text=await shell.text();active();
+  if(text.length>3*1024*1024)throw Error('Could not verify the saved account. Your edits are still here.');
+  const marks=[...text.matchAll(/<script id="stage-boot" type="application\/json">([^<]*)<\/script>/g)];
+  if(marks.length!==1)throw Error('Could not verify the saved account. Your edits are still here.');
+  const boot=JSON.parse(marks[0][1]);
+  if(!stageMatchMetadataReceipt(receipt,boot)){stageNewerSave=boot?.account===stageAccount&&Number.isSafeInteger(boot.revision)&&boot.revision>revision;throw Error('The saved account does not match this edit. Your edits are still here. Compare before retrying.')}
+  active();
+  stageRevision=boot.revision;stageSaved=receipt.draft;stageMetadataReceipt=null;
+  stageSaveUnconfirmed=false;stageNewerSave=false;stageAutoFailed=false;stageLastSaveAt=Date.now();
+  stageRemoteCache.clear();stageExport.hidden=false;stageDraftReview(stageDraft!==stageSaved);
+  indicator.textContent=stageDraft===stageSaved?'Last save confirmed. Your collection is saved to account.':'Last save confirmed. Newer edits are still in this tab.';
+ }catch(error){if(!stageClosed)indicator.textContent=error.message;}
+ finally{stageCheckingReceipt=false;stageCheckSaved.disabled=false;stageQueueAutoSave();stagePaintCollectionSync()}
+}
 stageCheckSaved.addEventListener('click',async()=>{
   const indicator=document.getElementById('stage-status');
+  if(stageCheckingReceipt)return;
+  if(stageAccountToggle&&stageMetadataReceipt&&stageSaveUnconfirmed&&!stageNewerSave)return stageCheckMetadataReceipt(indicator);
   const ensureClean=()=>{
     stageAssertActive();
     if(stageSaving||stageReadingPhoto||stagePendingPhotoSave||stageDraft!==stageSaved){
@@ -478,9 +528,9 @@ stageExport.addEventListener('click',async()=>{
 });
 document.getElementById('stage-save').addEventListener('click',async()=>{
   const indicator=document.getElementById('stage-status'), button=document.getElementById('stage-save');
-  if(stageSaving)return;
+  if(stageSaving||stageCheckingReceipt)return;
   stageCancelAutoSave();
-  let draft, metadataUnconfirmed=false, photoDeletes=[];
+  let draft, metadataUnconfirmed=false, photoDeletes=[],metadataReceipt=null;
   try {
     stageAssertActive();
     if(stageReadingPhoto)throw Error('Wait for the appraisal to finish loading, then use Save test snapshot again.');
@@ -509,7 +559,10 @@ document.getElementById('stage-save').addEventListener('click',async()=>{
         reply=await stageSendPhotoSave(run,indicator);
         stagePendingPhotoSave=null;
         for(const [id,blob] of localPhotos)stageRemoteTypes.set(id,blob.type);
-      }else body=JSON.stringify({revision:stageRevision,snapshot});
+      }else {
+        body=JSON.stringify({revision:stageRevision,snapshot});
+        if(stageAccountToggle&&!photoDeletes.length)metadataReceipt={account:stageAccount,revision:stageRevision,draft,snapshot:JSON.stringify(snapshot),photos:[...stageRemoteIds].map(id=>({id,type:stageRemoteTypes.get(id)}))};
+      }
     }else{
       const previous=await stageSavedPhotos(ids);
       combined=new Map([...previous,...localPhotos]);
@@ -533,7 +586,7 @@ document.getElementById('stage-save').addEventListener('click',async()=>{
     metadataUnconfirmed=false;
     }
     stageRevision=reply.revision; stageSaved=draft;stageExport.hidden=false;
-    stageLastSaveAt=Date.now();stageSaveUnconfirmed=false;stageNewerSave=false;stageAutoFailed=false;
+    stageLastSaveAt=Date.now();stageSaveUnconfirmed=false;stageNewerSave=false;stageAutoFailed=false;stageMetadataReceipt=null;
     if(stageDraft===stageSaved)stageDraftReview(false);
     stageRemoteIds=new Set(combined.keys());stageRemoteCache.clear();
     for(const id of photoDeletes){stageConfirmedPhotoDeletions.delete(id);stageRemoteTypes.delete(id);}
@@ -546,6 +599,7 @@ document.getElementById('stage-save').addEventListener('click',async()=>{
       stageDraftReview(stageDraft!==stageSaved);
       stageNewerSave=stageNewerSave||(stageDraft!==stageSaved&&stageIsNewerSave(error));
       stageSaveUnconfirmed=stageSaveUnconfirmed||metadataUnconfirmed||Boolean(stagePendingPhotoSave);
+      if(metadataUnconfirmed&&metadataReceipt&&!stageMetadataReceipt)stageMetadataReceipt=metadataReceipt;
       indicator.textContent=metadataUnconfirmed?
         'Save not confirmed. The server may have saved this edit. Check the saved copy before retrying.':
         (stagePendingPhotoSave?'Save not confirmed. Retry Save test snapshot: ':'Not saved: ')+error.message;

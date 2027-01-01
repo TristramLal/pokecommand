@@ -49,3 +49,14 @@ assert.equal(dexNumber('Alolan Raichu'),26);
 assert.equal(dexNumber('Mega Mewtwo X'),150);
 assert.equal(dexNumber('Shadow Tornadus (Therian)'),641);
 assert.equal(dexNumber('custom unknown'),null);
+// Imported note text must not alter a recorded form or shiny status.
+assert.equal(suffix({name:'Pikachu',flags:'Not Shiny; No Gigantamax'}),'25.png');
+assert.equal(suffix({name:'Pikachu',flags:'Needs shiny checking'}),'25.png');
+assert.equal(suffix({name:'Pikachu',flags:'No Gigantamax'}),'25.png');
+assert.equal(suffix({name:'Pikachu',flags:'Gigantamax; Not Shadow'}),'10199.png');
+assert.equal(suffix({name:'Pikachu',flags:'Gigantamax | Not Shiny | Lucky'}),'10199.png');
+assert.equal(suffix({name:'Pikachu',flags:'Gigantamax | Shiny | Lucky'}),'shiny/10199.png');
+assert.equal(artwork({name:'Pikachu',flags:'Gigantamax; Shadow'}),null);
+assert.equal(artwork({name:'Pikachu',flags:'Gigantamax, Purified'}),null);
+assert.equal(suffix({name:'Crowned Sword Zacian',flags:'not shiny'}),'10188.png');
+assert.equal(suffix({name:'Shiny Crowned Sword Zacian',flags:'Lucky'}),'shiny/10188.png');

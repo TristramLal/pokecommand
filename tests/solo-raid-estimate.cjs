@@ -144,3 +144,128 @@ test('explicit special battle mode cannot fall through to a standard solo estima
  assert.match(resultNode.textContent,/Super Mega shields require teamwork/);
  assert.doesNotMatch(resultNode.textContent,/%/);assert.equal(loads,0);
 });
+
+test('solo estimator supports exact named Crowned/Fusion/regional identities and rejects contradictory form or Dex numbers',()=>{
+ const p={name:'Zacian',form:'Crowned Sword',dexNumber:888,cp:3500,fast:'Metal Claw',charged:'Behemoth Blade',atk:15,def:15,hp:15};
+ const before=JSON.stringify(p),expected=soloRaidEstimate(reference,plan,[p]);
+ assert.equal(expected.status,'ready');
+ for(const row of [
+  {...p,name:'Crowned Sword Zacian',form:''},
+  {...p,name:'Crowned Zacian',form:'Crowned'},
+  {...p,name:'Zacian (Crowned Sword)',form:''},
+  {...p,name:'Crowned Sword Zacian (Crowned Sword)',form:''}
+ ])assert.deepEqual(soloRaidEstimate(reference,plan,[row]),expected);
+ for(const row of [
+  {...p,dexNumber:889},{...p,pokedexNumber:889},{...p,dexNumber:'0x378'},
+  {...p,name:'Zacian (Crowned Sword)',form:'Normal'},
+  {...p,name:'Crowned Sword Zacian (Hero of Many Battles)',form:''},
+  {...p,name:'Crowned Sword Zacian',form:'Normal'}
+ ])assert.equal(soloRaidEstimate(reference,plan,[row]).status,'team',JSON.stringify(row));
+ const kyurem={...members[1],name:'Black Kyurem',form:'Fused',dexNumber:646,fast:'Shadow Claw',charged:'Freeze Shock'};
+ assert.deepEqual(soloRaidEstimate(reference,plan,[kyurem]),soloRaidEstimate(reference,plan,[{...kyurem,name:'Kyurem',form:'Black'}]));
+ assert.equal(soloRaidEstimate(reference,plan,[{...kyurem,name:'Kyurem',form:'Fused'}]).status,'team');
+ const raichu={name:'Raichu',form:'Alolan',cp:2000,fast:'Volt Switch',charged:'Psychic',atk:15,def:15,hp:15};
+ assert.deepEqual(soloRaidEstimate(reference,plan,[{...raichu,name:'Alolan Raichu',form:''}]),soloRaidEstimate(reference,plan,[raichu]));
+ assert.equal(JSON.stringify(p),before);
+});
+test('gendered Nidoran identity and contradictory Shadow/Purified flags cannot silently use the wrong stats',()=>{
+ const female=reference.species.find(s=>s.n===29),male=reference.species.find(s=>s.n===32);
+ for(const sp of [female,male]){
+  const f=sp.forms[0],row={name:sp.name,dexNumber:sp.n,cp:500,fast:f.m[0][0],charged:f.m[1][0],atk:15,def:15,hp:15};
+  const expected=soloRaidEstimate(reference,plan,[row]);
+  assert.equal(expected.status,'ready',JSON.stringify(row));
+  assert.deepEqual(soloRaidEstimate(reference,plan,[{...row,name:sp.n===29?'Nidoran F':'Nidoran M'}]),expected);
+  assert.equal(soloRaidEstimate(reference,plan,[{...row,dexNumber:sp.n===29?32:29}]).status,'team');
+  assert.equal(soloRaidEstimate(reference,plan,[{...row,name:'Nidoran'}]).status,'team');
+ }
+ const garchomp={name:'Garchomp',cp:3000,fast:'Dragon Tail',charged:'Earth Power',atk:15,def:15,hp:15};
+ assert.deepEqual(soloRaidEstimate(reference,plan,[{...garchomp,flags:'Shiny Shadow'}]),soloRaidEstimate(reference,plan,[{...garchomp,flags:'Shiny; Shadow'}]));
+ assert.equal(soloRaidEstimate(reference,plan,[{...garchomp,flags:'Shadow Purified'}]).status,'team');
+});
+test('Darmanitan ordinary identity never defaults to the Galarian battle data and Unown punctuation is not silently erased',()=>{
+ const species=reference.species.find(s=>s.n===555);
+ const f=species.forms.find(f=>f.id==='standard'),g=species.forms.find(f=>f.id==='galarianstandard');
+ const row={name:'Darmanitan',dexNumber:555,cp:2200,fast:f.m[0][0],charged:f.m[1][0],atk:15,def:15,hp:15};
+ const exact=soloRaidEstimate(reference,plan,[{...row,form:'standard'}]);
+ assert.equal(exact.status,'ready');
+ assert.deepEqual(soloRaidEstimate(reference,plan,[row]),exact);
+ assert.deepEqual(soloRaidEstimate(reference,plan,[{...row,form:'Normal'}]),exact);
+ const regional={...row,fast:g.m[0][0],charged:g.m[1][0]};
+ assert.deepEqual(soloRaidEstimate(reference,plan,[{...regional,name:'Galarian Standard Darmanitan'}]),soloRaidEstimate(reference,plan,[{...regional,form:'Galarian Standard'}]));
+ assert.equal(soloRaidEstimate(reference,plan,[{...regional,name:'Galarian Standard Darmanitan',form:'Normal'}]).status,'team');
+ const unown={name:'Unown (!)',form:'Normal',dexNumber:201,cp:500,fast:'Hidden Power',charged:'Struggle'};
+ const result=soloRaidEstimate(reference,plan,[unown]);
+ assert.equal(result.status,'team');assert.deepEqual(result.unverifiedIdentity,[unown]);
+ const pika={name:'Pikachu',dexNumber:25,cp:500,fast:'Thunder Shock',charged:'Thunderbolt'};
+ assert.equal(soloRaidEstimate(reference,plan,[{...pika,form:'gofest2022'}]).status,'ready');
+ assert.equal(soloRaidEstimate(reference,plan,[{...pika,form:'Gofest 2022'}]).status,'team');
+});
+
+test('solo estimate considers either verified charged slot without mixing cycles or changing collection',()=>{
+ const boss={name:'Aggron',kind:'Standard',tier:3};
+ const garchomp={id:'synthetic-dual',name:'Garchomp',cp:3800,fast:'Dragon Tail',charged:'Outrage',atk:15,def:15,hp:15};
+ const single=soloRaidEstimate(reference,boss,[garchomp]),ground=soloRaidEstimate(reference,boss,[{...garchomp,charged:'Earth Power'}]);
+ function range(x){assert.equal(x.status,'ready');return [x.low,x.high]}
+ assert.ok(ground.low>single.high);
+ const dual=Object.freeze({...garchomp,charged2:'Earth Power'}),before=JSON.stringify(dual);
+ const both=soloRaidEstimate(reference,boss,[dual]);
+ assert.deepEqual(range(both),range(ground));assert.equal(both.secondChargedMode,true);
+ assert.deepEqual(range(soloRaidEstimate(reference,boss,[{...dual,charged:'Earth Power',charged2:'Outrage'}])),range(ground));
+ assert.deepEqual(range(soloRaidEstimate(reference,boss,[{...dual,charged:''}])),range(ground));
+ assert.deepEqual(range(soloRaidEstimate(reference,boss,[{...dual,charged2:' outrage '} ])),range(single));
+ assert.deepEqual(soloRaidEstimate(reference,boss,[{...dual,charged2:''}]),single);
+ assert.equal(JSON.stringify(dual),before);
+ for(const team of [[dual,members[0]],[members[0],dual],[dual,dual,dual]]){
+  const r=soloRaidEstimate(reference,boss,team),first=soloRaidEstimate(reference,boss,team.map(p=>({...p,charged2:''})));
+  const second=soloRaidEstimate(reference,boss,team.map(p=>p.id===dual.id?{...p,charged:'Earth Power',charged2:''}:p));
+  for(const k of ['low','high'])assert.ok(r[k]>=Math.max(first[k],second[k])-1e-10);
+ }
+});
+
+test('unverified optional slot is omitted and explained, while any exact verified slot stays usable',()=>{
+ const boss={name:'Aggron',kind:'Standard',tier:3};
+ const p={name:'Garchomp',cp:3800,fast:'Dragon Tail',charged:'Outrage',atk:15,def:15,hp:15};
+ const baseline=soloRaidEstimate(reference,boss,[p]);
+ for(const move of ['Avalanche','Sunsteel Strike','Imaginary attack']){
+  const invalid={...p,charged2:move,charged2Type:'Ground'};
+  const result=soloRaidEstimate(reference,boss,[invalid]);
+  assert.equal(result.status,'ready');assert.equal(result.low,baseline.low);assert.equal(result.high,baseline.high);
+  assert.deepEqual(result.skippedCharged,[{pokemon:invalid,kind:'charged2',move}]);
+  assert.equal(result.secondChargedMode,undefined);
+ }
+ const secondary={...p,charged:'Avalanche',charged2:'Earth Power'};
+ const result=soloRaidEstimate(reference,boss,[secondary]);
+ assert.equal(result.status,'ready');assert.equal(result.secondChargedMode,true);
+ assert.deepEqual(result.skippedCharged,[{pokemon:secondary,kind:'charged',move:'Avalanche'}]);
+ assert.equal(soloRaidEstimate(reference,boss,[{...secondary,charged2:'Sunsteel Strike'}]).status,'team');
+ assert.equal(soloRaidEstimate(reference,boss,[{...secondary,fast:'Powder Snow'}]).status,'team');
+ assert.equal(soloRaidEstimate(reference,boss,[{...secondary,form:'unknown'}]).status,'team');
+ // An exact-form listed attack without valid raid statistics cannot contribute.
+ const missing={...reference,moves:{...reference.moves,'charged:Earth Power':{...reference.moves['charged:Earth Power'],r:null}}};
+ const absent=soloRaidEstimate(missing,boss,[{...p,charged2:'Earth Power'}]);
+ assert.equal(absent.low,baseline.low);assert.equal(absent.high,baseline.high);
+ assert.equal(absent.skippedCharged[0].move,'Earth Power');
+ // Shadow and Purified-only exact-form move restrictions apply on either slot.
+ const tyr={name:'Tyranitar',cp:2500,fast:'Bite',charged:'Brutal Swing',charged2:'Return',flags:'Shadow',atk:15,def:15,hp:15};
+ assert.equal(soloRaidEstimate(reference,boss,[tyr]).skippedCharged[0].move,'Return');
+ assert.equal(soloRaidEstimate(reference,boss,[{...tyr,flags:'Purified'}]).secondChargedMode,true);
+});
+
+test('estimated damage card describes optional slot model and omitted moves, then clears stale caveats',async()=>{
+ const fs=require('node:fs'),vm=require('node:vm'),source=fs.readFileSync('index.html','utf8');
+ const start=source.indexOf('function mountSoloRaidEstimate('),end=source.indexOf('\nfunction ',start+1);
+ const resultNode={textContent:''},hint={hidden:true,textContent:''},retry={hidden:true};
+ const node={isConnected:true,querySelector:s=>({'[data-solo-result]':resultNode,'[data-solo-hint]':hint,'[data-solo-retry]':retry})[s]};
+ const boss={name:'Aggron',kind:'Standard',tier:3};
+ const p={name:'Garchomp',cp:3800,fast:'Dragon Tail',charged:'Outrage',charged2:'Earth Power',atk:15,def:15,hp:15};
+ const ctx=vm.createContext({RaidParties:{soloRaidEstimate},GoPokedex:{load:async()=>reference}});
+ vm.runInContext(source.slice(start,end),ctx);
+ ctx.mountSoloRaidEstimate(node,boss,[p],{lazy:false});await new Promise(setImmediate);
+ assert.match(resultNode.textContent,/70%–91% of Aggron’s HP/);
+ assert.match(hint.textContent,/stronger single attack cycle.*does not combine/);
+ p.charged2='Avalanche';await retry.onclick();
+ assert.match(resultNode.textContent,/26%–35% of Aggron’s HP/);
+ assert.match(hint.textContent,/Unverified charged attacks not used: Garchomp — Avalanche/);
+ assert.doesNotMatch(hint.textContent,/stronger single attack cycle/);
+ p.charged2='';await retry.onclick();assert.doesNotMatch(hint.textContent,/Unverified charged attacks|stronger single attack cycle/);
+});

@@ -29,7 +29,10 @@
  // Pokédex number; a negative value only selects the HOME art directory.
  const dexNumber=name=>Math.abs(identify(name)?.entry[0]??0)||null;
  function artwork(p){
-  const raw=String(p?.name??'').trim(),flags=String(p?.flags??'');
+  const raw=String(p?.name??'').trim();
+  // Same explicit status tags as collection filtering. Imported free-text
+  // notes such as ‘Not Shiny’ or ‘No Gigantamax’ are not form evidence.
+  const tags=new Set(String(p?.flags??'').split(/[,;|]/).map(flag=>flag.trim().toLowerCase()));
   const match=identify(raw);if(!match)return null;
   const {entry,subject,implied}=match;
   const form=entry[2];
@@ -44,10 +47,10 @@
    if(/^(?:lowkey(?:gigantamax|gmax)|(?:gigantamax|gmax)lowkey)$/.test(id))return 'lowkeygmax';
    return null;
   };
-  const wantsGmax=/\bgigantamax\b/i.test(flags)||gmaxGeneric.has(implied)||gmaxGeneric.has(explicit)||gmaxForm(implied)||gmaxForm(explicit);
+  const wantsGmax=tags.has('gigantamax')||gmaxGeneric.has(implied)||gmaxGeneric.has(explicit)||gmaxForm(implied)||gmaxForm(explicit);
   let gmaxArt=null;
   if(wantsGmax){
-   if(/\b(?:shadow|purified)\b/i.test(flags)||/^(?:(?:shiny)\s+)*(?:shadow|dynamax)\b/i.test(raw))return null;
+   if((tags.has('shadow')||tags.has('purified'))||/^(?:(?:shiny)\s+)*(?:shadow|dynamax)\b/i.test(raw))return null;
    const pairFor=id=>{
     if(gmaxNeutral.has(id)||gmaxGeneric.has(id))return '';
     if(own(form,'ampedgmax')&&own(form,'lowkeygmax')){
@@ -67,7 +70,7 @@
   const explicitArt=explicit==='fused'&&impliedArt?impliedArt:explicit?lookup(explicit):null;
   if(!wantsGmax&&(explicit&&!explicitArt||implied&&!impliedArt||explicit&&implied&&explicitArt[0]!==impliedArt[0]))return null;
   const pair=gmaxArt||explicitArt||impliedArt||entry;
-  const shiny=/(?:^|\W)shiny(?:$|\W)/i.test(flags)||/^shiny\b/i.test(raw);
+  const shiny=tags.has('shiny')||/^shiny\b/i.test(raw);
   const art=pair?.[shiny?1:0];
   if(!Number.isInteger(art)||!art)return null;
   const set=art>0?'official-artwork':'home';

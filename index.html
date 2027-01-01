@@ -599,8 +599,27 @@ function eventSafeDetail(value){
    url:'https://www.pokemongo.com/news/monthly-content-update-jan2027',feedPath:'/events/raidhour202701'+day,
    pokemon,weekendFeature:false,infographicBonuses:[raidType+' raids featuring '+pokemon.join(', ')+'.','Shiny possible; exact event rate unconfirmed.']};
  }));
+ // Official non-event research weeks, with deadlines conditional on the
+ // timezone in which the research was originally claimed. No guessed tasks
+ // or rewards, and no weekend pop-up for a recurring research programme.
+ const reviewedChoosePaths=Object.freeze([
+  ['2027-01-12','2027-01-18','January 12, 2027','12 Jan'],
+  ['2027-01-26','2027-02-01','January 26, 2027','26 Jan'],
+  ['2027-02-16','2027-02-21','February 16, 2027','16 Feb']
+ ].map(([date,last,feedDate,shortDate])=>{
+  const id='choose-path-'+date;
+  return {id,feedKind:id,title:'Choose Your Path · '+shortDate,feedTitle:'Choose Your Path: Daydream Destinations ('+feedDate+')',
+   feedPath:'/events/choose-your-path-daydream-destinations-'+date,
+   category:'Timed Research',newsOnly:true,weekendFeature:false,previewDays:14,
+   start:Date.parse(date+'T10:00:00+10:00'),end:Date.parse(last+'T20:00:00+10:00'),
+   url:'https://pokemongo.com/news/choose-your-path-daydream-destinations-2026',
+   searchTags:['Choose Your Path','Daydream Destinations','Explore','Catch','Battle'],
+   note:'Pick Explore, Catch or Battle in Pokémon GO. Tasks and bonuses depend on your choice and may differ between Trainers. Finish and claim before the in-game deadline; the closing time follows the timezone where you first claimed the research. Dates shown assume a Queensland claim.',
+   guideTitle:'Three research paths',infographicBonuses:['Explore · Catch · Battle: choose one according to your priorities.','Individual tasks, bonuses and rewards have not been announced for this window.'],
+   guideNote:'The research deadline is fixed to the time zone of your original claim. If travelling, use the timer in Pokémon GO rather than assuming Brisbane time.'};
+ }));
  const verifiedPlayWindows=Object.freeze([
-  ...reviewedSpotlights,...januaryRaidHours,
+  ...reviewedSpotlights,...januaryRaidHours,...reviewedChoosePaths,
   {id:adidasResearchEventId,title:'adidas × Pokémon Timed Research',feedKind:'adidas-research',
    category:'Timed Research',newsOnly:true,weekendFeature:false,pokemon:['Lucario'],claimPokemon:['Lucario'],searchTags:['adidas shoes','ADIDASxPOKEMON','Lucario Mega Energy'],
    start:Date.parse('2026-09-25T10:00:00+10:00'),end:Date.parse('2027-01-15T20:00:00+10:00'),
@@ -785,6 +804,9 @@ function eventSafeDetail(value){
   const raidHour=januaryRaidHours.find(e=>path===e.feedPath&&title===newsEventNorm(e.title)&&
    start===e.start&&Number(event?.end)===e.end);
   if(raidHour)return raidHour.feedKind;
+  const choosePath=reviewedChoosePaths.find(e=>path===e.feedPath&&title===newsEventNorm(e.feedTitle)&&
+   start===e.start&&Number(event?.end)===e.end);
+  if(choosePath)return choosePath.feedKind;
   const near=id=>Number.isFinite(start)&&Math.abs(start-verifiedPlayWindows.find(e=>e.id===id).start)<3*86400000;
   if((path==='/events/pokemon-x-adidas-2026'||/^\/(?:en\/)?news\/pokemon-x-adidas-2026$/.test(path)||
      /^(?:adidas (?:x )?pokemon|pokemon (?:x )?adidas)(?: timed research)?(?: 2026)?$/.test(title))&&near(adidasResearchEventId))return 'adidas-research';
@@ -1772,6 +1794,31 @@ function offlineMaxMondayCards(feed,now){
   .filter(row=>!source.some(e=>e?.title===row.title&&e.url===row.url&&e.start===row.start&&e.end===row.end&&
    e.category===row.category&&e.weekendLocal===true&&e.timeZone===row.timeZone));
 }
+// A compact, optional heads-up, not an official event or a weekend
+// pop-up. January community schedules corroborate these recurring bonuses;
+// avoid projecting them into later months or assuming exact bonus amounts.
+function dailyDiscoveryToday(now,feed){
+ if(!Number.isFinite(now))return null;
+ const aest=new Date(now+36000000),year=aest.getUTCFullYear(),month=aest.getUTCMonth();
+ if(year!==2027||month!==0)return null;
+ const weekday=aest.getUTCDay();
+ const source='https://pokemongohub.net/post/event/pokemon-go-january-2027-events/';
+ const row=weekday===5?{title:'Friendship Friday',key:'friendship-friday',summary:'Extra in-person trading bonuses',bullets:[
+  'Community listings report extra Special Trades, a better chance of Lucky Trades and lower Stardust cost for in-person trades.',
+  'Trainers level 31+ may receive two guaranteed Candy XL from eligible in-person trades. Check the in-game bonus before trading.'
+ ]}:weekday===0?{title:'Scenic Sunday',key:'scenic-sunday',summary:'Extra Route and exploration bonuses',bullets:[
+  'Community listings report extra wild and Route encounters, including additional Incense encounters on Routes.',
+  'Reduced Buddy Candy walking distance on Routes and up to three Mateo encounters have been reported. Check the in-game bonus before heading out.'
+ ]}:null;
+ if(!row)return null;
+ // A matching active feed listing already presents the day’s bonus.
+ if(Array.isArray(feed?.events)&&feed.events.some(e=>e&&String(e.title||'').trim().toLowerCase()===row.title.toLowerCase()&&Number.isFinite(e.start)&&Number.isFinite(e.end)&&e.start<=now&&now<e.end&&!e.newsOnly&&isDashboardEvent(e)))return null;
+ return {...row,source};
+}
+function dailyDiscoveryTodayMarkup(now,feed){
+ const row=dailyDiscoveryToday(now,feed);if(!row)return '';
+ return '<details class="event-companion" data-event-disclosure="daily-discovery:'+esc(row.key)+'"><summary>'+esc(row.title)+' · '+esc(row.summary)+'</summary><p class="event-meta">Community-reported · Queensland today</p><ul>'+row.bullets.map(line=>'<li>'+esc(line)+'</li>').join('')+'</ul><p class="event-feature-note"><a aria-label="Source: '+esc(row.title)+'" href="'+esc(row.source)+'" target="_blank" rel="noopener noreferrer">January community guide</a> · Bonuses may change.</p></details>';
+}
 function renderLiveEvents(){
  const now=Date.now(),dashboard=tab==='Today';
  showWeekendHighlight(now);
@@ -1803,7 +1850,7 @@ function renderLiveEvents(){
   const [first,...rest]=items;
   const featured=document.getElementById('todayEvent');
   paintEventRegion(featured,officialCards+'<h2 class="event-heading">'+(!first?'Events':first.start<=now?'Happening now':'Up next')+'</h2>'+
-   (first?renderEventTile(first,true):eventFeed?'<p class="event-empty">No upcoming Spotlight Hours, Raid Hours, Max Mondays or weekend events in the feed.</p>':'')+error+notice);
+   (first?renderEventTile(first,true):eventFeed?'<p class="event-empty">No upcoming Spotlight Hours, Raid Hours, Max Mondays or weekend events in the feed.</p>':'')+dailyDiscoveryTodayMarkup(now,eventFeed)+error+notice);
   node.hidden=!rest.length;
   paintEventRegion(node,section('Also happening now',rest.filter(e=>e.start<=now))+section('Coming up',rest.filter(e=>e.start>now)));
   updateTodayEventCountdowns(featured,now);updateTodayEventCountdowns(node,now);
@@ -2266,7 +2313,13 @@ function matchesCollectionSearch(p,dex,term,parsed,counts){
  // row at most once, and only if a numeric or duplicate-count term needs it.
  let checked=false,knownDex=null;
  const getKnownDex=()=>{if(!checked){knownDex=collectionSearchKnownDex(p,dex);checked=true}return knownDex};
- return (parsed||parseCollectionSearch(term)).every(group=>group.some(t=>collectionSearchTerm(p,dex,t,counts??parsed?.counts,getKnownDex)));
+ return (parsed||parseCollectionSearch(term)).every(group=>{
+  // Long positive Dex alternatives can be resolved once per query; preserve
+  // the same conservative identity check and let mixed/range/negative
+  // clauses use the complete predicate.
+  if(group.exactDexIds)return group.exactDexIds.has(getKnownDex());
+  return group.some(t=>collectionSearchTerm(p,dex,t,counts??parsed?.counts,getKnownDex));
+ });
 }
 // Count recorded species numbers across the full collection, before other
 // search or UI filters. Different variants of a species count together.
@@ -2304,7 +2357,12 @@ function collectionCountTerm(row,dex,token,counts,getKnownDex){
 function parseCollectionSearch(query){
  // Pokémon GO groups comma/colon/semicolon alternatives before required
  // clauses separated by '&' or '|'. Keep names with spaces as one token.
- return String(query??'').slice(0,8192).toLowerCase().trim().split(/[&|]/).map(group=>group.split(/[,;:]/).map(t=>t.trim()).filter(Boolean)).filter(g=>g.length);
+ const groups=String(query??'').slice(0,8192).toLowerCase().trim().split(/[&|]/).map(group=>group.split(/[,;:]/).map(t=>t.trim()).filter(Boolean)).filter(g=>g.length);
+ for(const group of groups)if(group.length>=4&&group.every(t=>/^#?\s*\d{1,12}$/.test(t))){
+  const ids=new Set(group.map(t=>Number(t.replace(/^#\s*/,''))));
+  Object.defineProperty(group,'exactDexIds',{value:ids});
+ }
+ return groups;
 }
 function collectionSearchNumber(value,range){
  if(value===null||value===undefined||String(value).trim()===''||typeof value==='boolean')return false;
@@ -2317,7 +2375,8 @@ function collectionSearchKey(value){return String(value??'').normalize('NFKD').r
 function collectionSearchMoveType(p,kind){
  const name=String(p[kind]??'').trim();if(!name)return '';
  const ambiguous=['hiddenpower','weatherball','aurawheel'].includes(collectionSearchKey(name));
- const recorded=ambiguous?p[kind+'Type']:typeof moveType==='function'&&['fast','charged'].includes(kind)?moveType(p,kind):p[kind+'Type'];
+ const recorded=ambiguous?p[kind+'Type']:typeof moveType==='function'?
+  (kind==='charged2'?moveType({...p,charged:p.charged2,chargedType:p.charged2Type},'charged'):moveType(p,kind)):p[kind+'Type'];
  if(recorded)return String(recorded).toLowerCase();
  const ref=typeof collectionSearchReference!=='undefined'?collectionSearchReference:null,slot=kind==='fast'?'fast':'charged';
  if(!ref?.moves||collectionSearchKey(name)==='hiddenpower')return '';
@@ -4154,10 +4213,13 @@ function mountSoloRaidEstimate(node,plan,members,{lazy=true}={}){
     const names=result.missing.map(p=>p.nickname||p.name);
     const unverified=result.unverifiedAttacks||[];
     status.textContent='Check the form, CP and both attacks for '+names.join(', ')+'.';
-    if(unverified.length){
+    const identities=result.unverifiedIdentity||[];
+    if(unverified.length||identities.length){
      const hint=node.querySelector('[data-solo-hint]');
      hint.hidden=false;
-     hint.textContent='Not confirmed for the recorded form: '+unverified.map(a=>(a.pokemon.nickname||a.pokemon.name)+' — '+a.move).join('; ')+'. Verify these attacks against Pokémon GO. The move reference may be incomplete; nothing was changed.';
+     hint.textContent=(identities.length?'Name, form or Pokédex number not confirmed: '+identities.map(p=>p.nickname||p.name).join('; ')+'. Check the saved identity. ':'')+
+      (unverified.length?'Not confirmed for the recorded form: '+unverified.map(a=>(a.pokemon.nickname||a.pokemon.name)+' — '+a.move).join('; ')+'. Verify these attacks against Pokémon GO. ':'')+
+      'The move reference may be incomplete; nothing was changed.';
     }
     return;
    }
@@ -4170,7 +4232,9 @@ function mountSoloRaidEstimate(node,plan,members,{lazy=true}={}){
     result.high===100?'The model finishes solo against some listed boss movesets. ':
     'The model falls short of a solo clear. ')+
     'Varies with the boss’s moves. Neutral weather; no dodging or group boosts. Includes faints and 15 seconds to revive and rejoin with the same team.'+
-    (result.approximateIV?' Uses estimated IVs for incomplete records.':'');
+    (result.approximateIV?' Uses estimated IVs for incomplete records.':'')+
+    (result.secondChargedMode?' Compares verified charged-attack slots and uses the stronger single attack cycle in each simulated stint; does not combine them.':'')+
+    (result.skippedCharged?.length?' Unverified charged attacks not used: '+result.skippedCharged.map(a=>(a.pokemon.nickname||a.pokemon.name)+' — '+a.move).join('; ')+'. The reference may be incomplete; nothing was changed.':'');
   }catch{
    if(!node.isConnected)return;
    status.textContent='Battle data couldn’t load.';retry.hidden=false;

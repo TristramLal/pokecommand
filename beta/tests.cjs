@@ -1,5 +1,6 @@
 const fs=require('node:fs'),vm=require('node:vm'),assert=require('node:assert/strict');
 const s=fs.readFileSync(__dirname+'/bulk-import.js','utf8');
+const bulkCleanupSource=s.slice(s.indexOf('function bulkCancelGuide('),s.indexOf('function bulkBindGuideDialog('));
 const ctx=vm.createContext({bulkParseText:()=>({name:'Test',cp:'391'}),bulkParseHP:()=>({maxHP:'76'}),bulkReadCPHeader:async()=> '415',bulkLog:()=>{}});
 vm.runInContext(s.slice(s.indexOf('function bulkAttributeSuggestions('),s.indexOf('function bulkMergeFrame(')),ctx);
 (async()=>{
@@ -444,7 +445,7 @@ console.log('Partial import recovery regression passed');
    render:()=>{renders++},savePokemonPhoto:async()=>{photos++;if(photosFail)throw Error('Quota exceeded')},
    console:{warn:()=>{}}
   });
-  vm.runInContext(importSource,sandbox);
+  vm.runInContext(bulkCleanupSource+importSource,sandbox);
   return {sandbox,model,messages,logs,get photos(){return photos},get renders(){return renders},get closed(){return closed}};
  }
  const failed=fixture(false);
@@ -454,6 +455,7 @@ console.log('Partial import recovery regression passed');
  assert.equal(failed.photos,0,'Do not store orphan photos when collection persistence fails');
  assert.equal(failed.closed,0,'Keep review open so the user can retry');
  assert.equal(failed.sandbox.bulkState.busy,false);
+ assert.equal(failed.sandbox.bulkState.rows.length,1,'Failed save retains the original review');
  assert.ok(failed.logs.some(x=>x.type==='import-rolled-back'));
  assert.match(failed.messages.join(' '),/collection is unchanged/);
  const ok=fixture(true);
@@ -462,6 +464,7 @@ console.log('Partial import recovery regression passed');
  assert.equal(ok.photos,1);
  assert.equal(ok.closed,1);
  assert.equal(ok.sandbox.bulkState.busy,false);
+ assert.equal(ok.sandbox.bulkState.rows.length,0,'Confirmed import clears review without native close event');
  assert.match(ok.messages.join(' '),/Imported 1 Pokémon/);
  const photoError=fixture(true,true);
  await photoError.sandbox.bulkCommit();
@@ -1296,7 +1299,7 @@ console.log('Strict bulk import numeric regression passed');
    alert:value=>messages.push(value),bulkLog:()=>{},uid:()=>String(pokemon.length+1),dexMap:{testmon:1},
    save:()=>{saves++;return true},render:()=>{},savePokemonPhoto:async()=>{photos++}
   });
-  vm.runInContext(commitSource,ctx);
+  vm.runInContext(bulkCleanupSource+commitSource,ctx);
   await ctx.bulkCommit();
   return {saves,confirms,photos,closed,messages,pokemon,busy:ctx.bulkState.busy};
  }
@@ -1333,7 +1336,7 @@ console.log('Strict bulk import numeric regression passed');
    uid:()=> 'new',dexMap:{testmon:1},save:()=>{saved++;return true},
    render:()=>{},savePokemonPhoto:async()=>{photos++}
   });
-  vm.runInContext(source,ctx);
+  vm.runInContext(bulkCleanupSource+source,ctx);
   await ctx.bulkCommit();
   return {messages,pokemon,saved,confirmed,photos};
  }

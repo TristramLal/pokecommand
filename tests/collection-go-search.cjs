@@ -642,3 +642,25 @@ test('excluded named and typed attacks never turn missing or unknown slots into 
   assert.equal(match(ordinary,'@2Ice Beam'),true);
  }finally{ctx.collectionSearchReference=before}
 });
+
+test('compiled long positive Dex alternatives preserve mixed query semantics and conservative identity validation',()=>{
+ const samples=[
+  {name:'Glaceon',dexNumber:471,fast:'Frost Breath',charged:'Avalanche'},
+  {name:'Blastoise',dexNumber:9,fast:'Bubble',charged:'Hydro Cannon'},
+  {name:'Gengar',dexNumber:94,fast:'Shadow Claw',charged:'Shadow Ball'},
+  {name:'Glaceon',dexNumber:471,pokedexNumber:94,fast:'Frost Breath',charged:'Avalanche'},
+  {name:'Glaceon',dexNumber:'0x1d7',fast:'Frost Breath',charged:'Avalanche'},
+  {name:'Lapras',dexNumber:131,fast:'Frost Breath',charged:'Ice Beam'}
+ ];
+ const query='471,#009,94,150&@1Frost Breath,@1Bubble&@Avalanche,@Hydro Cannon';
+ const parsed=ctx.parseCollectionSearch(query);
+ assert.equal(parsed[0].exactDexIds.size,4);
+ assert.equal(parsed[1].exactDexIds,undefined);
+ const matches=samples.filter(p=>ctx.matchesCollectionSearch(p,Number(p.dexNumber),query,parsed));
+ assert.deepEqual(matches,samples.slice(0,2));
+ for(const mixed of ['471,9,94,!150','471,9,94,150-','471,9,94,Lapras','471,9,94,cp2500-'])
+  assert.equal(ctx.parseCollectionSearch(mixed)[0].exactDexIds,undefined,mixed);
+ const spaced='# 0471;9:94,150';
+ assert.equal(ctx.parseCollectionSearch(spaced)[0].exactDexIds.size,4);
+ assert.deepEqual(samples.filter(p=>ctx.matchesCollectionSearch(p,Number(p.dexNumber),spaced,ctx.parseCollectionSearch(spaced))),samples.slice(0,3));
+});

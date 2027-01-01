@@ -71,6 +71,35 @@ try:
             expect(result).to_contain_text('Cresselia’s HP')
             page.locator('#boss').select_option('Shadow Tornadus')
             expect(result).to_contain_text('No solo estimate')
+            # Synthetic exact Aggron battle, both regular and custom team UI.
+            # Do not write this invented Pokémon to either account.
+            page.evaluate("""() => {
+                data.pokemon=[{id:'synthetic-dual-garchomp',name:'Garchomp',cp:3800,fast:'Dragon Tail',
+                    charged:'Outrage',charged2:'Earth Power',atk:15,def:15,hp:15}];
+                plannedRaid={name:'Aggron',kind:'Standard',tier:3,weaknesses:['Fighting','Ground','Water'],
+                    start:Date.now()-1000,end:Date.now()+300000};
+                team();
+            }""")
+            result.scroll_into_view_if_needed()
+            expect(result).to_have_text('70%–91% of Aggron’s HP')
+            expect(page.locator('#team [data-solo-hint]')).to_contain_text('does not combine them')
+            # Open the actual saved-team editor, choose the invented Pokémon,
+            # calculate without saving, and compare the identical estimate.
+            page.evaluate('openRaidPartyEditor(currentRaidPartyBoss())')
+            page.locator('#raidPartyForm [name=member]').check()
+            page.locator('#raidPartySolo').click()
+            expect(page.locator('#raidPartySoloResult [data-solo-result]')).to_have_text('70%–91% of Aggron’s HP')
+            page.locator('#raidPartyClose').click()
+            page.evaluate("""() => { data.pokemon[0].charged2='Avalanche'; team(); }""")
+            result.scroll_into_view_if_needed()
+            expect(result).to_have_text('26%–35% of Aggron’s HP')
+            expect(page.locator('#team [data-solo-hint]')).to_contain_text('Unverified charged attacks not used')
+            page.evaluate('openRaidPartyEditor(currentRaidPartyBoss())')
+            page.locator('#raidPartyForm [name=member]').check()
+            page.locator('#raidPartySolo').click()
+            expect(page.locator('#raidPartySoloResult [data-solo-result]')).to_have_text('26%–35% of Aggron’s HP')
+            expect(page.locator('#raidPartySoloResult [data-solo-hint]')).to_contain_text('Unverified charged attacks not used')
+            page.locator('#raidPartyClose').click()
             assert ctx.request.get(origin + '/saved-revision',headers=headers).json()==saved
             ctx.close()
         browser.close()
