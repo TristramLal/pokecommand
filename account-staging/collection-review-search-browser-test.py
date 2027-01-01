@@ -57,8 +57,11 @@ try:
             modal.locator('[name="name"]').fill(name)
             for stat in ("atk", "def", "hp"):
                 modal.locator(f'[name="{stat}"]').fill(iv)
-            for k, v in (("fast", fast), ("charged", charged)):
-                modal.locator(f'[name="{k}"]').fill(v)
+            # The rating editor hides these original input fields behind
+            # reference-driven selectors. Seed the same real FormData values
+            # as the established secondary-attack test, then use the normal
+            # visible Save button and verify exact persisted values below.
+            modal.evaluate("(form, values)=>{for(const [key, value] of Object.entries(values))form.querySelector('[name='+key+']').value=value}", {"fast": fast, "charged": charged})
             modal.get_by_role("button", name="Save", exact=True).tap()
             expect(modal).to_be_hidden()
 
@@ -79,7 +82,14 @@ try:
                 add(page, no_move, "15", "", "Surf")
                 page.wait_for_function("stageSaved===stageDraft&&!stageSaving", timeout=25000)
                 before = state(ctx)
-                assert len(before["snapshot"]["collection"]["pokemon"]) == 3
+                rows = {row["name"]: row for row in before["snapshot"]["collection"]["pokemon"]}
+                assert set(rows) == {complete, no_iv, no_move}
+                assert (rows[complete]["fast"], rows[complete]["charged"]) == (fast, charged)
+                assert (rows[no_iv]["fast"], rows[no_iv]["charged"]) == (incomplete_fast, incomplete_charged)
+                assert (rows[no_move]["fast"], rows[no_move]["charged"]) == ("", "Surf")
+                assert all(str(rows[complete][key])=="0" for key in ("atk","def","hp"))
+                assert all(str(rows[no_move][key])=="15" for key in ("atk","def","hp"))
+                assert all(rows[no_iv].get(key) in ("", None) for key in ("atk","def","hp"))
                 writes = []
                 page.on("request", lambda request: writes.append((request.method, request.url))
                         if request.method not in ("GET", "HEAD") and request.url.startswith(origin+"/") else None)
