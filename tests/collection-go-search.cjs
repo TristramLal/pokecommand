@@ -756,3 +756,18 @@ test('typed attack fallback indexes a reference once, invalidates replacement re
   assert.equal(enumerations,1);
  }finally{ctx.collectionSearchReference=previous}
 });
+
+test('shundo search, exclusions and status filter use recorded appraisal evidence',()=>{
+ const perfect={name:'Pikachu',dex:25,flags:'Shiny',atk:15,def:'15',hp:'015'};
+ const rows=[perfect,{...perfect,hp:14},{...perfect,hp:undefined},{...perfect,hp:'unknown'}, {...perfect,hp:16},{...perfect,hp:undefined,def:14},{...perfect,flags:'Not shiny',hp:undefined},{...perfect,flags:'Shadow',hp:15}];
+ const expected=[true,false,null,null,null,false,false,false],before=structuredClone(rows);
+ rows.forEach((row,i)=>{
+  assert.equal(ctx.collectionShundoStatus(row),expected[i]);
+  assert.equal(ctx.matchCollectionStatus(row,'Shundo'),expected[i]===true);
+  assert.equal(ctx.matchesCollectionSearch(row,row.dex,'shundo'),expected[i]===true);
+  assert.equal(ctx.matchesCollectionSearch(row,row.dex,'!shundo'),expected[i]===false);
+  assert.equal(ctx.matchesCollectionSearch(row,row.dex,'!!shundo'),expected[i]===true);
+  assert.equal(ctx.matchesCollectionSearch(row,row.dex,'25&shundo'),expected[i]===true);
+ });
+ assert.deepEqual(rows,before);
+});

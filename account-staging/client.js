@@ -218,7 +218,10 @@ function stageCover(message = 'Checking this staging sign-in…'){
     const offline=!navigator.onLine&&!stageClosed;
     reopen.hidden=offline;
     if(offline)message=stageDraft!==stageSaved
-      ? 'You’re offline. Keep this tab open so you don’t lose your unsaved edits. Reconnect, then try again and Save to account.'
+      ? 'You’re offline. Keep this tab open so you don’t lose your unsaved edits. '+(stageAutoReceiptPending&&stageMetadataReceipt===stageAutoReceiptPending&&!stageNewerSave
+        ? 'After reconnecting, the app will check whether your last save succeeded.'
+        : stageAutoEligible()?'Your changes will save automatically after reconnecting and verifying your sign-in.'
+        : 'After reconnecting, open Account to review your unsaved changes.')
       : 'You’re offline. Reconnect and try again to open your account collection.';
   }
   document.getElementById('stage-gate-text').textContent=message;

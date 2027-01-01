@@ -74,3 +74,24 @@ test('only valid collection changes and confirmed Pokémon removals are eligible
  f.run("stageConfirmedPhotoDeletions.add('test-a')");assert.equal(check(collection([a]),collection([])),true);
  assert.equal(check(collection([a]),collection([a,a])),false);
 });
+
+test('offline gate describes eligible autosave, receipt checking and manual review without opening Account',()=>{
+ const gate={textContent:''},reopen={hidden:false},calls=[];
+ const f=fixture(),ctx=f.ctx;
+ const priorLookup=ctx.document.getElementById;
+ ctx.document.getElementById=id=>id==='account-beta-reopen'?reopen:id==='stage-gate-text'?gate:priorLookup(id);
+ ctx.document.dispatchEvent=event=>calls.push(event.type);
+ ctx.document.documentElement={removeAttribute:name=>calls.push(name)};
+ ctx.Event=class{constructor(type){this.type=type}};
+ ctx.stageMetadataReceipt=null;ctx.stageAutoReceiptPending=null;
+ f.run(extract('function stageCover(', 'function stageForget('));
+ f.store(collection([a]));ctx.navigator.onLine=false;f.run('stageCover()');
+ assert.match(gate.textContent,/Keep this tab open.*save automatically after reconnecting and verifying your sign-in/);
+ assert.equal(reopen.hidden,true);assert.equal(f.timers,0);assert.equal(f.opened,0);
+ ctx.stageAutoReceiptPending={};ctx.stageMetadataReceipt=ctx.stageAutoReceiptPending;ctx.stageSaveUnconfirmed=true;
+ f.run('stageCover()');assert.match(gate.textContent,/check whether your last save succeeded/);
+ ctx.stageNewerSave=true;f.run('stageCover()');assert.match(gate.textContent,/open Account to review your unsaved changes/);
+ ctx.stageAutoReceiptPending=null;ctx.stageMetadataReceipt=null;ctx.stageNewerSave=false;ctx.stageSaveUnconfirmed=false;
+ ctx.stageSaved=ctx.stageDraft;f.run('stageCover()');assert.match(gate.textContent,/Reconnect and try again to open your account collection/);
+ assert.equal(f.opened,0);assert.ok(calls.includes('data-stage-open'));
+});

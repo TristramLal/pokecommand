@@ -118,3 +118,41 @@ test('New Year’s Eve Spotlight Hour is present offline, deduplicates matching 
  const model=eventCard(ctx.eventInfographic(row,row.url));
  assert.deepEqual(model.artwork.map(x=>x.name),['Plusle','Minun']);
 });
+test('New Year special daily Egg guide is community-labelled and only visible on 1 January AEST',()=>{
+ let now=Date.parse('2027-01-01T00:00:00+10:00');
+ const nodes={todayEvent:{},liveEvents:{}};
+ const ctx=vm.createContext({Date:class extends Date{static now(){return now}},tab:'News',document:{getElementById:id=>nodes[id]},eventFeedError:'Offline',eventFeed:null,esc:String,URL,RaidSchedule:require('../raid-schedule.js')});
+ vm.runInContext(src.slice(src.indexOf('function isDashboardEvent('),src.indexOf('async function refreshLiveEvents(')),ctx);
+ const start=now,end=start+86400000,event=()=>ctx.verifiedPlayEvents(null,now).find(e=>e.id==='new-years-2027');
+ for(now of [start-1,start,end-1,end]){
+  const e=event(),active=now>=start&&now<end;
+  assert.equal(Boolean(e.newYearEggToday),active);
+  assert.equal(e.infographicBonuses.length,active?7:6);
+  assert.equal(e.searchTags.includes('Larvesta'),active);
+  ctx.renderLiveEvents();
+  const html=nodes.liveEvents.innerHTML;
+  if(active){
+   assert.match(html,/1 Jan only \(community\): free 1 km Daily Adventure Egg.*20,270 XP.*Larvesta 855 CP \/ Snom 302 CP hundos.*Shiny possible/);
+   assert.match(html,/Official Daily Adventure Egg rules/);
+   assert.match(html,/No extra event hatch-distance or XP multiplier is assumed/);
+  }else assert.doesNotMatch(html,/20,270 XP|Community Egg report/);
+  assert.equal(e.start,Date.parse('2026-12-29T00:00Z'));
+  assert.equal(e.end,Date.parse('2027-01-04T10:00Z'));
+  vm.runInContext('infographicButton = x => x',ctx);
+  const card=eventCard(ctx.eventInfographic(e,e.url));
+  assert.equal(card.parts.find(([key])=>key==='Highlights')[1].includes('20,270 XP'),active);
+  assert.equal(card.artwork.some(x=>x.name==='Larvesta'),active);
+  assert.equal(card.artwork.some(x=>x.name==='Snom'),active);
+  assert.match(card.parts.map(x=>x[1]).join(' '),/Abra 575 · Aipom 578 · Popplio 483/);
+  if(active){
+   const drawn=[],images=[],gradient={addColorStop(){}};
+   const context=new Proxy({font:'',measureText(t){return {width:String(t).length*(Number(/(\d+)px/.exec(this.font)?.[1])||29)*.6}},fillText(t,x,y){drawn.push({t,x,y})},drawImage(...a){images.push(a)},createLinearGradient:()=>gradient,createRadialGradient:()=>gradient},{get(o,k){return k in o?o[k]:()=>{}}});
+   const canvas={getContext:()=>context};
+   draw(canvas,card,card.artwork.map(subject=>({subject,image:{name:subject.name,naturalWidth:100,naturalHeight:100}})));
+   assert.equal(images.length,4);
+   assert.ok(images.some(a=>a[0].name==='Larvesta'));assert.ok(images.some(a=>a[0].name==='Snom'));
+   assert.match(drawn.map(d=>d.t).join(' '),/20,270 XP/);
+   assert.ok(drawn.every(d=>d.y>=0&&d.y<canvas.height));
+  }
+ }
+});

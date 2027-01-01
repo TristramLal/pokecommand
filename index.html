@@ -555,6 +555,16 @@ function eventSafeDetail(value){
  const winterHolidayEventId='winter-holiday-2026';
  const newYearEventId='new-years-2027';
  const newYearLuckyStart=Date.parse('2026-12-29T18:00:00Z');
+ const newYearEggStart=Date.parse('2027-01-01T00:00:00+10:00'),newYearEggEnd=Date.parse('2027-01-02T00:00:00+10:00');
+ function newYearEggGuide(event,now){
+  if(event.id!==newYearEventId||now<newYearEggStart||now>=newYearEggEnd)return event;
+  // The special hatch pool and XP are community-reported, not announced in the official event article.
+  const eggBonus='1 Jan only (community): free 1 km Daily Adventure Egg (level 15+), 20,270 XP; Larvesta 855 CP / Snom 302 CP hundos, both Shiny possible.';
+  return {...event,newYearEggToday:true,note:event.note+' Today only: check your Daily Adventure Egg for the reported special hatch pool and XP.',
+   infographicBonuses:[eggBonus,...event.infographicBonuses],
+   searchTags:[...event.searchTags,'Daily Adventure Egg','Larvesta','Snom'],
+   guideNote:event.guideNote+' Research hundo CP (Lv 15): Abra 575 · Aipom 578 · Popplio 483. Larvesta and Snom are reported common hatches; starter Pokémon remain possible. Check your in-game Egg. Normal Daily Adventure Egg rules apply: one at a time, dedicated free Incubator, separate from the regular Egg limit. If already holding one at midnight, check your Egg in Pokémon GO. No extra event hatch-distance or XP multiplier is assumed.'};
+ }
  const goneFishingEventId='gone-fishing-2027';
  const adidasResearchEventId='adidas-research-2026';
  const adidasShoeDateEnd=Date.parse('2027-01-16T00:00:00+10:00');
@@ -842,8 +852,8 @@ function eventSafeDetail(value){
  function verifiedPlayEvents(feed,now=Date.now()){
   const kinds=new Set((Array.isArray(feed?.events)?feed.events:[]).map(verifiedPlayFeedKind));
   const global=verifiedPlayWindows.filter(e=>e.end>now&&(!e.activeOnly||e.start<=now)&&(kinds.has(e.feedKind||(e.planKind==='hatch'?'hatch':'alola'))||e.start-now<=(e.previewDays||7)*86400000))
-   .map(e=>({...e,note:e.id===summerSplashEventId?summerSplashResearchNote(e,now):e.note,
-    luckyTradeStarted:e.id===newYearEventId&&now>=newYearLuckyStart,adidasShoeDateOpen:e.id===adidasResearchEventId&&now<adidasShoeDateEnd,timeZone:'Australia/Brisbane',timeLabel:'AEST',planKind:e.planKind||'',infoOnly:e.planKind!=='hatch'}));
+   .map(e=>newYearEggGuide({...e,note:e.id===summerSplashEventId?summerSplashResearchNote(e,now):e.note,
+    luckyTradeStarted:e.id===newYearEventId&&now>=newYearLuckyStart,adidasShoeDateOpen:e.id===adidasResearchEventId&&now<adidasShoeDateEnd,timeZone:'Australia/Brisbane',timeLabel:'AEST',planKind:e.planKind||'',infoOnly:e.planKind!=='hatch'},now));
   const regional=regionalInteleonEvent(now);
   return regional?[...global,regional]:global;
  }
@@ -1099,7 +1109,7 @@ function eventSafeDetail(value){
  function eventInfographic(e,url){
   const date=value=>infographicDate(value,e.timeZone);
   const when=e.claimOnly?'Ends '+date(e.end):e.bonusOnly?'Remaining bonuses until '+date(e.end):(e.approximate?'Approx. ':'')+date(e.start)+' to '+date(e.end)+(e.communityTiming?' · Community hours, unconfirmed':'');
-  return infographicButton({kind:'event',title:e.title,category:e.category,when,claimOnly:e.claimOnly,note:[e.note,e.guideNote].filter(Boolean).join(' '),pokemon:e.pokemon,
+  return infographicButton({kind:'event',title:e.title,category:e.category,when,claimOnly:e.claimOnly,note:[e.note,e.guideNote].filter(Boolean).join(' '),pokemon:e.newYearEggToday?['Larvesta','Snom',...e.pokemon]:e.pokemon,
    bonuses:e.infographicBonuses,related:e.companion?[e.companion.windows,e.companion.tiers,e.companion.shiny]:[],url});
  }
  function adidasResearchActions(event){
@@ -1257,7 +1267,7 @@ function eventSafeDetail(value){
  const body=(bonus?'<p class="event-feature-note event-spotlight-bonus"><strong>Bonus:</strong> '+esc(bonus)+'</p>':'')+(e.note?'<p class="event-feature-note">'+esc(e.note)+'</p>':'')+actions+eventInfographic(e,url)+eventCalendarButton(e)+
   (e.guideTitle&&Array.isArray(e.infographicBonuses)&&e.infographicBonuses.length?
    '<details class="event-companion" data-event-disclosure="'+esc(e.guideKey||e.id+':guide')+'"><summary>'+esc(e.guideTitle)+'</summary><ul>'+
-   e.infographicBonuses.map(line=>'<li>'+esc(line)+'</li>').join('')+'</ul>'+(e.guideNote?'<p class="event-feature-note">'+esc(e.guideNote)+'</p>':'')+newYearPathDetails(e)+(reviewed?.links?.length?'<p class="event-feature-note">'+reviewed.links.map(l=>'<a href="'+esc(l.url)+'" target="_blank" rel="noopener noreferrer">'+esc(l.label)+'</a>').join(' · ')+'</p>':'')+'</details>':'')+
+   e.infographicBonuses.map(line=>'<li>'+esc(line)+'</li>').join('')+'</ul>'+(e.guideNote?'<p class="event-feature-note">'+esc(e.guideNote)+'</p>':'')+newYearPathDetails(e)+(e.newYearEggToday?'<p class="raid-small"><a href="https://leekduck.com/events/new-years-2027/" target="_blank" rel="noopener noreferrer">Community Egg report</a> · <a href="https://pokemongohub.net/post/news/special-new-years-day-daily-adventure-egg/" target="_blank" rel="noopener noreferrer">Hatch pool and XP</a> · <a href="https://scopelyexplore.helpshift.com/hc/en/5-pokemon-go/faq/1130-what-is-the-daily-adventure-egg/" target="_blank" rel="noopener noreferrer">Official Daily Adventure Egg rules</a></p>':'')+(reviewed?.links?.length?'<p class="event-feature-note">'+reviewed.links.map(l=>'<a href="'+esc(l.url)+'" target="_blank" rel="noopener noreferrer">'+esc(l.label)+'</a>').join(' · ')+'</p>':'')+'</details>':'')+
   (includeNewsTools?newYearGoSearch(e)+adidasResearchActions(e):'')+
   (e.companion?'<details class="event-companion" data-event-disclosure="'+esc(e.id)+'"'+(e.companionOpen?' open':'')+'><summary>Other Clone raids</summary><p>'+esc(e.companion.windows)+'</p><p>'+esc(e.companion.tiers)+'</p><p>'+esc(e.companion.shiny)+'</p></details>':'');
  const heading='<div><p class="event-meta event-type-badge">'+esc(type.label)+'</p><h3 class="event-title"'+(compact?' aria-label="'+esc(e.title)+'"':'')+'>'+esc(title)+'</h3><p class="event-when">'+when+(e.communityTiming?' · Community hours, unconfirmed':'')+'</p>'+
@@ -2579,6 +2589,11 @@ function collectionSearchTerm(p,dex,token,counts,getKnownDex){
  }
  const hundo=/^(!*)hundo$/.exec(token);
  if(hundo)return collectionAppraisalStars(p,hundo[1]+'4*');
+ const shundo=/^(!*)shundo$/.exec(token);
+ if(shundo){
+  const known=collectionShundoStatus(p);
+  return known===null?false:shundo[1].length%2===1?!known:known;
+ }
  const numeric=collectionNumericTerm(p,dex,token,getKnownDex);
  if(numeric!==null)return numeric;
  const stars=collectionAppraisalStars(p,token);
@@ -2618,8 +2633,21 @@ function matchCollectionStatus(p,flag){
   return collectionClassTerm(p,typeof dexNumber==='function'?dexNumber(p):Number(p.dexNumber??p.pokedexNumber),wanted);
  }
  const tokens=String(p.flags||'').split(/[,;|]/).map(token=>token.trim().toLowerCase());
- if(wanted==='shundo')return tokens.includes('shiny')&&[p.atk,p.def,p.hp].every(iv=>iv===15||typeof iv==='string'&&iv.trim()==='15');
+ if(wanted==='shundo')return collectionShundoStatus(p)===true;
  return tokens.includes(wanted);
+}
+// A marked Shiny with an incomplete appraisal is not definitely a Shundo
+// or definitely not one. A known non-perfect bar itself disproves a Shundo.
+function collectionShundoStatus(p){
+ const marked=String(p.flags||'').split(/[,;|]/).some(token=>token.trim().toLowerCase()==='shiny');
+ if(!marked)return false;
+ const values=[p.atk,p.def,p.hp].map(raw=>{
+  if(typeof raw!=='number'&&(typeof raw!=='string'||!/^\d+$/.test(raw.trim())))return null;
+  const value=Number(raw);
+  return Number.isInteger(value)&&value>=0&&value<=15?value:null;
+ });
+ if(values.some(value=>value!==null&&value<15))return false;
+ return values.every(value=>value===15)?true:null;
 }
 function filterPokemon(q){let f=pokemonFilters,term=String(q||'').toLowerCase().trim(),parsed=parseCollectionSearch(term);if(parsed.some(group=>group.some(token=>/^!*\s*count\s*[0-9-]*$/.test(token))))parsed.counts=collectionSpeciesCounts(data.pokemon,dexNumber);let rows=data.pokemon.filter(p=>{let n=dexNumber(p),types=resolvedPokemonTypes(p).types,iv=pokeIVTotal(p);if(!matchesCollectionSearch(p,n,term,parsed))return false;if(f.type&&!types.some(t=>t.toLowerCase()===f.type.toLowerCase()))return false;if(!matchCollectionStatus(p,f.flag))return false;if(f.minIV&&(iv===null||iv<Number(f.minIV)))return false;if(!collectionCPBoundsMatch(p,f))return false;return true});rows.sort((a,b)=>f.sort==='dex'?(dexNumber(a)??99999)-(dexNumber(b)??99999):f.sort==='cpHigh'?(Number(b.cp)||0)-(Number(a.cp)||0):f.sort==='cpLow'?(Number(a.cp)||0)-(Number(b.cp)||0):f.sort==='ivHigh'?(pokeIVTotal(b)??-1)-(pokeIVTotal(a)??-1):String(a.name).localeCompare(String(b.name)));let list=document.getElementById('pokeList');if(!list)return;list.innerHTML='<p class="muted">'+rows.length+' of '+data.pokemon.length+' Pokémon</p>'+(rows.length?'<div class="poke-grid">'+rows.map(p=>{const form=collectionFormLabel(p),dex=dexNumber(p),cp=Number(p.cp);return '<section class="poke-tile" role="button" tabindex="0" data-tile-id="'+esc(p.id)+'" aria-label="View '+esc(p.name)+(form?', '+esc(form):'')+' details">'+pokemonPhotoTile(p)+'<div class="collection-tile-meta"><h3>'+esc(p.name)+pokeTileIVLabel(p)+(p.nickname?' · '+esc(p.nickname):'')+'</h3>'+collectionFormBadge(form)+(dex?'<div class="dex-label">#'+String(dex).padStart(4,'0')+'</div>':'')+(Number.isInteger(cp)&&cp>0?'<span class="collection-list-cp">CP '+cp+'</span>':'')+'</div></section>'}).join('')+'</div>':'<p class="muted">No Pokémon match your filters.</p>');list.querySelectorAll('[data-tile-id]').forEach(node=>{let id=node.dataset.tileId;node.addEventListener('click',()=>showPokemonDetail(id));node.addEventListener('keydown',e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();showPokemonDetail(id)}})});showPokemonPhotos()}
 const huntSuggestionSources=Object.freeze({
