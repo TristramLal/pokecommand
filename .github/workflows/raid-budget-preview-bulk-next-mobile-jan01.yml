@@ -1341,7 +1341,7 @@ jobs:
                       assert len(query)>120 and len(query.split('&'))==3 and '@1' in query,query
                       assert '94' in query.split('&')[0].split(','),query
                       assert page.evaluate("query=>matchesCollectionSearch(data.pokemon.find(p=>p.name==='Gengar'),94,query)",query),query
-                      expect(page.locator('#similarRaidSearchStatus')).to_contain_text('not a damage simulation')
+                      expect(page.locator('#similarRaidSearchStatus')).to_contain_text('Broad search, not a battle simulation.')
                       page.locator('#useSimilarRaidSearch').tap()
                       expect(page.get_by_role('searchbox',name='Search collection')).to_have_value(query)
                       expect(page.locator('#collectionExtraFilterHint')).to_be_visible()
