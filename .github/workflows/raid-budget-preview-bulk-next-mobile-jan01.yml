@@ -26,9 +26,13 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
+          git fetch --no-tags --depth=1 origin 0ee008527d50959b054a2a4d8343079bd203570b
+          test "$(git rev-parse FETCH_HEAD^{tree})" = 916a0657c0510eb21ac6d8ab61a0dae128e4d638
+          test "$(git hash-object beta/tests.cjs)" = ae25dde8a7781c7d0315c0aead69f2f0afcbbb9f
           git update-index --force-remove .github/workflows/raid-budget-preview-bulk-next-mobile-jan01.yml
+          git update-index --cacheinfo 100644,140f1da6fd781752488ef6801f759b2d275c9894,beta/tests.cjs
           test "$(git write-tree)" = 916a0657c0510eb21ac6d8ab61a0dae128e4d638
-          git reset -- .github/workflows/raid-budget-preview-bulk-next-mobile-jan01.yml
+          git reset -- .github/workflows/raid-budget-preview-bulk-next-mobile-jan01.yml beta/tests.cjs
           git fetch --no-tags --depth=1 origin 1172c84433739f2137045d8de9af7fdc6581bf84
           test "$(git rev-parse FETCH_HEAD^{tree})" = 6d27758bd374ec31900d1c9993de05e5e99c3f0a
           git worktree add --detach "$RUNNER_TEMP/pc-rollback" FETCH_HEAD
