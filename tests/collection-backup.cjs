@@ -424,6 +424,7 @@ for(const scanner of ['bulk-import.js','beta/bulk-import.js']){
    save:()=>{if(!storageAvailable)throw Error('Synthetic storage full');persisted=structuredClone(data);revision++;return true},
    savePokemonPhoto:async(id,frame)=>{photoAttempts++;if(frame===screenshots[1])throw Error('Synthetic image save interrupted');photos.set(id,frame);}
   });
+  vm.runInContext(src.slice(src.indexOf('function bulkCancelGuide('),src.indexOf('function bulkBindGuideDialog(')),ctx,{filename:scanner+' cleanup'});
   vm.runInContext(src.slice(start,end),ctx,{filename:scanner});
 
   await ctx.bulkCommit();
@@ -446,11 +447,14 @@ for(const scanner of ['bulk-import.js','beta/bulk-import.js']){
   assert.equal(revision,0);
   assert.equal(photoAttempts,0);
   assert.deepEqual(data,original,'Storage failure restores the original in-memory collection');
+  assert.equal(ctx.bulkState.rows.length,2,'Failed save retains the review and original images');
 
   storageAvailable=true;
   await ctx.bulkCommit();
   assert.equal(revision,1);
   assert.equal(closed,1);
+  assert.equal(ctx.bulkState.rows.length,0,'Confirmed import releases its review even without a close event');
+  assert.equal(ctx.bulkState.file,null);
   assert.equal(photoAttempts,2);
   assert.equal(ctx.bulkState.busy,false);
   assert.match(messages.at(-1),/Imported 2 Pokémon.*1 appraisal image\(s\) could not be saved/);

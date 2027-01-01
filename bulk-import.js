@@ -1007,6 +1007,7 @@ async function bulkCommit(){
  if(!confirm('Add '+rows.length+' Pokémon to your collection? Existing entries will remain unchanged.'+duplicateMessage))return;
  if(typeof collectionCanWrite==='function'&&!collectionCanWrite())return;
  bulkLog('import-confirmed',{count:rows.length});
+ const committedReview=bulkState.rows;
  bulkState.busy=true;
  try{
   const initialLength=data.pokemon.length;
@@ -1029,6 +1030,10 @@ async function bulkCommit(){
    try{await savePokemonPhoto(added[i].id,rows[i].frame)}
    catch(e){photoFailures++;bulkLog('import-photo-error',{index:i,error:String(e?.message||e)})}
   }
+  // A native dialog close event can be queued or consumed after a prior
+  // review is reopened. Once the record/photo path succeeds, release this
+  // exact review synchronously rather than relying on that event.
+  if(bulkState.rows===committedReview)bulkCancelGuide(root,'import-completed');
   document.getElementById('modal').close();
   alert('Imported '+added.length+' Pokémon.'+(photoFailures?' '+photoFailures+' appraisal image(s) could not be saved.':'')+' Review their details in your collection.');
  }finally{bulkState.busy=false}
