@@ -1211,3 +1211,37 @@ test('Shundo raid lookahead and Suggested Hunts report identical reviewed window
   }
  }
 });
+
+test('Not collected Lookahead hides only goal-specific recorded targets and keeps all-owned distinct from no listings',()=>{
+ const fs=require('node:fs'),vm=require('node:vm'),html=fs.readFileSync('index.html','utf8');
+ const root={dataset:{},querySelectorAll:()=>[],querySelector:()=>({})};
+ const land={name:'Landorus',form:'Therian',flags:'Shiny',atk:15,def:15,hp:15};
+ const partial={name:'Thundurus',form:'Therian',flags:'Shiny',atk:15,def:15,hp:14};
+ const wrongForm={name:'Tornadus',form:'Incarnate',flags:'Shiny',atk:15,def:15,hp:15};
+ const env={RaidSchedule:raid,document:{getElementById:()=>root},lookaheadView:{week:0,goal:'shundo',resource:'all',collection:'all'},data:{pokemon:[land,partial,wrongForm]},raidScheduleCache:null,raidScheduleBusy:false,raidScheduleError:null,raidScheduleStatus:()=>'',raidRotationDate:{format:t=>new Date(t).toISOString().slice(0,10)},raidCompactWindow:()=>'',eventCalendarButton:()=>'',esc:String,regionalInteleonEvent:()=>null,raidInfographic:()=>''};
+ const ctx=vm.createContext(env);vm.runInContext(html.slice(html.indexOf('function raidLookaheadRows('),html.indexOf('function showMaxLookahead(')),ctx);
+ const clock=Date.parse('2027-01-01T21:32:00+10:00');
+ const before=structuredClone(env.data.pokemon);
+ ctx.renderRaidLookahead(clock);
+ assert.match(root.innerHTML,/data-look-filter="collection" data-look-value="all" aria-pressed="true"/);
+ assert.match(root.innerHTML,/<h4>Landorus \(Therian\)<\/h4>/);
+ env.lookaheadView.collection='missing';ctx.renderRaidLookahead(clock);
+ assert.match(root.innerHTML,/1 collected target hidden/);
+ assert.doesNotMatch(root.innerHTML,/<h4>Landorus \(Therian\)<\/h4>/);
+ assert.match(root.innerHTML,/<h4>Thundurus \(Therian\)<\/h4>/);
+ assert.match(root.innerHTML,/<h4>Tornadus \(Therian\)<\/h4>/);
+ assert.match(root.innerHTML,/Raid Passes<\/strong><p>Thundurus/);
+ assert.deepEqual(env.data.pokemon,before);
+ env.lookaheadView.goal='shiny';ctx.renderRaidLookahead(clock);
+ assert.doesNotMatch(root.innerHTML,/<h4>Thundurus \(Therian\)<\/h4>/);
+ env.lookaheadView.goal='shundo';env.data.pokemon=[land,{...partial,hp:15},{...wrongForm,form:'Therian'}];ctx.renderRaidLookahead(clock);
+ assert.match(root.innerHTML,/3 collected targets hidden/);
+ assert.match(root.innerHTML,/All listed targets are recorded for this goal/);
+ assert.match(root.innerHTML,/Raid Passes<\/strong><p>All listed targets recorded/);
+ assert.match(root.innerHTML,/Max Particles<\/strong><p>No reviewed Shundo odds yet/);
+ assert.equal((root.innerHTML.match(/<article class="raid-lookahead-row"/g)||[]).length,0);
+ env.lookaheadView.collection='all';ctx.renderRaidLookahead(clock);
+ assert.equal((root.innerHTML.match(/<article class="raid-lookahead-row"/g)||[]).length,3);
+ env.lookaheadView.collection='missing';env.lookaheadView.week=1;ctx.renderRaidLookahead(clock);
+ assert.match(root.innerHTML,/No qualifying announcements/);assert.doesNotMatch(root.innerHTML,/All listed targets are recorded for this goal/);
+});

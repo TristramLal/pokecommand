@@ -105,6 +105,21 @@ try:
                 expect(budget).to_contain_text("Conditional ~1 in 4,320")
                 expect(budget).to_contain_text("not a measured rate")
                 expect(budget).to_contain_text("0.5%")
+                # Not collected is based on this account and selected goal;
+                # it must not alter the underlying collection or odds.
+                look.get_by_role("button", name="Not collected", exact=True).tap()
+                expect(look.get_by_role("button", name="Not collected", exact=True)).to_have_attribute("aria-pressed","true")
+                expect(cards).to_have_count(2 if who=="A" else 3)
+                expect(landorus).to_have_count(0 if who=="A" else 1)
+                expect(look.locator("[data-look-owned-hidden]")).to_contain_text("not recorded in My Pokémon")
+                if who=="A":
+                    expect(look.locator("[data-look-owned-hidden]")).to_contain_text("1 collected target hidden")
+                    expect(callout).to_contain_text("Thundurus")
+                else:
+                    expect(callout).to_contain_text("Landorus")
+                look.get_by_role("button", name="Show all", exact=True).tap()
+                expect(cards).to_have_count(3)
+                expect(landorus).to_have_count(1)
                 look.get_by_role("button", name="Max Particles", exact=True).tap()
                 expect(cards).to_have_count(0)
                 expect(look).to_contain_text("No reviewed Shundo odds yet")

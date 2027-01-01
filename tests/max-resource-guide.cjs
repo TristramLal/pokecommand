@@ -17,6 +17,6 @@ test('Max resource guide stays compact, reuses official help and restores focus 
  assert.equal(context.lookaheadControlKey({tagName:'SUMMARY',closest:()=>({dataset:{maxResourceGuide:''}})}),'max-resource-summary');
  assert.match(context.lookaheadControlKey({tagName:'A',getAttribute:()=>raid.maxResourceGuide()[1].source,closest:()=>({dataset:{maxResourceGuide:''}})}),/max-resource-link/);
  assert.match(src,/resourceGuideOpen=!!root.querySelector\?\.\('\[data-max-resource-guide\]\[open\]'\)/);
- assert.match(src,/lookaheadView.resource==='max'\|\|listed.some\(r=>r.kind==='Max'\).*maxResourceGuideHTML\(resourceGuideOpen\)/);
+ assert.match(src,/lookaheadView.resource==='max'\|\|allListed.some\(r=>r.kind==='Max'\).*maxResourceGuideHTML\(resourceGuideOpen\)/);
  assert.match(src,/id="maxEventEntry" hidden aria-live="polite"><\/p>'\+maxResourceGuideHTML\(\)/);
 });

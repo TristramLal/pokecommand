@@ -2049,7 +2049,7 @@ function collectionWorkspace(){
   '<button type="button" class="secondary" onclick="refreshCollectionImages(this)">Refresh images</button></div>'+
   '<p id="collectionImageStatus" class="muted" role="status" hidden></p>'+
   '<p id="collectionCloudStatus" class="muted" role="status" hidden></p>'+
-  '<div class="raid-boss-search collection-search"><label><span class="event-link-text-accessible">Search collection</span><input id="search" type="search" maxlength="8192" autocomplete="off" placeholder="Search name, #, @move, CP…" aria-describedby="collectionSearchHint" oninput="setCollectionQuery(this.value)"></label><button id="clearCollectionSearch" type="button" class="secondary" onclick="clearCollectionSearch()"'+(collectionQuery?'':' hidden')+'>Clear search</button></div><details id="collectionSearchHint" class="raid-team-tools"><summary>Pokémon GO search tips</summary><p class="raid-small">Paste a GO search string, or tap an example to replace your search.</p><div class="collection-search-examples" role="group" aria-label="Example collection searches"><button type="button" class="secondary" data-search-example="4*" onclick="useCollectionSearchExample(this.dataset.searchExample)">Hundos</button><button type="button" class="secondary" data-search-example="@special" onclick="useCollectionSearchExample(this.dataset.searchExample)">Special moves</button><button type="button" class="secondary" data-search-example="4attack" onclick="useCollectionSearchExample(this.dataset.searchExample)">Perfect Attack IV</button><button type="button" class="secondary" data-search-example="0-1attack&amp;3-4defense&amp;3-4hp" onclick="useCollectionSearchExample(this.dataset.searchExample)">Low Attack / high bulk</button><button type="button" class="secondary" data-search-example="+Pikachu" onclick="useCollectionSearchExample(this.dataset.searchExample)">Pikachu family</button><button type="button" class="secondary" data-search-example="@ice,@water" onclick="useCollectionSearchExample(this.dataset.searchExample)">Ice or Water moves</button></div><div class="collection-search-examples" role="group" aria-label="More collection searches"><button type="button" class="secondary" data-search-example="count2-" onclick="useCollectionSearchExample(this.dataset.searchExample)">Duplicate species</button><button type="button" class="secondary" data-search-example="fusion" onclick="useCollectionSearchExample(this.dataset.searchExample)">Fusion forms</button><button type="button" class="secondary" data-search-example="alola" onclick="useCollectionSearchExample(this.dataset.searchExample)">Alola origin</button><button type="button" class="secondary" data-search-example="cp2500-" onclick="useCollectionSearchExample(this.dataset.searchExample)">CP 2,500+</button></div><p class="raid-small">Review your recorded data (PokéCommand only)</p><div class="collection-search-examples" role="group" aria-label="Collection review searches"><button type="button" class="secondary" data-search-example="missingiv" onclick="useCollectionSearchExample(this.dataset.searchExample)">Missing IVs</button><button type="button" class="secondary" data-search-example="missingmoves" onclick="useCollectionSearchExample(this.dataset.searchExample)">Missing moves</button></div><button id="collectionSearchExampleUndo" type="button" class="secondary collection-search-example-undo" onclick="restoreCollectionSearchExample()" hidden>Restore previous search</button><button id="collectionSearchCopy" type="button" class="secondary collection-search-example-undo" onclick="copyCollectionSearch()" hidden>Copy current search</button><p id="collectionSearchCopyStatus" class="raid-small" role="status" hidden></p><p class="raid-small">Use <b>@1Bubble</b> for a Fast Attack or <b>@3Thunder</b> for a recorded second Charged Attack. <b>699,584&amp;cp2000-</b> for either Pokédex number with CP 2,000 or more. Use <b>151-</b> for Pokédex numbers 151 and higher or <b>-151</b> for 151 and lower. Use <b>kanto</b>, <b>hisui</b> or another region to filter recorded forms by origin. Use <b>fusion</b> for Kyurem and Necrozma (including fused forms, not their partners or current energy). <b>count2-</b> finds recorded species with at least two copies across your collection, including different forms. <b>costume</b> finds recorded costume flags or recognised costume forms. <b>legendary</b>, <b>mythical</b> and <b>ultrabeast</b> use recorded species classifications rather than manual flags, including in Filters. Use commas for alternatives, &amp; for combinations, ! to exclude. App-only <b>missingiv</b> finds incomplete or invalid IV records; <b>missingmoves</b> finds missing recorded Fast or first Charged Attacks. The optional second Charged Attack is not required. Attack exclusions such as <b>!@ice</b> need recorded move evidence; missing slots or unknown types are not treated as matches. <b>!@special</b> finds confirmed ordinary recorded moves; missing or unclear moves are excluded.  <b>3-4*</b> finds three- or four-star Pokémon; incomplete appraisals are excluded. <b>maxmove1-</b> finds Max-eligible Pokémon; <b>maxguard2-</b> finds recorded Guard level 2 or higher; <b>maxspirit1</b> finds recorded Spirit level 1. Unknown levels are excluded. <b>dynamax3</b> finds Dynamax with all three moves unlocked; <b>gigantamax2-</b> finds Gigantamax with at least two moves known unlocked.</p></details><p id="collectionSearchReviewStatus" class="raid-small" role="status" hidden>Review search: works in PokéCommand, not Pokémon GO.</p><p id="collectionSearchReferenceStatus" class="raid-small" role="status" hidden></p>'+
+  '<div class="raid-boss-search collection-search"><label><span class="event-link-text-accessible">Search collection</span><input id="search" type="search" maxlength="8192" autocomplete="off" placeholder="Search name, #, @move, CP…" aria-describedby="collectionSearchHint" oninput="setCollectionQuery(this.value)"></label><button id="clearCollectionSearch" type="button" class="secondary" onclick="clearCollectionSearch()"'+(collectionQuery?'':' hidden')+'>Clear search</button></div><details id="collectionSearchHint" class="raid-team-tools"><summary>Pokémon GO search tips</summary><p class="raid-small">Paste a GO search string, or tap an example to replace your search.</p><div class="collection-search-examples" role="group" aria-label="Example collection searches"><button type="button" class="secondary" data-search-example="4*" onclick="useCollectionSearchExample(this.dataset.searchExample)">Hundos</button><button type="button" class="secondary" data-search-example="@special" onclick="useCollectionSearchExample(this.dataset.searchExample)">Special moves</button><button type="button" class="secondary" data-search-example="4attack" onclick="useCollectionSearchExample(this.dataset.searchExample)">Perfect Attack IV</button><button type="button" class="secondary" data-search-example="0-1attack&amp;3-4defense&amp;3-4hp" onclick="useCollectionSearchExample(this.dataset.searchExample)">Low Attack / high bulk</button><button type="button" class="secondary" data-search-example="+Pikachu" onclick="useCollectionSearchExample(this.dataset.searchExample)">Pikachu family</button><button type="button" class="secondary" data-search-example="@ice,@water" onclick="useCollectionSearchExample(this.dataset.searchExample)">Ice or Water moves</button></div><div class="collection-search-examples" role="group" aria-label="More collection searches"><button type="button" class="secondary" data-search-example="count2-" onclick="useCollectionSearchExample(this.dataset.searchExample)">Duplicate species</button><button type="button" class="secondary" data-search-example="fusion" onclick="useCollectionSearchExample(this.dataset.searchExample)">Fusion forms</button><button type="button" class="secondary" data-search-example="alola" onclick="useCollectionSearchExample(this.dataset.searchExample)">Alola origin</button><button type="button" class="secondary" data-search-example="cp2500-" onclick="useCollectionSearchExample(this.dataset.searchExample)">CP 2,500+</button></div><p class="raid-small">Review your recorded data (PokéCommand only)</p><div class="collection-search-examples" role="group" aria-label="Collection review searches"><button type="button" class="secondary" data-search-example="missingiv" onclick="useCollectionSearchExample(this.dataset.searchExample)">Missing IVs</button><button type="button" class="secondary" data-search-example="missingmoves" onclick="useCollectionSearchExample(this.dataset.searchExample)">Missing moves</button><button type="button" class="secondary" data-search-example="missingcp" onclick="useCollectionSearchExample(this.dataset.searchExample)">Missing CP</button><button type="button" class="secondary" data-search-example="missinghp" onclick="useCollectionSearchExample(this.dataset.searchExample)">Missing displayed HP</button></div><button id="collectionSearchExampleUndo" type="button" class="secondary collection-search-example-undo" onclick="restoreCollectionSearchExample()" hidden>Restore previous search</button><button id="collectionSearchCopy" type="button" class="secondary collection-search-example-undo" onclick="copyCollectionSearch()" hidden>Copy current search</button><p id="collectionSearchCopyStatus" class="raid-small" role="status" hidden></p><p class="raid-small">Use <b>@1Bubble</b> for a Fast Attack or <b>@3Thunder</b> for a recorded second Charged Attack. <b>699,584&amp;cp2000-</b> for either Pokédex number with CP 2,000 or more. Use <b>151-</b> for Pokédex numbers 151 and higher or <b>-151</b> for 151 and lower. Use <b>kanto</b>, <b>hisui</b> or another region to filter recorded forms by origin. Use <b>fusion</b> for Kyurem and Necrozma (including fused forms, not their partners or current energy). <b>count2-</b> finds recorded species with at least two copies across your collection, including different forms. <b>costume</b> finds recorded costume flags or recognised costume forms. <b>legendary</b>, <b>mythical</b> and <b>ultrabeast</b> use recorded species classifications rather than manual flags, including in Filters. Use commas for alternatives, &amp; for combinations, ! to exclude. App-only <b>missingiv</b> finds incomplete or invalid IV records; <b>missingmoves</b> finds missing recorded Fast or first Charged Attacks. The optional second Charged Attack is not required. <b>missingcp</b> finds absent or invalid recorded CP; <b>missinghp</b> finds absent or invalid displayed HP (not the HP IV). These are review tools, not claims about real Pokémon. Attack exclusions such as <b>!@ice</b> need recorded move evidence; missing slots or unknown types are not treated as matches. <b>!@special</b> finds confirmed ordinary recorded moves; missing or unclear moves are excluded.  <b>3-4*</b> finds three- or four-star Pokémon; incomplete appraisals are excluded. <b>maxmove1-</b> finds Max-eligible Pokémon; <b>maxguard2-</b> finds recorded Guard level 2 or higher; <b>maxspirit1</b> finds recorded Spirit level 1. Unknown levels are excluded. <b>dynamax3</b> finds Dynamax with all three moves unlocked; <b>gigantamax2-</b> finds Gigantamax with at least two moves known unlocked.</p></details><p id="collectionSearchReviewStatus" class="raid-small" role="status" hidden>Review search: works in PokéCommand, not Pokémon GO.</p><p id="collectionSearchReferenceStatus" class="raid-small" role="status" hidden></p>'+
   '<div id="collectionExtraFilterHint" class="collection-extra-filter-hint" hidden><span class="raid-small" role="status">Your existing filters also apply to this search.</span><button type="button" class="secondary" onclick="clearCollectionExtraFilters()">Clear extra filters</button></div>'+filterOptions()+
   '<div class="collection-layout" role="group" aria-label="Collection layout">'+options+'</div>'+
   '<div id="pokeList"'+(collectionLayout==='list'?' class="collection-compact"':'')+'></div>';
@@ -2109,7 +2109,7 @@ function setCollectionQuery(value,preserveExampleUndo=false){
 }
 // These buttons are read-only search examples, never recorded or saved.
 function collectionHasReviewTerm(value){
- return String(value??'').split(/[&|,;:]/).some(token=>/^!*\s*(missingiv|missingmoves)$/i.test(token.trim()));
+ return String(value??'').split(/[&|,;:]/).some(token=>/^!*\s*(missingiv|missingmoves|missingcp|missinghp)$/i.test(token.trim()));
 }
 function paintCollectionSearchExampleUndo(root=document){
  const review=root.querySelector('#collectionSearchReviewStatus');
@@ -2258,10 +2258,27 @@ function retryArtworkUrl(art,retry){
  url.searchParams.set('pc-image-retry',retry);
  return url.href;
 }
+// Display-only cleanup: a large collection can leave detached image URLs
+// alive after switching to a tab that never calls showPokemonPhotos again.
+// Keep URLs still used by the collection, raid results or an open detail view.
+function releaseDetachedPokemonPhotoUrls(){
+ if(!photoUrls.size)return;
+ const mounted=new Set([...document.querySelectorAll('img[data-saved-poke-photo]')].map(image=>image.src));
+ for(const [id,url] of photoUrls)if(!mounted.has(url)){URL.revokeObjectURL(url);photoUrls.delete(id)}
+}
+function watchDetachedPokemonPhotoUrls(){
+ if(typeof MutationObserver!=='function')return;
+ const observer=new MutationObserver(records=>{
+  if(!photoUrls.size)return;
+  if(records.some(record=>[...record.removedNodes].some(node=>node.nodeType===1&&(node.matches('img[data-saved-poke-photo]')||node.querySelector('img[data-saved-poke-photo]')))))releaseDetachedPokemonPhotoUrls();
+ });
+ for(const id of ['view','modal']){
+  const node=document.getElementById(id);if(node)observer.observe(node,{childList:true,subtree:true});
+ }
+}
 const PHOTO_DB='pokecommand-photos-v1';let photoUrls=new Map();function photoDatabase(){return new Promise((resolve,reject)=>{if(!window.indexedDB)return reject(Error('IndexedDB unavailable'));let req=indexedDB.open(PHOTO_DB,1);req.onupgradeneeded=()=>req.result.createObjectStore('photos');req.onsuccess=()=>resolve(req.result);req.onerror=()=>reject(req.error)})}async function savePokemonPhoto(id,file,beforeWrite){let db=await photoDatabase();try{beforeWrite?.();await new Promise((resolve,reject)=>{let tx=db.transaction('photos','readwrite');tx.objectStore('photos').put(file,id);tx.oncomplete=resolve;tx.onerror=event=>reject(event.target?.error||tx.error||Error('Screenshot storage failed.'));tx.onabort=()=>reject(tx.error||Error('Screenshot storage was interrupted.'))})}finally{db.close()}}async function showPokemonPhotos(){
+ releaseDetachedPokemonPhotoUrls();
  const nodes=[...document.querySelectorAll('[data-poke-photo]')];if(!nodes.length)return;
- const visible=new Set([...document.querySelectorAll('img[data-saved-poke-photo]')].map(image=>image.src));
- for(const [id,url] of photoUrls)if(!visible.has(url)){URL.revokeObjectURL(url);photoUrls.delete(id)}
  let db;
  try{
   db=await photoDatabase();
@@ -2579,10 +2596,18 @@ function collectionRecordedMoveName(raw){
  if(!name||/^\d+$/.test(name)||/^(?:unknown|unrecorded|notrecorded|notdetected|notknown|missing|unidentified|unavailable|unclear)(?:(?:fast|charged|secondcharged)?(?:move|attack))?$/.test(name)||/^(?:na|none|null|undefined)$/.test(name))return '';
  return name;
 }
+// OCR review must distinguish an absent number from a real recorded stat.
+// Strict positive integers only: do not interpret booleans, hex or arrays.
+function collectionRecordedPositiveStat(raw){
+ return (typeof raw==='number'||typeof raw==='string'&&/^\d+$/.test(raw.trim()))&&Number.isSafeInteger(Number(raw))&&Number(raw)>0;
+}
 function collectionReviewTerm(p,token){
- const match=/^(!*)\s*(missingiv|missingmoves)$/.exec(token);
+ const match=/^(!*)\s*(missingiv|missingmoves|missingcp|missinghp)$/.exec(token);
  if(!match)return null;
- const missing=match[2]==='missingiv'?pokeIVTotal(p)===null:!collectionRecordedMoveName(p.fast)||!collectionRecordedMoveName(p.charged);
+ const missing=match[2]==='missingiv'?pokeIVTotal(p)===null:
+  match[2]==='missingcp'?!collectionRecordedPositiveStat(p.cp):
+  match[2]==='missinghp'?!collectionRecordedPositiveStat(p.currentHP):
+  !collectionRecordedMoveName(p.fast)||!collectionRecordedMoveName(p.charged);
  return match[1].length%2===1?!missing:missing;
 }
 function collectionSearchTerm(p,dex,token,counts,getKnownDex){
@@ -2702,6 +2727,7 @@ function collectionShundoStatus(p){
 function filterPokemon(q){let f=pokemonFilters,term=String(q||'').toLowerCase().trim(),parsed=parseCollectionSearch(term);if(parsed.some(group=>group.some(token=>/^!*\s*count\s*[0-9-]*$/.test(token))))parsed.counts=collectionSpeciesCounts(data.pokemon,dexNumber);let rows=data.pokemon.filter(p=>{let n=dexNumber(p),types=resolvedPokemonTypes(p).types,iv=pokeIVTotal(p);if(!matchesCollectionSearch(p,n,term,parsed))return false;if(f.type&&!types.some(t=>t.toLowerCase()===f.type.toLowerCase()))return false;if(!matchCollectionStatus(p,f.flag))return false;if(f.minIV&&(iv===null||iv<Number(f.minIV)))return false;if(!collectionCPBoundsMatch(p,f))return false;return true});rows.sort((a,b)=>f.sort==='dex'?(dexNumber(a)??99999)-(dexNumber(b)??99999):f.sort==='cpHigh'?(Number(b.cp)||0)-(Number(a.cp)||0):f.sort==='cpLow'?(Number(a.cp)||0)-(Number(b.cp)||0):f.sort==='ivHigh'?(pokeIVTotal(b)??-1)-(pokeIVTotal(a)??-1):String(a.name).localeCompare(String(b.name)));let list=document.getElementById('pokeList');if(!list)return;list.innerHTML='<p class="muted">'+rows.length+' of '+data.pokemon.length+' Pokémon</p>'+(rows.length?'<div class="poke-grid">'+rows.map(p=>{const form=collectionFormLabel(p),dex=dexNumber(p),cp=Number(p.cp);return '<section class="poke-tile" role="button" tabindex="0" data-tile-id="'+esc(p.id)+'" aria-label="View '+esc(p.name)+(form?', '+esc(form):'')+' details">'+pokemonPhotoTile(p)+'<div class="collection-tile-meta"><h3>'+esc(p.name)+pokeTileIVLabel(p)+(p.nickname?' · '+esc(p.nickname):'')+'</h3>'+collectionFormBadge(form)+(dex?'<div class="dex-label">#'+String(dex).padStart(4,'0')+'</div>':'')+(Number.isInteger(cp)&&cp>0?'<span class="collection-list-cp">CP '+cp+'</span>':'')+'</div></section>'}).join('')+'</div>':'<p class="muted">No Pokémon match your filters.</p>');list.querySelectorAll('[data-tile-id]').forEach(node=>{let id=node.dataset.tileId;node.addEventListener('click',()=>showPokemonDetail(id));node.addEventListener('keydown',e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();showPokemonDetail(id)}})});showPokemonPhotos()}
 const huntSuggestionSources=Object.freeze({
  wild:'https://www.reddit.com/r/TheSilphRoad/comments/1rp0ld2/the_flattening_of_shiny_rates_and_future/',
+ communityDay:'https://pokemongohub.net/post/guide/go-hub-guide-to-community-days/',
  legendary:'https://www.reddit.com/r/TheSilphRoad/comments/btum0y/cresselia_shiny_rate/',
  wildIV:'https://pokemongohub.net/post/featured/researching-iv-mechanics-distribution-pokemon-go/',
  floor:'https://pokemongohub.net/post/guide/pokemon-go-iv-guide-explained/'
@@ -2731,6 +2757,19 @@ function huntSuggestionData(schedule,feed,now,goal,nowOnly=false,order='rare'){
    if(goal==='shiny'&&shiny===true&&event.shinyBoostHint===false)add(name,event.start,event.end,'Spotlight Hour',512,'~1 in 512 if unboosted','Community wild benchmark, not a measured rate for this Pokémon.',huntSuggestionSources.wild,event.url);
    if(goal==='hundo')add(name,event.start,event.end,'Spotlight Hour',4096,'1 in 4,096 if not weather boosted','Wild floor 0/0/0; weather boost raises it to 4/4/4 (1 in 1,728). Assumes equally likely IV rolls.',huntSuggestionSources.wildIV,event.url);
   }
+ }
+ // Only explicitly reviewed featured wild Pokémon during the publisher's
+ // main Community Day window. A generic feed title, bonus-only Lure window
+ // or other encounter method cannot establish these numerical estimates.
+ if(typeof verifiedPlayWindows!=='undefined'&&goal!=='shundo')for(const event of verifiedPlayWindows){
+  if(!['treecko-community-day-classic-2027','charcadet-community-day-2027'].includes(event.id)||
+     !['Community Day Classic','Community Day'].includes(event.category)||event.pokemon?.length!==1||
+     event.end-event.start!==3*3600000)continue;
+  const name=event.pokemon[0],kind=event.category+' · wild';
+  if(goal==='shiny')add(name,event.start,event.end,kind,25,'~1 in 25 historical estimate',
+   'Typical Community Day wild Shiny estimate, not a measured rate for this event. Main hours only; regular Lures may remain boosted afterwards but this estimate is not extended.',huntSuggestionSources.communityDay,event.url);
+  if(goal==='hundo')add(name,event.start,event.end,kind,4096,'1 in 4,096 if not weather boosted',
+   'Wild floor 0/0/0; weather boost raises it to 4/4/4 (1 in 1,728). Assumes equally likely IV rolls. Research and Lure bonuses are separate.',huntSuggestionSources.wildIV,event.url);
  }
  const snapshot=fresh?{checked,rows:feed.huntRaidRows,shinySchema:2}:null;
  const announced=schedule.eventLineups(now,'').flatMap(r=>r.names.map(name=>({...r,name,cp:schedule.catchCP(name,r.kind)})));
@@ -3643,7 +3682,7 @@ function setRaidScheduleQuery(value){
  raidScheduleQuery=String(value??'').slice(0,80);
  renderRaidSchedule();
 }
-let lookaheadView={week:0,goal:'shiny',resource:'all'};
+let lookaheadView={week:0,goal:'shiny',resource:'all',collection:'all'};
 function raidLookaheadRows(now=Date.now(),view=lookaheadView){
  return RaidSchedule.lookahead(raidScheduleCache,now,{...view,inteleonWindow:regionalInteleonEvent(now)});
 }
@@ -3728,34 +3767,38 @@ function lookaheadEncounterBudgetHTML(row,goal){
 function renderRaidLookahead(now=Date.now()){
  const root=document.getElementById('raidLookahead');if(!root)return;
  const rows=raidLookaheadRows(now);
- const listed=raidLookaheadOwnedRows(rows,lookaheadView.goal);
+ const allListed=raidLookaheadOwnedRows(rows,lookaheadView.goal);
+ const onlyMissing=lookaheadView.collection==='missing';
+ const listed=onlyMissing?allListed.filter(r=>!r.owned):allListed;
+ const hiddenOwned=allListed.length-listed.length;
  const nextRows=lookaheadView.week===0?raidLookaheadOwnedRows(raidLookaheadRows(now,{...lookaheadView,week:1}),lookaheadView.goal):[];
- const nextPreviews=Object.fromEntries(['raid','max'].map(kind=>[kind,RaidSchedule.lookaheadNextArrival(listed,nextRows,lookaheadView.goal,kind,now)]));
+ const nextPreviews=Object.fromEntries(['raid','max'].map(kind=>[kind,RaidSchedule.lookaheadNextArrival(allListed,nextRows,lookaheadView.goal,kind,now)]));
  const status=raidScheduleStatus({busy:raidScheduleBusy,error:raidScheduleError,snapshot:raidScheduleCache,now,hasAnnouncements:rows.length>0,hasSavedListings:rows.length>0}).replace('official announcements only','reviewed fallback listings').replace('official announcements while','reviewed fallback listings while');
- const key=JSON.stringify([lookaheadView,status,listed,raidRotationDate.format(now),listed.map(r=>lookaheadSuggestionTiming(r,now)),nextPreviews]);if(root.dataset.renderKey===key)return;
+ const key=JSON.stringify([lookaheadView,status,allListed,raidRotationDate.format(now),listed.map(r=>lookaheadSuggestionTiming(r,now)),nextPreviews]);if(root.dataset.renderKey===key)return;
  const focused=root.contains?.(document.activeElement)?lookaheadControlKey(document.activeElement):'';
  const opened=new Set([...root.querySelectorAll('.raid-lookahead-source[open]')].map(d=>d.dataset.lookKey));
  const openedPools=new Set([...root.querySelectorAll('.raid-lookahead-pool[open]')].map(d=>d.dataset.lookPoolKey));
  const resourceGuideOpen=!!root.querySelector?.('[data-max-resource-guide][open]');
  const focusedRow=root.contains?.(document.activeElement)?document.activeElement?.closest?.('[data-look-row-key]')?.dataset?.lookRowKey:'';
- const suggestedMax=RaidSchedule.lookaheadSuggestion(listed,lookaheadView.goal,'max')?.key;
+ const suggestedMax=RaidSchedule.lookaheadSuggestion(allListed,lookaheadView.goal,'max')?.key;
  root.dataset.renderKey=key;
  const from=now+lookaheadView.week*7*86400000,to=from+7*86400000-1;
  const labels={raid:'Raid Passes',max:'Max Particles'};
  const resource=r=>r.kind==='Max'?'max':'raid';
  const reason=r=>RaidSchedule.lookaheadReason(r,lookaheadView.goal);
  const goalLabel={shiny:'Shiny',hundo:'Hundo',shundo:'Shundo'}[lookaheadView.goal];
- const group=(key,label,options)=>'<div role="group" aria-label="'+label+'">'+options.map(([value,name])=>'<button type="button" class="secondary" data-look-filter="'+key+'" data-look-value="'+value+'" aria-pressed="'+(String(lookaheadView[key])===String(value))+'">'+name+'</button>').join('')+'</div>';
- root.innerHTML='<div class="raid-lookahead-filters">'+group('week','Lookahead dates',[[0,'Next 7 days'],[1,'Following 7 days']])+group('goal','Hunt goal',[['shiny','Shiny'],['hundo','Hundo'],['shundo','Shundo']])+group('resource','Battle resources',[['all','All battles'],['raid','Raid Passes'],['max','Max Particles']])+'</div>'+
+ const group=(key,label,options)=>'<div role="group" aria-label="'+label+'">'+options.map(([value,name])=>'<button type="button" class="secondary" data-look-filter="'+key+'" data-look-value="'+value+'" aria-pressed="'+(String(lookaheadView[key]??(key==='collection'?'all':''))===String(value))+'">'+name+'</button>').join('')+'</div>';
+ root.innerHTML='<div class="raid-lookahead-filters">'+group('week','Lookahead dates',[[0,'Next 7 days'],[1,'Following 7 days']])+group('goal','Hunt goal',[['shiny','Shiny'],['hundo','Hundo'],['shundo','Shundo']])+group('resource','Battle resources',[['all','All battles'],['raid','Raid Passes'],['max','Max Particles']])+group('collection','Collection coverage',[['all','Show all'],['missing','Not collected']])+'</div>'+
   '<div class="raid-lookahead-headingline"><strong>Suggested targets</strong><p class="raid-small">'+raidRotationDate.format(from)+' to '+raidRotationDate.format(to)+' AEST</p></div>'+
   '<div class="raid-lookahead-callouts">'+Object.entries(labels).filter(([kind])=>lookaheadView.resource==='all'||lookaheadView.resource===kind).map(([kind,label])=>{
-   const first=RaidSchedule.lookaheadSuggestion(listed,lookaheadView.goal,kind);
+   const first=RaidSchedule.lookaheadSuggestion(allListed,lookaheadView.goal,kind);
    const timing=lookaheadSuggestionTiming(first,now);
-   const empty=listed.some(r=>resource(r)===kind)?'All listed targets recorded':'No qualifying listings yet';
-   const emptyLabel=lookaheadView.goal==='shundo'&&!listed.some(r=>resource(r)===kind)?'No reviewed Shundo odds yet':empty;
+   const empty=allListed.some(r=>resource(r)===kind)?'All listed targets recorded':'No qualifying listings yet';
+   const emptyLabel=lookaheadView.goal==='shundo'&&!allListed.some(r=>resource(r)===kind)?'No reviewed Shundo odds yet':empty;
    return '<div data-resource="'+kind+'"><strong>'+label+'</strong><p>'+esc(first?first.name:emptyLabel)+'</p>'+(first?'<small class="raid-small">'+esc(reason(first))+'</small>':'')+
     (timing?'<small class="raid-small" data-look-suggestion-timing>'+esc(timing)+'</small>':'')+raidLookaheadNextHTML(nextPreviews[kind])+'</div>';
   }).join('')+'</div>'+
+  (onlyMissing?'<p class="raid-small" role="status" data-look-owned-hidden>Showing targets not recorded in My Pokémon for this goal.'+(hiddenOwned?' '+hiddenOwned+' collected '+(hiddenOwned===1?'target hidden.':'targets hidden.'):'')+'</p>':'')+
   (listed.length?renderLookaheadTargetCards(listed,(r,i)=>{
    const sessionKey=r.session&&JSON.stringify([r.session.url,r.session.start,r.session.end]);
    const sharedEarlier=sessionKey&&listed.slice(0,i).some(x=>x.session&&!x.community&&JSON.stringify([x.session.url,x.session.start,x.session.end])===sessionKey);
@@ -3782,8 +3825,8 @@ function renderRaidLookahead(now=Date.now()){
     (r.session?'<p class="raid-small raid-lookahead-session">'+esc(r.session.title+' · '+raidCompactWindow(r.session.start,r.session.end))+' AEST</p>':'')+
     '<div class="raid-lookahead-actions"><button class="secondary" type="button" data-look-plan="'+esc(r.key)+'">Plan battle</button>'+(session||'')+
     '<details class="raid-lookahead-source" data-look-key="'+esc(r.key)+'"'+(opened.has(r.key)?' open':'')+'><summary>Details &amp; source</summary>'+(bonuses?'<ul>'+bonuses.bullets.map(line=>'<li>'+esc(line)+'</li>').join('')+'</ul><p><a href="'+esc(bonuses.source)+'" target="_blank" rel="noopener noreferrer">'+esc(bonuses.community?'Community-listed bonuses (unconfirmed)':'Official event bonuses')+'</a></p>':'')+(shinyBenchmark?'<p><a href="'+esc(shinyBenchmark.source)+'" target="_blank" rel="noopener noreferrer">Historical shiny estimate</a></p>':'')+catchWeather+lookaheadEncounterBudgetHTML(r,lookaheadView.goal)+'<a href="'+esc(r.url)+'" target="_blank" rel="noopener noreferrer">'+(r.community?'Community listing':'View announcement')+'</a>'+(entryHint&&entrySource?' · <a href="'+esc(entrySource)+'" target="_blank" rel="noopener noreferrer">Entry requirements</a>':'')+((r.kind==='Max'||(r.kind==='Shadow'&&r.community))&&r.cp?.source? ' · <a href="'+esc(r.cp.source)+'" target="_blank" rel="noopener noreferrer">Catch CP basis</a>':'')+(odds?' · <a href="'+esc(odds.source)+'" target="_blank" rel="noopener noreferrer">IV odds basis</a>':'')+raidInfographic(r)+'</details></div></article>';
-  },openedPools,focusedRow,suggestedMax):'<p class="muted">No qualifying announcements for these filters yet.</p>')+
-  '<div class="raid-lookahead-footer">'+((lookaheadView.resource==='max'||listed.some(r=>r.kind==='Max'))?maxResourceGuideHTML(resourceGuideOpen):'')+(lookaheadView.goal==='shundo'?'<p class="raid-small">Only reviewed regular 5★ raids with both benchmarks are shown. Combined odds assume independent shiny and IV rolls, not a measured Shundo rate.</p>':lookaheadView.goal==='hundo'?'<p class="raid-small">Usual natural hundo odds assume equally likely independent IVs per encounter, not per pass. Event exceptions may differ.</p>':'')+'<p class="raid-small" role="status">'+esc(status)+'</p><button id="refreshRaidLookahead" class="secondary" type="button"'+(raidScheduleBusy?' aria-disabled="true"':'')+'>Refresh lookahead</button></div>';
+  },openedPools,focusedRow,suggestedMax):'<p class="muted">'+(onlyMissing&&allListed.length?'All listed targets are recorded for this goal. Tap Show all to see them.':'No qualifying announcements for these filters yet.')+'</p>')+
+  '<div class="raid-lookahead-footer">'+((lookaheadView.resource==='max'||allListed.some(r=>r.kind==='Max'))?maxResourceGuideHTML(resourceGuideOpen):'')+(lookaheadView.goal==='shundo'?'<p class="raid-small">Only reviewed regular 5★ raids with both benchmarks are shown. Combined odds assume independent shiny and IV rolls, not a measured Shundo rate.</p>':lookaheadView.goal==='hundo'?'<p class="raid-small">Usual natural hundo odds assume equally likely independent IVs per encounter, not per pass. Event exceptions may differ.</p>':'')+'<p class="raid-small" role="status">'+esc(status)+'</p><button id="refreshRaidLookahead" class="secondary" type="button"'+(raidScheduleBusy?' aria-disabled="true"':'')+'>Refresh lookahead</button></div>';
  root.querySelectorAll('[data-look-filter]').forEach(b=>b.onclick=()=>{
   const {lookFilter:k,lookValue:v}=b.dataset;lookaheadView={...lookaheadView,[k]:k==='week'?Number(v):v};
   renderRaidLookahead();root.querySelector('[data-look-filter="'+k+'"][data-look-value="'+v+'"]')?.focus({preventScroll:true});
@@ -4999,5 +5042,6 @@ function resumeRaidSchedule(){
 }
 window.addEventListener('online',resumeRaidSchedule);
 setInterval(refreshVisibleRaids,60000);document.addEventListener('visibilitychange',refreshVisibleRaids);
+watchDetachedPokemonPhotoUrls();
 render();if(!Object.keys(dexMap).length)refreshDexNumbers();setInterval(()=>{if(document.hidden)return;const now=Date.now();if(['Today','News','Hunts'].includes(tab)||weekendBounds(now)||weekendBounds(now,true)){renderLiveEvents();paintHuntSuggestions();refreshLiveEvents()}else{showWeekendHighlight(now);refreshForegroundEventFeed(now)}},60000);document.addEventListener('visibilitychange',handleWeekendVisibility);window.addEventListener('pageshow',e=>{if(e.persisted&&!document.hidden){weekendWasBackgrounded=false;reopenWeekendVisit()}});window.addEventListener('online',resumeEventFeed);if('serviceWorker'in navigator)navigator.serviceWorker.register('./sw.js').catch(()=>{});
 </script><script src="./appraisal-scanner.js?v=130" defer></script><script src="./bulk-import.js?v=136" defer></script></body></html>

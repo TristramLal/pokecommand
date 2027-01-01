@@ -51,10 +51,12 @@ try:
             parsed = json.loads(match.group(1))
             return {"revision": parsed["revision"], "snapshot": parsed["snapshot"]}
 
-        def add(page, name, iv, fast, charged):
+        def add(page, name, iv, fast, charged, cp, displayed_hp):
             page.get_by_role("button", name="+ Add Pokémon", exact=True).tap()
             modal = page.locator("#modal")
             modal.locator('[name="name"]').fill(name)
+            modal.locator('[name="cp"]').fill(cp)
+            modal.locator('[name="currentHP"]').fill(displayed_hp)
             for stat in ("atk", "def", "hp"):
                 modal.locator(f'[name="{stat}"]').fill(iv)
             # The rating editor hides these original input fields behind
@@ -77,9 +79,9 @@ try:
                 complete, no_iv, no_move = (("Mewtwo", "Glaceon", "Blastoise") if who == "A" else ("Pikachu", "Eevee", "Lapras"))
                 fast, charged = (("Psycho Cut", "Ice Beam") if who == "A" else ("Thunder Shock", "Wild Charge"))
                 incomplete_fast, incomplete_charged = (("Frost Breath", "Avalanche") if who == "A" else ("Quick Attack", "Swift"))
-                add(page, complete, "0", fast, charged)
-                add(page, no_iv, "", incomplete_fast, incomplete_charged)
-                add(page, no_move, "15", "", "Surf")
+                add(page, complete, "0", fast, charged, "300", "50")
+                add(page, no_iv, "", incomplete_fast, incomplete_charged, "", "40")
+                add(page, no_move, "15", "", "Surf", "1200", "")
                 page.wait_for_function("()=>stageSaved===stageDraft&&!stageSaving&&data.pokemon.length===3", timeout=25000)
                 before = state(ctx)
                 rows = {row["name"]: row for row in before["snapshot"]["collection"]["pokemon"]}
@@ -87,6 +89,9 @@ try:
                 assert (rows[complete]["fast"], rows[complete]["charged"]) == (fast, charged)
                 assert (rows[no_iv]["fast"], rows[no_iv]["charged"]) == (incomplete_fast, incomplete_charged)
                 assert (rows[no_move]["fast"], rows[no_move]["charged"]) == ("", "Surf")
+                assert str(rows[complete]["cp"])=="300" and str(rows[complete]["currentHP"])=="50"
+                assert rows[no_iv].get("cp") in ("", None) and str(rows[no_iv]["currentHP"])=="40"
+                assert str(rows[no_move]["cp"])=="1200" and rows[no_move].get("currentHP") in ("", None)
                 assert all(str(rows[complete][key])=="0" for key in ("atk","def","hp"))
                 assert all(str(rows[no_move][key])=="15" for key in ("atk","def","hp"))
                 assert all(rows[no_iv].get(key) in ("", None) for key in ("atk","def","hp"))
@@ -97,7 +102,8 @@ try:
                 page.locator("#collectionSearchHint summary").tap()
                 search = page.get_by_role("searchbox", name="Search collection")
                 tiles = page.locator("#pokeList .poke-tile")
-                for name, query, expected in (("Missing IVs", "missingiv", no_iv), ("Missing moves", "missingmoves", no_move)):
+                for name, query, expected in (("Missing IVs", "missingiv", no_iv), ("Missing moves", "missingmoves", no_move),
+                                              ("Missing CP", "missingcp", no_iv), ("Missing displayed HP", "missinghp", no_move)):
                     page.get_by_role("button", name=name, exact=True).tap()
                     expect(search).to_have_value(query)
                     expect(page.locator("#collectionSearchReviewStatus")).to_contain_text("not Pokémon GO")
@@ -109,7 +115,9 @@ try:
                 expect(page.locator("#collectionSearchReviewStatus")).to_be_hidden()
                 expect(tiles.first).to_have_accessible_name(re.compile(complete))
                 for query, count in (("missingiv,missingmoves", 2), ("missingmoves&4*", 1),
-                                     ("!missingiv&!missingmoves", 1), ("missingiv&missingmoves", 0)):
+                                     ("!missingiv&!missingmoves", 1), ("missingiv&missingmoves", 0),
+                                     ("missingcp,missinghp", 2), ("missinghp&4*", 1),
+                                     ("!missingcp&!missinghp", 1), ("missingcp&missinghp", 0)):
                     search.fill(query)
                     expect(tiles).to_have_count(count)
                 expect(page.locator("#stage-panel")).to_be_hidden()
@@ -118,7 +126,7 @@ try:
                 assert writes == [], writes
                 assert state(ctx) == before and state(peer) == peer_before
         browser.close()
-        print("Collection review searches passed: 320px, two isolated accounts, no search writes, reversible examples and complete IV/move checks.")
+        print("Collection review searches passed: 320px, two isolated accounts, no search writes, reversible examples and complete IV/move/CP/displayed HP checks.")
 finally:
     server.terminate()
     try:

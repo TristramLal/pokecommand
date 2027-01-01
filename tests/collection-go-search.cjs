@@ -259,6 +259,8 @@ test('copy current search copies exactly on explicit request, with safe manual s
  await state.copyCollectionSearch();
  assert.equal(copies.at(-1),'!missingiv&shiny');
  assert.match(controls['#collectionSearchCopyStatus'].textContent,/Not compatible with Pokémon GO/);
+ state.setCollectionQuery('!missingcp&missinghp');
+ assert.equal(controls['#collectionSearchReviewStatus'].hidden,false);
  state.setCollectionQuery('missingivory');
  assert.equal(controls['#collectionSearchReviewStatus'].hidden,true);
  state.setCollectionQuery('25');assert.equal(controls['#collectionSearchCopyStatus'].hidden,true);
@@ -802,4 +804,26 @@ test('collection review searches find incomplete recorded IVs and primary moves 
  assert.match(html,/aria-label="Collection review searches"/);
  assert.match(html,/data-search-example="missingiv"/);
  assert.match(html,/data-search-example="missingmoves"/);
+});
+
+test('recorded CP and displayed HP review filters reject malformed values and distinguish HP IV',()=>{
+ const valid=[1,2000,'  15  ','001'],invalid=[undefined,null,'','   ',0,'0',-1,'-1',1.5,'1.5',true,false,'0xff','1e2',[],[100],{},Number.MAX_SAFE_INTEGER+1,'9007199254740992'];
+ for(const value of valid){
+  const row={name:'Pikachu',cp:value,currentHP:value,hp:0,atk:0,def:0};
+  assert.equal(ctx.matchesCollectionSearch(row,25,'missingcp'),false);
+  assert.equal(ctx.matchesCollectionSearch(row,25,'missinghp'),false);
+  assert.equal(ctx.matchesCollectionSearch(row,25,'!missingcp&!missinghp'),true);
+ }
+ for(const value of invalid){
+  const row={name:'Pikachu',cp:value,currentHP:value,hp:15,atk:15,def:15};
+  assert.equal(ctx.matchesCollectionSearch(row,25,'missingcp&missinghp&4*'),true);
+  assert.equal(ctx.matchesCollectionSearch(row,25,'!missingcp,!missinghp'),false);
+ }
+ let row={name:'Pikachu',cp:100,currentHP:undefined,hp:15};
+ const before=structuredClone(row);
+ assert.equal(ctx.matchesCollectionSearch(row,25,'!missingcp&missinghp'),true);
+ assert.deepEqual(row,before);
+ assert.match(html,/data-search-example="missingcp"/);
+ assert.match(html,/data-search-example="missinghp"/);
+ assert.match(html,/missinghp<\/b> finds absent or invalid displayed HP/);
 });
