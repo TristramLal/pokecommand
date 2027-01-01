@@ -3720,10 +3720,10 @@ function renderLookaheadTargetCards(listed,render,openedPools,focusedRow,suggest
 function lookaheadEncounterBudgetHTML(row,goal){
  const budget=RaidSchedule.lookaheadEncounterChances?.(row,goal);
  if(!budget)return '';
- const goalLabel=goal==='shiny'?'Shiny':'natural hundo';
- const rate=goal==='shiny'?'Historical ~1 in '+budget.denominator:'Usual 1 in '+budget.denominator.toLocaleString('en-AU');
+ const goalLabel=goal==='shundo'?'Shundo':goal==='shiny'?'Shiny':'natural hundo';
+ const rate=goal==='shundo'?'Conditional ~1 in '+budget.denominator.toLocaleString('en-AU'):goal==='shiny'?'Historical ~1 in '+budget.denominator:'Usual 1 in '+budget.denominator.toLocaleString('en-AU');
  const cells=budget.values.map(v=>'<div><strong>'+esc((v.probability*100).toFixed(1))+'%</strong><small>'+v.encounters+' encounters</small></div>').join('');
- return '<section class="raid-encounter-budget" aria-label="'+goalLabel+' encounter projection"><p><strong>Chance of at least one '+goalLabel+'</strong> · '+esc(rate)+'</p><div class="raid-encounter-budget-grid">'+cells+'</div><p class="raid-small">Illustrative independent encounters, not passes spent. '+(goal==='shiny'?'Historical estimate; event rates can differ.':'Assumes the usual equally likely IV floor.')+' No guarantee.</p></section>';
+ return '<section class="raid-encounter-budget" aria-label="'+goalLabel+' encounter projection"><p><strong>Chance of at least one '+goalLabel+'</strong> · '+esc(rate)+'</p><div class="raid-encounter-budget-grid">'+cells+'</div><p class="raid-small">Illustrative independent encounters, not passes spent. '+(goal==='shundo'?'Assumes independent shiny and IV rolls with the historical shiny estimate and usual IV floor; not a measured rate.':goal==='shiny'?'Historical estimate; event rates can differ.':'Assumes the usual equally likely IV floor.')+' No guarantee.</p></section>';
 }
 function renderRaidLookahead(now=Date.now()){
  const root=document.getElementById('raidLookahead');if(!root)return;
@@ -3744,14 +3744,16 @@ function renderRaidLookahead(now=Date.now()){
  const labels={raid:'Raid Passes',max:'Max Particles'};
  const resource=r=>r.kind==='Max'?'max':'raid';
  const reason=r=>RaidSchedule.lookaheadReason(r,lookaheadView.goal);
+ const goalLabel={shiny:'Shiny',hundo:'Hundo',shundo:'Shundo'}[lookaheadView.goal];
  const group=(key,label,options)=>'<div role="group" aria-label="'+label+'">'+options.map(([value,name])=>'<button type="button" class="secondary" data-look-filter="'+key+'" data-look-value="'+value+'" aria-pressed="'+(String(lookaheadView[key])===String(value))+'">'+name+'</button>').join('')+'</div>';
- root.innerHTML='<div class="raid-lookahead-filters">'+group('week','Lookahead dates',[[0,'Next 7 days'],[1,'Following 7 days']])+group('goal','Hunt goal',[['shiny','Shiny'],['hundo','Hundo']])+group('resource','Battle resources',[['all','All battles'],['raid','Raid Passes'],['max','Max Particles']])+'</div>'+
+ root.innerHTML='<div class="raid-lookahead-filters">'+group('week','Lookahead dates',[[0,'Next 7 days'],[1,'Following 7 days']])+group('goal','Hunt goal',[['shiny','Shiny'],['hundo','Hundo'],['shundo','Shundo']])+group('resource','Battle resources',[['all','All battles'],['raid','Raid Passes'],['max','Max Particles']])+'</div>'+
   '<div class="raid-lookahead-headingline"><strong>Suggested targets</strong><p class="raid-small">'+raidRotationDate.format(from)+' to '+raidRotationDate.format(to)+' AEST</p></div>'+
   '<div class="raid-lookahead-callouts">'+Object.entries(labels).filter(([kind])=>lookaheadView.resource==='all'||lookaheadView.resource===kind).map(([kind,label])=>{
    const first=RaidSchedule.lookaheadSuggestion(listed,lookaheadView.goal,kind);
    const timing=lookaheadSuggestionTiming(first,now);
    const empty=listed.some(r=>resource(r)===kind)?'All listed targets recorded':'No qualifying listings yet';
-   return '<div data-resource="'+kind+'"><strong>'+label+'</strong><p>'+esc(first?first.name:empty)+'</p>'+(first?'<small class="raid-small">'+esc(reason(first))+'</small>':'')+
+   const emptyLabel=lookaheadView.goal==='shundo'&&!listed.some(r=>resource(r)===kind)?'No reviewed Shundo odds yet':empty;
+   return '<div data-resource="'+kind+'"><strong>'+label+'</strong><p>'+esc(first?first.name:emptyLabel)+'</p>'+(first?'<small class="raid-small">'+esc(reason(first))+'</small>':'')+
     (timing?'<small class="raid-small" data-look-suggestion-timing>'+esc(timing)+'</small>':'')+raidLookaheadNextHTML(nextPreviews[kind])+'</div>';
   }).join('')+'</div>'+
   (listed.length?renderLookaheadTargetCards(listed,(r,i)=>{
@@ -3759,27 +3761,29 @@ function renderRaidLookahead(now=Date.now()){
    const sharedEarlier=sessionKey&&listed.slice(0,i).some(x=>x.session&&!x.community&&JSON.stringify([x.session.url,x.session.start,x.session.end])===sessionKey);
    const session=r.session&&!r.community&&!sharedEarlier&&eventCalendarButton({...r.session,timeZone:'Australia/Brisbane'});
    const cp=r.cp?(r.cp.boosted?r.cp.normal+' normal · '+r.cp.boosted+' weather-boosted':r.cp.normal+' catch CP'+(r.cp.level===20?' · Level 20':'')):'Hundo CP not verified';
+   const catchWeather=['hundo','shundo'].includes(lookaheadView.goal)&&r.kind!=='Max'&&Number.isInteger(r.cp?.normal)&&Number.isInteger(r.cp?.boosted)&&r.cp.normal>0&&r.cp.boosted>0&&Array.isArray(r.cp.weather)&&r.cp.weather.length?
+    '<p class="raid-small">Weather-boosted catch: '+esc(r.cp.weather.join(' or '))+'. Weather affects catch CP, not the usual raid IV floor.</p>':'';
    const entryHint=RaidSchedule.lookaheadEntryHint(r);
    const bonuses=RaidSchedule.lookaheadEventBonuses?.(r);
    const shinyBenchmark=RaidSchedule.lookaheadShinyBenchmark?.(r);
    const entrySource=r.battleMode==='super-mega'?'https://scopelyexplore.helpshift.com/hc/en/5-pokemon-go/faq/862-what-are-link-charges-and-how-do-i-collect-them/':['max-makeup','max-community-day'].includes(r.battleMode)?'https://scopelyexplore.helpshift.com/hc/en/5-pokemon-go/faq/1176-joining-battles-remotely/':'';
-   const odds=lookaheadView.goal==='hundo'?RaidSchedule.lookaheadHundoOdds(r):null;
+   const odds=['hundo','shundo'].includes(lookaheadView.goal)?RaidSchedule.lookaheadHundoOdds(r):null;
    return '<article class="raid-lookahead-row" data-resource="'+resource(r)+'" data-look-row-key="'+esc(r.key)+'"><div class="raid-lookahead-card-head"><h4>'+esc(r.name)+'</h4>'+
     '<span class="raid-lookahead-type">'+esc(r.kind+(r.tier?' · '+r.tier+'★':''))+'</span></div>'+
     '<p class="raid-small raid-lookahead-statusline"><span>'+esc(r.kind==='Shadow'&&r.community?raidRotationDate.format(r.start)+' – '+raidRotationDate.format(r.end)+' (approx.)':raidCompactWindow(r.start,r.end))+' AEST</span><span>'+esc(RaidSchedule.lookaheadShinyLabel(r))+'</span></p>'+
     (r.battleMode==='max-community-day'?'<p class="raid-small">Community-listed timing and tier; awaiting official confirmation.</p>':'')+
     ((r.rotation||r.communityShiny)?'<p class="raid-small">'+(r.community?'Community-reported rotation. ':'')+(r.kind==='Max'?'Check Power Spots.':'Check Nearby for local availability.')+'</p>':'')+
-    (lookaheadView.goal==='hundo'?'<p class="raid-small">'+esc(cp)+' · '+esc(reason(r))+'</p>':'')+
+    (['hundo','shundo'].includes(lookaheadView.goal)?'<p class="raid-small">'+esc(cp)+' · '+esc(reason(r))+'</p>':'')+
     (lookaheadView.goal==='shiny'&&shinyBenchmark?'<p class="raid-small">'+esc(reason(r))+'</p>':'')+
     (entryHint?'<p class="raid-small">'+esc(entryHint)+'</p>':'')+
-    (r.formProgress?((r.formProgress.forms.length?'<p class="raid-small"><strong>'+esc((lookaheadView.goal==='hundo'?'Hundo':'Shiny')+' recorded: '+r.formProgress.forms.join(' and '))+'</strong></p>':'')+
-     (r.formProgress.unknown?'<p class="raid-small">'+esc((lookaheadView.goal==='hundo'?'Hundo':'Shiny')+' Gigantamax recorded · form not recorded')+'</p>':'')):
-     (r.owned?'<p class="raid-small"><strong>'+ (lookaheadView.goal==='hundo'?'Hundo':'Shiny')+' already in My Pokémon</strong></p>':''))+
+    (r.formProgress?((r.formProgress.forms.length?'<p class="raid-small"><strong>'+esc(goalLabel+' recorded: '+r.formProgress.forms.join(' and '))+'</strong></p>':'')+
+     (r.formProgress.unknown?'<p class="raid-small">'+esc(goalLabel+' Gigantamax recorded · form not recorded')+'</p>':'')):
+     (r.owned?'<p class="raid-small"><strong>'+ goalLabel+' already in My Pokémon</strong></p>':''))+
     (r.session?'<p class="raid-small raid-lookahead-session">'+esc(r.session.title+' · '+raidCompactWindow(r.session.start,r.session.end))+' AEST</p>':'')+
     '<div class="raid-lookahead-actions"><button class="secondary" type="button" data-look-plan="'+esc(r.key)+'">Plan battle</button>'+(session||'')+
-    '<details class="raid-lookahead-source" data-look-key="'+esc(r.key)+'"'+(opened.has(r.key)?' open':'')+'><summary>Details &amp; source</summary>'+(bonuses?'<ul>'+bonuses.bullets.map(line=>'<li>'+esc(line)+'</li>').join('')+'</ul><p><a href="'+esc(bonuses.source)+'" target="_blank" rel="noopener noreferrer">'+esc(bonuses.community?'Community-listed bonuses (unconfirmed)':'Official event bonuses')+'</a></p>':'')+(shinyBenchmark?'<p><a href="'+esc(shinyBenchmark.source)+'" target="_blank" rel="noopener noreferrer">Historical shiny estimate</a></p>':'')+lookaheadEncounterBudgetHTML(r,lookaheadView.goal)+'<a href="'+esc(r.url)+'" target="_blank" rel="noopener noreferrer">'+(r.community?'Community listing':'View announcement')+'</a>'+(entryHint&&entrySource?' · <a href="'+esc(entrySource)+'" target="_blank" rel="noopener noreferrer">Entry requirements</a>':'')+((r.kind==='Max'||(r.kind==='Shadow'&&r.community))&&r.cp?.source? ' · <a href="'+esc(r.cp.source)+'" target="_blank" rel="noopener noreferrer">Catch CP basis</a>':'')+(odds?' · <a href="'+esc(odds.source)+'" target="_blank" rel="noopener noreferrer">IV odds basis</a>':'')+raidInfographic(r)+'</details></div></article>';
+    '<details class="raid-lookahead-source" data-look-key="'+esc(r.key)+'"'+(opened.has(r.key)?' open':'')+'><summary>Details &amp; source</summary>'+(bonuses?'<ul>'+bonuses.bullets.map(line=>'<li>'+esc(line)+'</li>').join('')+'</ul><p><a href="'+esc(bonuses.source)+'" target="_blank" rel="noopener noreferrer">'+esc(bonuses.community?'Community-listed bonuses (unconfirmed)':'Official event bonuses')+'</a></p>':'')+(shinyBenchmark?'<p><a href="'+esc(shinyBenchmark.source)+'" target="_blank" rel="noopener noreferrer">Historical shiny estimate</a></p>':'')+catchWeather+lookaheadEncounterBudgetHTML(r,lookaheadView.goal)+'<a href="'+esc(r.url)+'" target="_blank" rel="noopener noreferrer">'+(r.community?'Community listing':'View announcement')+'</a>'+(entryHint&&entrySource?' · <a href="'+esc(entrySource)+'" target="_blank" rel="noopener noreferrer">Entry requirements</a>':'')+((r.kind==='Max'||(r.kind==='Shadow'&&r.community))&&r.cp?.source? ' · <a href="'+esc(r.cp.source)+'" target="_blank" rel="noopener noreferrer">Catch CP basis</a>':'')+(odds?' · <a href="'+esc(odds.source)+'" target="_blank" rel="noopener noreferrer">IV odds basis</a>':'')+raidInfographic(r)+'</details></div></article>';
   },openedPools,focusedRow,suggestedMax):'<p class="muted">No qualifying announcements for these filters yet.</p>')+
-  '<div class="raid-lookahead-footer">'+((lookaheadView.resource==='max'||listed.some(r=>r.kind==='Max'))?maxResourceGuideHTML(resourceGuideOpen):'')+(lookaheadView.goal==='hundo'?'<p class="raid-small">Usual natural hundo odds assume equally likely independent IVs per encounter, not per pass. Event exceptions may differ.</p>':'')+'<p class="raid-small" role="status">'+esc(status)+'</p><button id="refreshRaidLookahead" class="secondary" type="button"'+(raidScheduleBusy?' aria-disabled="true"':'')+'>Refresh lookahead</button></div>';
+  '<div class="raid-lookahead-footer">'+((lookaheadView.resource==='max'||listed.some(r=>r.kind==='Max'))?maxResourceGuideHTML(resourceGuideOpen):'')+(lookaheadView.goal==='shundo'?'<p class="raid-small">Only reviewed regular 5★ raids with both benchmarks are shown. Combined odds assume independent shiny and IV rolls, not a measured Shundo rate.</p>':lookaheadView.goal==='hundo'?'<p class="raid-small">Usual natural hundo odds assume equally likely independent IVs per encounter, not per pass. Event exceptions may differ.</p>':'')+'<p class="raid-small" role="status">'+esc(status)+'</p><button id="refreshRaidLookahead" class="secondary" type="button"'+(raidScheduleBusy?' aria-disabled="true"':'')+'>Refresh lookahead</button></div>';
  root.querySelectorAll('[data-look-filter]').forEach(b=>b.onclick=()=>{
   const {lookFilter:k,lookValue:v}=b.dataset;lookaheadView={...lookaheadView,[k]:k==='week'?Number(v):v};
   renderRaidLookahead();root.querySelector('[data-look-filter="'+k+'"][data-look-value="'+v+'"]')?.focus({preventScroll:true});

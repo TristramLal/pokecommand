@@ -36,3 +36,26 @@ test('budget projection renders compact options, clear assumptions and no invent
  assert.equal(ctx.lookaheadEncounterBudgetHTML({...therian,community:true},'hundo'),'');
  assert.match(source,/lookaheadEncounterBudgetHTML\(r,lookaheadView.goal\)/);
 });
+
+test('Shundo encounter budget uses simultaneous reviewed estimates, not one rate or an inferred boost',()=>{
+ const odds=RaidSchedule.lookaheadShundoOdds(therian);
+ assert.equal(odds.denominator,4320);
+ assert.equal(odds.shiny.denominator,20);
+ assert.equal(odds.hundo.denominator,216);
+ assert.ok(odds.source&&odds.ivSource&&odds.source!==odds.ivSource);
+ const budget=RaidSchedule.lookaheadEncounterChances(therian,'shundo');
+ assert.equal(budget.denominator,4320);
+ for(const v of budget.values)assert.ok(Math.abs(v.probability-(1-(4319/4320)**v.encounters))<1e-12);
+ for(const change of [{community:true},{communityShiny:true},{special:true},{boosted:true},{shiny:false},{shinyUnavailable:true},{hundoFloor:undefined},{url:'https://example.invalid'},{end:therian.end-1},{kind:'Max'},{kind:'Mega'},{tier:'3'}]){
+  assert.equal(RaidSchedule.lookaheadShundoOdds({...therian,...change}),null);
+  assert.equal(RaidSchedule.lookaheadEncounterChances({...therian,...change},'shundo'),null);
+ }
+ assert.equal(RaidSchedule.lookaheadShundoOdds(shadow),null);
+ const ctx=vm.createContext({RaidSchedule,esc:String});
+ vm.runInContext(source.slice(source.indexOf('function lookaheadEncounterBudgetHTML('),source.indexOf('function renderRaidLookahead(')),ctx);
+ const html=ctx.lookaheadEncounterBudgetHTML(therian,'shundo');
+ assert.match(html,/Conditional ~1 in 4,320/);
+ assert.match(html,/0\.1%.*5 encounters.*0\.2%.*10 encounters.*0\.5%.*20 encounters/);
+ assert.match(html,/independent shiny and IV rolls.*not a measured rate.*No guarantee/);
+ assert.equal(ctx.lookaheadEncounterBudgetHTML(shadow,'shundo'),'');
+});

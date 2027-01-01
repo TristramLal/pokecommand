@@ -1,4 +1,13 @@
 // Close buttons and the browser's Escape action ask before discarding scan work.
+// A close question is a sibling of the review, not its child. Release
+// the old callbacks/row closure explicitly on any confirmed review exit.
+function bulkDismissCloseReview(root){
+ const panel=root?.closest('dialog')?.querySelector('[data-bulk-close-review]');
+ if(!panel||panel.bulkCloseRoot!==root)return;
+ panel.bulkCloseRoot=null;
+ panel.querySelectorAll('button').forEach(button=>button.onclick=null);
+ panel.remove();
+}
 function bulkAskBeforeClosing(root,trigger){
  const dialog=root?.closest('dialog');
  if(!dialog?.open||!bulkState.rows.length)return false;
@@ -6,7 +15,7 @@ function bulkAskBeforeClosing(root,trigger){
  if(existing){existing.querySelector('[data-bulk-continue-review]')?.focus();return true;}
  const rows=bulkState.rows,prior=trigger||document.activeElement;
  const panel=document.createElement('div');
- panel.dataset.bulkCloseReview='';panel.className='notice';
+ panel.dataset.bulkCloseReview='';panel.bulkCloseRoot=root;panel.className='notice';
  panel.setAttribute('role','group');
  panel.setAttribute('aria-label','Discard scan review?');
  const copy=document.createElement('p');
@@ -17,7 +26,8 @@ function bulkAskBeforeClosing(root,trigger){
  const discard=document.createElement('button');discard.type='button';discard.className='secondary';
  discard.textContent='Discard review';
  keep.onclick=()=>{
-  panel.remove();
+  if(!panel.isConnected||panel.bulkCloseRoot!==root)return;
+  bulkDismissCloseReview(root);
   // Continue at the selected review instead of the discard control on touch.
   // Escape returns a keyboard user to the field they were using.
   requestAnimationFrame(()=>{
@@ -28,8 +38,9 @@ function bulkAskBeforeClosing(root,trigger){
   });
  };
  discard.onclick=()=>{
+  if(!panel.isConnected||panel.bulkCloseRoot!==root)return;
   if(dialog.open&&dialog.querySelector('#bulkResults')===root&&rows===bulkState.rows){
-   panel.remove();bulkCloseGuide();
+   bulkDismissCloseReview(root);bulkCloseGuide();
   }else keep.click();
  };
  actions.append(keep,discard);panel.append(copy,actions);root.before(panel);

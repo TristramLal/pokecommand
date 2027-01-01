@@ -1140,3 +1140,74 @@ test('rendered condensed following-week cue respects goal, ownership and selecte
  assert.doesNotMatch(root.innerHTML,/data-look-next-preview/);
  assert.match(html,/raid-lookahead-next\{[^}]*border-top/);
 });
+
+test('Shundo lookahead only displays and ranks exact reviewed regular raids, never unverified Max or boosted rates',()=>{
+ const clock=Date.parse('2027-01-01T21:32:00+10:00');
+ const rows=raid.lookahead(null,clock,{goal:'shundo',resource:'all'});
+ assert.deepEqual(rows.map(r=>r.name),['Landorus (Therian)','Thundurus (Therian)','Tornadus (Therian)']);
+ assert.ok(rows.every(r=>r.kind==='Standard'&&r.tier==='5'&&raid.lookaheadShundoOdds(r).denominator===4320));
+ assert.deepEqual(raid.lookahead(null,clock,{goal:'shundo',resource:'max'}),[]);
+ assert.deepEqual(raid.lookahead(null,clock,{goal:'shundo',week:1}),[]);
+ assert.equal(raid.lookaheadSuggestion(rows,'shundo','raid'),rows[0]);
+ assert.equal(raid.lookaheadSuggestion(rows.map(r=>({...r,owned:true})),'shundo','raid'),null);
+ assert.equal(raid.lookaheadSuggestion([{...rows[0],community:true}], 'shundo','raid'),null);
+ assert.equal(raid.lookaheadSuggestion([{...rows[0],hundoFloor:undefined}], 'shundo','raid'),null);
+ const owned={name:'Landorus',form:'Therian',atk:15,def:15,hp:15,flags:'Shiny'};
+ assert.equal(raid.lookaheadOwned(rows[0],owned,'shundo'),true);
+ for(const change of [{flags:''},{flags:'Not Shiny'},{hp:14},{hp:''},{hp:[15]},{form:'Incarnate'},{flags:'Shadow, Shiny'}])assert.equal(raid.lookaheadOwned(rows[0],{...owned,...change},'shundo'),false);
+ const nextClock=Date.parse('2027-01-20T06:00:00+10:00');
+ const future=raid.lookahead(null,nextClock,{goal:'shundo',week:1,resource:'raid'});
+ assert.ok(future.some(r=>r.name==='Reshiram'));
+ assert.ok(future.every(r=>raid.lookaheadShundoOdds(r)));
+ const preview=raid.lookaheadNextArrival([],future,'shundo','raid',nextClock);
+ assert.equal(preview.target.name,'Reshiram');assert.equal(preview.betterReviewedOdds,false);
+ assert.equal(raid.lookaheadNextArrival([],future.map(r=>({...r,community:true})),'shundo','raid',nextClock),null);
+});
+
+test('Shundo lookahead renders conditional odds, separate sources, collected badge and intentional empty states',()=>{
+ const fs=require('node:fs'),vm=require('node:vm'),html=fs.readFileSync('index.html','utf8');
+ const root={dataset:{},querySelectorAll:()=>[],querySelector:()=>({})};
+ const env={RaidSchedule:raid,document:{getElementById:()=>root},lookaheadView:{week:0,goal:'shundo',resource:'all'},data:{pokemon:[]},
+  raidScheduleCache:null,raidScheduleBusy:false,raidScheduleError:null,raidScheduleStatus:()=>'',raidRotationDate:{format:t=>new Date(t).toISOString().slice(0,10)},
+  raidCompactWindow:()=>'',eventCalendarButton:()=>'',esc:String,regionalInteleonEvent:()=>null,raidInfographic:()=>''};
+ const ctx=vm.createContext(env);
+ vm.runInContext(html.slice(html.indexOf('function raidLookaheadRows('),html.indexOf('function showMaxLookahead(')),ctx);
+ const clock=Date.parse('2027-01-01T21:32:00+10:00');
+ ctx.renderRaidLookahead(clock);
+ assert.match(root.innerHTML,/data-look-value="shundo" aria-pressed="true"/);
+ assert.match(root.innerHTML,/~1 in 4,320 if independent/);
+ assert.match(root.innerHTML,/Historical shiny estimate/);assert.match(root.innerHTML,/IV odds basis/);
+ assert.match(root.innerHTML,/Weather-boosted catch: Sunny\/Clear or Windy.*not the usual raid IV floor/);
+ assert.match(root.innerHTML,/Weather-boosted catch: Rainy or Windy/);
+ assert.match(root.innerHTML,/not a measured Shundo rate/);
+ assert.match(root.innerHTML,/Max Particles<\/strong><p>No reviewed Shundo odds yet/);
+ assert.doesNotMatch(root.innerHTML,/data-look-row-key="Max/);
+ env.data.pokemon=[{name:'Landorus',form:'Therian',flags:'Shiny',atk:15,def:15,hp:15}];
+ ctx.renderRaidLookahead(clock);
+ assert.match(root.innerHTML,/Shundo already in My Pokémon/);
+ assert.match(root.innerHTML,/Raid Passes<\/strong><p>Thundurus/);
+ env.lookaheadView={week:1,goal:'shundo',resource:'raid'};ctx.renderRaidLookahead(clock);
+ assert.match(root.innerHTML,/No reviewed Shundo odds yet/);
+ assert.doesNotMatch(root.innerHTML,/data-look-row-key=/);
+});
+
+test('Shundo raid lookahead and Suggested Hunts report identical reviewed windows and evidence through the January rotation',()=>{
+ const fs=require('node:fs'),vm=require('node:vm'),html=fs.readFileSync('index.html','utf8');
+ const ctx=vm.createContext({URL,Date,RaidSchedule:raid,newsEventNorm:s=>String(s??'').toLowerCase().replace(/[^a-z0-9]+/g,' ').trim()});
+ vm.runInContext(html.slice(html.indexOf(' const januarySpotlights='),html.indexOf(' const verifiedPlayWindows=')),ctx);
+ vm.runInContext(html.slice(html.indexOf('const huntSuggestionSources='),html.indexOf('function paintHuntSuggestions(')),ctx);
+ const key=r=>[r.name,r.start,r.end,r.url].join('|');
+ for(const t of ['2027-01-01T12:00','2027-01-05T21:59','2027-01-06T00:00','2027-01-13T12:00','2027-01-20T12:00','2027-01-27T12:00','2027-02-02T22:00']){
+  const now=Date.parse(t+'+10:00');
+  const hunts=Array.from(ctx.huntSuggestionData(raid,null,now,'shundo'));
+  const rows=[0,1].flatMap(week=>raid.lookahead(null,now,{week,goal:'shundo'}));
+  const byKey=new Map(rows.map(r=>[key(r),r]));
+  assert.deepEqual(hunts.map(key).sort(),[...byKey.keys()].sort(),t);
+  for(const hunt of hunts){
+   const row=byKey.get(key(hunt)),odds=raid.lookaheadShundoOdds(row);
+   assert.equal(hunt.den,odds.denominator,t);
+   assert.equal(hunt.source,odds.source,t);assert.equal(hunt.ivSource,odds.ivSource,t);
+   assert.deepEqual(hunt.cp,row.cp,t);
+  }
+ }
+});

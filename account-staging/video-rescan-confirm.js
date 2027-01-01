@@ -6,6 +6,7 @@ function bulkAllowRescan(mode,restart){
  if(!modal?.open||!root||!button)return false;
  const source=isVideo?bulkState.file:bulkState.imageFiles,rows=bulkState.rows;
  if(restart?.root===root&&restart?.source===source&&restart?.rows===rows){
+  if(typeof bulkDismissCloseReview==='function')bulkDismissCloseReview(root);
   root.querySelectorAll('.bulk-frame').forEach(img=>img.bulkReleaseUrl?.());
   root.replaceChildren();
   return true;

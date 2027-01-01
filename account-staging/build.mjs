@@ -751,10 +751,10 @@ assets['/bulk-import.js']=replaceOnce(assets['/bulk-import.js'],
  // Switching importer modes must invalidate the previously selected video.`);
 assets['/bulk-import.js']=replaceOnce(assets['/bulk-import.js'],
  'function bulkCancelGuide(root,reason){',
- 'function bulkCancelGuide(root,reason){\n bulkDismissSourceReplacement(root);');
+ 'function bulkCancelGuide(root,reason){\n bulkDismissSourceReplacement(root);bulkDismissCloseReview(root);');
 assets['/bulk-import.js']=replaceOnce(assets['/bulk-import.js'],
  `async function bulkCommit(confirmed=null){\n let root=document.getElementById('bulkResults');if(!root||bulkState.busy)return;`,
- `async function bulkCommit(confirmed=null){\n let root=document.getElementById('bulkResults');if(!root||bulkState.busy)return;\n bulkDismissSourceReplacement(root);`);
+ `async function bulkCommit(confirmed=null){\n let root=document.getElementById('bulkResults');if(!root||bulkState.busy)return;\n bulkDismissSourceReplacement(root);bulkDismissCloseReview(root);`);
 // Closing a populated review explicitly avoids losing an edited screenshot or video batch.
 const bulkCloseReview=await read('account-staging/bulk-close-review.js');
 assets['/bulk-import.js']=assets['/bulk-import.js'].replaceAll('onclick="bulkStop()"','onclick="bulkStop(this)"');

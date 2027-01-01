@@ -16,6 +16,7 @@ function bulkAllowSourceReplacement(mode,input,files,confirmation){
    mode===confirmation.mode&&files.length===confirmation.files.length&&files.every((f,i)=>f===confirmation.files[i]);
   if(existing?.bulkReplacement===confirmation)bulkDismissSourceReplacement(root);
   if(current){
+   if(typeof bulkDismissCloseReview==='function')bulkDismissCloseReview(root);
    if(typeof bulkPendingConfirmation!=='undefined')bulkPendingConfirmation=null;
    dialog.querySelectorAll('input[type="file"]').forEach(el=>{try{el.value=''}catch{}});
   }

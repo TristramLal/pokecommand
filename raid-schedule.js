@@ -345,7 +345,7 @@ const RaidSchedule=(()=>{
   return end>now&&row.start<=start&&row.end>=end?{title:title||row.name+' Raid Hour',start,end,url}:null;
  }
  function lookahead(snapshot,now,{week=0,goal='shiny',resource='all',inteleonWindow}={}){
-  if(!Number.isFinite(now)||![0,1].includes(week)||!['shiny','hundo'].includes(goal)||!['all','raid','max'].includes(resource))return [];
+  if(!Number.isFinite(now)||![0,1].includes(week)||!['shiny','hundo','shundo'].includes(goal)||!['all','raid','max'].includes(resource))return [];
   const from=now+week*7*day,to=from+7*day;
   const published=[
    ...eventLineups(now,'').flatMap(r=>r.names.map(n=>({...r,name:n}))),
@@ -376,7 +376,7 @@ const RaidSchedule=(()=>{
    const session=lookaheadSession(r,now);
    return {...r,session:session&&session.start<to&&session.end>from?session:null,
     cp:r.kind==='Max'?lookaheadMaxCP(r.name,r.kind):catchCP(r.name,r.kind)};
-  }).sort((a,b)=>(b.priority||0)-(a.priority||0)||Number(b.start<=from)-Number(a.start<=from)||a.start-b.start||a.name.localeCompare(b.name));
+  }).filter(r=>goal!=='shundo'||lookaheadShundoOdds(r)).sort((a,b)=>(b.priority||0)-(a.priority||0)||Number(b.start<=from)-Number(a.start<=from)||a.start-b.start||a.name.localeCompare(b.name));
  }
  // Reusable exact Level 20 Max catch reference, separate from rotation dates.
  const maxCatchReference={
@@ -487,6 +487,9 @@ const RaidSchedule=(()=>{
  }
  function lookaheadSuggestion(rows,goal,resource){
   const eligible=rows.filter(r=>(r.kind==='Max'?'max':'raid')===resource&&!r.owned&&(goal!=='shiny'||(!r.shinyUnavailable&&r.shiny!==false)));
+  if(goal==='shundo'){
+   return eligible.filter(r=>lookaheadShundoOdds(r)).sort((a,b)=>lookaheadShundoOdds(a).denominator-lookaheadShundoOdds(b).denominator)[0]||null;
+  }
   if(goal==='hundo'){
    const ranked=eligible.filter(r=>lookaheadHundoOdds(r)).sort((a,b)=>lookaheadHundoOdds(a).denominator-lookaheadHundoOdds(b).denominator);
    if(ranked.length)return ranked[0];
@@ -505,7 +508,7 @@ const RaidSchedule=(()=>{
  // The next-window callout is a planning cue, not a ranking of unknown
  // encounter odds. Never duplicate a boss already listed for this window.
  function lookaheadNextArrival(current,following,goal,resource,now){
-  if(!Number.isFinite(now)||!['shiny','hundo'].includes(goal)||!['raid','max'].includes(resource))return null;
+  if(!Number.isFinite(now)||!['shiny','hundo','shundo'].includes(goal)||!['raid','max'].includes(resource))return null;
   const identity=r=>[r.kind,r.name,!!r.special].join('|');
   const activeKeys=new Set(current.map(identity));
   const boundary=now+7*day;
@@ -513,7 +516,7 @@ const RaidSchedule=(()=>{
   const next=lookaheadSuggestion(arrivals,goal,resource);
   if(!next)return null;
   const first=lookaheadSuggestion(current,goal,resource);
-  const rate=goal==='hundo'?lookaheadHundoOdds:lookaheadShinyBenchmark;
+  const rate=goal==='shundo'?lookaheadShundoOdds:goal==='hundo'?lookaheadHundoOdds:lookaheadShinyBenchmark;
   const earlier=rate(first),later=rate(next);
   // Compare only verified numerical denominators for the same hunt goal.
   // A "boosted" or community-listed target has no comparable numerical basis.
@@ -525,11 +528,19 @@ const RaidSchedule=(()=>{
   if(!reviewedLookahead.some(r=>r.kind==='Standard'&&r.tier==='5'&&r.name===row.name&&r.start===row.start&&r.end===row.end&&r.url===row.url&&r.shiny&&!r.special&&!r.boosted&&!r.community))return null;
   return {denominator:20,source:'https://www.reddit.com/r/TheSilphRoad/comments/btum0y/cresselia_shiny_rate/'};
  }
+ // A conditional combined estimate, not a measured Shundo rate. Both
+ // sources must describe the exact same reviewed regular five-star window.
+ function lookaheadShundoOdds(row){
+  const shiny=lookaheadShinyBenchmark(row),hundo=lookaheadHundoOdds(row);
+  if(!shiny||!hundo)return null;
+  const denominator=shiny.denominator*hundo.denominator;
+  return Number.isSafeInteger(denominator)?{denominator,shiny,hundo,source:shiny.source,ivSource:hundo.source}:null;
+ }
  // Project independent encounter outcomes only from an existing reviewed
  // numerical basis. A shiny boost, CP value or a community listing alone
  // never establishes the denominator. This is not pass or catch-success odds.
  function lookaheadEncounterChances(row,goal){
-  const basis=goal==='shiny'?lookaheadShinyBenchmark(row):goal==='hundo'?lookaheadHundoOdds(row):null;
+  const basis=goal==='shiny'?lookaheadShinyBenchmark(row):goal==='hundo'?lookaheadHundoOdds(row):goal==='shundo'?lookaheadShundoOdds(row):null;
   if(!basis||!Number.isSafeInteger(basis.denominator)||basis.denominator<2)return null;
   const denominator=basis.denominator;
   return {denominator,goal,source:basis.source,values:[5,10,20].map(encounters=>({
@@ -537,6 +548,10 @@ const RaidSchedule=(()=>{
   }))};
  }
  function lookaheadReason(row,goal){
+  if(goal==='shundo'){
+   const odds=lookaheadShundoOdds(row);
+   return odds?'~1 in '+odds.denominator.toLocaleString('en-AU')+' if independent':'Shundo odds unverified';
+  }
   if(communityLookahead(row))return goal==='hundo'?'Community-listed · hundo odds unverified':row.shiny===true&&!row.shinyUnavailable?'Community-listed · shiny possible':'Community-listed · shiny unverified';
   if(goal==='hundo'){
    if(row.kind==='Max'&&row.name==='Gigantamax Inteleon'&&row.battleMode==='max-makeup'&&exactReviewedLookahead(row)&&row.cp?.floor===10&&row.cp?.source===maxCatchReference['Gigantamax Inteleon'].source)return '1 in 216 if usual Max IV floor applies';
@@ -581,12 +596,17 @@ const RaidSchedule=(()=>{
  }
  // Match My Pokémon's explicit Shiny marker, not words embedded in notes.
  function lookaheadShinyMarked(p){return String(p.flags||'').split(/[,;|]/).some(token=>token.trim().toLowerCase()==='shiny');}
+ function lookaheadGoalRecorded(p,goal){
+  const hundo=['atk','def','hp'].every(k=>typeof p[k]==='number'&&p[k]===15||typeof p[k]==='string'&&/^\d+$/.test(p[k].trim())&&Number(p[k])===15);
+  const shiny=lookaheadShinyMarked(p);
+  return goal==='shiny'?shiny:goal==='hundo'?hundo:goal==='shundo'&&hundo&&shiny;
+ }
  function lookaheadFormProgress(row,collection,goal){
   if(row.kind!=='Max'||row.name!=='Gigantamax Toxtricity'||row.battleMode!=='max-community-day')return null;
   const recorded=new Set();
   for(const p of collection){
    const flags=recordedBattleFlags(p);
-   const achieved=goal==='shiny'?lookaheadShinyMarked(p):['atk','def','hp'].every(k=>String(p[k])==='15');
+   const achieved=lookaheadGoalRecorded(p,goal);
    if(!achieved)continue;
    const form=toxtricityGmaxForm(p,flags);
    if(form!==null)recorded.add(form);
@@ -620,7 +640,7 @@ const RaidSchedule=(()=>{
      (form&&!normal&&(actual+' '+form===target||
       (actual===target&&actualNamedForm&&actual.endsWith(' '+form)))));
   }
-  return !!exact&&(goal==='shiny'?lookaheadShinyMarked(p):['atk','def','hp'].every(k=>String(p[k])==='15'));
+  return !!exact&&(lookaheadGoalRecorded(p,goal));
  }
  const plannerKey=raid=>JSON.stringify([raid.kind,raid.name.toLowerCase()]);
  function plannerChoices(snapshot,now){
@@ -859,6 +879,6 @@ const RaidSchedule=(()=>{
   };
   walk(0,[],[],0);return best;
  }
- return {lookahead,lookaheadNextArrival,lookaheadOwned,lookaheadFormProgress,lookaheadHundoOdds,lookaheadSuggestion,lookaheadReason,lookaheadShinyLabel,lookaheadMaxCP,maxMondayGuide,maxMondayHuntWindows,lookaheadEntryHint,maxResourceGuide,lookaheadEventBonuses,lookaheadShinyBenchmark,lookaheadEncounterChances,maxQuickPicks,kinds,normalize,visible,hasShiny,rotations,rotationMemberShiny,eventLineups,plannerKey,plannerChoices,catchCP,weak,maxBossPresets,time,doubleWeak,goWeaknessSearch,counterProfile,compareCounters,maxProfile,maxRoleRows};
+ return {lookahead,lookaheadNextArrival,lookaheadOwned,lookaheadFormProgress,lookaheadHundoOdds,lookaheadSuggestion,lookaheadReason,lookaheadShinyLabel,lookaheadMaxCP,maxMondayGuide,maxMondayHuntWindows,lookaheadEntryHint,maxResourceGuide,lookaheadEventBonuses,lookaheadShinyBenchmark,lookaheadShundoOdds,lookaheadEncounterChances,maxQuickPicks,kinds,normalize,visible,hasShiny,rotations,rotationMemberShiny,eventLineups,plannerKey,plannerChoices,catchCP,weak,maxBossPresets,time,doubleWeak,goWeaknessSearch,counterProfile,compareCounters,maxProfile,maxRoleRows};
 })();
 if(typeof module!=='undefined')module.exports=RaidSchedule;
