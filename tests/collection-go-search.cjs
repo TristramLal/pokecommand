@@ -664,3 +664,45 @@ test('compiled long positive Dex alternatives preserve mixed query semantics and
  assert.equal(ctx.parseCollectionSearch(spaced)[0].exactDexIds.size,4);
  assert.deepEqual(samples.filter(p=>ctx.matchesCollectionSearch(p,Number(p.dexNumber),spaced,ctx.parseCollectionSearch(spaced))),samples.slice(0,3));
 });
+
+test('family searches require consistent recorded species identity for positive and negative clauses',()=>{
+ const rows=[
+  {id:'correct',name:'Pikachu',dexNumber:'25',dex:25},
+  {id:'alolan',name:'Raichu',form:'Alolan',dexNumber:26,dex:26},
+  {id:'other',name:'Gengar',dexNumber:94,dex:94},
+  {id:'wrong-name',name:'Gengar',dexNumber:25,dex:25},
+  {id:'wrong-number',name:'Pikachu',dexNumber:94,dex:94},
+  {id:'conflicting',name:'Pikachu',dexNumber:25,pokedexNumber:94,dex:25},
+  {id:'hex',name:'Pikachu',dexNumber:'0x19',dex:25},
+  {id:'bad-type',name:'Pikachu',dexNumber:true,dex:25},
+  {id:'unknown',name:'Unknown',dexNumber:9999,dex:9999},
+  {id:'no-dex',name:'Unknown',dex:null},
+  {id:'name-inferred',name:'Pichu',dexNumber:'',dex:172},
+  {id:'nickname',name:'Trainer nickname',dexNumber:25,dex:25}
+ ];
+ const original=JSON.stringify(rows);
+ const find=q=>rows.filter(p=>ctx.matchesCollectionSearch(p,p.dex,q)).map(p=>p.id);
+ for(const q of ['+Pikachu','+25','!!+Pikachu'])assert.deepEqual(find(q),['correct','alolan','name-inferred','nickname'],q);
+ for(const q of ['!+Pikachu','!+25','!!!+Pikachu'])assert.deepEqual(find(q),['other'],q);
+ assert.deepEqual(find('+Pikachu&25'),['correct','nickname']);
+ assert.deepEqual(find('+Not a species'),[]);
+ assert.deepEqual(find('!+Not a species'),[]);
+ assert.equal(JSON.stringify(rows),original);
+});
+
+test('collection IV totals and tiles use only valid appraisal integers, consistent with 4* search',()=>{
+ vm.runInContext(html.split('\n').find(x=>x.startsWith('function pokeTileIVLabel(')),ctx);
+ for(const iv of [undefined,null,'',' ',true,false,'0x0f','1.5e1','15.0',[],[15],16,-1,1.5,Infinity,NaN]){
+  const row={name:'Pikachu',atk:15,def:15,hp:iv};
+  assert.equal(ctx.pokeIVTotal(row),null,String(iv));
+  assert.equal(ctx.pokeTileIVLabel(row),'',String(iv));
+  assert.equal(ctx.matchesCollectionSearch(row,25,'4*'),false,String(iv));
+ }
+ for(const [value,total,percent] of [[15,45,100],['15',45,100],[' 15 ',45,100],[14,44,98],[0,30,67],['0',30,67]]){
+  const row={name:'Pikachu',atk:15,def:15,hp:value};
+  assert.equal(ctx.pokeIVTotal(row),total);
+  assert.match(ctx.pokeTileIVLabel(row),new RegExp('>'+percent+'% IV<'));
+  assert.equal(ctx.matchesCollectionSearch(row,25,'4*'),total===45);
+ }
+ assert.equal(ctx.pokeIVTotal({atk:'0',def:0,hp:0}),0);
+});

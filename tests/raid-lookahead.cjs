@@ -1056,3 +1056,40 @@ test('New Year midnight does not truncate the announced weekly raid and Max look
  assert.ok(second.some(r=>r.name==='Mega Froslass'&&r.start===Date.parse('2027-01-09T14:00:00+10:00')));
  assert.ok(second.every(r=>r.kind!=='Max'));
 });
+
+test('Lookahead battle-form ownership needs a standalone or fully recognised legacy status segment',()=>{
+ const shadow={kind:'Shadow',name:'Shadow Palkia'},max={kind:'Max',name:'Dynamax Roggenrola'};
+ const normal={kind:'Standard',name:'Palkia'};
+ const gmax={kind:'Max',name:'Gigantamax Toxtricity',battleMode:'max-community-day'};
+ const p={name:'Palkia',form:'Standard',atk:15,def:15,hp:15};
+ const r={...p,name:'Roggenrola'};
+ const tox={...p,name:'Toxtricity',form:'Amped'};
+ const empty={forms:[],unknown:false,complete:false};
+ for(const flags of ['Not Shadow','Shadow candidate','No / Shadow','Shadow for future','Not Shadow, Shiny','Favorite; Not Shadow']){
+  assert.equal(raid.lookaheadOwned(shadow,{...p,flags},'hundo'),false,flags);
+  assert.equal(raid.lookaheadOwned(normal,{...p,flags},'hundo'),true,flags);
+ }
+ for(const flags of ['No Dynamax','Dynamax candidate','Not / Dynamax','Dynamax someday','No Dynamax, Shiny']){
+  assert.equal(raid.lookaheadOwned(max,{...r,flags},'hundo'),false,flags);
+  assert.equal(raid.maxProfile({...r,flags},'Rock',['Flying']),null,flags);
+ }
+ for(const flags of ['No Gigantamax','Gigantamax candidate','Not / Gigantamax','Gigantamax someday','No Gigantamax, Shiny']){
+  assert.deepEqual(raid.lookaheadFormProgress(gmax,[{...tox,flags}],'hundo'),empty,flags);
+ }
+ for(const flags of ['Shadow','Shadow, Shiny','Shadow Shiny','Favorite / Shadow','Shadow; Not Dynamax']){
+  assert.equal(raid.lookaheadOwned(shadow,{...p,flags},'hundo'),true,flags);
+ }
+ for(const flags of ['Dynamax','Dynamax, Shiny','Dynamax Shiny','Favorite / Dynamax','Dynamax; Not Shadow']){
+  assert.equal(raid.lookaheadOwned(max,{...r,flags},'hundo'),true,flags);
+  assert.equal(raid.maxProfile({...r,flags},'Rock',['Flying'])?.mode,'Dynamax',flags);
+ }
+ for(const flags of ['Gigantamax','Gigantamax, Shiny','Gigantamax Shiny','Favorite / Gigantamax','Gigantamax; Not Shadow']){
+  assert.deepEqual(raid.lookaheadFormProgress(gmax,[{...tox,flags}],'hundo'),{forms:['Amped'],unknown:false,complete:false},flags);
+ }
+ assert.equal(raid.lookaheadOwned(shadow,{...p,flags:'Shadow, Purified, Shiny'},'hundo'),false);
+ assert.equal(raid.lookaheadOwned(max,{...r,flags:'Dynamax, Gigantamax, Shiny'},'hundo'),false);
+ assert.equal(raid.lookaheadOwned(max,{...r,flags:'Dynamax Shiny'},'shiny'),false);
+ assert.equal(raid.lookaheadOwned(max,{...r,flags:'Dynamax, Shiny'},'shiny'),true);
+ const notOwned={...shadow,owned:raid.lookaheadOwned(shadow,{...p,flags:'Not Shadow'},'hundo')};
+ assert.equal(raid.lookaheadSuggestion([notOwned],'hundo','raid'),notOwned);
+});

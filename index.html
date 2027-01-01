@@ -2171,8 +2171,8 @@ function collectionFormLabel(p){
  return Object.hasOwn(labels,key)?labels[key]:form;
 }
 function collectionFormBadge(label){return label?'<span class="tile-form">'+esc(label)+'</span>':''}
-function pokeTileIVLabel(p){let values=[p.atk,p.def,p.hp];if(!values.every(v=>(typeof v==='number'||(typeof v==='string'&&v.trim()!==''))&&Number.isInteger(Number(v))&&Number(v)>=0&&Number(v)<=15))return '';return ' <span class="tile-iv">'+Math.round(pokeIVTotal(p)*100/45)+'% IV</span>'}
-function pokeIVTotal(p){let v=[p.atk,p.def,p.hp];return v.every(x=>x!==undefined&&x!==null&&x!==''&&Number.isFinite(Number(x)))?v.reduce((a,x)=>a+Number(x),0):null}
+function pokeTileIVLabel(p){const total=pokeIVTotal(p);return total===null?'':' <span class="tile-iv">'+Math.round(total*100/45)+'% IV</span>'}
+function pokeIVTotal(p){const values=[p.atk,p.def,p.hp];return values.every(x=>(typeof x==='number'||typeof x==='string'&&/^\d+$/.test(x.trim()))&&Number.isInteger(Number(x))&&Number(x)>=0&&Number(x)<=15)?values.reduce((a,x)=>a+Number(x),0):null}
 async function refreshCollectionImages(button,importedIds){
  const root=document.getElementById('pokeList');
  if(!root||button?.disabled)return;
@@ -2458,15 +2458,32 @@ function collectionAppraisalStars(p,token){
 }
 // Numeric searches use only known, valid observations. A missing or malformed
 // CP/HP/dex cannot prove that a Pokémon is outside an excluded range.
+// CP bounds and pasted numeric searches use identical observation rules.
+function collectionKnownPositiveInteger(value){
+ if(typeof value!=='number'&&(typeof value!=='string'||!/^\d+$/.test(value.trim())))return null;
+ const n=Number(value);
+ return Number.isSafeInteger(n)&&n>0?n:null;
+}
+function collectionCPBoundsMatch(p,filters){
+ if(!filters.minCP&&!filters.maxCP)return true;
+ const cp=collectionKnownPositiveInteger(p.cp);
+ if(cp===null)return false;
+ for(const [bound,isMin] of [[filters.minCP,true],[filters.maxCP,false]]){
+  if(!bound)continue;
+  if(typeof bound!=='number'&&(typeof bound!=='string'||!/^\d+$/.test(bound.trim())))return false;
+  const n=Number(bound);
+  if(!Number.isSafeInteger(n)||n<0||(isMin?cp<n:cp>n))return false;
+ }
+ return true;
+}
 function collectionNumericTerm(p,dex,token,getKnownDex){
  const stat=/^(!*)\s*(cp|hp)\s*(\d{1,12}|\d{1,12}-\d{0,12}|-\d{1,12})$/.exec(token);
  const number=/^(!*)\s*#?\s*(\d{1,12}|\d{1,12}-\d{0,12}|-\d{1,12})$/.exec(token);
  if(!stat&&!number)return /^!*\s*(?:(?:cp|hp)\s*[0-9-]+|#?\s*[0-9-]+)$/.test(token)?false:null;
  const prefix=(stat||number)[1],range=stat?stat[3]:number[2];
  const value=!stat?(getKnownDex?getKnownDex():collectionSearchKnownDex(p,dex)):stat[2]==='cp'?p.cp:(p.maxHP??p.currentHP);
- if(typeof value!=='number'&&(typeof value!=='string'||!/^\d+$/.test(value.trim())))return false;
- const n=Number(value);
- if(!Number.isSafeInteger(n)||n<=0)return false;
+ const n=collectionKnownPositiveInteger(value);
+ if(n===null)return false;
  const [low,high]=range.split('-');
  if(low&&high&&Number(low)>Number(high))return false;
  const found=collectionSearchNumber(n,range);
@@ -2551,7 +2568,12 @@ function collectionSearchTerm(p,dex,token,counts,getKnownDex){
  if(statAppraisal!==null)return statAppraisal;
  const family=/^(!*)\+\s*(.+)$/.exec(token);
  if(family){
-  const known=typeof globalThis.GoPokedex?.inEvolutionFamily==='function'?GoPokedex.inEvolutionFamily(typeof collectionSearchReference!=='undefined'?collectionSearchReference:null,dex,family[2]):null;
+  // Family membership needs the same verified Dex identity as numeric,
+  // species-class and duplicate-count searches. A contradictory import
+  // cannot establish either membership or exclusion.
+  const identity=getKnownDex?getKnownDex():collectionSearchKnownDex(p,dex);
+  if(identity===null)return false;
+  const known=typeof globalThis.GoPokedex?.inEvolutionFamily==='function'?GoPokedex.inEvolutionFamily(typeof collectionSearchReference!=='undefined'?collectionSearchReference:null,identity,family[2]):null;
   return known===null?false:family[1].length%2===1?!known:known;
  }
  if(token.startsWith('!')){const prefix=/^!+/.exec(token)[0],rest=token.slice(prefix.length).trim();return !!rest&&(prefix.length%2===1?!collectionSearchTerm(p,dex,rest):collectionSearchTerm(p,dex,rest));}
@@ -2576,7 +2598,7 @@ function matchCollectionStatus(p,flag){
  if(wanted==='shundo')return tokens.includes('shiny')&&[p.atk,p.def,p.hp].every(iv=>iv===15||typeof iv==='string'&&iv.trim()==='15');
  return tokens.includes(wanted);
 }
-function filterPokemon(q){let f=pokemonFilters,term=String(q||'').toLowerCase().trim(),parsed=parseCollectionSearch(term);if(parsed.some(group=>group.some(token=>/^!*\s*count\s*[0-9-]*$/.test(token))))parsed.counts=collectionSpeciesCounts(data.pokemon,dexNumber);let rows=data.pokemon.filter(p=>{let n=dexNumber(p),types=resolvedPokemonTypes(p).types,iv=pokeIVTotal(p),cp=Number(p.cp)||0;if(!matchesCollectionSearch(p,n,term,parsed))return false;if(f.type&&!types.some(t=>t.toLowerCase()===f.type.toLowerCase()))return false;if(!matchCollectionStatus(p,f.flag))return false;if(f.minIV&&(iv===null||iv<Number(f.minIV)))return false;if(f.minCP&&cp<Number(f.minCP))return false;if(f.maxCP&&cp>Number(f.maxCP))return false;return true});rows.sort((a,b)=>f.sort==='dex'?(dexNumber(a)??99999)-(dexNumber(b)??99999):f.sort==='cpHigh'?(Number(b.cp)||0)-(Number(a.cp)||0):f.sort==='cpLow'?(Number(a.cp)||0)-(Number(b.cp)||0):f.sort==='ivHigh'?(pokeIVTotal(b)??-1)-(pokeIVTotal(a)??-1):String(a.name).localeCompare(String(b.name)));let list=document.getElementById('pokeList');if(!list)return;list.innerHTML='<p class="muted">'+rows.length+' of '+data.pokemon.length+' Pokémon</p>'+(rows.length?'<div class="poke-grid">'+rows.map(p=>{const form=collectionFormLabel(p),dex=dexNumber(p),cp=Number(p.cp);return '<section class="poke-tile" role="button" tabindex="0" data-tile-id="'+esc(p.id)+'" aria-label="View '+esc(p.name)+(form?', '+esc(form):'')+' details">'+pokemonPhotoTile(p)+'<div class="collection-tile-meta"><h3>'+esc(p.name)+pokeTileIVLabel(p)+(p.nickname?' · '+esc(p.nickname):'')+'</h3>'+collectionFormBadge(form)+(dex?'<div class="dex-label">#'+String(dex).padStart(4,'0')+'</div>':'')+(Number.isInteger(cp)&&cp>0?'<span class="collection-list-cp">CP '+cp+'</span>':'')+'</div></section>'}).join('')+'</div>':'<p class="muted">No Pokémon match your filters.</p>');list.querySelectorAll('[data-tile-id]').forEach(node=>{let id=node.dataset.tileId;node.addEventListener('click',()=>showPokemonDetail(id));node.addEventListener('keydown',e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();showPokemonDetail(id)}})});showPokemonPhotos()}
+function filterPokemon(q){let f=pokemonFilters,term=String(q||'').toLowerCase().trim(),parsed=parseCollectionSearch(term);if(parsed.some(group=>group.some(token=>/^!*\s*count\s*[0-9-]*$/.test(token))))parsed.counts=collectionSpeciesCounts(data.pokemon,dexNumber);let rows=data.pokemon.filter(p=>{let n=dexNumber(p),types=resolvedPokemonTypes(p).types,iv=pokeIVTotal(p);if(!matchesCollectionSearch(p,n,term,parsed))return false;if(f.type&&!types.some(t=>t.toLowerCase()===f.type.toLowerCase()))return false;if(!matchCollectionStatus(p,f.flag))return false;if(f.minIV&&(iv===null||iv<Number(f.minIV)))return false;if(!collectionCPBoundsMatch(p,f))return false;return true});rows.sort((a,b)=>f.sort==='dex'?(dexNumber(a)??99999)-(dexNumber(b)??99999):f.sort==='cpHigh'?(Number(b.cp)||0)-(Number(a.cp)||0):f.sort==='cpLow'?(Number(a.cp)||0)-(Number(b.cp)||0):f.sort==='ivHigh'?(pokeIVTotal(b)??-1)-(pokeIVTotal(a)??-1):String(a.name).localeCompare(String(b.name)));let list=document.getElementById('pokeList');if(!list)return;list.innerHTML='<p class="muted">'+rows.length+' of '+data.pokemon.length+' Pokémon</p>'+(rows.length?'<div class="poke-grid">'+rows.map(p=>{const form=collectionFormLabel(p),dex=dexNumber(p),cp=Number(p.cp);return '<section class="poke-tile" role="button" tabindex="0" data-tile-id="'+esc(p.id)+'" aria-label="View '+esc(p.name)+(form?', '+esc(form):'')+' details">'+pokemonPhotoTile(p)+'<div class="collection-tile-meta"><h3>'+esc(p.name)+pokeTileIVLabel(p)+(p.nickname?' · '+esc(p.nickname):'')+'</h3>'+collectionFormBadge(form)+(dex?'<div class="dex-label">#'+String(dex).padStart(4,'0')+'</div>':'')+(Number.isInteger(cp)&&cp>0?'<span class="collection-list-cp">CP '+cp+'</span>':'')+'</div></section>'}).join('')+'</div>':'<p class="muted">No Pokémon match your filters.</p>');list.querySelectorAll('[data-tile-id]').forEach(node=>{let id=node.dataset.tileId;node.addEventListener('click',()=>showPokemonDetail(id));node.addEventListener('keydown',e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();showPokemonDetail(id)}})});showPokemonPhotos()}
 const huntSuggestionSources=Object.freeze({
  wild:'https://www.reddit.com/r/TheSilphRoad/comments/1rp0ld2/the_flattening_of_shiny_rates_and_future/',
  legendary:'https://www.reddit.com/r/TheSilphRoad/comments/btum0y/cresselia_shiny_rate/',

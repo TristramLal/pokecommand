@@ -528,6 +528,15 @@ const RaidSchedule=(()=>{
   if(lookaheadShinyBenchmark(row))return '~1 in 20 · historical Legendary benchmark';
   return verifiedLookaheadShinyBoost(row)?'Boosted shiny chance':row.special?'Limited battle session':row.kind==='Max'?'Useful Max Battle target':row.tier==='5'?'Five-star target':'Featured rotation';
  }
+ // Only exact status segments or legacy groups made entirely of known
+ // status words count as form evidence. Never extract a positive marker
+ // from descriptive notes such as "Not Shadow" or "No / Dynamax".
+ function recordedBattleFlags(p){
+  return new Set(String(p.flags??'').toLowerCase().split(/[,;|]/).flatMap(part=>{
+   const tokens=part.trim().split(/[\s/]+/).filter(Boolean);
+   return tokens.every(t=>/^(?:dynamax|gigantamax|shiny|shadow|lucky|purified|legendary|favourite|favorite)$/.test(t))?tokens:[];
+  }));
+ }
  function toxtricityGmaxForm(p,flags){
   const plain=value=>String(value??'').trim().toLowerCase().replace(/[()]/g,' ').replace(/\s+/g,' ').trim();
   const name=plain(p.name),form=plain(p.form);
@@ -558,7 +567,7 @@ const RaidSchedule=(()=>{
   if(row.kind!=='Max'||row.name!=='Gigantamax Toxtricity'||row.battleMode!=='max-community-day')return null;
   const recorded=new Set();
   for(const p of collection){
-   const flags=new Set(String(p.flags??'').toLowerCase().split(/[\s,;|/]+/));
+   const flags=recordedBattleFlags(p);
    const achieved=goal==='shiny'?lookaheadShinyMarked(p):['atk','def','hp'].every(k=>String(p[k])==='15');
    if(!achieved)continue;
    const form=toxtricityGmaxForm(p,flags);
@@ -571,7 +580,7 @@ const RaidSchedule=(()=>{
   // The event reveals one of two forms after the win. Do not mark the mixed
   // target collected from an ambiguous species-only record.
   if(row.battleMode==='max-community-day')return false;
-  const flags=new Set(String(p.flags??'').toLowerCase().split(/[\s,;|/]+/));
+  const flags=recordedBattleFlags(p);
   const neat=s=>String(s??'').trim().toLowerCase().replace(/[()]/g,' ').replace(/\s+/g,' ').trim();
   // Match the base labels used by the Pokédex without treating an unknown
   // form as base. Only the explicit Therian/Incarnate aliases are accepted.
@@ -768,10 +777,7 @@ const RaidSchedule=(()=>{
   const name=plain(p.name),form=plain(p.form);
   const exact=(species,variant)=>(name===species&&form===variant)||
    ((name===variant+' '+species||name===species+' '+variant)&&(!form||form===variant));
-  const flags=new Set(String(p.flags??'').toLowerCase().split(/[,;|/]+/).flatMap(part=>{
-   const tokens=part.trim().split(/\s+/);
-   return tokens.every(t=>/^(?:dynamax|gigantamax|shiny|shadow|lucky|purified|legendary|favourite|favorite)$/.test(t))?tokens:[];
-  }));
+  const flags=recordedBattleFlags(p);
   // Exact mode in the form/name field is a recorded status, not a nickname.
   // Do not guess from arbitrary text, or conflicting Shadow/Purified records.
   const bareForm=['','normal','standard','base','default'].includes(form);
