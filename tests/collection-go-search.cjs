@@ -245,7 +245,7 @@ test('tappable search examples keep extra filters and can restore the exact orig
 });
 
 test('copy current search copies exactly on explicit request, with safe manual selection fallback',async()=>{
- const controls=Object.fromEntries(['#search','#clearCollectionSearch','#collectionSearchExampleUndo','#collectionSearchCopy','#collectionSearchCopyStatus','#collectionExtraFilterHint'].map(id=>[id,{hidden:true,value:'',textContent:'',isConnected:true,focus(){this.focused=true},select(){this.selected=true}}]));
+ const controls=Object.fromEntries(['#search','#clearCollectionSearch','#collectionSearchExampleUndo','#collectionSearchCopy','#collectionSearchCopyStatus','#collectionSearchReviewStatus','#collectionExtraFilterHint'].map(id=>[id,{hidden:true,value:'',textContent:'',isConnected:true,focus(){this.focused=true},select(){this.selected=true}}]));
  const root={querySelector:id=>controls[id]};
  const copies=[],clipboard={writeText:async t=>{copies.push(t)}};
  const state=vm.createContext({document:{querySelector:id=>root.querySelector(id),getElementById:id=>root.querySelector('#'+id)},navigator:{clipboard},filterPokemon:()=>{}});
@@ -254,6 +254,13 @@ test('copy current search copies exactly on explicit request, with safe manual s
  state.setCollectionQuery(q);assert.deepEqual(copies,[]);
  assert.equal(controls['#collectionSearchCopy'].hidden,false);
  await state.copyCollectionSearch();assert.deepEqual(copies,[q]);assert.equal(controls['#collectionSearchCopyStatus'].textContent,'Search copied.');
+ state.setCollectionQuery('!missingiv&shiny');
+ assert.equal(controls['#collectionSearchReviewStatus'].hidden,false);
+ await state.copyCollectionSearch();
+ assert.equal(copies.at(-1),'!missingiv&shiny');
+ assert.match(controls['#collectionSearchCopyStatus'].textContent,/Not compatible with Pokémon GO/);
+ state.setCollectionQuery('missingivory');
+ assert.equal(controls['#collectionSearchReviewStatus'].hidden,true);
  state.setCollectionQuery('25');assert.equal(controls['#collectionSearchCopyStatus'].hidden,true);
  clipboard.writeText=async()=>{throw Error('Permission denied')};controls['#search'].selected=false;
  await state.copyCollectionSearch();assert.equal(controls['#search'].selected,true);assert.match(controls['#collectionSearchCopyStatus'].textContent,/Use Copy/);
@@ -261,7 +268,7 @@ test('copy current search copies exactly on explicit request, with safe manual s
  const pending=state.copyCollectionSearch();state.setCollectionQuery('94');settle();await pending;
  assert.equal(controls['#collectionSearchCopyStatus'].hidden,true);
  state.setCollectionQuery('');assert.equal(controls['#collectionSearchCopy'].hidden,true);await state.copyCollectionSearch();
- assert.deepEqual(copies,[q]);
+ assert.deepEqual(copies,[q,'!missingiv&shiny']);
 });
 
 test('Max move search uses the planner eligibility and known levels without guessing unknown or stale values',()=>{
@@ -770,4 +777,29 @@ test('shundo search, exclusions and status filter use recorded appraisal evidenc
   assert.equal(ctx.matchesCollectionSearch(row,row.dex,'25&shundo'),expected[i]===true);
  });
  assert.deepEqual(rows,before);
+});
+
+test('collection review searches find incomplete recorded IVs and primary moves without changing records',()=>{
+ const rows=[
+  {name:'Mewtwo',dex:150,atk:0,def:0,hp:0,fast:'Psycho Cut',charged:'Ice Beam'},
+  {name:'Glaceon',dex:471,atk:'15',def:'15',hp:'',fast:'Frost Breath',charged:'Unknown Charged Move'},
+  {name:'Blastoise',dex:9,atk:15,def:15,hp:15,fast:'',charged:'Hydro Cannon'},
+  {name:'Gengar',dex:94,atk:15,def:16,hp:15,fast:'Shadow Claw',charged:'Shadow Ball',charged2:''},
+  {name:'Machamp',dex:68,atk:15,def:15,hp:15,fast:'not detected',charged:'Dynamic Punch',fastType:'Fighting'},
+  {name:'Lapras',dex:131,atk:15,def:15,hp:15,fast:'Ice Shard',charged:'Surf',charged2:'Unknown'},
+  {name:'Unown',dex:201,atk:true,def:15,hp:15,fast:'Hidden Power',charged:'Struggle'}
+ ];
+ const saved=structuredClone(rows);
+ const found=q=>rows.filter(p=>ctx.matchesCollectionSearch(p,p.dex,q)).map(p=>p.name);
+ assert.deepEqual(found('missingiv'),['Glaceon','Gengar','Unown']);
+ assert.deepEqual(found('missingmoves'),['Glaceon','Blastoise','Machamp']);
+ assert.deepEqual(found('missingiv&missingmoves'),['Glaceon']);
+ assert.deepEqual(found('!missingiv&!missingmoves'),['Mewtwo','Lapras']);
+ assert.deepEqual(found('missingmoves&4*'),['Blastoise','Machamp']);
+ assert.deepEqual(found('!missingmoves&201'),['Unown']);
+ assert.deepEqual(found('missingiv,missingmoves'),['Glaceon','Blastoise','Gengar','Machamp','Unown']);
+ assert.deepEqual(rows,saved);
+ assert.match(html,/aria-label="Collection review searches"/);
+ assert.match(html,/data-search-example="missingiv"/);
+ assert.match(html,/data-search-example="missingmoves"/);
 });
