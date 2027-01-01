@@ -3000,7 +3000,12 @@ jobs:
                               expect(hint).to_contain_text('Name, form or Pokédex number not confirmed')
                           assert calc(rows[3])==first
                           assert page.evaluate('()=>JSON.stringify(data.pokemon)')==recorded
-                          # Exact synthetic team: real suggested and custom estimate cards.
+                          # Exact synthetic team: open the actual visible Standard Build Team view.
+                          # The default Schedule view leaves #team in a hidden panel.
+                          page.locator('[data-raid-view="build"]').click()
+                          page.locator('[data-raid-mode="standard"]').click()
+                          expect(page.locator('#raidView-build')).to_be_visible()
+                          expect(page.locator('#raidMode-standard')).to_be_visible()
                           page.evaluate("()=>{data.pokemon=[{id:'synthetic-dual-garchomp',name:'Garchomp',cp:3800,fast:'Dragon Tail',charged:'Outrage',charged2:'Earth Power',atk:15,def:15,hp:15}];plannedRaid={name:'Aggron',kind:'Standard',tier:3,weaknesses:['Fighting','Ground','Water'],start:Date.now()-1000,end:Date.now()+300000};team()}")
                           result=page.locator('#team [data-solo-result]');result.scroll_into_view_if_needed()
                           expect(result).to_have_text('70%–91% of Aggron’s HP')
