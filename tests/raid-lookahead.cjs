@@ -1093,3 +1093,50 @@ test('Lookahead battle-form ownership needs a standalone or fully recognised leg
  const notOwned={...shadow,owned:raid.lookaheadOwned(shadow,{...p,flags:'Not Shadow'},'hundo')};
  assert.equal(raid.lookaheadSuggestion([notOwned],'hundo','raid'),notOwned);
 });
+
+test('following-week preview picks only new unowned qualifying arrivals and never compares unverified odds',()=>{
+ const clock=Date.parse('2027-01-01T17:00:00+10:00');
+ const current=raid.lookahead(null,clock,{goal:'shiny',resource:'raid'});
+ const next=raid.lookahead(null,clock,{goal:'shiny',resource:'raid',week:1});
+ const preview=raid.lookaheadNextArrival(current,next,'shiny','raid',clock);
+ assert.equal(preview.target.name,'Mega Froslass');
+ assert.equal(preview.betterReviewedOdds,false,'boost alone is not numerical proof');
+ assert.notEqual(raid.lookaheadNextArrival(current,next.map(r=>({...r,owned:r.name==='Mega Froslass'})),'shiny','raid',clock)?.target.name,'Mega Froslass');
+ assert.equal(raid.lookaheadNextArrival(current,current,'shiny','raid',clock),null);
+ assert.equal(raid.lookaheadNextArrival(current,next,'shiny','max',clock),null);
+ assert.equal(raid.lookaheadNextArrival(current,next.map(r=>({...r,shiny:undefined})),'shiny','raid',clock),null);
+ assert.equal(raid.lookaheadNextArrival(current,next.map(r=>({...r,owned:true})),'shiny','raid',clock),null);
+ const hundoNow=raid.lookahead(null,clock,{goal:'hundo',resource:'raid'});
+ const hundoNext=raid.lookahead(null,clock,{goal:'hundo',resource:'raid',week:1});
+ const shadow=hundoNow.find(r=>r.name==='Shadow Dialga');
+ const latias=hundoNext.find(r=>r.name==='Mega Latias');
+ assert.ok(shadow&&latias);
+ assert.equal(raid.lookaheadNextArrival([shadow],[latias],'hundo','raid',clock)?.betterReviewedOdds,true);
+ assert.equal(raid.lookaheadNextArrival([shadow],[{...latias,community:true}],'hundo','raid',clock)?.betterReviewedOdds,false);
+ assert.equal(raid.lookaheadNextArrival([shadow],[{...latias,hundoFloor:undefined}],'hundo','raid',clock)?.betterReviewedOdds,false);
+ const maxClock=Date.parse('2027-01-06T12:00:00+10:00');
+ const outside=raid.lookahead(null,maxClock,{week:1,goal:'shiny',resource:'max',inteleonWindow:null});
+ assert.ok(outside.every(r=>r.name!=='Gigantamax Inteleon'));
+ const ineligible=raid.lookaheadNextArrival([],outside,'shiny','max',maxClock);
+ assert.notEqual(ineligible?.target.name,'Gigantamax Inteleon');
+});
+
+test('rendered condensed following-week cue respects goal, ownership and selected window',()=>{
+ const fs=require('node:fs'),vm=require('node:vm'),html=fs.readFileSync('index.html','utf8');
+ const root={dataset:{},querySelectorAll:()=>[],querySelector:()=>({})};
+ const env={RaidSchedule:raid,document:{getElementById:()=>root},lookaheadView:{week:0,goal:'shiny',resource:'raid'},data:{pokemon:[]},
+  raidScheduleCache:null,raidScheduleBusy:false,raidScheduleError:null,raidScheduleStatus:()=>'',raidRotationDate:{format:t=>new Date(t).toISOString().slice(0,10)},
+  raidCompactWindow:()=>'',eventCalendarButton:()=>'',esc:String,regionalInteleonEvent:()=>null,raidInfographic:()=>''};
+ const ctx=vm.createContext(env);
+ vm.runInContext(html.slice(html.indexOf('function raidLookaheadRows('),html.indexOf('function showMaxLookahead(')),ctx);
+ const clock=Date.parse('2027-01-01T17:00:00+10:00');ctx.renderRaidLookahead(clock);
+ assert.match(root.innerHTML,/data-look-next-preview><b>Next week:<\/b> Mega Froslass/);
+ assert.doesNotMatch(root.innerHTML,/vs now 1 in/);
+ const oddsHTML=ctx.raidLookaheadNextHTML({target:{name:'Mega Latias',start:clock+8*86400000},betterReviewedOdds:true,nextDenominator:216,currentDenominator:1000});
+ assert.match(oddsHTML,/1 in 216 vs now 1 in 1,000/);
+ env.data.pokemon=[{name:'Froslass',form:'Standard',flags:'Shiny'}];
+ ctx.renderRaidLookahead(clock);assert.doesNotMatch(root.innerHTML,/data-look-next-preview><b>Next week:<\/b> Mega Froslass/);
+ env.lookaheadView={week:1,goal:'shiny',resource:'raid'};ctx.renderRaidLookahead(clock);
+ assert.doesNotMatch(root.innerHTML,/data-look-next-preview/);
+ assert.match(html,/raid-lookahead-next\{[^}]*border-top/);
+});

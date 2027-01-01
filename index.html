@@ -265,6 +265,8 @@ body[data-weekend-variant=clone],#weekendHighlight[data-weekend-variant=clone],#
  .raid-lookahead-callouts strong{display:block;color:var(--raid-edge);font-size:.72rem}
  .raid-lookahead-callouts p{margin:.2rem 0 0;font-weight:700}
  .raid-lookahead-callouts small{display:block;margin-top:.15rem}
+ .raid-lookahead-callouts .raid-lookahead-next{margin-top:.4rem;padding-top:.35rem;border-top:1px solid rgba(138,160,208,.22);line-height:1.35;font-weight:normal}
+ .raid-lookahead-next b{font-weight:650}
  .raid-lookahead-row{margin:.45rem 0}
  .raid-lookahead-pool{margin:.5rem 0;padding:.55rem .65rem;border:1px solid rgba(211,166,255,.3);border-radius:10px;background:rgba(128,151,196,.045);min-width:0;overflow-wrap:anywhere}
  .raid-lookahead-pool>summary{min-height:44px;align-content:center;color:#d3a6ff;font-weight:700;cursor:pointer}
@@ -3550,8 +3552,21 @@ function setRaidScheduleQuery(value){
  renderRaidSchedule();
 }
 let lookaheadView={week:0,goal:'shiny',resource:'all'};
-function raidLookaheadRows(now=Date.now()){
- return RaidSchedule.lookahead(raidScheduleCache,now,{...lookaheadView,inteleonWindow:regionalInteleonEvent(now)});
+function raidLookaheadRows(now=Date.now(),view=lookaheadView){
+ return RaidSchedule.lookahead(raidScheduleCache,now,{...view,inteleonWindow:regionalInteleonEvent(now)});
+}
+function raidLookaheadOwnedRows(rows,goal){
+ return rows.map(r=>{
+  const formProgress=RaidSchedule.lookaheadFormProgress(r,data.pokemon,goal);
+  return {...r,formProgress,owned:formProgress?formProgress.complete:data.pokemon.some(p=>RaidSchedule.lookaheadOwned(r,p,goal))};
+ });
+}
+function raidLookaheadNextHTML(preview){
+ if(!preview)return '';
+ const r=preview.target;
+ const date=raidRotationDate.format(r.start);
+ const evidence=r.community||r.communityShiny||r.battleMode==='max-community-day'?' · Community-listed':preview.betterReviewedOdds?' · 1 in '+preview.nextDenominator.toLocaleString('en-AU')+' vs now 1 in '+preview.currentDenominator.toLocaleString('en-AU'):'';
+ return '<small class="raid-lookahead-next" data-look-next-preview><b>Next week:</b> '+esc(r.name)+' · '+esc(date)+esc(evidence)+'</small>';
 }
 function maxResourceGuideHTML(open=false){
  const rows=RaidSchedule.maxResourceGuide?.()||[];
@@ -3621,12 +3636,11 @@ function lookaheadEncounterBudgetHTML(row,goal){
 function renderRaidLookahead(now=Date.now()){
  const root=document.getElementById('raidLookahead');if(!root)return;
  const rows=raidLookaheadRows(now);
- const listed=rows.map(r=>{
-  const formProgress=RaidSchedule.lookaheadFormProgress(r,data.pokemon,lookaheadView.goal);
-  return {...r,formProgress,owned:formProgress?formProgress.complete:data.pokemon.some(p=>RaidSchedule.lookaheadOwned(r,p,lookaheadView.goal))};
- });
+ const listed=raidLookaheadOwnedRows(rows,lookaheadView.goal);
+ const nextRows=lookaheadView.week===0?raidLookaheadOwnedRows(raidLookaheadRows(now,{...lookaheadView,week:1}),lookaheadView.goal):[];
+ const nextPreviews=Object.fromEntries(['raid','max'].map(kind=>[kind,RaidSchedule.lookaheadNextArrival(listed,nextRows,lookaheadView.goal,kind,now)]));
  const status=raidScheduleStatus({busy:raidScheduleBusy,error:raidScheduleError,snapshot:raidScheduleCache,now,hasAnnouncements:rows.length>0,hasSavedListings:rows.length>0}).replace('official announcements only','reviewed fallback listings').replace('official announcements while','reviewed fallback listings while');
- const key=JSON.stringify([lookaheadView,status,listed,raidRotationDate.format(now),listed.map(r=>lookaheadSuggestionTiming(r,now))]);if(root.dataset.renderKey===key)return;
+ const key=JSON.stringify([lookaheadView,status,listed,raidRotationDate.format(now),listed.map(r=>lookaheadSuggestionTiming(r,now)),nextPreviews]);if(root.dataset.renderKey===key)return;
  const focused=root.contains?.(document.activeElement)?lookaheadControlKey(document.activeElement):'';
  const opened=new Set([...root.querySelectorAll('.raid-lookahead-source[open]')].map(d=>d.dataset.lookKey));
  const openedPools=new Set([...root.querySelectorAll('.raid-lookahead-pool[open]')].map(d=>d.dataset.lookPoolKey));
@@ -3646,7 +3660,7 @@ function renderRaidLookahead(now=Date.now()){
    const timing=lookaheadSuggestionTiming(first,now);
    const empty=listed.some(r=>resource(r)===kind)?'All listed targets recorded':'No qualifying listings yet';
    return '<div data-resource="'+kind+'"><strong>'+label+'</strong><p>'+esc(first?first.name:empty)+'</p>'+(first?'<small class="raid-small">'+esc(reason(first))+'</small>':'')+
-    (timing?'<small class="raid-small" data-look-suggestion-timing>'+esc(timing)+'</small>':'')+'</div>';
+    (timing?'<small class="raid-small" data-look-suggestion-timing>'+esc(timing)+'</small>':'')+raidLookaheadNextHTML(nextPreviews[kind])+'</div>';
   }).join('')+'</div>'+
   (listed.length?renderLookaheadTargetCards(listed,(r,i)=>{
    const sessionKey=r.session&&JSON.stringify([r.session.url,r.session.start,r.session.end]);

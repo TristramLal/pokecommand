@@ -502,6 +502,24 @@ const RaidSchedule=(()=>{
   // unconfirmed community listing, without claiming better odds.
   return eligible.find(exactReviewedLookahead)||eligible[0]||null;
  }
+ // The next-window callout is a planning cue, not a ranking of unknown
+ // encounter odds. Never duplicate a boss already listed for this window.
+ function lookaheadNextArrival(current,following,goal,resource,now){
+  if(!Number.isFinite(now)||!['shiny','hundo'].includes(goal)||!['raid','max'].includes(resource))return null;
+  const identity=r=>[r.kind,r.name,!!r.special].join('|');
+  const activeKeys=new Set(current.map(identity));
+  const boundary=now+7*day;
+  const arrivals=following.filter(r=>Number.isFinite(r.start)&&Number.isFinite(r.end)&&r.start>=boundary&&r.end>r.start&&!activeKeys.has(identity(r))&&(goal!=='shiny'||r.shiny===true&&!r.shinyUnavailable));
+  const next=lookaheadSuggestion(arrivals,goal,resource);
+  if(!next)return null;
+  const first=lookaheadSuggestion(current,goal,resource);
+  const rate=goal==='hundo'?lookaheadHundoOdds:lookaheadShinyBenchmark;
+  const earlier=rate(first),later=rate(next);
+  // Compare only verified numerical denominators for the same hunt goal.
+  // A "boosted" or community-listed target has no comparable numerical basis.
+  const betterReviewedOdds=!!(earlier&&later&&later.denominator<earlier.denominator);
+  return {target:next,betterReviewedOdds,...(betterReviewedOdds?{currentDenominator:earlier.denominator,nextDenominator:later.denominator}:{})};
+ }
  function lookaheadShinyBenchmark(row){
   if(!row||row.kind!=='Standard'||String(row.tier)!=='5'||row.shiny!==true||row.special||row.boosted||communityLookahead(row)||row.shinyUnavailable)return null;
   if(!reviewedLookahead.some(r=>r.kind==='Standard'&&r.tier==='5'&&r.name===row.name&&r.start===row.start&&r.end===row.end&&r.url===row.url&&r.shiny&&!r.special&&!r.boosted&&!r.community))return null;
@@ -841,6 +859,6 @@ const RaidSchedule=(()=>{
   };
   walk(0,[],[],0);return best;
  }
- return {lookahead,lookaheadOwned,lookaheadFormProgress,lookaheadHundoOdds,lookaheadSuggestion,lookaheadReason,lookaheadShinyLabel,lookaheadMaxCP,maxMondayGuide,maxMondayHuntWindows,lookaheadEntryHint,maxResourceGuide,lookaheadEventBonuses,lookaheadShinyBenchmark,lookaheadEncounterChances,maxQuickPicks,kinds,normalize,visible,hasShiny,rotations,rotationMemberShiny,eventLineups,plannerKey,plannerChoices,catchCP,weak,maxBossPresets,time,doubleWeak,goWeaknessSearch,counterProfile,compareCounters,maxProfile,maxRoleRows};
+ return {lookahead,lookaheadNextArrival,lookaheadOwned,lookaheadFormProgress,lookaheadHundoOdds,lookaheadSuggestion,lookaheadReason,lookaheadShinyLabel,lookaheadMaxCP,maxMondayGuide,maxMondayHuntWindows,lookaheadEntryHint,maxResourceGuide,lookaheadEventBonuses,lookaheadShinyBenchmark,lookaheadEncounterChances,maxQuickPicks,kinds,normalize,visible,hasShiny,rotations,rotationMemberShiny,eventLineups,plannerKey,plannerChoices,catchCP,weak,maxBossPresets,time,doubleWeak,goWeaknessSearch,counterProfile,compareCounters,maxProfile,maxRoleRows};
 })();
 if(typeof module!=='undefined')module.exports=RaidSchedule;
