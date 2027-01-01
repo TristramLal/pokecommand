@@ -2603,7 +2603,8 @@ jobs:
                       check("!@3ghost",["secondOrdinary","typedAmbiguous"])
                       check("@3water",["typedAmbiguous"])
                       check("!@3Shadow Ball",["secondOrdinary","ambiguous","typedAmbiguous"])
-                      check("!@2Shadow Ball",["ordinary","unknown","secondOrdinary","secondLegacy","conflict","formConflict","ambiguous","typedAmbiguous"])
+                      # "Unrecorded" is a placeholder, not evidence that a charged attack differs.
+                      check("!@2Shadow Ball",["ordinary","secondOrdinary","secondLegacy","conflict","formConflict","ambiguous","typedAmbiguous"])
                       check("!@1",[])
                       check("!@",[])
                       check("!@special&150",["ordinary","secondOrdinary"])
