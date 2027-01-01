@@ -72,6 +72,7 @@ function stageAssertActive(){
 const stageAccountToggle=document.getElementById('stage-account-toggle');
 let stageLastSaveAt=null,stageSaveUnconfirmed=false,stageNewerSave=false;
 let stageMetadataReceipt=null,stageCheckingReceipt=false;
+let stageAutoDispatch=false,stageAutoReceiptPending=null;
 function stageIsNewerSave(error){
   return error.status===409&&/^(?:Another session saved newer data|A newer staging copy was saved)\./.test(error.message);
 }
@@ -113,7 +114,7 @@ function stageQueueAutoSave(){
   // until it finishes; never publish just metadata ahead of a pending photo.
   if(stageReadingPhoto){stageQueueAutoSave();return}
   const button=document.getElementById('stage-save');
-  if(button&&!button.disabled)button.click();
+  if(button&&!button.disabled){stageAutoDispatch=true;try{button.click()}finally{stageAutoDispatch=false}}
  },3000);
 }
 function stagePaintCollectionSync(){
@@ -123,6 +124,7 @@ function stagePaintCollectionSync(){
   const text=!navigator.onLine ? (dirty?'Offline · Unsaved changes in this tab':'Offline')
     : stageSaving ? 'Saving to account…'
     : stageNewerSave ? 'A newer account save exists · Your edits are still in this tab'
+    : stageCheckingReceipt ? 'Checking your last save…'
     : stageSaveUnconfirmed ? 'Save not confirmed · Check your saved account before retrying'
     : dirty&&stageAutoFailed ? 'Not saved · Open Account for details'
     : dirty&&stageAutoEligible() ? 'Automatic save pending · Keep the app open'
@@ -134,7 +136,7 @@ function stagePaintCollectionSync(){
   const globalStatus=document.getElementById('stage-sync-status');
   if(globalStatus){
     const short=stageSaving?'Saving changes…':stageNewerSave?'Newer account save · Open Account':
-      stageSaveUnconfirmed?'Save not confirmed · Open Account':dirty&&stageAutoFailed?'Not saved · Open Account':
+      stageCheckingReceipt?'Checking last save…':stageSaveUnconfirmed?'Save not confirmed · Open Account':dirty&&stageAutoFailed?'Not saved · Open Account':
       dirty&&stageAutoEligible()?'Saving automatically…':dirty?'Unsaved changes · Open Account':stageRevision>0?'Saved to account':'No account save yet';
     if(globalStatus.textContent!==short)globalStatus.textContent=short;
     globalStatus.hidden=false;
@@ -225,7 +227,7 @@ function stageForget(){
   stageClosed=true; stageCheck++;
   stageClearExport();
   stageCover('This staging session ended. Reopen staging to continue.');
-  stagePhotos.clear();stageRemoteIds.clear();stageRemoteTypes.clear();stageRemoteCache.clear();stagePendingPhotoSave=null;stageMetadataReceipt=null;
+  stagePhotos.clear();stageRemoteIds.clear();stageRemoteTypes.clear();stageRemoteCache.clear();stagePendingPhotoSave=null;stageMetadataReceipt=null;stageAutoReceiptPending=null;
   for(const id of ['view','modal','nav','headerTrainer','stage-sample-dialog','stage-destination-dialog'])document.getElementById(id)?.replaceChildren();
 }
 async function stageRecheck(){
@@ -244,6 +246,7 @@ async function stageRecheck(){
     document.documentElement.dataset.stageOpen='';
     stagePaintCollectionSync();
     if(reopening){document.dispatchEvent(new Event('stage-open'));stageQueueAutoSave();}
+    stageMaybeConfirmAutomaticReceipt();
     if(reopening&&document.getElementById('account-beta-reopen')&&typeof showPokemonPhotos==='function')showPokemonPhotos();
   } catch {
     if(check===stageCheck&&!stageClosed)stageCover('Staging is locked while offline or signed out. Reopen staging or try again.');
@@ -301,6 +304,13 @@ function stageDraftReview(show) {
 }
 // Verify only an ambiguous metadata-only save. Never execute the returned
 // shell, merge an account snapshot, reload a dirty draft or resend a write.
+function stageCreateMetadataReceipt(draft,snapshot,ids){
+ // The caller has already checked every missing saved appraisal was explicitly
+ // confirmed for deletion. The receipt expects exactly the remaining originals.
+ return {account:stageAccount,revision:stageRevision,draft,snapshot:JSON.stringify(snapshot),
+   photos:[...stageRemoteIds].filter(id=>ids.has(id)).map(id=>({id,type:stageRemoteTypes.get(id)})),
+   confirmedRemoved:[...stageConfirmedPhotoDeletions].filter(id=>!ids.has(id))};
+}
 function stageMatchMetadataReceipt(receipt,boot){
  if(!receipt||!boot||boot.account!==receipt.account||boot.chunked!==true||boot.revision!==receipt.revision+1)return false;
  const snapshot=boot.snapshot;
@@ -312,10 +322,23 @@ function stageMatchMetadataReceipt(receipt,boot){
  }
  return JSON.stringify({collection:snapshot.collection,profile:snapshot.profile,teams:snapshot.teams,photos:[]})===receipt.snapshot;
 }
+// One read-only confirmation per interrupted automatic metadata save. Do not
+// resend a write: only the exact existing receipt can clear uncertainty.
+// If offline/covered, defer until the same account is verified active again.
+function stageMaybeConfirmAutomaticReceipt(){
+ const pending=stageAutoReceiptPending;
+ if(!pending)return false;
+ if(stageClosed||stageMetadataReceipt!==pending||!stageSaveUnconfirmed||stageNewerSave){stageAutoReceiptPending=null;return false}
+ if(!stageValid||document.hidden||!navigator.onLine||stageSaving||stageCheckingReceipt||stageCheckSaved.disabled||stageReadingPhoto||stagePendingPhotoSave||stageImportPending)return false;
+ stageAutoReceiptPending=null;
+ void stageCheckMetadataReceipt(document.getElementById('stage-status'));
+ return true;
+}
 async function stageCheckMetadataReceipt(indicator){
  const receipt=stageMetadataReceipt,check=stageCheck,revision=stageRevision;
  const active=()=>{stageAssertActive();if(stageMetadataReceipt!==receipt||stageCheck!==check||stageRevision!==revision||stageSaving||stageReadingPhoto||stagePendingPhotoSave)throw Error('Your account or save changed during the check. Try again.')};
- stageCheckingReceipt=true;stageCheckSaved.disabled=true;
+ if(stageAutoReceiptPending===receipt)stageAutoReceiptPending=null;
+ stageCheckingReceipt=true;stageCheckSaved.disabled=true;stagePaintCollectionSync();
  try{
   active();
   indicator.textContent='Checking your last save without changing this draft…';
@@ -340,6 +363,12 @@ async function stageCheckMetadataReceipt(indicator){
   active();
   stageRevision=boot.revision;stageSaved=receipt.draft;stageMetadataReceipt=null;
   stageSaveUnconfirmed=false;stageNewerSave=false;stageAutoFailed=false;stageLastSaveAt=Date.now();
+  // Reconcile only the already-proven saved photo identities, not this tab's
+  // later draft or local photo blobs. A confirmed photo deletion must stop
+  // being treated as a still-linked original on the next save.
+  stageRemoteIds=new Set(boot.snapshot.photos.map(p=>p.id));
+  stageRemoteTypes.clear();for(const photo of boot.snapshot.photos)stageRemoteTypes.set(photo.id,photo.type);
+  for(const id of receipt.confirmedRemoved??[])stageConfirmedPhotoDeletions.delete(id);
   stageRemoteCache.clear();stageExport.hidden=false;stageDraftReview(stageDraft!==stageSaved);
   indicator.textContent=stageDraft===stageSaved?'Last save confirmed. Your collection is saved to account.':'Last save confirmed. Newer edits are still in this tab.';
  }catch(error){if(!stageClosed)indicator.textContent=error.message;}
@@ -537,6 +566,7 @@ stageExport.addEventListener('click',async()=>{
 document.getElementById('stage-save').addEventListener('click',async()=>{
   const indicator=document.getElementById('stage-status'), button=document.getElementById('stage-save');
   if(stageSaving||stageCheckingReceipt)return;
+  const automatic=stageAutoDispatch;
   stageCancelAutoSave();
   let draft, metadataUnconfirmed=false, photoDeletes=[],metadataReceipt=null;
   try {
@@ -569,7 +599,7 @@ document.getElementById('stage-save').addEventListener('click',async()=>{
         for(const [id,blob] of localPhotos)stageRemoteTypes.set(id,blob.type);
       }else {
         body=JSON.stringify({revision:stageRevision,snapshot});
-        if(stageAccountToggle&&!photoDeletes.length)metadataReceipt={account:stageAccount,revision:stageRevision,draft,snapshot:JSON.stringify(snapshot),photos:[...stageRemoteIds].map(id=>({id,type:stageRemoteTypes.get(id)}))};
+        if(stageAccountToggle)metadataReceipt=stageCreateMetadataReceipt(draft,snapshot,ids);
       }
     }else{
       const previous=await stageSavedPhotos(ids);
@@ -608,10 +638,10 @@ document.getElementById('stage-save').addEventListener('click',async()=>{
       stageDraftReview(stageDraft!==stageSaved);
       stageNewerSave=stageNewerSave||(stageDraft!==stageSaved&&stageIsNewerSave(error));
       stageSaveUnconfirmed=stageSaveUnconfirmed||metadataUnconfirmed||Boolean(stagePendingPhotoSave);
-      if(metadataUnconfirmed&&metadataReceipt&&!stageMetadataReceipt)stageMetadataReceipt=metadataReceipt;
+      if(metadataUnconfirmed&&metadataReceipt&&!stageMetadataReceipt){stageMetadataReceipt=metadataReceipt;if(automatic&&!stageNewerSave)stageAutoReceiptPending=metadataReceipt;}
       indicator.textContent=metadataUnconfirmed?
         'Save not confirmed. The server may have saved this edit. Check the saved copy before retrying.':
         (stagePendingPhotoSave?'Save not confirmed. Retry Save test snapshot: ':'Not saved: ')+error.message;
     }
-  }finally{stageSaving=false;button.disabled=false;stageQueueAutoSave();stagePaintCollectionSync()}
+  }finally{stageSaving=false;button.disabled=false;stageQueueAutoSave();stagePaintCollectionSync();stageMaybeConfirmAutomaticReceipt()}
 });

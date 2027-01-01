@@ -11,7 +11,7 @@ function fixture(){
   navigator:{onLine:true},stageAccountToggle:{},stageBoot:{chunked:true,snapshot:{collection:null,profile:null,teams:[]}},
   stageCollectionKey:'collection',stageProfileKey:'profile',stageTeamPrefix:'team:',
   stageClosed:false,stageValid:true,stageDraft:0,stageSaved:0,stageSaving:false,stageImportPending:false,
-  stagePendingPhotoSave:null,stageReadingPhoto:0,stageNewerSave:false,stageSaveUnconfirmed:false,stageCheckingReceipt:false,stageConfirmedPhotoDeletions:new Set(),
+  stageAutoDispatch:false,stagePendingPhotoSave:null,stageReadingPhoto:0,stageNewerSave:false,stageSaveUnconfirmed:false,stageCheckingReceipt:false,stageConfirmedPhotoDeletions:new Set(),
   stageClearExport(){},stagePaintCollectionSync(){},stageSetPanel(){opened++},
   stageIsAccountKey:k=>['collection','profile'].includes(k)||k.startsWith('team:'),
   stageAssertActive(){assert.ok(ctx.stageValid&&!ctx.stageClosed&&!ctx.document.hidden)},
