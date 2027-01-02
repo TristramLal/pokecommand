@@ -17,6 +17,8 @@ test('Charcadet guide has separate play and evolution deadlines, exact research 
  ctx.renderLiveEvents();
  assert.match(nodes.liveEvents.innerHTML,/<summary>Charcadet catch and evolution guide<\/summary>/);
  assert.match(nodes.liveEvents.innerHTML,/Research hundo: 313 CP/);
+ assert.match(e.guideNote,/psychic&cp-500 for Armarouge or ghost&cp-500 for Ceruledge/);
+ assert.match(e.guideNote,/three low-CP opponents.*cp-1500.*Charcadet as buddy.*first completed battle.*not confirmed/);
  ctx.tab='Today';ctx.renderLiveEvents();
  const markup=nodes.todayEvent.innerHTML+nodes.liveEvents.innerHTML;
  assert.match(markup,/<summary>Charcadet catch and evolution guide<\/summary>/);
@@ -40,4 +42,6 @@ test('Charcadet guide has separate play and evolution deadlines, exact research 
  assert.ok(late);assert.equal(late.end,Date.parse('2027-01-16T11:00Z'));assert.equal(late.bonusOnly,true);
  assert.equal(late.infographicBonuses,undefined);
  assert.doesNotMatch(late.note,/catch Stardust|catch Candy/);
+ assert.match(late.note,/psychic&cp-500 or ghost&cp-500/);
+ assert.match(late.note,/Charcadet as buddy.*first completed battle.*unconfirmed/);
 });

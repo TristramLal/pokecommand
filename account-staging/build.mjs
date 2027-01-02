@@ -906,6 +906,47 @@ for(const marker of ['async function bulkAnalyse(restart=null){','async function
  assets['/bulk-import.js']=replaceOnce(assets['/bulk-import.js'],marker,
   marker+"\n if(accountReaderCheckPending){bulkStatus('Wait for the text-reader check to finish.');return;}");
 }
+// Release temporary signed-in OCR canvases after their final awaited use.
+// Keep original File/Blob bytes and all recognition thresholds unchanged.
+assets['/bulk-import.js']=replaceOnce(assets['/bulk-import.js'],
+ "function bulkReleaseDecodedBitmap(bitmap,index){",
+ "// Drop temporary Canvas backing stores after all awaited recognition work\n// finishes. Saved original Files and reviewed frame Blobs are independent.\nfunction bulkReleaseScratchCanvas(canvas){\n if(!canvas)return;\n for(const axis of ['width','height'])try{canvas[axis]=0}catch(e){bulkLog('canvas-release-error',{axis,error:String(e?.message||e)})}\n}\nfunction bulkReleaseDecodedBitmap(bitmap,index){");
+assets['/bulk-import.js']=replaceOnce(assets['/bulk-import.js'],
+ "   let bitmap=null;\n   try{",
+ "   let bitmap=null,canvas=null;\n   try{");
+assets['/bulk-import.js']=replaceOnce(assets['/bulk-import.js'],
+ "    const canvas=document.createElement('canvas');canvas.width=dimensions.width;canvas.height=dimensions.height;",
+ "    canvas=document.createElement('canvas');canvas.width=dimensions.width;canvas.height=dimensions.height;");
+assets['/bulk-import.js']=replaceOnce(assets['/bulk-import.js'],
+ "    bulkReleaseDecodedBitmap(bitmap,i);\n   }",
+ "    bulkReleaseDecodedBitmap(bitmap,i);bulkReleaseScratchCanvas(canvas);\n   }");
+assets['/bulk-import.js']=replaceOnce(assets['/bulk-import.js'],
+ "  try{\n  const c=document.createElement('canvas'),cw=Math.round(w*rw),ch=Math.round(h*rh);",
+ "  let c=null;\n  try{\n  c=document.createElement('canvas');const cw=Math.round(w*rw),ch=Math.round(h*rh);");
+assets['/bulk-import.js']=replaceOnce(assets['/bulk-import.js'],
+ "}catch(e){bulkLog('cp-header-crop-error',{crop,error:String(e?.message||e)})}",
+ "}catch(e){bulkLog('cp-header-crop-error',{crop,error:String(e?.message||e)})}finally{bulkReleaseScratchCanvas(c)}");
+assets['/bulk-import.js']=replaceOnce(assets['/bulk-import.js'],
+ "  try{\n   const [x,y,rw,rh]=rect,c=document.createElement('canvas');",
+ "  let c=null;\n  try{\n   const [x,y,rw,rh]=rect;c=document.createElement('canvas');");
+assets['/bulk-import.js']=replaceOnce(assets['/bulk-import.js'],
+ "}catch(e){bulkLog('cp-fallback-crop-error',{crop:i,error:String(e?.message||e)})}",
+ "}catch(e){bulkLog('cp-fallback-crop-error',{crop:i,error:String(e?.message||e)})}finally{bulkReleaseScratchCanvas(c)}");
+assets['/bulk-import.js']=replaceOnce(assets['/bulk-import.js'],
+ "  try{\n  const [x,y,rw,rh]=rect,c=document.createElement('canvas');",
+ "  let c=null;\n  try{\n  const [x,y,rw,rh]=rect;c=document.createElement('canvas');");
+assets['/bulk-import.js']=replaceOnce(assets['/bulk-import.js'],
+ "}catch(e){bulkLog('cp-tight-crop-error',{crop:i,error:String(e?.message||e)})}",
+ "}catch(e){bulkLog('cp-tight-crop-error',{crop:i,error:String(e?.message||e)})}finally{bulkReleaseScratchCanvas(c)}");
+assets['/bulk-import.js']=replaceOnce(assets['/bulk-import.js'],
+ "  try{\n   const c=document.createElement('canvas'),pad=12;",
+ "  let c=null;\n  try{\n   c=document.createElement('canvas');const pad=12;");
+assets['/bulk-import.js']=replaceOnce(assets['/bulk-import.js'],
+ "}catch(e){bulkLog('cp-video-dim-crop-error',{crop,error:String(e?.message||e)})}",
+ "}catch(e){bulkLog('cp-video-dim-crop-error',{crop,error:String(e?.message||e)})}finally{bulkReleaseScratchCanvas(c)}");
+assets['/bulk-import.js']=replaceOnce(assets['/bulk-import.js'],
+ "       const crop=document.createElement('canvas');crop.width=w*2;crop.height=Math.round(h*.25*2);\n       crop.getContext('2d').drawImage(canvas,0,Math.round(h*.40),w,Math.round(h*.25),0,0,crop.width,crop.height);\n       const extra=await bulkRecognize(crop);\n       if(state.cancel)return;\n       raw+='\\n'+String(extra.data.text||'');",
+ "       const crop=document.createElement('canvas');\n       try{\n        crop.width=w*2;crop.height=Math.round(h*.25*2);\n        crop.getContext('2d').drawImage(canvas,0,Math.round(h*.40),w,Math.round(h*.25),0,0,crop.width,crop.height);\n        const extra=await bulkRecognize(crop);\n        if(state.cancel)return;\n        raw+='\\n'+String(extra.data.text||'');\n       }finally{bulkReleaseScratchCanvas(crop)}");
 if(/cdn\.jsdelivr\.net|tessdata\.projectnaptha\.com/.test(shell+assets['/bulk-import.js']))
  throw Error('Unpinned account OCR asset origin remains');
 if(/pokecommand-diagnostics\.|BULK_DIAG_ENDPOINT|bulkTurnstileToken|challenges\.cloudflare\.com\/turnstile/i.test(assets['/bulk-import.js']))

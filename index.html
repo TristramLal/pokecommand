@@ -684,7 +684,7 @@ function eventSafeDetail(value){
     '2–9 pm AEST: one-hour regular Lures, two Special Trades total and half the trade Stardust cost.',
     'Free Field Research may give Special Background Charcadet. Optional paid research adds three Special Background encounters and items.'
    ],
-   guideNote:'Allow 100 Candy for both evolutions. In Trainer Battles, Armor Cannon (90 power) drops your Defense two stages; Bitter Blade (60 power) raises it one stage. Exact event Shiny odds are not announced.',
+   guideNote:'Allow 100 Candy for both evolutions. In Trainer Battles, Armor Cannon (90 power) drops your Defense two stages; Bitter Blade (60 power) raises it one stage. Exact event Shiny odds are not announced. Try a friendly battle: ask your friend to search psychic&cp-500 for Armarouge or ghost&cp-500 for Ceruledge and choose three low-CP opponents (widen to cp-1500 if needed). Keep Charcadet as buddy; check evolution progress after the first completed battle, as friendly-battle credit during this event is not confirmed.',
    note:'3× catch Stardust and 2× catch Candy during the event. By 9:00 pm AEST, evolve for Armor Cannon (Armarouge) or Bitter Blade (Ceruledge). With Charcadet as buddy, defeat 3 Psychic types for Armarouge or 3 Ghost types for Ceruledge. After 5:00 pm, regular Lures can still attract Charcadet until 9:00 pm AEST, with boosted Shiny odds and a chance at a Special Background.'},
   {id:winterHolidayEventId,title:'Winter Holiday',feedKind:'winter-holiday',previewDays:21,
    category:'Event',weekendFeature:false,pokemon:['Shiny Rolycoly','Mega Glalie','Vanillite','Cryogonal','Tangela wearing holiday attire','Tangrowth wearing holiday attire','Paldean Wooper wearing holiday attire','Clodsire wearing holiday attire'],
@@ -866,7 +866,7 @@ function eventSafeDetail(value){
     note:'The main Community Day Classic has ended. Until 9 pm AEST, regular Lures last one hour and can attract Treecko with boosted Shiny odds and possible Special Backgrounds. Evolve Grovyle to get Frenzy Plant Sceptile.'},
    'charcadet-community-day-2027':{
     end:Date.parse('2027-01-16T21:00:00+10:00'),
-    note:'The main Community Day has ended. Until 9 pm AEST, regular Lures last one hour and may attract Charcadet with boosted Shiny odds and possible Special Backgrounds. With Charcadet as buddy, defeat 3 Psychic types for Armor Cannon Armarouge or 3 Ghost types for Bitter Blade Ceruledge. Trade for half the Stardust cost, with up to two Special Trades today.'}
+    note:'The main Community Day has ended. Until 9 pm AEST, regular Lures last one hour and may attract Charcadet with boosted Shiny odds and possible Special Backgrounds. With Charcadet as buddy, defeat 3 Psychic types for Armor Cannon Armarouge or 3 Ghost types for Bitter Blade Ceruledge. Trade for half the Stardust cost, with up to two Special Trades today. Trying a friendly battle? Ask your friend to search psychic&cp-500 or ghost&cp-500. Keep Charcadet as buddy and check progress after the first completed battle; event-specific credit is unconfirmed.'}
   };
   return verifiedPlayWindows.filter(e=>Object.hasOwn(plans,e.id)&&e.end<=now&&now<plans[e.id].end)
    .map(e=>({id:e.id,title:e.title,feedTitle:e.feedTitle,category:e.category,pokemon:e.pokemon,url:e.url,
@@ -2732,7 +2732,7 @@ const huntSuggestionSources=Object.freeze({
  wildIV:'https://pokemongohub.net/post/featured/researching-iv-mechanics-distribution-pokemon-go/',
  floor:'https://pokemongohub.net/post/guide/pokemon-go-iv-guide-explained/'
 });
-let suggestionGoal='shiny',huntSuggestionLimit=6,huntSuggestionsNowOnly=false,huntSuggestionOrder='rare';
+let suggestionGoal='shiny',huntSuggestionLimit=6,huntSuggestionsNowOnly=false,huntSuggestionsNotCollected=false,huntSuggestionOrder='rare';
 try{if(sessionStorage.getItem(KEY+':suggestion-order')==='best')huntSuggestionOrder='best'}catch{}
 function huntSuggestionIsCurrent(option,now){return !option.rotation&&option.start<=now&&now<option.end}
 function huntSpotlight(event){
@@ -2827,6 +2827,15 @@ function huntSuggestionLink(url){
 function huntSuggestionActive(hunts,option){
  return hunts.find(h=>!huntCompleted(h)&&huntGoal(h)===option.goal&&newsEventNorm(h.name)===newsEventNorm(option.name));
 }
+// Match only recorded exact encounters for this goal; uncertain or unavailable
+// collection data never hides a suggestion. No collection mutation.
+function huntSuggestionRecorded(schedule,collection,option){
+ if(!schedule?.lookaheadOwned||!Array.isArray(collection)||!option?.name||!['shiny','hundo','shundo'].includes(option.goal))return false;
+ const kind=option.kind==='Shadow raid'?'Shadow':option.kind==='Max Battle'?'Max':option.kind==='Mega raid catch'?'Mega':option.kind==='Spotlight Hour'||/^Community Day(?: Classic)? · wild$/.test(option.kind)?'Standard':/^(?:[1-6]★ raid|Raid)$/.test(option.kind)?'Standard':null;
+ if(!kind)return false;
+ const row={name:option.name,kind,cp:option.cp};
+ return collection.some(p=>p&&typeof p==='object'&&schedule.lookaheadOwned(row,p,option.goal));
+}
 function originalHuntSuggestion(option){
  if(!option||typeof option!=='object'||Array.isArray(option))return null;
  const {name,goal,kind,start,end,rotation,odds,note,source,url,ivSource}=option;
@@ -2883,7 +2892,9 @@ function paintHuntSuggestions(){
  if(tab!=='Hunts'||!slot)return;
  const now=Date.now(),all=currentHuntSuggestions(now);
  document.querySelectorAll('[data-original-hunt-end]').forEach(p=>{p.hidden=Number(p.dataset.originalHuntEnd)>now});
- const filtered=all.filter(option=>!huntSuggestionActive(data.hunts,option));
+ const available=all.filter(option=>!huntSuggestionActive(data.hunts,option));
+ const filtered=huntSuggestionsNotCollected?available.filter(option=>!huntSuggestionRecorded(typeof RaidSchedule==='undefined'?null:RaidSchedule,data.pokemon,option)):available;
+ const recordedHidden=available.length-filtered.length;
  const rows=filtered.slice(0,huntSuggestionLimit).map(option=>{
   const title=esc(option.name),when=(option.rotation?(option.kind==='Shadow raid'?'Check Nearby for daily availability':'Rotation window; check Nearby'):(huntSuggestionIsCurrent(option,now)?'Current window':'Upcoming'))+' · '+huntSuggestionRange(option);
   const cp=option.goal==='hundo'&&option.cp?.normal?'<p class="muted">Hundo CP: '+option.cp.normal+' · '+option.cp.boosted+' weather boosted</p>':'';
@@ -2893,18 +2904,19 @@ function paintHuntSuggestions(){
    '<button type="button" class="secondary" data-start-suggested-hunt="'+esc(option.key)+'" aria-label="Start '+title+' '+huntGoals[option.goal]+' hunt">Start hunt</button>'+
    '<details><summary>Odds and sources</summary><p>'+esc(option.note)+'</p><p>'+[huntSuggestionSourceLink(option.goal==='shundo'?'Shiny reference':'Odds reference',option.source),huntSuggestionSourceLink('IV reference',option.ivSource),huntSuggestionSourceLink('Event source',option.url)].filter(Boolean).join(' · ')+'</p></details></article>';
  }).join('');
- const html='<h3 id="huntSuggestionsHeading" tabindex="-1">Suggested hunts</h3><p class="muted">Odds depend on the encounter. Shiny rates are estimates. Reviewed dates remain available offline; check in-game for availability.</p><div class="row" role="group" aria-label="Suggested hunt goal">'+['shiny','hundo','shundo'].map(k=>'<button type="button" class="secondary" data-hunt-suggestion-goal="'+k+'" aria-pressed="'+(k===suggestionGoal)+'">'+huntGoals[k]+'</button>').join('')+'<button type="button" class="secondary" id="huntSuggestionsNow" aria-pressed="'+huntSuggestionsNowOnly+'">Running now</button></div>'+
+ const html='<h3 id="huntSuggestionsHeading" tabindex="-1">Suggested hunts</h3><p class="muted">Odds depend on the encounter. Shiny rates are estimates. Reviewed dates remain available offline; check in-game for availability.</p><div class="row" role="group" aria-label="Suggested hunt goal">'+['shiny','hundo','shundo'].map(k=>'<button type="button" class="secondary" data-hunt-suggestion-goal="'+k+'" aria-pressed="'+(k===suggestionGoal)+'">'+huntGoals[k]+'</button>').join('')+'<button type="button" class="secondary" id="huntSuggestionsNow" aria-pressed="'+huntSuggestionsNowOnly+'">Running now</button><button type="button" class="secondary" id="huntSuggestionsNotCollected" aria-pressed="'+huntSuggestionsNotCollected+'">Not collected</button></div>'+
   '<div class="hunt-order"><label for="huntSuggestionOrder">Sort suggestions</label><select id="huntSuggestionOrder"><option value="rare"'+(huntSuggestionOrder==='rare'?' selected':'')+'>Rarest first</option><option value="best"'+(huntSuggestionOrder==='best'?' selected':'')+'>Best odds first</option></select></div>'+
   (suggestionGoal==='shundo'?'<p class="muted" data-shundo-odds-explanation>Shown only for reviewed regular 5★ raids with both a shiny estimate and a natural hundo IV floor. Combined odds assume independent rolls.</p>':'')+
   (huntSuggestionsNowOnly?'<p class="muted">Timed events only. Raid rotations with no confirmed daily window are hidden.</p>':'')+
-  (rows?'<div class="hunt-suggestions-list">'+rows+'</div>':'<p class="muted">'+(eventFeedPending?'Checking announced encounters…':all.length?'All matching suggestions already have an active hunt.':huntSuggestionsNowOnly?'No matching timed events are running now. Turn off Running now to see upcoming events and rotations.':'No sourced matches right now. You can still start a hunt manually.')+'</p>')+
+  (huntSuggestionsNotCollected?'<p class="muted" data-hunt-not-collected-status>'+recordedHidden+' recorded '+(recordedHidden===1?'target hidden':'targets hidden')+'. Uncertain forms stay visible.</p>':'')+
+  (rows?'<div class="hunt-suggestions-list">'+rows+'</div>':'<p class="muted">'+(eventFeedPending?'Checking announced encounters…':available.length&&recordedHidden===available.length?'All matching targets are already recorded for this goal. Turn off Not collected to see them.':all.length?'All matching suggestions already have an active hunt.':huntSuggestionsNowOnly?'No matching timed events are running now. Turn off Running now to see upcoming events and rotations.':'No sourced matches right now. You can still start a hunt manually.')+'</p>')+
   (filtered.length>huntSuggestionLimit?'<button type="button" class="secondary" id="moreHuntSuggestions">Show more suggestions</button> ':'')+
   '<button type="button" class="secondary" id="refreshHuntSuggestions">Refresh suggestions</button>';
  if(slot.huntSuggestionMarkup===html)return;
  const focused=slot.contains(document.activeElement)?document.activeElement:null;
  const activeGoal=focused?.dataset.huntSuggestionGoal;
  const activeStart=focused?.dataset.startSuggestedHunt;
- const controlId=['refreshHuntSuggestions','huntSuggestionsNow','huntSuggestionsHeading','huntSuggestionOrder'].includes(focused?.id)?focused.id:null;
+ const controlId=['refreshHuntSuggestions','huntSuggestionsNow','huntSuggestionsNotCollected','huntSuggestionsHeading','huntSuggestionOrder'].includes(focused?.id)?focused.id:null;
  const disclosures=new Set([...slot.querySelectorAll('details[open]')].map(e=>e.parentElement.querySelector('[data-start-suggested-hunt]')?.dataset.startSuggestedHunt));
  slot.huntSuggestionMarkup=html;slot.innerHTML=html;
  slot.querySelectorAll('[data-hunt-suggestion-goal]').forEach(b=>b.onclick=()=>setHuntSuggestionGoal(b.dataset.huntSuggestionGoal));
@@ -2912,6 +2924,7 @@ function paintHuntSuggestions(){
  const more=slot.querySelector('#moreHuntSuggestions');
  if(more)more.onclick=()=>{const start=huntSuggestionLimit;huntSuggestionLimit+=6;paintHuntSuggestions();slot.querySelectorAll('[data-start-suggested-hunt]')[start]?.focus({preventScroll:true});};
  slot.querySelector('#huntSuggestionsNow').onclick=()=>{huntSuggestionsNowOnly=!huntSuggestionsNowOnly;huntSuggestionLimit=6;paintHuntSuggestions();slot.querySelector('#huntSuggestionsNow')?.focus({preventScroll:true});};
+ slot.querySelector('#huntSuggestionsNotCollected').onclick=()=>{huntSuggestionsNotCollected=!huntSuggestionsNotCollected;huntSuggestionLimit=6;paintHuntSuggestions();slot.querySelector('#huntSuggestionsNotCollected')?.focus({preventScroll:true});};
  slot.querySelector('#refreshHuntSuggestions').onclick=()=>refreshLiveEvents(true);
  slot.querySelector('#huntSuggestionOrder').onchange=event=>setHuntSuggestionOrder(event.target.value);
  slot.querySelectorAll('details').forEach(d=>{if(disclosures.has(d.parentElement.querySelector('[data-start-suggested-hunt]')?.dataset.startSuggestedHunt))d.open=true});
@@ -2929,7 +2942,7 @@ function jumpToSuggestedHunts(){if(tab==='Hunts')focusHuntHeading('huntSuggestio
 function startSuggestedHunt(key){
  if(tab!=='Hunts'||!collectionCanWrite())return false;
  const option=currentHuntSuggestions().find(r=>r.key===key);
- if(!option||huntSuggestionActive(data.hunts,option)){paintHuntSuggestions();return false}
+ if(!option||huntSuggestionActive(data.hunts,option)||(huntSuggestionsNotCollected&&huntSuggestionRecorded(typeof RaidSchedule==='undefined'?null:RaidSchedule,data.pokemon,option))){paintHuntSuggestions();return false}
  return beginSuggestedHunt(option);
 }
 function beginSuggestedHunt(option,beforeRender){

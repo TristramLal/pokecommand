@@ -1,0 +1,40 @@
+const assert=require('node:assert/strict'),fs=require('node:fs'),vm=require('node:vm');
+const {test}=require('node:test');
+const schedule=require('../raid-schedule.js'),html=fs.readFileSync('index.html','utf8');
+const ctx=vm.createContext({});
+vm.runInContext(html.slice(html.indexOf('function huntSuggestionRecorded('),html.indexOf('function originalHuntSuggestion(')),ctx);
+const caught=(option,...p)=>ctx.huntSuggestionRecorded(schedule,p,option);
+const target=(name,kind,goal,cp)=>({name,kind,goal,cp});
+test('hide only explicitly recorded Shiny/Hundo/Shundo for exact normal target',()=>{
+ const o=target('Treecko','Community Day Classic · wild','shundo'),shiny={name:'Treecko',flags:'Shiny'},hundo={name:'Treecko',atk:15,def:15,hp:15};
+ assert.equal(caught(o,shiny,hundo),false);
+ assert.equal(caught(o,{...shiny,atk:15,def:15,hp:15}),true);
+ assert.equal(caught(o,{...shiny,atk:15,def:15}),false);
+ assert.equal(caught({...o,goal:'shiny'},shiny),true);
+ assert.equal(caught({...o,goal:'hundo'},hundo),true);
+ for(const form of ['Galarian','Costume','Dynamax'])assert.equal(caught(o,{...hundo,flags:'Shiny',form}),false);
+ for(const flags of ['Shiny, Shadow','Shiny, Purified','Shiny, Dynamax','Not Shiny'])assert.equal(caught(o,{...hundo,flags}),false);
+});
+test('raid forms, Max modes, Shadow and Mega catch names are conservative',()=>{
+ const therian=target('Landorus (Therian)','5★ raid','shiny');
+ assert.equal(caught(therian,{name:'Landorus',form:'Therian',flags:'Shiny'}),true);
+ assert.equal(caught(therian,{name:'Landorus',form:'Incarnate',flags:'Shiny'}),false);
+ assert.equal(caught(therian,{name:'Landorus',flags:'Shiny'}),false);
+ const max=target('Dynamax Beldum','Max Battle','hundo');
+ const p={name:'Beldum',atk:15,def:15,hp:15};
+ assert.equal(caught(max,p),false);assert.equal(caught(max,{...p,flags:'Dynamax'}),true);
+ assert.equal(caught(max,{...p,flags:'Gigantamax'}),false);
+ const shadow=target('Shadow Palkia','Shadow raid','hundo');
+ assert.equal(caught(shadow,{...p,name:'Palkia',flags:'Shadow'}),true);
+ assert.equal(caught(shadow,{...p,name:'Palkia',flags:'Purified'}),false);
+ const mega=target('Falinks','Mega raid catch','hundo',{encounter:'Falinks'});
+ assert.equal(caught(mega,{...p,name:'Falinks'}),true);
+ assert.equal(caught({...mega,cp:null},{...p,name:'Falinks'}),false);
+ assert.equal(caught(target('Treecko','Unreviewed','shiny'),{name:'Treecko',flags:'Shiny'}),false);
+ assert.equal(ctx.huntSuggestionRecorded(null,[p],max),false);
+});
+test('filter is optional and keeps a distinct no-results message and stale-click guard',()=>{
+ assert.match(html,/huntSuggestionsNotCollected=false/);
+ assert.match(html,/All matching targets are already recorded for this goal/);
+ assert.match(html,/huntSuggestionsNotCollected&&huntSuggestionRecorded/);
+});

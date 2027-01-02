@@ -16,7 +16,8 @@ function fixture(source){
   })})},
   bulkLog(){},bulkRecognize:async()=>{}
  };
- const scan=vm.runInNewContext(reader(source)+'\n;bulkReadCPHeader',context);
+ const release=source.includes('function bulkReleaseScratchCanvas(')?source.slice(source.indexOf('function bulkReleaseScratchCanvas('),source.indexOf('function bulkReleaseDecodedBitmap(')):'';
+ const scan=vm.runInNewContext(release+'\n'+reader(source)+'\n;bulkReadCPHeader',context);
  return async (observations,video=false)=>{
   let used=0;
   context.bulkRecognize=async()=>{
