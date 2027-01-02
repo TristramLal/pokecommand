@@ -334,3 +334,17 @@ test('every listed ordinary or Elite move has a raid metric, except explicitly v
   }
  }
 });
+
+test('Origin adventure attacks are exact form signatures, never regular benchmark or ordinary Shadow moves',()=>{
+ const {referenceMoves,formSubject}=require('../raid-movesets.js');
+ for(const [name,move,duration] of [['Dialga','Roar Of Time',2000],['Palkia','Spacial Rend',2500]]){
+  const other=move==='Spacial Rend'?'Roar Of Time':'Spacial Rend';
+  const rows=[{...record,name,form:'Origin Forme',charged:[...record.charged,move,other],eliteCharged:[move]},{...record,name,form:'Normal',charged:[...record.charged,move]},{...record,name,form:'Dynamax',charged:[...record.charged,move]}];
+  const ref=referenceMoves(rows[0]);assert.deepEqual(ref.signature.metric,{type:'Dragon',power:160,duration,energy:-100});assert.ok(!ref.charged.includes(move));assert.ok(!ref.eliteCharged.includes(move));assert.ok(!ref.charged.includes(other));
+  for(const identity of [{name,form:'Origin'},{name,form:'Origin Forme'},{name:'Origin Forme '+name},{name:name+' (Origin)'},{name:name+' Origin Forme'}]){
+   const r=evaluate({pokemon:{...identity,fast:'Test Fast',charged:move},species:rows,types:['Dragon'],stats});assert.equal(r.status,'ready');assert.equal(r.selected?.signature,'Adventure Effect signature');assert.equal(r.benchmark.charged,'Test Charged');assert.equal(r.charged.filter(x=>x.name===move).length,1);
+  }
+  for(const identity of [{name},{name,form:'Normal'},{name,form:'Dynamax'},{name:'Origin Forme '+name,form:'Normal'}])assert.equal(evaluate({pokemon:{...identity,fast:'Test Fast',charged:move},species:rows,types:['Dragon'],stats}).selected,undefined);
+  assert.equal(formSubject('Origin Forme '+name).implied,'origin');assert.equal(formSubject('Origin Forme '+name+' (Normal)').conflict,true);
+ }
+});

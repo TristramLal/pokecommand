@@ -15,7 +15,7 @@ test('official offline Spotlight and reviewed raid windows support upcoming hunt
  assert.ok(!hundo.some(x=>x.name==='Froslass'&&x.kind==='Mega raid catch')); // special floor unknown
  const feed={checked:now,events:[{title:'Machop Spotlight Hour',category:'Spotlight Hour',start:machop.start,end:machop.end,url:'https://leekduck.com/events/pokemonspotlighthour20270107/',wild:[{name:'Machop',shiny:true}],shinyBoostHint:false}],huntRaidRows:[]};
  assert.equal(get('hundo',feed).filter(x=>x.name==='Machop'&&x.kind==='Spotlight Hour').length,1);
- assert.ok(get('shiny',feed).some(x=>x.name==='Machop'&&x.den===512));
+ assert.ok(!get('shiny',feed).some(x=>x.name==='Machop'),'Known Winter Marathon boost overrides the generic Spotlight hint');
 });
 test('exact Max Mondays and regional Inteleon retain conditional hundo suggestions without a live feed',()=>{
  const now=at('2027-01-12T07:00:00');const dates=schedule.maxMondayHuntWindows(now);assert.deepEqual(dates.map(r=>r.name),['Dynamax Mareanie','Dynamax Trapinch']);assert.ok(dates.every(r=>r.tier===''));
@@ -95,4 +95,20 @@ test('Shundo suggestion catch CP labels only exact valid weather references',()=
  for(const boosted of [undefined,null,0,-1,'882'])assert.equal(ctx.huntSuggestionCPLabel({goal:'shundo',kind:'5★ raid',cp:{normal:1234,boosted,weather:['Windy']}}),'Hundo CP: 1234');
  for(const normal of [undefined,null,0,-1,'1234'])assert.equal(ctx.huntSuggestionCPLabel({goal:'shundo',kind:'5★ raid',cp:{normal,boosted:1543}}),'');
  assert.equal(ctx.huntSuggestionCPLabel({goal:'hundo',kind:'Max Battle',cp:{normal:1234,level:20,boosted:1543,weather:['Windy']}}),'Hundo CP: 1234 · Level 20 Max catch');
+});
+
+
+test('overlapping official wild boost suppresses only unsupported Machop/Scraggy benchmarks',()=>{
+ const start=at('2027-01-05T10:00:00'),end=at('2027-01-11T20:00:00'),check=ctx.reviewedWildShinyBoostOverlap;
+ for(const name of ['Machop','Scraggy',' MACHOP ']){assert.equal(check(name,start,end),true);assert.equal(check(name,start-1,start),false);assert.equal(check(name,end,end+1),false);assert.equal(check(name,start-1,start+1),true);assert.equal(check(name,end-1,end+1),true);}
+ for(const name of ['Shroomish','Shadow Machop','Machoke','Clobbopus'])assert.equal(check(name,start,end),false);
+ assert.equal(check('Machop',end,start),false);assert.equal(check('Machop',NaN,end),false);
+ const now=at('2027-01-02T18:00:00'),window={category:'Spotlight Hour',url:'https://leekduck.com/events/synthetic-spotlight/',shinyBoostHint:false};
+ const events=[{...window,start:at('2027-01-07T18:00:00'),end:at('2027-01-07T19:00:00'),wild:[{name:'Machop',shiny:true},{name:'Scraggy',shiny:true},{name:'Shroomish',shiny:true}]},{...window,start:at('2027-01-14T18:00:00'),end:at('2027-01-14T19:00:00'),wild:[{name:'Machop',shiny:true}]}];
+ const feed={checked:now,events,huntRaidRows:[]};const list=ctx.huntSuggestionData(schedule,feed,now,'shiny');
+ assert.equal(list.filter(r=>r.name==='Machop').length,1);assert.equal(list.find(r=>r.name==='Machop').start,events[1].start);assert.equal(list.find(r=>r.name==='Machop').den,512);assert.ok(!list.some(r=>r.name==='Scraggy'));assert.ok(list.some(r=>r.name==='Shroomish'&&r.den===512));
+ assert.ok(ctx.huntSuggestionData(schedule,feed,now,'hundo').some(r=>r.name==='Machop'&&r.start===events[0].start&&r.den===4096));
+ const machop=vm.runInContext('reviewedSpotlights.find(e=>e.id==="spotlight-2027-01-07")',ctx);
+ assert.match(machop.note,/increased Shiny Machop chance, exact rate unannounced/);assert.match(machop.note,/2× Transfer Candy/);
+ assert.match(ctx.spotlightBoostHuntNotice(now,false),/not ranked here/);assert.equal(ctx.spotlightBoostHuntNotice(now,true),'');assert.match(ctx.spotlightBoostHuntNotice(events[0].start,true),/Machop/);assert.equal(ctx.spotlightBoostHuntNotice(events[0].end,false),'');
 });

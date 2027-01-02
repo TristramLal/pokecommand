@@ -827,3 +827,23 @@ test('recorded CP and displayed HP review filters reject malformed values and di
  assert.match(html,/data-search-example="missinghp"/);
  assert.match(html,/missinghp<\/b> finds absent or invalid displayed HP/);
 });
+
+test('app-only purifiable hundo keyword requires explicit nonconflicting Shadow and complete exact IVs',()=>{
+ const base={name:'Dialga',dex:483,flags:'Shadow',atk:13,def:13,hp:13};
+ const match=(p,q='purifiablehundo')=>ctx.matchesCollectionSearch(p,p.dex,q);
+ let matches=0;
+ for(let atk=0;atk<=15;atk++)for(let def=0;def<=15;def++)for(let hp=0;hp<=15;hp++){
+  const row={...base,atk,def,hp};const expected=atk>=13&&def>=13&&hp>=13;
+  assert.equal(match(row),expected);assert.equal(match(row,'!purifiablehundo'),!expected);
+  if(expected)matches++;
+ }
+ assert.equal(matches,27);
+ for(const change of [{hp:null},{hp:''},{atk:true},{def:'0xf'},{def:16},{flags:'Not Shadow'},{flags:'Shadow;Purified'},{flags:'Shadow;Dynamax'},{flags:'Shadow;Lucky'},{form:'Purified'},{name:'Mega Dialga'},{flags:''}])for(const q of ['purifiablehundo','!purifiablehundo'])assert.equal(match({...base,...change},q),false);
+ assert.equal(match({...base,flags:'Shadow;Shiny',atk:'13',def:'14',hp:'15'},'483&purifiablehundo&shiny&!4*'),true);
+ assert.equal(match({...base,atk:15,def:15,hp:15},'purifiablehundo&!4*'),false);
+ assert.equal(match(base,'484&purifiablehundo'),false);
+ assert.match(html,/data-search-example="purifiablehundo"/);
+ const state=vm.createContext({});vm.runInContext(html.slice(html.indexOf('function collectionHasReviewTerm('),html.indexOf('function paintCollectionSearchExampleUndo(')),state);
+ for(const q of ['purifiablehundo','483&!purifiablehundo','shiny,purifiablehundo'])assert.equal(state.collectionHasReviewTerm(q),true);
+ assert.equal(state.collectionHasReviewTerm('purifiablehundoes'),false);
+});

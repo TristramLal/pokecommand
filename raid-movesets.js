@@ -15,18 +15,23 @@
   ['Kyurem','white','Ice Burn','Ice',90,2000,-50],
   ['Zacian','crowned sword','Behemoth Blade','Steel',200,3500,-100],
   ['Zamazenta','crowned shield','Behemoth Bash','Steel',125,1500,-50],
- ].map(([species,form,move,type,power,duration,energy])=>({species,form,move,metric:{type,power,duration,energy},label:form.startsWith('crowned ')?'Crowned signature':'Fusion signature'}));
+  // Exact Origin Forme only; official announcement and pinned PvE data.
+  ['Dialga','origin','Roar Of Time','Dragon',160,2000,-100],
+  ['Palkia','origin','Spacial Rend','Dragon',160,2500,-100],
+ ].map(([species,form,move,type,power,duration,energy])=>({species,form,move,metric:{type,power,duration,energy},label:form==='origin'?'Adventure Effect signature':form.startsWith('crowned ')?'Crowned signature':'Fusion signature'}));
  const signatureNames=new Set(signatures.map(f=>moveKey(f.move)));
- const formSignature=record=>signatures.find(f=>key(f.species)===key(record.name)&&f.form===key(record.form));
+ const originSpecies=name=>['dialga','palkia'].includes(key(name));
+ const originForm=(name,form)=>originSpecies(name)&&/^origin(?: form| forme)?$/.test(key(form))?'origin':key(form);
+ const formSignature=record=>signatures.find(f=>key(f.species)===key(record.name)&&f.form===originForm(record.name,record.form));
  const fields=['fast','charged','eliteFast','eliteCharged'];
  function formSubject(value){
   const name=String(value??'').trim();
   const tail=name.match(/^(.+?)\s*\(([^()]+)\)$/);
   const base=tail?.[1]??name;
-  const alias=signatures.find(f=>key(base)===f.form+' '+key(f.species)||f.label==='Crowned signature'&&key(base)==='crowned '+key(f.species));
+  const alias=signatures.find(f=>key(base)===f.form+' '+key(f.species)||f.label==='Crowned signature'&&key(base)==='crowned '+key(f.species)||f.form==='origin'&&['origin','origin form','origin forme'].flatMap(v=>[v+' '+key(f.species),key(f.species)+' '+v]).includes(key(base)));
   const species=alias?.species??base;
   const nameKey=key(species);
-  const normalizeForm=value=>key(value)==='crowned'?(signatures.find(f=>f.label==='Crowned signature'&&key(f.species)===nameKey)?.form??'crowned'):key(value);
+  const normalizeForm=value=>key(value)==='crowned'?(signatures.find(f=>f.label==='Crowned signature'&&key(f.species)===nameKey)?.form??'crowned'):originForm(species,value);
   const implied=normalizeForm(tail?.[2])||alias?.form||'';
   return {species,nameKey,implied,normalizeForm,conflict:!!alias&&implied!==alias.form};
  }

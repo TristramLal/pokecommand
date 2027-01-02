@@ -481,6 +481,15 @@ const RaidSchedule=(()=>{
   return {denominator:(16-row.hundoFloor)**3,floor:row.hundoFloor,
    source:row.kind==='Shadow'?row.cp.source:'https://pokemongohub.net/post/featured/researching-iv-mechanics-distribution-pokemon-go/'};
  }
+ // Separate informational probability; never substitute for a natural Shadow hundo.
+ // Each IV must be 13–15 before purification adds two, capped at 15.
+ // https://db.pokemongohub.net/tools/hundo-odds
+ function lookaheadPurifiableHundo(row){
+  const odds=lookaheadHundoOdds(row);
+  if(row?.kind!=='Shadow'||!odds||odds.floor!==6)return null;
+  return {favorable:27,total:odds.denominator,probability:27/odds.denominator,minimumIV:13,
+   source:'https://db.pokemongohub.net/tools/hundo-odds',help:'https://scopelyexplore.helpshift.com/hc/en/5-pokemon-go/faq/1193-shadow-pokemon-purified-pokemon/'};
+ }
  // The callout must not present uncertain community listings as an official
  // rate or boost. Keep lesser-known targets available as a fallback.
  function communityLookahead(row){return !!(row.community||row.communityShiny||row.battleMode==='max-community-day');}
@@ -896,6 +905,6 @@ const RaidSchedule=(()=>{
   };
   walk(0,[],[],0);return best;
  }
- return {lookahead,lookaheadNextArrival,lookaheadOwned,lookaheadFormProgress,lookaheadHundoOdds,lookaheadSuggestion,lookaheadReason,lookaheadShinyLabel,lookaheadMaxCP,maxMondayGuide,maxMondayHuntWindows,lookaheadEntryHint,maxResourceGuide,lookaheadEventBonuses,lookaheadShinyBenchmark,lookaheadShundoOdds,lookaheadEncounterChances,maxQuickPicks,kinds,normalize,visible,hasShiny,rotations,rotationMemberShiny,eventLineups,plannerKey,plannerChoices,catchCP,weak,maxBossPresets,time,doubleWeak,goWeaknessSearch,counterProfile,compareCounters,maxProfile,maxRoleRows};
+ return {lookahead,lookaheadNextArrival,lookaheadOwned,lookaheadFormProgress,lookaheadHundoOdds,lookaheadPurifiableHundo,lookaheadSuggestion,lookaheadReason,lookaheadShinyLabel,lookaheadMaxCP,maxMondayGuide,maxMondayHuntWindows,lookaheadEntryHint,maxResourceGuide,lookaheadEventBonuses,lookaheadShinyBenchmark,lookaheadShundoOdds,lookaheadEncounterChances,maxQuickPicks,kinds,normalize,visible,hasShiny,rotations,rotationMemberShiny,eventLineups,plannerKey,plannerChoices,catchCP,weak,maxBossPresets,time,doubleWeak,goWeaknessSearch,counterProfile,compareCounters,maxProfile,maxRoleRows};
 })();
 if(typeof module!=='undefined')module.exports=RaidSchedule;

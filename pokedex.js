@@ -147,12 +147,13 @@
    const move=specialMoveKey(row[kind]);if(!move)return null;
    const fast=kind==='fast';
    if(!fast&&((move==='return'&&flags?.has('purified'))||(move==='frustration'&&flags?.has('shadow'))))return true;
+   if(!fast&&['roaroftime','spacialrend'].includes(move))return originAdventureAttack(species,form)&&specialMoveKey(originAdventureAttack(species,form).name)===move&&!flags?.has('shadow')&&!flags?.has('purified')?true:null;
    if(!Array.isArray(pool))return null;
    const ordinary=pool[fast?0:1],legacy=pool[fast?2:3];
    if(!Array.isArray(ordinary))return null;
    if(ordinary.some(x=>specialMoveKey(x)===move))return false;
    if(Array.isArray(legacy)&&legacy.some(x=>specialMoveKey(x)===move))return true;
-   if(!fast&&form.c!=='Max battle'&&specialMoveKey(form.x||(!form.m?source?.x:''))===move)return true;
+   if(!fast&&form.c!=='Max battle'&&specialMoveKey(signatureOf(species,form)||(!form.m?source?.x:''))===move)return true;
    return null;
   });
   return statuses.includes(true)?true:statuses.length&&statuses.every(x=>x===false)?false:null;
@@ -390,22 +391,43 @@
   return {types:form.t||parent?.t||[],stats:form.b||parent?.b,movePool:form.m||parent?.m,evolution:form.e||[],
    sharedMoves:!form.m&&!!parent?.m};
  }
+ // Publisher confirms these are encounter-specific Origin attacks. The
+ // July 2026 Elite TM window was temporary; never imply current availability.
+ const originAdventureAttacks={483:{name:'Roar Of Time',effect:'Pause Incense, Daily Adventure Incense, Lucky Eggs and Star Pieces for six minutes with 5,000 Stardust and five Dialga Candy.'},484:{name:'Spacial Rend',effect:'Increase the wild encounter radius for ten minutes with 5,000 Stardust and five Palkia Candy.'}};
+ function originAdventureAttack(p,form){return form?.id==='origin'&&Object.hasOwn(originAdventureAttacks,p?.n)?originAdventureAttacks[p.n]:null;}
+ const signatureOf=(p,f)=>originAdventureAttack(p,f)?.name||f?.x;
  const keyNames=['Standard Fast Attacks','Standard Charged Attacks','Listed Elite / legacy Fast Attacks','Listed Elite / legacy Charged Attacks'];
  function attacks(entry,species,form){
   const pool=dataOf(species,form).movePool||[];
   return keyNames.map((name,i)=>{
    const kind=i%2?'charged':'fast',original=new Set(pool[i%2]||[]);
-   return {name,moves:[...new Set(pool[i]||[])].filter(n=>i<2||!original.has(n)).filter(n=>n!==form.x)
+   return {name,moves:[...new Set(pool[i]||[])].filter(n=>i<2||!original.has(n)).filter(n=>specialMoveKey(n)!==specialMoveKey(signatureOf(species,form)))
     .map(name=>({name,data:entry.moves[kind+':'+name]??null}))};
   }).filter(group=>group.moves.length);
  }
  // The feed flags species only. Add exact forms only when an official source names them.
- const regionalShadowReleases={
+ const verifiedShadowFormReleases={
   '27:alola':['Taken Treasures (2024)','https://pokemongo.com/news/taken-treasures-team-go-rocket-takeover-2024'],
   '37:alola':['Crackling Voltage (2023)','https://pokemongo.com/news/crackling-voltage-team-go-rocket-takeover'],
-  '50:alola':['Greedy Gluttons (2022)','https://pokemongo.com/news/greedy-gluttons']
+  '50:alola':['Greedy Gluttons (2022)','https://pokemongo.com/news/greedy-gluttons'],
+  '95:normal':['Greedy Gluttons (2022)','https://pokemongo.com/news/greedy-gluttons'],
+  '177:normal':['Greedy Gluttons (2022)','https://pokemongo.com/news/greedy-gluttons'],
+  '320:normal':['Greedy Gluttons (2022)','https://pokemongo.com/news/greedy-gluttons'],
+  '622:normal':['Greedy Gluttons (2022)','https://pokemongo.com/news/greedy-gluttons'],
+  '484:normal':['Fashion Week: Taken Over (2025)','https://pokemongo.com/news/fashion-week-taken-over-by-TGR'],
+  '276:normal':['Fashion Week: Taken Over (2025)','https://pokemongo.com/news/fashion-week-taken-over-by-TGR'],
+  '495:normal':['Fashion Week: Taken Over (2025)','https://pokemongo.com/news/fashion-week-taken-over-by-TGR'],
+  '498:normal':['Fashion Week: Taken Over (2025)','https://pokemongo.com/news/fashion-week-taken-over-by-TGR'],
+  '501:normal':['Fashion Week: Taken Over (2025)','https://pokemongo.com/news/fashion-week-taken-over-by-TGR'],
+  '568:normal':['Fashion Week: Taken Over (2025)','https://pokemongo.com/news/fashion-week-taken-over-by-TGR'],
+  '659:normal':['Fashion Week: Taken Over (2025)','https://pokemongo.com/news/fashion-week-taken-over-by-TGR'],
+  '483:normal':['Crown Clash: Taken Over (2025)','https://pokemongo.com/news/crown-clash-tgr-2025'],
+  '287:normal':['Crown Clash: Taken Over (2025)','https://pokemongo.com/news/crown-clash-tgr-2025'],
+  '686:normal':['Crown Clash: Taken Over (2025)','https://pokemongo.com/news/crown-clash-tgr-2025'],
+  '696:normal':['Crown Clash: Taken Over (2025)','https://pokemongo.com/news/crown-clash-tgr-2025'],
+  '698:normal':['Crown Clash: Taken Over (2025)','https://pokemongo.com/news/crown-clash-tgr-2025']
  };
- const shadowFormEvidence=(p,form)=>regionalShadowReleases[p.n+':'+form.id];
+ const shadowFormEvidence=(p,form)=>verifiedShadowFormReleases[p.n+':'+form.id];
  function search(entry,query='',type='',category='',includeUnverified=false,onlyShiny=false,exactForms=false){
   const allTokens=norm(query).split(' ').filter(Boolean);
   const shiny=onlyShiny||allTokens.includes('shiny');
@@ -495,7 +517,7 @@
   if(p?.n!==746)return null;
   return {text:'Announced Party Play debut: 19 January 2027. In Trainer Battles, School Form applies at 25% HP or higher (+1 Attack and Defense stage); below 25%, Solo Form loses those boosts. The encounter form label and catch CP are not yet confirmed. Do not treat battle states as separate required catches.',source:'https://pokemongo.com/news/gone-fishing-2027'};
  }
- const Core={norm,categories,status,weather,defensives,cp,dataOf,attacks,search,collectionIndex,hasSpecialAttack,specialAttackStatus,inEvolutionFamily,inRegion,fusionStatus,costumeStatus,wishiwashiBattleNote,shadowFormEvidence,shinyBenchmarks,shinySamples,shinyInterval,atLeastOne,observationFor,exceptionFor,additionalMegaAttack};
+ const Core={norm,categories,status,weather,defensives,cp,dataOf,attacks,search,collectionIndex,hasSpecialAttack,specialAttackStatus,inEvolutionFamily,inRegion,fusionStatus,costumeStatus,wishiwashiBattleNote,shadowFormEvidence,shinyBenchmarks,shinySamples,shinyInterval,atLeastOne,observationFor,exceptionFor,additionalMegaAttack,originAdventureAttack};
  if(typeof module==='object'&&module.exports){module.exports=Core;return}
  const path=new URL('pokedex-data.json?v=1',document.currentScript.src);
  const el=(name,props,...children)=>{
@@ -694,8 +716,9 @@
   const update=next=>{
    mode=next;for(const item of toggle.children)item.setAttribute('aria-pressed',String(item.dataset.mode===mode));
    attackContent.replaceChildren();
-   if(f.x){attackContent.append(heading('Signature move','h4'),
-    el('ul',{},moveRow(f.x,bundle.moves['charged:'+f.x],details.types,mode)))}
+   const signature=signatureOf(p,f);
+   if(signature){attackContent.append(heading('Signature move','h4'),
+    el('ul',{},moveRow(signature,bundle.moves['charged:'+signature],details.types,mode)))}
    for(const group of attacks(bundle,p,f))attackContent.append(heading(group.name,'h4'),el('ul',{},group.moves.map(m=>moveRow(m.name,m.data,details.types,mode))));
    if(f.g)attackContent.append(heading('G-Max Move','h4'),el('p',{},strong(f.g[0]),' ',typeTag(f.g[1])));
   };
@@ -704,6 +727,8 @@
   }
   panel.append(toggle,attackContent);
   if(details.sharedMoves)panel.append(paragraph('Regular move pools are shared with this entry’s base form.'));
+  const adventure=originAdventureAttack(p,f);
+  if(adventure)panel.append(paragraph(adventure.effect),paragraph('Historically a special catch move; Elite TM access was limited to an announced July 2026 event. Check current in-game availability before using a TM.'),link('Official Adventure Effect details','https://pokemongo.com/news/origin-forme-adventure-effects-dialga-palkia'),link('Official limited Elite TM window','https://pokemongo.com/news/road-of-legends-2026'));
   panel.append(paragraph('Legacy listings are not a guarantee of Elite TM availability. Check the in-game move list before using one.'));
   update('r');return panel;
  }

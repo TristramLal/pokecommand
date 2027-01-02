@@ -116,7 +116,7 @@ try:
                 expect(ongoing).to_be_visible()
                 search_recovery.fill("")
                 timing.select_option("ending")
-                expect(live.get_by_text("Running events and reward claims", exact=False)).to_be_visible()
+                expect(live.get_by_text("Running events, reward claims and item expiry reminders", exact=False)).to_be_visible()
                 expect(live.get_by_text("Soonest ending fixture", exact=True)).to_be_visible()
                 expect(ongoing).to_be_visible()
                 expect(sunday).to_have_count(0)

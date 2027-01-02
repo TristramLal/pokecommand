@@ -159,3 +159,39 @@ require('node:test').test('Wishiwashi battle-state default is not evidence of a 
  assert.ok(dyn.has('dynamaxlowkey'));assert.ok(!dyn.has('lowkey'));
  console.log('Exact Max ownership matches recorded status/form, excludes ambiguous or contradictory records, preserves species recognition.');
 }
+
+require('node:test').test('official Shadow releases fill exact ordinary form gaps without implying alternate forms or live availability',()=>{
+ const groups=[[[95,177,320,622],'greedy-gluttons'],[[484,276,495,498,501,568,659],'fashion-week-taken-over-by-TGR'],[[483,287,686,696,698],'crown-clash-tgr-2025']];
+ for(const [numbers,slug] of groups)for(const n of numbers){
+  const species=p(n),ordinary=f(n,'normal');
+  assert.equal(species.shadow,undefined,'Source map fills missing snapshot flag, not blanket upgrade');
+  assert.equal(GO.shadowFormEvidence(species,ordinary)[1],'https://pokemongo.com/news/'+slug);
+  for(const variant of ['Shadow','Purified']){
+   const hits=GO.search(dex,variant+' '+species.name).filter(r=>r.p.n===n);
+   assert.deepEqual(hits.map(r=>[r.form.id,r.variants]),[['normal',variant]]);
+   assert.deepEqual(GO.search(dex,String(n),'',variant).map(r=>[r.form.id,r.variants]),[['normal',variant]]);
+  }
+  for(const variant of species.forms.filter(form=>form.id!=='normal'))assert.equal(GO.shadowFormEvidence(species,variant),undefined);
+  assert.deepEqual(GO.dataOf(species,ordinary).types,ordinary.t);
+  assert.ok(GO.attacks(dex,species,ordinary).length>=2);
+ }
+ for(const name of ['Shadow Origin Dialga','Shadow Origin Palkia','Purified Origin Dialga','Purified Origin Palkia'])assert.equal(GO.search(dex,name,'','',true).length,0);
+ assert.ok(GO.search(dex,'Origin Palkia').some(r=>r.form.id==='origin'));
+ assert.ok(GO.search(dex,'Origin Dialga').some(r=>r.form.id==='origin'));
+ const saved=[{name:'Dialga',form:'normal',flags:'Shadow'},{name:'Palkia',form:'normal',flags:'Purified'}];
+ const owned=GO.collectionIndex(dex,saved);assert.ok(owned.get(483).get('normal').has('shadow'));assert.ok(!owned.get(483).has('origin'));assert.ok(owned.get(484).get('normal').has('purified'));assert.ok(!owned.get(484).has('origin'));
+});
+
+require('node:test').test('Origin adventure moves are displayed separately and searchable only for exact forms',()=>{
+ for(const [n,name,move] of [[483,'Dialga','Roar Of Time'],[484,'Palkia','Spacial Rend']]){
+  assert.equal(GO.originAdventureAttack(p(n),f(n,'origin')).name,move);
+  assert.equal(GO.originAdventureAttack(p(n),f(n,'normal')),null);assert.equal(GO.originAdventureAttack(p(n),f(n,'dynamax')),null);
+  assert.equal(dex.moves['charged:'+move].r[0],160);assert.equal(dex.moves['charged:'+move].t,'Dragon');
+  assert.ok(!GO.attacks(dex,p(n),f(n,'origin')).some(group=>group.moves.some(m=>m.name===move)));
+  assert.equal(GO.specialAttackStatus(dex,{name,form:'origin',charged:move},['charged']),true);
+  assert.equal(GO.specialAttackStatus(dex,{name:'Origin Forme '+name,charged:move},['charged']),true);
+  assert.equal(GO.specialAttackStatus(dex,{name,form:'normal',charged:move},['charged']),null);
+  assert.equal(GO.specialAttackStatus(dex,{name,form:'origin',flags:'Shadow',charged:move},['charged']),null);
+  assert.equal(GO.specialAttackStatus(dex,{name,form:'origin',charged:move==='Roar Of Time'?'Spacial Rend':'Roar Of Time'},['charged']),null);
+ }
+});
