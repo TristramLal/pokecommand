@@ -2940,7 +2940,9 @@ jobs:
                       expect(hundo).to_be_visible() # Same disclosure stays open.
                       expect(hundo).to_contain_text("Usual 1 in 216")
                       expect(hundo.locator(".raid-encounter-budget-grid strong")).to_have_text(["2.3%","4.5%","8.9%"])
-                      expect(shadow.locator(".raid-encounter-budget")).to_contain_text("Usual 1 in 1,000")
+                      expect(shadow.get_by_label("natural hundo encounter projection",exact=True)).to_contain_text("Usual 1 in 1,000")
+                      expect(shadow.get_by_label("Purification possibility",exact=True)).to_contain_text("2.7%")
+                      expect(shadow.locator(".raid-encounter-budget")).to_have_count(2)
                       expect(root.locator('[data-resource="max"] .raid-encounter-budget')).to_have_count(0)
                       assert page.evaluate("document.documentElement.scrollWidth <= innerWidth")
                       assert ctx.request.get(origin+"/state",headers=headers).json()==before
