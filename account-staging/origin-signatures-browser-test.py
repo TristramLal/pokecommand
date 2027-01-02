@@ -29,6 +29,23 @@ try:
     search=p.get_by_role('searchbox',name='Search collection');search.fill('@special');expect(p.locator('#pokeList .poke-tile')).to_have_count(2);expect(p.locator('[data-tile-id="origin-483"]')).to_be_visible();expect(p.locator('[data-tile-id="origin-484"]')).to_be_visible();search.fill('!@special');expect(p.locator('#pokeList .poke-tile')).to_have_count(0)
     for n,move in [(483,'Roar Of Time'),(484,'Spacial Rend')]:
      p.evaluate('id=>editPokemon(id)','origin-'+str(n));panel=p.get_by_role('region',name='Raid moveset rating');expect(panel.get_by_role('status')).to_have_text(re.compile(r'\d+(\.\d+)?% · Dragon Breath \+ '+re.escape(move)+r' · Adventure Effect signature'));expect(panel.locator('#raidRating-charged')).to_have_value(move);expect(panel).to_contain_text('100% benchmark: Dragon Breath + Draco Meteor.');p.locator('#modal').get_by_role('button',name='Cancel',exact=True).click()
+    # Reference check reads both populated Charged slots, never saves or
+    # implies ordinary acquisition of an Adventure Effect signature move.
+    p.evaluate("""()=>{for(const row of data.pokemon){row.charged2=row.charged;row.charged='Draco Meteor'}data.pokemon.push({id:'unknown-form',name:'Palkia',dexNumber:484,form:'Unconfirmed',fast:'Dragon Breath',charged:'Draco Meteor',charged2:'Spacial Rend'},{id:'empty-second',name:'Palkia',dexNumber:484,form:'Origin',fast:'Dragon Breath',charged:'Draco Meteor',charged2:''})}""")
+    read_only_before=p.evaluate('JSON.stringify([data,stageDraft,stageSaved,stageRevision,stagePhotos.size])')
+    for record,move,outcome in [('origin-483','Roar Of Time','Adventure Effect signature'),('origin-484','Spacial Rend','Adventure Effect signature'),('ordinary-484','Spacial Rend','Not listed for this form'),('unknown-form','Spacial Rend','Form not confirmed'),('empty-second','','')]:
+     p.evaluate('id=>editPokemon(id)',record)
+     p.locator('#modal').get_by_role('button',name='View available moves',exact=True).tap()
+     modal=p.locator('#modal');expect(modal.get_by_role('heading',name=re.compile('Moveset check'))).to_be_visible()
+     line=modal.locator('p').filter(has_text='Recorded Second Charged Attack:')
+     if move:
+      expect(line).to_contain_text(move);expect(line).to_contain_text(outcome)
+     else:expect(line).to_have_count(0)
+     expect(modal.get_by_role('button',name='Save',exact=True)).to_have_count(0)
+     expect(modal).to_contain_text('Reference only. No saved moves will be changed.')
+     modal.get_by_role('button',name='Close',exact=True).tap()
+    assert p.evaluate('JSON.stringify([data,stageDraft,stageSaved,stageRevision,stagePhotos.size])')==read_only_before;assert not writes
+    p.evaluate("""()=>{data.pokemon=data.pokemon.filter(row=>!['unknown-form','empty-second'].includes(row.id));for(const row of data.pokemon){row.charged=row.charged2;delete row.charged2}}""")
     p.locator('#pokemonOpenDex').dispatch_event('click');dexsearch=p.get_by_role('searchbox');expect(dexsearch).to_be_visible()
     for name,move in [('Dialga','Roar Of Time'),('Palkia','Spacial Rend')]:
      dexsearch.fill('Origin '+name);p.locator('.dex-result').first.click();detail=p.locator('.dex-detail');expect(detail.get_by_role('heading',name='Signature move')).to_be_visible();expect(detail.locator('.dex-move').filter(has_text=move)).to_have_count(1);expect(detail).to_contain_text('Elite TM access was limited to an announced July 2026 event');expect(detail.get_by_role('link',name='Official Adventure Effect details')).to_be_visible();p.get_by_role('combobox',name='Pokémon form').select_option('normal');expect(detail.get_by_role('heading',name='Signature move')).to_have_count(0);expect(detail.locator('.dex-move').filter(has_text=move)).to_have_count(0);p.get_by_role('button',name='Back to results',exact=False).click()

@@ -79,7 +79,9 @@ try:
                 complete, no_iv, no_move = (("Mewtwo", "Glaceon", "Blastoise") if who == "A" else ("Pikachu", "Eevee", "Lapras"))
                 fast, charged = (("Psycho Cut", "Ice Beam") if who == "A" else ("Thunder Shock", "Wild Charge"))
                 incomplete_fast, incomplete_charged = (("Frost Breath", "Avalanche") if who == "A" else ("Quick Attack", "Swift"))
+                expect(page.locator("#collectionReviewSummary")).to_contain_text("No recorded Pokémon to review.")
                 add(page, complete, "0", fast, charged, "300", "50")
+                expect(page.locator("#collectionReviewSummary")).to_contain_text("The recorded Pokémon has IVs")
                 add(page, no_iv, "", incomplete_fast, incomplete_charged, "", "40")
                 add(page, no_move, "15", "", "Surf", "1200", "")
                 page.wait_for_function("()=>stageSaved===stageDraft&&!stageSaving&&data.pokemon.length===3", timeout=25000)
@@ -102,6 +104,17 @@ try:
                 page.locator("#collectionSearchHint summary").tap()
                 search = page.get_by_role("searchbox", name="Search collection")
                 tiles = page.locator("#pokeList .poke-tile")
+                summary = page.locator("#collectionReviewSummary")
+                expect(summary).to_contain_text("2 of 3 Pokémon need recorded data")
+                expect(summary).to_contain_text("IVs: 1 · Moves: 1 · CP: 1 · Displayed HP: 1")
+                page.get_by_role("button", name="Review missing data", exact=True).tap()
+                expect(search).to_have_value("missingiv,missingmoves,missingcp,missinghp")
+                expect(tiles).to_have_count(2)
+                expect(summary).to_contain_text("whole collection, before filters")
+                expect(page.locator("#collectionSearchReviewStatus")).to_be_visible()
+                page.get_by_role("button", name="Restore previous search", exact=True).tap()
+                expect(search).to_have_value(complete)
+                expect(tiles).to_have_count(1)
                 for name, query, expected in (("Missing IVs", "missingiv", no_iv), ("Missing moves", "missingmoves", no_move),
                                               ("Missing CP", "missingcp", no_iv), ("Missing displayed HP", "missinghp", no_move)):
                     page.get_by_role("button", name=name, exact=True).tap()
@@ -125,6 +138,38 @@ try:
                 page.wait_for_timeout(3500)
                 assert writes == [], writes
                 assert state(ctx) == before and state(peer) == peer_before
+                # Explicitly edit one incomplete record, then keep reviewing without
+                # reopening the search tips each time or interrupting with Account.
+                page.get_by_role("button",name="Review missing data",exact=True).tap()
+                expect(tiles).to_have_count(2)
+                page.get_by_role("button",name=re.compile("View "+no_iv+" details")).tap()
+                modal=page.locator("#modal")
+                modal.locator("#detailEdit").tap()
+                for stat in ("atk","def","hp"):
+                    modal.locator("#detail-"+stat).fill("12")
+                modal.locator("#detail-cp").fill("950")
+                modal.locator("#detailSave").tap()
+                modal.locator("#detailClose").tap()
+                expect(tiles).to_have_count(1)
+                expect(tiles.first).to_have_accessible_name(re.compile(no_move))
+                expect(page.locator("#collectionSearchHint")).to_have_attribute("open","")
+                expect(summary).to_contain_text("1 of 3 Pokémon need recorded data")
+                expect(summary).to_contain_text("IVs: 0 · Moves: 1 · CP: 0 · Displayed HP: 1")
+                page.wait_for_function("()=>stageSaved===stageDraft&&!stageSaving",timeout=25000)
+                after=state(ctx)
+                assert after["revision"]==before["revision"]+1
+                assert state(peer)==peer_before
+                expect(page.locator("#stage-panel")).to_be_hidden()
+                page.get_by_role("button",name="Hunts",exact=True).tap()
+                page.get_by_role("button",name="Pokémon",exact=True).tap()
+                expect(page.locator("#collectionSearchHint")).to_have_attribute("open","")
+                expect(search).to_have_value("missingiv,missingmoves,missingcp,missinghp")
+                expect(tiles).to_have_count(1)
+                page.locator("#collectionSearchHint summary").tap()
+                page.get_by_role("button",name="Hunts",exact=True).tap()
+                page.get_by_role("button",name="Pokémon",exact=True).tap()
+                expect(page.locator("#collectionSearchHint")).not_to_have_attribute("open","")
+                assert state(ctx)==after and state(peer)==peer_before
         browser.close()
         print("Collection review searches passed: 320px, two isolated accounts, no search writes, reversible examples and complete IV/move/CP/displayed HP checks.")
 finally:

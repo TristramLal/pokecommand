@@ -847,3 +847,14 @@ test('app-only purifiable hundo keyword requires explicit nonconflicting Shadow 
  for(const q of ['purifiablehundo','483&!purifiablehundo','shiny,purifiablehundo'])assert.equal(state.collectionHasReviewTerm(q),true);
  assert.equal(state.collectionHasReviewTerm('purifiablehundoes'),false);
 });
+
+test('collection review summary counts distinct incomplete Pokémon and agrees with union search',()=>{
+ const complete={name:'Pikachu',cp:200,currentHP:40,atk:0,def:0,hp:0,fast:'Thunder Shock',charged:'Wild Charge'};
+ const rows=[complete,{...complete,cp:'',hp:'',currentHP:0},{...complete,fast:'unknown',charged2:''},{...complete,charged2:''}];
+ const before=JSON.stringify(rows);
+ const summary=JSON.parse(JSON.stringify(ctx.collectionReviewSummary(rows)));
+ assert.deepEqual(summary,{incomplete:2,total:4,counts:{missingiv:1,missingmoves:1,missingcp:1,missinghp:1}});
+ assert.equal(rows.filter(p=>ctx.matchesCollectionSearch(p,25,'missingiv,missingmoves,missingcp,missinghp')).length,summary.incomplete);
+ assert.deepEqual(JSON.parse(JSON.stringify(ctx.collectionReviewSummary([]))),{incomplete:0,total:0,counts:{missingiv:0,missingmoves:0,missingcp:0,missinghp:0}});
+ assert.equal(JSON.stringify(rows),before);
+});
