@@ -17,6 +17,7 @@ test('Charcadet guide has separate play and evolution deadlines, exact research 
  ctx.renderLiveEvents();
  assert.match(nodes.liveEvents.innerHTML,/<summary>Charcadet catch and evolution guide<\/summary>/);
  assert.match(nodes.liveEvents.innerHTML,/Research hundo: 313 CP/);
+ assert.match(e.guideNote,/usual 10\/10\/10 research IV floor gives 1 in 216 per actual research encounter assuming equally likely IVs, not per task/);
  assert.match(e.guideNote,/psychic&cp-500 for Armarouge or ghost&cp-500 for Ceruledge/);
  assert.match(e.guideNote,/three low-CP opponents.*cp-1500.*Charcadet as buddy.*first completed battle.*not confirmed/);
  ctx.tab='Today';ctx.renderLiveEvents();
@@ -26,7 +27,7 @@ test('Charcadet guide has separate play and evolution deadlines, exact research 
  vm.runInContext('infographicButton = x => x',ctx);
  const poster=eventCard(ctx.eventInfographic(e,e.url));
  const highlights=poster.parts.find(([key])=>key==='Highlights')[1];
- for(const pattern of [/2–5 pm AEST/,/313 CP/,/627 CP/,/680 CP/,/Appraise to confirm IVs/,/Armarouge: defeat three Psychic-type.*50 Candy.*9 pm/,/Ceruledge: defeat three Ghost-type.*50 Candy.*9 pm/,/two Special Trades total/,/Optional paid research/])assert.match(highlights,pattern);
+ for(const pattern of [/2–5 pm AEST/,/313 CP \(Lv 15\), usual 1 in 216 per encounter/,/627 CP/,/680 CP/,/Appraise to confirm IVs/,/Armarouge: defeat three Psychic-type.*50 Candy.*9 pm/,/Ceruledge: defeat three Ghost-type.*50 Candy.*9 pm/,/two Special Trades total/,/Optional paid research/])assert.match(highlights,pattern);
  assert.deepEqual(poster.artwork.map(x=>x.name),['Charcadet']);
  const draws=[],images=[];const gradient={addColorStop(){}};
  const context=new Proxy({font:'',measureText(t){return {width:String(t).length*(Number(/(\d+)px/.exec(this.font)?.[1])||29)*.6}},fillText(t,x,y){draws.push({t,x,y})},drawImage(...a){images.push(a)},createLinearGradient:()=>gradient,createRadialGradient:()=>gradient},{get(o,k){return k in o?o[k]:()=>{}}});
@@ -41,7 +42,7 @@ test('Charcadet guide has separate play and evolution deadlines, exact research 
  const late=ctx.verifiedCommunityBonusRows(now).find(x=>x.id===e.id);
  assert.ok(late);assert.equal(late.end,Date.parse('2027-01-16T11:00Z'));assert.equal(late.bonusOnly,true);
  assert.equal(late.infographicBonuses,undefined);
- assert.doesNotMatch(late.note,/catch Stardust|catch Candy/);
+ assert.doesNotMatch(late.note,/catch Stardust|catch Candy|1 in 216/);
  assert.match(late.note,/psychic&cp-500 or ghost&cp-500/);
  assert.match(late.note,/Charcadet as buddy.*first completed battle.*unconfirmed/);
 });

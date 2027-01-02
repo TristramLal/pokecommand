@@ -28,7 +28,7 @@ test('Treecko guide separates main catch XP, extended Lures, and exact research 
  const highlights=card.parts.find(([key])=>key==='Highlights')[1];
  assert.match(highlights,/Main event: 2–5 pm AEST; 3× catch XP/);
  assert.match(highlights,/Regular Lures: boosted Shiny chance and possible Special Background until 9 pm/);
- assert.match(highlights,/Research hundo: 451 CP \(Lv 15\)/);
+ assert.match(highlights,/Research hundo: 451 CP \(Lv 15\); usual 1 in 216 per actual research encounter/);
  assert.match(highlights,/3-hour regular Incense \(activate during main event; not Daily Adventure Incense\); take snapshots/);
  assert.match(highlights,/Lures last 1 hour/);
  assert.match(highlights,/Optional paid research: 3 Special Background Treecko.*Premium Battle Pass.*Rare Candy XL/);
@@ -37,10 +37,11 @@ test('Treecko guide separates main catch XP, extended Lures, and exact research 
  assert.match(guide,/community-reported, not yet confirmed in Queensland/);
  assert.match(guide,/5 Pokémon catches in a Party, or 50 catches/);
  assert.match(guide,/417–451 CP/);
+ assert.match(guide,/usual 10\/10\/10 research IV floor and equally likely IVs, 1 in 216 per actual encounter, not per task/);
  assert.match(guide,/normal task to catch 3 Treecko.*community-listed/);
  assert.match(guide,/Community Ambassador check-in unlocks separate Timed Research/);
  assert.match(guide,/Exact event Shiny rate is not announced/);
- assert.doesNotMatch(JSON.stringify(late),/3-hour.*Incense|Optional paid research|catch 3 Treecko|snapshots/);
+ assert.doesNotMatch(JSON.stringify(late),/3-hour.*Incense|Optional paid research|catch 3 Treecko|snapshots|1 in 216/);
  const draws=[],images=[];const gradient={addColorStop(){}};
  const context=new Proxy({font:'',measureText(t){return {width:String(t).length*(Number(/(\d+)px/.exec(this.font)?.[1])||29)*.6}},fillText(t,x,y){draws.push({t,x,y})},drawImage(...a){images.push(a)},createLinearGradient:()=>gradient,createRadialGradient:()=>gradient},{get(o,k){return k in o?o[k]:()=>{}}});
  const canvas={getContext:()=>context};

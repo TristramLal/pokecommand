@@ -42,6 +42,10 @@ test('Roggenrola Max Monday offers an exact budget Ground option without inventi
  assert.equal(raid.maxMondayGuide({...event,end:event.end-1}),null);
  assert.equal(raid.maxMondayGuide({...event,url:'https://leekduck.com/events/other/'}),null);
  const other={...event,title:'Dynamax Slowpoke during Max Monday',start:at('2027-01-11T06:00:00'),end:at('2027-01-11T21:00:00'),url:'https://leekduck.com/events/max-mondays-2027-01-11/'};
- assert.equal(raid.maxMondayGuide(other).note,undefined);assert.equal(raid.maxMondayGuide(other).bullets.length,5);
+ const slow=raid.maxMondayGuide(other);assert.equal(slow.bullets.length,5);
+ assert.match(slow.note,/standard Dynamax Slowpoke.*Slowbro rather than Slowking.*19–25 Jan.*free Field Research.*task amounts are unannounced.*cannot Dynamax while Mega Evolved/);
+ assert.equal(slow.links[0].url,'https://pokemongo.com/news/gone-fishing-2027');
+ assert.equal(slow.links[1].url,'https://scopelyexplore.helpshift.com/hc/en/5-pokemon-go/faq/1211-what-are-max-pokemon/');
+ assert.equal(raid.maxMondayGuide({...other,end:other.end-1}),null);
  const src=fs.readFileSync('index.html','utf8');assert.match(src,/reviewed.note\?\{guideNote:reviewed.note\}/);assert.match(src,/reviewed.links.map\(l=>/);
 });

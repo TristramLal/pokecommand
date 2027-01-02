@@ -270,9 +270,8 @@ replace(` if(clear)clear.hidden=!completedHuntQuery;
 // Reuse the raid catch table's verified weather on hundo suggestions.
 const huntCatchWeather=await read('account-staging/hunt-catch-weather.js');
 replace('function paintHuntSuggestions(){',()=>huntCatchWeather+'\nfunction paintHuntSuggestions(){');
-replace(`  const cp=option.goal==='hundo'&&option.cp?.normal?'<p class="muted">Hundo CP: '+option.cp.normal+' · '+option.cp.boosted+' weather boosted</p>':'';`,
- `  const catchCP=huntSuggestionCatchCP(option);
-  const cp=catchCP?'<p class="muted" data-hunt-catch-cp>'+esc(catchCP)+'</p>':'';`);
+replace(`  const cpLabel=huntSuggestionCPLabel(option);`,
+ `  const cpLabel=option.goal==='hundo'&&!['Max Battle','Field Research'].includes(option.kind)?huntSuggestionCatchCP(option):huntSuggestionCPLabel(option);`);
 // Match same-goal active hunts without collapsing Nidoran or named forms.
 const huntSuggestionIdentity=await read('account-staging/hunt-suggestion-identity.js');
 replace('function huntSuggestionActive(hunts,option){',()=>huntSuggestionIdentity+'\nfunction huntSuggestionActive(hunts,option){');
@@ -819,13 +818,17 @@ assets['/bulk-import.js']=replaceOnce(assets['/bulk-import.js'],
  ()=>videoScanWindow+'\nasync function bulkAnalyse(restart=null){');
 assets['/bulk-import.js']=replaceOnce(assets['/bulk-import.js'],
  "  if(video.duration>360)bulkStatus('Long recording: scanning the first six minutes. Split longer recordings.');",
- "  const scanWindow=bulkVideoScanWindow(video.duration);\n  let sampledFrames=0,stoppedAtCandidateLimit=false;");
+ "  const scanWindow=bulkVideoScanWindow(video.duration);\n  let sampledFrames=0,skippedFrames=0,stoppedAtCandidateLimit=false;");
 assets['/bulk-import.js']=replaceOnce(assets['/bulk-import.js'],
  "   if(t<0)continue;\n   let pixels;",
  "   if(t<0)continue;\n   sampledFrames++;\n   let pixels;");
 assets['/bulk-import.js']=replaceOnce(assets['/bulk-import.js'],
  "bulkLog('scan-finished',{frames:count,candidates:state.rows.length});bulkStatus('Scan finished: '+state.rows.length+' possible Pokémon. Select and correct entries before importing.');",
- "bulkLog('scan-finished',{frames:sampledFrames,candidates:state.rows.length,stoppedAtCandidateLimit});bulkStatus(bulkVideoScanCompletion(state.rows.length,scanWindow,stoppedAtCandidateLimit));");
+ "bulkLog('scan-finished',{frames:sampledFrames,decodedFrames:sampledFrames-skippedFrames,skippedFrames,candidates:state.rows.length,stoppedAtCandidateLimit});bulkStatus(bulkVideoScanCompletion(state.rows.length,scanWindow,stoppedAtCandidateLimit,{sampledFrames,skippedFrames}));");
+// Count missed decode attempts independently of motion skips and OCR calls.
+assets['/bulk-import.js']=replaceOnce(assets['/bulk-import.js'],
+ "bulkLog('video-frame-error',{frame:i,seconds:t,error:String(e?.message||e)});",
+ "skippedFrames++;bulkLog('video-frame-error',{frame:i,seconds:t,error:String(e?.message||e)});");
 // Explain where a video scan is spending time, without changing OCR or cancellation.
 assets['/bulk-import.js']=replaceOnce(assets['/bulk-import.js'],
  "   bulkStatus('Checking video '+Math.round(t)+'s / '+Math.round(Math.min(video.duration,360))+'s · '+state.rows.length+' recognised · '+ocrAttempts+' OCR checks');",
@@ -871,7 +874,7 @@ assets['/bulk-import.js']=replaceOnce(assets['/bulk-import.js'],
  "state.rows.push(row);exactFrameCache=exactFrame?{frame:exactFrame,row}:null;bulkLog('candidate-kept'");
 assets['/bulk-import.js']=replaceOnce(assets['/bulk-import.js'],
  "'scan-summary',{samples:count,ocrAttempts,skippedMotion,candidates:",
- "'scan-summary',{samples:sampledFrames,ocrAttempts,skippedMotion,exactFrameReuses,stoppedAtCandidateLimit,candidates:");
+ "'scan-summary',{samples:sampledFrames,decodedFrames:sampledFrames-skippedFrames,skippedFrames,ocrAttempts,skippedMotion,exactFrameReuses,stoppedAtCandidateLimit,candidates:");
 // Offline name references are already shipped in the app's Pokédex. Keep
 // recognition available when the separate stats API cannot be reached.
 const localOcrNames=[...new Set(JSON.parse(assets['/pokedex-data.json']).species.map(row=>row.name))];

@@ -57,7 +57,7 @@ try:
                 page.get_by_role("button",name="Hunts",exact=True).tap(timeout=45000)
                 box=page.locator("#huntSuggestions")
                 box.get_by_role("button",name="Running now",exact=True).tap(timeout=45000)
-                card=box.locator("article").filter(has=page.get_by_role("heading",name=name,exact=True))
+                card=box.locator("article").filter(has=page.get_by_role("heading",name=name,exact=True)).filter(has_text=" · wild")
                 expect(card).to_contain_text("~1 in 25 historical estimate")
                 expect(card).to_contain_text("Current window")
                 card.locator("summary").tap(timeout=45000)

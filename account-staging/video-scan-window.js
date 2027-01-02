@@ -9,9 +9,12 @@ function bulkVideoScanWindow(duration){
  };
 }
 
-function bulkVideoScanCompletion(count,window,stoppedAtCandidateLimit){
+function bulkVideoScanCompletion(count,window,stoppedAtCandidateLimit,coverage={}){
+ const missing=coverage.skippedFrames>0&&coverage.skippedFrames<=coverage.sampledFrames?
+  ' Video decoding missed '+coverage.skippedFrames+' of '+coverage.sampledFrames+
+  ' sampled frames. Results may be incomplete. Try a shorter recording or H.264 MP4 export if catches are missing.':'';
  if(stoppedAtCandidateLimit)return 'Scan stopped after '+count+
-  ' possible Pokémon. Split the recording to scan the rest. Select and correct entries before importing.';
- if(count===0)return 'Scan finished. No Pokémon were recognised or imported.'+window.finishedNote;
- return 'Scan finished: '+count+' possible Pokémon. Select and correct entries before importing.'+window.finishedNote;
+  ' possible Pokémon. Split the recording to scan the rest. Select and correct entries before importing.'+missing;
+ if(count===0)return 'Scan finished. No Pokémon were recognised or imported.'+window.finishedNote+missing;
+ return 'Scan finished: '+count+' possible Pokémon. Select and correct entries before importing.'+window.finishedNote+missing;
 }

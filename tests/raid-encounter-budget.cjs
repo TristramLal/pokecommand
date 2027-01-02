@@ -59,3 +59,20 @@ test('Shundo encounter budget uses simultaneous reviewed estimates, not one rate
  assert.match(html,/independent shiny and IV rolls.*not a measured rate.*No guarantee/);
  assert.equal(ctx.lookaheadEncounterBudgetHTML(shadow,'shundo'),'');
 });
+
+test('minimum encounters for an even chance are computed only from reviewed odds',()=>{
+ for(const [row,goal,expected] of [[therian,'shiny',14],[therian,'hundo',150],[shadow,'hundo',693],[therian,'shundo',2995]]){
+  const budget=RaidSchedule.lookaheadEncounterChances(row,goal);
+  assert.equal(budget.medianEncounters,expected);
+  const chance=n=>-Math.expm1(n*Math.log1p(-1/budget.denominator));
+  assert.ok(chance(expected)>=.5);
+  assert.ok(chance(expected-1)<.5);
+ }
+ const ctx=vm.createContext({RaidSchedule,esc:String});
+ vm.runInContext(source.slice(source.indexOf('function lookaheadEncounterBudgetHTML('),source.indexOf('function renderRaidLookahead(')),ctx);
+ assert.match(ctx.lookaheadEncounterBudgetHTML(therian,'shiny'),/At least 50% chance:<\/strong> 14 encounters/);
+ assert.match(ctx.lookaheadEncounterBudgetHTML(therian,'hundo'),/At least 50% chance:<\/strong> 150 encounters/);
+ assert.match(ctx.lookaheadEncounterBudgetHTML(shadow,'hundo'),/At least 50% chance:<\/strong> 693 encounters/);
+ assert.match(ctx.lookaheadEncounterBudgetHTML(therian,'shundo'),/At least 50% chance:<\/strong> 2,995 encounters/);
+ assert.equal(ctx.lookaheadEncounterBudgetHTML({...therian,community:true},'shiny'),'');
+});

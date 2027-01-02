@@ -39,3 +39,16 @@ test('a video with no results does not ask to select entries and retains the sam
  assert.doesNotMatch(short+long,/Select and correct entries/);
  assert.match(context.bulkVideoScanCompletion(1,windowFor(6),false),/Select and correct/);
 });
+
+test('partial decoder coverage is explicitly disclosed with or without recognised rows',()=>{
+ const coverage={sampledFrames:160,skippedFrames:6};
+ for(const count of [0,2,100]){
+  const message=context.bulkVideoScanCompletion(count,windowFor(480),count===100,coverage);
+  assert.match(message,/Video decoding missed 6 of 160 sampled frames/);
+  assert.match(message,/Results may be incomplete/);
+  assert.match(message,/shorter recording or H.264 MP4/);
+  assert.equal(message.includes('Only the first 6 minutes were scanned'),count!==100);
+  assert.equal(message.includes('Select and correct entries'),count!==0);
+ }
+ assert.doesNotMatch(context.bulkVideoScanCompletion(2,windowFor(16),false,{sampledFrames:160,skippedFrames:0}),/missed|incomplete/);
+});

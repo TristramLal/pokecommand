@@ -15,6 +15,16 @@ for(const [i,event] of days.entries()){
  assert.match(event.infographicBonuses[0],new RegExp('5★ raids: Type: Null.*'+boss));
  assert.match(event.note,/Free Type: Null Special Research opens Monday 22 Feb at 10:00 am AEST/);
  assert.match(event.note,/20 buddy hearts with 50 Candy/);
+ assert.match(event.guideDetail,/Caught Type: Null early\?/);
+ assert.match(event.guideDetail,/feed it regular Berries.*play, take a snapshot.*one battle.*on the map/);
+ assert.match(event.guideDetail,/Four hearts per day from 22–26 Feb reaches 20 before GO Tour if caught on Monday; separately check that you have the 50 Candy/);
+ assert.match(event.guideDetail,/Research tasks and Candy rewards are not yet confirmed/);
+ assert.match(event.guideDetail,/current type and strengthens attacks against Ultra Beasts and Necrozma in raids/);
+ assert.match(event.guideDetail,/Normal-form Silvally can use Stardust instead of typed Memory Shards/);
+ assert.match(event.guideDetail,/Only one Adventure Effect can be active at a time/);
+ assert.ok(event.searchTags.includes('Buddy hearts'));
+ assert.doesNotMatch(event.note,/Four hearts per day/,'Preparation should remain behind details');
+ assert.equal(event.guideNote,undefined,'Keep the additional routine off the infographic');
  assert.match(event.infographicBonuses[5],/Paid ticket only.*Shiny Poipole.*nine daily Raid Passes/);
  assert.match(event.infographicBonuses[4],/Everyone.*six Special Trades.*half trade Stardust/);
 }

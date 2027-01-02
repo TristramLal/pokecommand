@@ -255,6 +255,10 @@ test('rendered community Toxtricity marks unconfirmed timing and suppresses cale
  assert.match(root.innerHTML,/<h4>Gigantamax Toxtricity<\/h4>/);assert.match(root.innerHTML,/6★/);assert.match(root.innerHTML,/1486 catch CP · Level 20/);
  assert.match(root.innerHTML,/Community-listed timing and tier; awaiting official confirmation/);assert.match(root.innerHTML,/Community listing/);
  assert.doesNotMatch(root.innerHTML,/Save event calendar/);
+ assert.match(root.innerHTML,/Dynamax Excadrill with Mud Shot or Mud-Slap.*Ground-type Max Quake/);
+ assert.match(root.innerHTML,/4 Jan Roggenrola Max Monday.*Dynamax Gigalith with Mud-Slap/);
+ assert.match(root.innerHTML,/Normal non-Max versions cannot enter.*wait for the official event details/);
+ assert.match(root.innerHTML,/Official Max Move rules.*Dynamax Excadrill move reference/);
  env.lookaheadView={week:0,goal:'shiny',resource:'max'};run.renderRaidLookahead(clock);
  assert.match(root.innerHTML,/Community-listed · shiny possible/);
 });
@@ -870,6 +874,8 @@ test('Toxtricity preparation distinguishes community-listed bonuses from confirm
  assert.ok(row?.community);
  const info=raid.lookaheadEventBonuses(row);
  assert.equal(info.community,true);
+ assert.equal(info.prepGoSearch,'dynamax&!gigantamax&@1ground');
+ assert.match(info.bullets.join(' '),/Fast TM.*community references report retained Max Move levels.*Fixed Gigantamax attacks do not change/);
  assert.match(info.bullets.join(' '),/not yet confirmed.*8× Max Particles.*1,600.*3 Special Trades.*Individual tasks are not confirmed/);
  assert.equal(Date.parse('2027-01-22T16:00:00-08:00'),Date.parse('2027-01-23T10:00:00+10:00'));
  assert.equal(Date.parse('2027-01-23T20:00:00-08:00'),Date.parse('2027-01-24T14:00:00+10:00'));

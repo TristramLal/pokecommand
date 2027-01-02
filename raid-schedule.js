@@ -410,6 +410,9 @@ const RaidSchedule=(()=>{
   ],...(boss==='Dynamax Roggenrola'?{
    note:'Dynamax Gigalith can use Mud-Slap for Ground-type Max Quake. This is an optional Ground attacker for Toxtricity’s double weakness; January 23 is community-listed, not officially confirmed. Check the trade evolution icon, reappraise after trading and train Max Moves afterwards.',
    links:[{label:'Trade Evolution details',url:'https://pokemongo.com/news/trade-evolution'},{label:'Dynamax Gigalith move reference',url:'https://db.pokemongohub.net/pokemon/526-Dynamax'}]
+  }:boss==='Dynamax Slowpoke'?{
+   note:'Optional two-mode build: catch standard Dynamax Slowpoke, then choose Slowbro rather than Slowking. Gone Fishing (19–25 Jan) offers Slowbro Mega Energy from free Field Research; task amounts are unannounced. Use Max Battles and Mega Evolution separately: a Max Pokémon cannot Dynamax while Mega Evolved.',
+   links:[{label:'Gone Fishing Field Research',url:'https://pokemongo.com/news/gone-fishing-2027'},{label:'Official Max and Mega rules',url:'https://scopelyexplore.helpshift.com/hc/en/5-pokemon-go/faq/1211-what-are-max-pokemon/'}]
   }:{})};
  }
  function lookaheadEntryHint(row){
@@ -438,12 +441,22 @@ const RaidSchedule=(()=>{
   if(row.kind==='Max'&&row.battleMode==='max-community-day'&&row.name==='Gigantamax Toxtricity'&&row.community===true&&
      row.url===toxtricityCommunityURL&&row.start===time('2027-01-23T14:00',true)&&row.end===time('2027-01-23T17:00',true))return {
    source:toxtricityCommunityURL,community:true,
+   prepGoSearch:'dynamax&!gigantamax&@1ground',
+   prepLinks:[
+    {label:'Official Max Move rules',url:'https://scopelyexplore.helpshift.com/hc/en/5-pokemon-go/faq/1211-what-are-max-pokemon/'},
+    {label:'Dynamax Excadrill move reference',url:'https://db.pokemongohub.net/pokemon/530-Dynamax'},
+    {label:'Official Fast TM Max rules',url:'https://scopelyexplore.helpshift.com/hc/en/5-pokemon-go/faq/1213-collecting-max-particles-and-dynamaxing-or-gigantamaxing-pokemon/'},
+    {label:'Community Max Move level reference',url:'https://bulbapedia.bulbagarden.net/wiki/Max_Move_(GO)'}
+   ],
    bullets:[
     'Community-listed plans, not yet confirmed by Pokémon GO. Check again closer to the event.',
     'Listed free bonuses include 8× Max Particles at Power Spots, a 1,600 collection limit, extra spots and faster refreshes.',
     'Listed exploration bonuses: twice the particles at one-quarter distance, midnight–5 pm local. Collect available Nearby particles first.',
     'Listed: up to 3 Special Trades and a remote raid limit of 20, from 23 Jan at 10 am to 24 Jan at 2 pm AEST.',
-    'Optional ticket research is listed separately. Individual tasks are not confirmed; do not rely on those rewards when budgeting particles.'
+    'Optional ticket research is listed separately. Individual tasks are not confirmed; do not rely on those rewards when budgeting particles.',
+    'Prepare with a Ground attacker you already own: Dynamax Excadrill with Mud Shot or Mud-Slap gives Ground-type Max Quake against Toxtricity’s double weakness. If needed, the 4 Jan Roggenrola Max Monday offers a route to Dynamax Gigalith with Mud-Slap.',
+    'Already trained an ordinary Dynamax counter? Check its Fast Attack and Max Attack before spending. An eligible Ground Fast Attack can change its Max Attack to Max Quake via a Fast TM; community references report retained Max Move levels. Confirm the result in GO. Fixed Gigantamax attacks do not change this way. If you already have Max Quake, keep it.',
+    'Check that your Pokémon is Max-capable and confirm its Max Attack before training. Normal non-Max versions cannot enter. Coordinate Guard/Spirit with teammates; wait for the official event details before spending heavily.'
    ]};
   if(row.kind!=='Max'||row.battleMode!=='max-makeup'||row.name!=='Gigantamax Inteleon')return null;
   return {source:'https://pokemongo.com/news/gmax-inteleon-returns',
@@ -543,8 +556,12 @@ const RaidSchedule=(()=>{
   const basis=goal==='shiny'?lookaheadShinyBenchmark(row):goal==='hundo'?lookaheadHundoOdds(row):goal==='shundo'?lookaheadShundoOdds(row):null;
   if(!basis||!Number.isSafeInteger(basis.denominator)||basis.denominator<2)return null;
   const denominator=basis.denominator;
-  return {denominator,goal,source:basis.source,values:[5,10,20].map(encounters=>({
-   encounters,probability:-Math.expm1(encounters*Math.log1p(-1/denominator))
+  const logMiss=Math.log1p(-1/denominator);
+  // Minimum independent encounters for at least an even chance. This
+  // is a planning benchmark, not a pass target or guarantee.
+  const medianEncounters=Math.ceil(Math.log(.5)/logMiss);
+  return {denominator,goal,source:basis.source,medianEncounters,values:[5,10,20].map(encounters=>({
+   encounters,probability:-Math.expm1(encounters*logMiss)
   }))};
  }
  function lookaheadReason(row,goal){

@@ -90,6 +90,8 @@ try:
                 hunt=next(h for h in saved["snapshot"]["collection"]["hunts"] if h["name"]=="Landorus (Therian)" and h["goal"]=="shundo")
                 assert "4,320 if independent" in hunt["originalSuggestion"]["odds"]
                 assert hunt["originalSuggestion"]["source"] and hunt["originalSuggestion"]["ivSource"]
+                assert hunt["originalSuggestion"]["cp"]["normal"]>0 and hunt["originalSuggestion"]["cp"]["boosted"]>hunt["originalSuggestion"]["cp"]["normal"]
+                assert hunt["originalSuggestion"]["cp"]["weather"]==["Sunny/Clear","Windy"]
                 assert writes==[("PUT",origin+"/metadata")]
                 assert state(unrelated)==other_before
                 # A genuinely fresh context proves the backup and saved hunt
@@ -102,6 +104,7 @@ try:
                     original=peer.locator(".hunt-original").filter(has_text="Landorus (Therian)")
                     original.locator("summary").tap()
                     expect(original).to_contain_text("This event window has ended. Your hunt is unchanged.")
+                    expect(original.locator("[data-original-hunt-cp]")).to_contain_text("weather boosted (Sunny/Clear or Windy)")
                     expect(original.get_by_role("link",name="IV reference")).to_have_attribute("href",hunt["originalSuggestion"]["ivSource"])
                     peer.get_by_role("button",name="Account",exact=True).tap()
                     panel=peer.locator("#stage-panel")

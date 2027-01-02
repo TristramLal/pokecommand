@@ -14,6 +14,8 @@ test('Gone Fishing guide separates raid CPs, free versus Deluxe bonuses, lure ph
  ctx.renderLiveEvents();
  assert.match(nodes.liveEvents.innerHTML,/Raid, Rainy Lure and GO Pass guide/);
  assert.match(nodes.liveEvents.innerHTML,/individual tasks are not announced/);
+ assert.match(event.guideNote,/standard Dynamax Slowpoke.*Slowbro \(not Slowking\).*free research.*cannot replace the Dynamax catch.*cannot Dynamax while Mega Evolved/);
+ assert.doesNotMatch(event.note,/dual-role|Slowbro/);
  ctx.tab='Today';const compact=ctx.renderEventTile(event,true);
  assert.match(compact,/data-event-compact="true".*<summary aria-label="Details & actions: Gone Fishing">Details &amp; actions<\/summary>/);
  assert.match(compact,/Raid, Rainy Lure and GO Pass guide/);

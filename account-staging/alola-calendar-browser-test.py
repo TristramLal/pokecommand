@@ -54,6 +54,20 @@ try:
                 before = page.evaluate('JSON.stringify([data,stageDraft,stageSaved,stageRevision,stagePhotos.size])')
                 for day in (27, 28):
                     title = 'Pokémon GO Tour: Alola – Global · Day ' + str(day - 26)
+                    card = page.locator('article.event-tile').filter(has=page.get_by_role('heading', name=title, exact=True))
+                    expect(card).to_have_count(1)
+                    guide = card.locator('details.event-companion').filter(has=page.get_by_text('Raid targets, research and bonuses', exact=True))
+                    expect(guide).not_to_have_attribute('open', '')
+                    expect(guide.get_by_text('Caught Type: Null early?', exact=False)).not_to_be_visible()
+                    guide.locator('summary').tap(timeout=15000)
+                    for words in ('Four hearts per day from 22–26 Feb', 'separately check that you have the 50 Candy',
+                                  'Ultra Beasts and Necrozma in raids', 'Normal-form Silvally can use Stardust',
+                                  'Only one Adventure Effect can be active'):
+                        expect(guide).to_contain_text(words)
+                    expect(guide.get_by_role('link', name='Official Silvally guide')).to_have_attribute('href','https://pokemongo.com/news/type-null-and-silvally')
+                    expect(guide.get_by_role('link', name='Buddy heart help')).to_have_attribute('href','https://scopelyexplore.helpshift.com/hc/en/5-pokemon-go/faq/1131-buddy-adventure/')
+                    guide.locator('summary').tap(timeout=15000)
+                    expect(guide).not_to_have_attribute('open', '')
                     button = page.get_by_role('button', name='Add to calendar: ' + title, exact=True)
                     expect(button).to_be_visible(timeout=10000)
                     button.tap(timeout=15000)
@@ -82,7 +96,7 @@ try:
                 assert page.evaluate('JSON.stringify([data,stageDraft,stageSaved,stageRevision,stagePhotos.size])') == before
                 assert not writes and not google, (writes, google)
                 assert page.evaluate('document.documentElement.scrollWidth<=innerWidth')
-                print(f'PASS: {engine.name} {identity}, link and downloaded file keep the Brisbane window and do not write.')
+                print(f'PASS: {engine.name} {identity}, expanded buddy guide remains optional; calendar files keep Brisbane windows; no writes.')
         browser.close()
 finally:
     server.terminate()
